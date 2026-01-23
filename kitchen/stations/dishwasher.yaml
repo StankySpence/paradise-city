@@ -1,0 +1,38 @@
+# Dishwasher Station Configuration
+# Testing, cleanup, quality assurance
+#
+# Kitchen Protocol: The dishwasher keeps everything clean
+# and running smoothly - essential to the operation.
+# In code: testing, cleanup, validation.
+
+station: dishwasher
+alias: test
+role_default: line_cook
+heat_default: low  # haiku for fast test runs
+
+# When to route to this station
+triggers:
+  - test
+  - verify
+  - validate
+  - clean
+  - lint
+  - format
+  - check
+
+# Tools this station uses
+equipment:
+  - Bash
+  - Read
+  - mcp__qlty__*
+
+# Commands by cuisine
+test_commands:
+  python: "uv run pytest"
+  typescript: "pnpm test"
+  rust: "cargo test"
+  node: "pnpm test"
+
+# Agent mapping
+subagent_type: general-purpose
+model_preference: haiku

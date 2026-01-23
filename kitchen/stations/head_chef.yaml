@@ -1,0 +1,43 @@
+# Head Chef Station Configuration
+# Executive oversight, complex orchestration
+#
+# Kitchen Protocol: The head chef oversees everything,
+# handles the most complex dishes, makes final calls.
+# In code: Kiro orchestration, complex multi-step tasks.
+
+station: head_chef
+alias: orchestrate
+role_default: head_chef
+heat_default: high  # opus always
+
+# When to route to this station
+triggers:
+  - orchestrate
+  - complex
+  - multi-step
+  - coordinate
+  - architecture
+  - system-wide
+
+# Tools this station uses
+equipment:
+  - mcp__kiro__kiro_orchestrate
+  - mcp__kiro__tesseract_search
+  - mcp__kiro__ledger_*
+  - TodoWrite
+
+# Head chef special abilities
+abilities:
+  - spawn_multiple_cooks
+  - cross_station_coordination
+  - menu_planning
+  - fire_underperformers
+
+# Planning requirements
+min_planning_iterations: 3
+max_planning_iterations: 5
+require_plan_approval: true
+
+# Agent mapping
+subagent_type: plan-agent
+model_preference: opus

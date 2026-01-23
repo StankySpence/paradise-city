@@ -1,0 +1,75 @@
+{
+  "stations": {
+    "expeditor": {
+      "description": "Orchestration - routes tickets, breaks deadlocks",
+      "capabilities": ["routing", "prioritization", "escalation", "deadlock_resolution"],
+      "thinkers": 1,
+      "workers": 0,
+      "upstream": [],
+      "downstream": ["grill", "saucier", "garde-manger", "pastry"]
+    },
+    "grill": {
+      "description": "Core implementation - writes code",
+      "capabilities": ["implementation", "refactoring", "bug_fixing", "testing"],
+      "thinkers": 2,
+      "workers": 5,
+      "upstream": ["expeditor", "garde-manger"],
+      "downstream": ["saucier", "pastry"],
+      "file_patterns": ["*.py", "*.ts", "*.js", "*.sh"]
+    },
+    "saucier": {
+      "description": "Integration - wires things together",
+      "capabilities": ["api_integration", "database", "auth", "config"],
+      "thinkers": 2,
+      "workers": 3,
+      "upstream": ["expeditor", "grill"],
+      "downstream": ["pastry"],
+      "file_patterns": ["*.json", "*.yaml", "*.toml", "*.env"]
+    },
+    "garde-manger": {
+      "description": "Research - finds information, validates approaches",
+      "capabilities": ["research", "documentation", "validation", "alternatives"],
+      "thinkers": 2,
+      "workers": 3,
+      "upstream": ["expeditor"],
+      "downstream": ["grill", "saucier"],
+      "tools": ["WebSearch", "WebFetch", "mcp__nia__search", "mcp__firecrawl__firecrawl_search"]
+    },
+    "pastry": {
+      "description": "Polish - UX, formatting, final touches",
+      "capabilities": ["formatting", "documentation", "ux", "cleanup"],
+      "thinkers": 1,
+      "workers": 2,
+      "upstream": ["grill", "saucier"],
+      "downstream": [],
+      "file_patterns": ["*.md", "*.css", "*.html"]
+    }
+  },
+  "routing_rules": [
+    {
+      "pattern": "implement|build|create|add feature",
+      "station": "grill",
+      "may_need": ["garde-manger"]
+    },
+    {
+      "pattern": "research|find|investigate|what is",
+      "station": "garde-manger",
+      "may_need": []
+    },
+    {
+      "pattern": "connect|integrate|wire|api",
+      "station": "saucier",
+      "may_need": ["grill"]
+    },
+    {
+      "pattern": "polish|format|document|readme",
+      "station": "pastry",
+      "may_need": []
+    },
+    {
+      "pattern": "fix|bug|error|broken",
+      "station": "grill",
+      "may_need": ["garde-manger"]
+    }
+  ]
+}

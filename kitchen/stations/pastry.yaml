@@ -1,0 +1,46 @@
+# Pastry Station Configuration
+# Frontend development - presentation, UI, user experience
+#
+# Kitchen Protocol: The pastry chef handles the delicate work.
+# Frontend, UI components, styling, user interactions.
+
+station: pastry
+alias: frontend
+role_default: line_cook
+heat_default: medium  # sonnet
+
+# When to route to this station
+triggers:
+  - frontend
+  - ui
+  - component
+  - style
+  - css
+  - react
+  - nextjs
+
+# Tools this station uses
+equipment:
+  - Edit
+  - Write
+  - Bash
+  - mcp__morph__edit_file
+  - mcp__playwright__*
+
+# Cuisine specialties (tech stacks)
+specialties:
+  - react
+  - nextjs
+  - typescript
+  - tailwind
+  - css
+
+# Quality checks before plating
+pre_plate_checks:
+  - type_check
+  - lint
+  - visual_review
+
+# Agent mapping
+subagent_type: general-purpose
+model_preference: sonnet

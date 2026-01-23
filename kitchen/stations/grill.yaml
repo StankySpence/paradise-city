@@ -1,0 +1,44 @@
+# Grill Station Configuration
+# Main implementation - heavy lifting, core functionality
+#
+# Kitchen Protocol: The grill handles the main courses.
+# Backend work, feature implementation, system builds.
+
+station: grill
+alias: implement
+role_default: line_cook
+heat_default: medium  # sonnet
+
+# When to route to this station
+triggers:
+  - implement
+  - build
+  - create
+  - develop
+  - code
+  - write
+
+# Tools this station uses
+equipment:
+  - Edit
+  - Write
+  - Bash
+  - mcp__morph__edit_file
+  - mcp__git__*
+
+# Cuisine specialties (tech stacks)
+specialties:
+  - python
+  - typescript
+  - rust
+  - node
+
+# Quality checks before plating
+pre_plate_checks:
+  - type_check
+  - lint
+  - test_relevant
+
+# Agent mapping
+subagent_type: general-purpose
+model_preference: sonnet

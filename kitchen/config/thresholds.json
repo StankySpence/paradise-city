@@ -1,0 +1,38 @@
+{
+  "time": {
+    "ticket_max_minutes": 10,
+    "ticket_alert_minutes": 5,
+    "blocked_max_minutes": 5,
+    "heartbeat_interval_seconds": 30,
+    "heartbeat_stale_seconds": 120
+  },
+  "turns": {
+    "worker_max": 20,
+    "worker_alert": 15,
+    "thinker_max": 50,
+    "thinker_alert": 30
+  },
+  "cost": {
+    "ticket_max_dollars": 0.50,
+    "ticket_alert_dollars": 0.25,
+    "session_max_dollars": 5.00,
+    "session_alert_dollars": 2.50
+  },
+  "retries": {
+    "worker_max": 3,
+    "thinker_max": 2,
+    "station_max": 2
+  },
+  "concurrency": {
+    "workers_per_station": 5,
+    "thinkers_per_station": 2,
+    "total_workers": 25,
+    "total_thinkers": 10
+  },
+  "escalation": {
+    "blocked_to_expeditor_minutes": 3,
+    "failed_to_human_count": 2,
+    "cost_overrun_action": "alert",
+    "time_overrun_action": "abort"
+  }
+}
