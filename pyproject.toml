@@ -1,0 +1,109 @@
+[project]
+name = "paradise-city"
+version = "0.1.0"
+description = "Multi-agent collaborative infrastructure framework"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Dru Garman", email = "drewgarman@gmail.com" }]
+requires-python = ">=3.10"
+keywords = ["ai", "agents", "orchestration", "multi-agent", "infrastructure"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# Core dependencies - minimal for base functionality
+dependencies = []
+
+[project.optional-dependencies]
+# Individual buildings - install only what you need
+kitchen = []
+postal = []
+infrastructure = []
+testtrack = []
+repairshop = []
+academy = []
+cityhall = []
+port = []
+library = []
+lab = []
+museum = []
+
+# Bundles
+core = [
+    "paradise-city[kitchen]",
+    "paradise-city[postal]",
+    "paradise-city[infrastructure]",
+]
+full = [
+    "paradise-city[kitchen]",
+    "paradise-city[postal]",
+    "paradise-city[infrastructure]",
+    "paradise-city[testtrack]",
+    "paradise-city[repairshop]",
+    "paradise-city[academy]",
+    "paradise-city[cityhall]",
+    "paradise-city[port]",
+    "paradise-city[library]",
+    "paradise-city[lab]",
+    "paradise-city[museum]",
+]
+
+# Development
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1",
+    "mypy>=1.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/idirectships/paradise-city"
+Documentation = "https://github.com/idirectships/paradise-city#readme"
+Repository = "https://github.com/idirectships/paradise-city"
+Issues = "https://github.com/idirectships/paradise-city/issues"
+
+[project.scripts]
+paradise = "paradise_city.cli:main"
+paradise-kitchen = "paradise_city.kitchen.daemon:main"
+paradise-dispatch = "paradise_city.infrastructure.dispatch:main"
+paradise-lab = "paradise_city.lab.lab:main"
+paradise-projects = "paradise_city.cityhall.projects:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "kitchen",
+    "postal",
+    "infrastructure",
+    "testtrack",
+    "repairshop",
+    "academy",
+    "cityhall",
+    "port",
+    "library",
+    "lab",
+    "museum",
+    "core",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_ignores = true
