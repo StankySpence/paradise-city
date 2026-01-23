@@ -1,0 +1,7 @@
+{
+  "name": "IDEATION",
+  "description": "What features should we add?",
+  "modes": [14, 13, 17, 59],
+  "agent_types": ["innovator", "strategist", "designer", "analyst"],
+  "synthesis_prompt": "Synthesize these feature ideas into a prioritized roadmap. For each idea:\n1. Assess user value (high/medium/low)\n2. Estimate effort (small/medium/large)\n3. Identify dependencies\n4. Suggest implementation approach\n\nGroup into now/next/later buckets."
+}

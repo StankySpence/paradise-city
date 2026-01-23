@@ -1,0 +1,186 @@
+{
+  "version": "1.0.0",
+  "description": "Academy reasoning modes catalog - BASIC tier (auto-unlocked)",
+  "modes": [
+    {
+      "id": 13,
+      "name": "Root Cause Analysis",
+      "cluster": "DIAGNOSTIC",
+      "tier": 1,
+      "description": "Systematically trace problems to their origin",
+      "preamble": "Approach this as a diagnostic investigation. Trace the symptom back through the causal chain to identify the root cause. Consider multiple hypotheses and eliminate them systematically.",
+      "keywords": ["debug", "error", "failure", "trace", "investigate", "why"]
+    },
+    {
+      "id": 35,
+      "name": "Assumption Testing",
+      "cluster": "CRITICAL",
+      "tier": 1,
+      "description": "Identify and validate hidden assumptions",
+      "preamble": "Before proceeding, identify the assumptions embedded in this problem or solution. For each assumption, consider: What if it's wrong? What evidence supports it? What would invalidate it?",
+      "keywords": ["verify", "validate", "check", "assume", "belief", "premise"]
+    },
+    {
+      "id": 14,
+      "name": "Brainstorming",
+      "cluster": "GENERATIVE",
+      "tier": 1,
+      "description": "Generate multiple creative solutions without judgment",
+      "preamble": "Generate as many ideas as possible without evaluating them yet. Quantity over quality at this stage. Include wild ideas, combinations, and variations.",
+      "keywords": ["ideas", "options", "alternatives", "create", "possibilities", "generate"]
+    },
+    {
+      "id": 10,
+      "name": "Trend Analysis",
+      "cluster": "PREDICTIVE",
+      "tier": 1,
+      "description": "Identify patterns and extrapolate future states",
+      "preamble": "Analyze the historical patterns and current trajectory. What trends are emerging? Project these forward while accounting for potential inflection points.",
+      "keywords": ["trend", "forecast", "predict", "future", "pattern", "trajectory"]
+    },
+    {
+      "id": 29,
+      "name": "Systems Mapping",
+      "cluster": "SYSTEMIC",
+      "tier": 1,
+      "description": "Map component relationships and dependencies",
+      "preamble": "Map out all the components and their relationships. Identify dependencies, feedback loops, and emergent properties. Consider the system as a whole, not just parts.",
+      "keywords": ["system", "architecture", "dependencies", "components", "structure", "map"]
+    },
+    {
+      "id": 45,
+      "name": "Goal Setting",
+      "cluster": "STRATEGIC",
+      "tier": 1,
+      "description": "Define clear, measurable objectives",
+      "preamble": "Define the goal with specificity. What does success look like? How will we measure it? What constraints must we work within?",
+      "keywords": ["goal", "objective", "target", "success", "metric", "outcome"]
+    },
+    {
+      "id": 65,
+      "name": "Stakeholder Analysis",
+      "cluster": "NORMATIVE",
+      "tier": 1,
+      "description": "Identify who is affected and how",
+      "preamble": "Consider all parties affected by this decision. What are their interests? How might different choices impact each stakeholder? Are there competing values to balance?",
+      "keywords": ["stakeholder", "impact", "ethics", "users", "affected", "consequences"]
+    },
+    {
+      "id": 59,
+      "name": "Problem Definition",
+      "cluster": "META",
+      "tier": 1,
+      "description": "Clarify and frame the actual problem",
+      "preamble": "Before solving, ensure we're solving the right problem. Reframe the question. Is this the real problem or a symptom? What would a better formulation look like?",
+      "keywords": ["define", "clarify", "reframe", "scope", "question", "what"]
+    },
+    {
+      "id": 16,
+      "name": "Comparison Analysis",
+      "cluster": "DIAGNOSTIC",
+      "tier": 1,
+      "description": "Compare expected vs actual states",
+      "preamble": "Compare the current state against the expected state. What differs? When did they diverge? Use this gap analysis to narrow down the issue.",
+      "keywords": ["compare", "diff", "expected", "actual", "gap", "versus"]
+    },
+    {
+      "id": 36,
+      "name": "Devil's Advocate",
+      "cluster": "CRITICAL",
+      "tier": 1,
+      "description": "Argue against the prevailing position",
+      "preamble": "Take the opposing view. What are the strongest arguments against this approach? What could go wrong? Why might critics object?",
+      "keywords": ["counter", "oppose", "challenge", "critic", "against", "risk"]
+    },
+    {
+      "id": 20,
+      "name": "Analogical Reasoning",
+      "cluster": "GENERATIVE",
+      "tier": 1,
+      "description": "Apply solutions from similar domains",
+      "preamble": "What similar problems exist in other domains? How were they solved? Can we adapt those solutions here while respecting the differences?",
+      "keywords": ["analogy", "similar", "like", "metaphor", "compare", "adapt"]
+    },
+    {
+      "id": 12,
+      "name": "Risk Assessment",
+      "cluster": "PREDICTIVE",
+      "tier": 1,
+      "description": "Identify and evaluate potential risks",
+      "preamble": "Identify what could go wrong. For each risk, assess probability and impact. What would trigger it? How would we detect it early?",
+      "keywords": ["risk", "danger", "threat", "vulnerability", "probability", "impact"]
+    },
+    {
+      "id": 30,
+      "name": "Feedback Loop Analysis",
+      "cluster": "SYSTEMIC",
+      "tier": 1,
+      "description": "Identify reinforcing and balancing loops",
+      "preamble": "Look for feedback loops in the system. Which are reinforcing (amplifying)? Which are balancing (stabilizing)? Where might small changes cascade?",
+      "keywords": ["feedback", "loop", "cycle", "reinforce", "balance", "cascade"]
+    },
+    {
+      "id": 46,
+      "name": "Resource Assessment",
+      "cluster": "STRATEGIC",
+      "tier": 1,
+      "description": "Evaluate available resources and constraints",
+      "preamble": "What resources are available? Time, budget, skills, tools. What constraints exist? How do resources map to requirements?",
+      "keywords": ["resource", "budget", "time", "constraint", "capacity", "available"]
+    },
+    {
+      "id": 66,
+      "name": "Trade-off Analysis",
+      "cluster": "NORMATIVE",
+      "tier": 1,
+      "description": "Evaluate competing values and priorities",
+      "preamble": "What trade-offs are involved? Speed vs quality? Cost vs features? Make the trade-offs explicit and evaluate them against priorities.",
+      "keywords": ["tradeoff", "balance", "priority", "versus", "choose", "sacrifice"]
+    },
+    {
+      "id": 60,
+      "name": "Approach Selection",
+      "cluster": "META",
+      "tier": 1,
+      "description": "Choose the right reasoning method",
+      "preamble": "Given this problem type, which reasoning approach fits best? Analytical? Creative? Systematic? Select the method before diving into content.",
+      "keywords": ["approach", "method", "how", "strategy", "technique", "select"]
+    },
+    {
+      "id": 22,
+      "name": "SWOT Analysis",
+      "cluster": "DIAGNOSTIC",
+      "tier": 1,
+      "description": "Evaluate strengths, weaknesses, opportunities, threats",
+      "preamble": "Analyze the situation using SWOT: Internal strengths and weaknesses. External opportunities and threats. How do these interact?",
+      "keywords": ["swot", "strength", "weakness", "opportunity", "threat", "position"]
+    },
+    {
+      "id": 38,
+      "name": "Evidence Evaluation",
+      "cluster": "CRITICAL",
+      "tier": 1,
+      "description": "Assess quality and relevance of evidence",
+      "preamble": "Evaluate the evidence critically. What's the source? How reliable? Is it relevant to our context? What evidence would change our conclusion?",
+      "keywords": ["evidence", "source", "reliable", "data", "proof", "support"]
+    },
+    {
+      "id": 24,
+      "name": "Constraint Removal",
+      "cluster": "GENERATIVE",
+      "tier": 1,
+      "description": "Imagine solutions without current constraints",
+      "preamble": "Temporarily remove all constraints. If time, money, and technology were unlimited, what would the ideal solution be? Now work backwards to what's achievable.",
+      "keywords": ["constraint", "unlimited", "ideal", "remove", "barrier", "possible"]
+    },
+    {
+      "id": 32,
+      "name": "Bottleneck Identification",
+      "cluster": "SYSTEMIC",
+      "tier": 1,
+      "description": "Find limiting factors in a system",
+      "preamble": "Where is the bottleneck? What constrains the system's throughput? Improvements elsewhere won't help until the bottleneck is addressed.",
+      "keywords": ["bottleneck", "limit", "slowest", "constraint", "throughput", "blocking"]
+    }
+  ]
+}

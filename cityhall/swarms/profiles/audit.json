@@ -1,0 +1,7 @@
+{
+  "name": "AUDIT",
+  "description": "What's wrong with this?",
+  "modes": [79, 41, 43, 80],
+  "agent_types": ["reviewer", "debugger", "reviewer", "reviewer"],
+  "synthesis_prompt": "Synthesize these audit findings into actionable items. Prioritize by severity (critical > high > medium > low) and include:\n1. Immediate fixes required\n2. Technical debt to address\n3. Best practice improvements\n\nBe specific about file locations and code changes needed."
+}

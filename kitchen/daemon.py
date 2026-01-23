@@ -10,6 +10,7 @@ The continuously running daemon that orchestrates everything:
 - Updates heat levels
 - Checks trust promotions
 - Updates dashboard
+- Processes directives from City Hall
 
 Usage:
     python daemon.py start                  # Run daemon (foreground)
@@ -40,6 +41,10 @@ from escalation import EscalationEngine, EscalationAction
 from trust import TrustManager
 from heartbeat import HeartbeatManager
 from dashboard import get_full_status
+
+# Paradise City paths
+PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
+POSTAL_INBOX = PARADISE_CITY_ROOT / "postal" / "inbox" / "kitchen"
 
 
 # Configuration
@@ -105,6 +110,7 @@ class KitchenDaemon:
             "passes_expired": 0,
             "workers_terminated": 0,
             "trust_changes": 0,
+            "directives_processed": 0,
         }
 
     def start(self, test_mode: bool = False):
@@ -149,37 +155,130 @@ class KitchenDaemon:
         self.logger.info(f"Tick {self.ticks + 1} starting...")
 
         try:
-            # 1. Process pending tickets
+            # 1. Process directives from City Hall
+            directives_count = self.process_directives()
+
+            # 2. Process pending tickets
             tickets_count = self.process_tickets()
 
-            # 2. Check pass timeouts
+            # 3. Check pass timeouts
             passes_count = self.check_passes()
 
-            # 3. Monitor heartbeats
+            # 4. Monitor heartbeats
             heartbeat_count = self.check_heartbeats()
 
-            # 4. Run escalation checks
+            # 5. Run escalation checks
             escalation_count = self.run_escalations()
 
-            # 5. Update heat levels
+            # 6. Update heat levels
             self.update_heat()
 
-            # 6. Check trust promotions
+            # 7. Check trust promotions
             trust_count = self.check_trust()
 
-            # 7. Update dashboard
+            # 8. Update dashboard
             self.update_dashboard()
 
             elapsed = (datetime.now() - tick_start).total_seconds()
             self.logger.info(
                 f"Tick {self.ticks + 1} complete in {elapsed:.2f}s: "
-                f"tickets={tickets_count}, passes={passes_count}, "
+                f"directives={directives_count}, tickets={tickets_count}, passes={passes_count}, "
                 f"heartbeats={heartbeat_count}, escalations={escalation_count}, "
                 f"trust={trust_count}"
             )
 
         except Exception as e:
             self.logger.error(f"Error in tick {self.ticks + 1}: {e}")
+
+    def process_directives(self) -> int:
+        """Process directives from City Hall via Postal inbox."""
+        count = 0
+
+        if not POSTAL_INBOX.exists():
+            return count
+
+        for handoff_file in POSTAL_INBOX.glob("*.json"):
+            try:
+                data = json.loads(handoff_file.read_text())
+                payload = data.get("payload", {})
+
+                # Check if this is a directive from City Hall
+                context = data.get("context", {})
+                if context.get("source") == "cityhall" and context.get("reason") == "directive_issued":
+                    directive_id = payload.get("directive_id")
+                    directive_type = payload.get("type")
+                    description = payload.get("description")
+                    priority = payload.get("priority", "P2")
+
+                    self.logger.info(
+                        f"Received directive {directive_id}: {directive_type} - {description[:50]}..."
+                    )
+
+                    # Create a ticket from the directive
+                    ticket = self.orchestrator.create_ticket(
+                        description=description,
+                        priority=priority,
+                    )
+
+                    # Route the ticket
+                    station = self.orchestrator.route_ticket(ticket)
+
+                    self.logger.info(
+                        f"Created ticket {ticket.id} from directive {directive_id}, routed to {station}"
+                    )
+
+                    # Notify City Hall that directive was accepted
+                    self._accept_directive(directive_id, ticket.id)
+
+                    # Mark the handoff as delivered
+                    self._deliver_handoff(data.get("handoff_id"))
+
+                    # Remove the inbox file
+                    handoff_file.unlink()
+                    count += 1
+
+            except (json.JSONDecodeError, KeyError) as e:
+                self.logger.warning(f"Error processing handoff {handoff_file}: {e}")
+
+        self.stats["directives_processed"] += count
+        return count
+
+    def _accept_directive(self, directive_id: str, ticket_id: str) -> None:
+        """Notify City Hall that a directive was accepted."""
+        try:
+            # Import directive issuer from cityhall
+            cityhall_path = Path(__file__).parent.parent / "cityhall"
+            if str(cityhall_path) not in sys.path:
+                sys.path.insert(0, str(cityhall_path))
+            from directives import DirectiveIssuer
+
+            issuer = DirectiveIssuer()
+            issuer.accept(directive_id, ticket_id)
+            self.logger.info(f"Accepted directive {directive_id} with ticket {ticket_id}")
+
+        except ImportError:
+            self.logger.warning("Could not import DirectiveIssuer")
+        except Exception as e:
+            self.logger.warning(f"Failed to accept directive {directive_id}: {e}")
+
+    def _deliver_handoff(self, handoff_id: str) -> None:
+        """Mark a postal handoff as delivered."""
+        if not handoff_id:
+            return
+
+        try:
+            postal_path = Path(__file__).parent.parent / "postal"
+            if str(postal_path) not in sys.path:
+                sys.path.insert(0, str(postal_path))
+            from postal import PostalService
+
+            postal = PostalService()
+            postal.deliver(handoff_id)
+
+        except ImportError:
+            pass
+        except Exception as e:
+            self.logger.warning(f"Failed to deliver handoff {handoff_id}: {e}")
 
     def process_tickets(self) -> int:
         """Route pending tickets, check active ones."""

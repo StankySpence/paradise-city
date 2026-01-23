@@ -2,25 +2,37 @@
 
 Multi-agent collaborative infrastructure for autonomous AI development.
 
+## Quick Start
+
+```bash
+# Install full city
+pip install paradise-city[full]
+
+# Or install individual buildings
+pip install paradise-city[kitchen]
+pip install paradise-city[cityhall]
+```
+
 ## Overview
 
-Paradise City is a modular framework where specialized "buildings" handle different aspects of software development. Each building has its own protocol, and agents collaborate through a postal system for cross-building handoffs.
+Paradise City is a modular framework where specialized "buildings" handle different aspects of software development. Each building can be used independently or as part of the full city.
 
 ## Buildings
 
-| Building | Purpose | Status |
-|----------|---------|--------|
-| **Kitchen** | Implementation & coding | Active |
-| **Locksmith** | Secure credential management | Active |
-| **Library** | Research & learning | Draft |
-| **Lab** | Experiments & prototypes | Draft |
-| **City Hall** | Strategy, oversight, swarms | Draft |
-| **Repair Shop** | Debug & code review | Draft |
-| **Test Track** | Testing & benchmarks | Draft |
-| **Academy** | Agent training, 80 reasoning modes | Draft |
-| **Port** | Multi-agent bridges (Antigrav, Kiro, Ollama) | Draft |
-| **Postal** | Cross-building handoffs | Draft |
-| **Infrastructure** | Shared services | Draft |
+| Building | Purpose | Status | Standalone? |
+|----------|---------|--------|-------------|
+| **Kitchen** | Task orchestration, ticket lifecycle | Active | Yes |
+| **Postal** | Cross-building message routing | Active | Yes |
+| **Infrastructure** | Dispatch boards, agent briefings | Active | Yes |
+| **Test Track** | Automated test execution | Active | Yes |
+| **Repair Shop** | Debugging workflows | Active | Yes |
+| **Academy** | Reasoning modes, agent assembly | Active | Yes |
+| **City Hall** | Strategic decisions, swarm coordination | Active | Yes |
+| **Port** | Multi-model routing (Ollama/Gemini/Claude) | Active | Yes |
+| **Library** | Research workflows | Active | Yes |
+| **Lab** | Experiments, improvement discovery | Active | Yes |
+| **Museum** | Documentation, artifact preservation | Active | Yes |
+| **Locksmith** | Credential vault (Rust) | Active | Yes |
 
 ## Architecture
 
@@ -90,6 +102,26 @@ See [locksmith/PROTOCOL.md](locksmith/PROTOCOL.md) for details.
 
 - **Kitchen Protocol** - Origin of the building concept
 
+## Self-Improvement
+
+Paradise City can improve itself:
+
+```bash
+# Issue a directive
+python cityhall/directives.py issue "add verbose mode to dispatch"
+
+# Flow: City Hall → Kitchen → Test Track → Complete
+```
+
+## Building Your Own City
+
+Each building is designed to work independently. You can:
+
+1. **Use one building**: Install just what you need
+2. **Mix buildings**: Combine buildings from different forks
+3. **Fork a building**: Customize for your use case
+4. **Create new buildings**: Follow the protocol pattern
+
 ## Status
 
-Paradise City is under active development. The Kitchen protocol is production-ready; other buildings are in draft state awaiting full protocol definition.
+Paradise City is 100% implemented across all 12 buildings (~20,000 lines of Python + Rust).

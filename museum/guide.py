@@ -2,10 +2,11 @@
 Museum Guide
 
 Generates city-wide maps and navigation aids.
+Provides the Guide class for city navigation and building status.
 """
 
-from pathlib import Path
 from dataclasses import dataclass
+from collections import deque
 
 
 @dataclass
@@ -20,18 +21,20 @@ class Building:
 
 
 # City layout - positions for ASCII rendering
+# Status reflects actual implementation as of 2026-01
 CITY_LAYOUT = {
-    "cityhall": Building("City Hall", "CITY", 30, 0, status="planned"),
-    "kitchen": Building("Kitchen", "KTCH", 10, 8, status="partial"),
-    "postal": Building("Postal", "POST", 30, 8, status="planned"),
-    "academy": Building("Academy", "ACAD", 50, 8, status="planned"),
-    "testtrack": Building("Test Track", "TEST", 10, 16, status="planned"),
-    "repairshop": Building("Repair Shop", "REPR", 30, 16, status="planned"),
-    "port": Building("Port", "PORT", 50, 16, status="planned"),
-    "library": Building("Library", "LIBR", 10, 24, status="planned"),
-    "lab": Building("Lab", "LAB", 30, 24, status="planned"),
-    "museum": Building("Museum", "MUSM", 50, 24, status="partial"),
-    "infrastructure": Building("Infrastructure", "INFR", 30, 32, status="planned"),
+    "cityhall": Building("City Hall", "CITY", 30, 0, status="complete"),
+    "kitchen": Building("Kitchen", "KTCH", 10, 8, status="complete"),
+    "postal": Building("Postal", "POST", 30, 8, status="complete"),
+    "academy": Building("Academy", "ACAD", 50, 8, status="complete"),
+    "testtrack": Building("Test Track", "TEST", 10, 16, status="complete"),
+    "repairshop": Building("Repair Shop", "REPR", 30, 16, status="complete"),
+    "port": Building("Port", "PORT", 50, 16, status="complete"),
+    "library": Building("Library", "LIBR", 10, 24, status="complete"),
+    "lab": Building("Lab", "LAB", 30, 24, status="complete"),
+    "museum": Building("Museum", "MUSM", 50, 24, status="complete"),
+    "infrastructure": Building("Infrastructure", "INFR", 30, 32, status="complete"),
+    "locksmith": Building("Locksmith", "LOCK", 70, 16, status="complete"),
 }
 
 # Connections between buildings
@@ -53,6 +56,151 @@ CONNECTIONS = [
 ]
 
 
+# File locations for search
+FILE_LOCATIONS = {
+    "orchestrator": ("kitchen", "orchestrator.py"),
+    "passes": ("kitchen", "passes.py"),
+    "daemon": ("kitchen", "daemon.py"),
+    "head_chef": ("kitchen", "head_chef.py"),
+    "heat": ("kitchen", "heat.py"),
+    "trust": ("kitchen", "trust.py"),
+    "escalation": ("kitchen", "escalation.py"),
+    "decisions": ("kitchen", "decisions.py"),
+    "patterns": ("kitchen", "patterns.py"),
+    "planning_loop": ("kitchen", "planning_loop.py"),
+    "heartbeat": ("kitchen", "heartbeat.py"),
+    "dashboard": ("kitchen", "dashboard.py"),
+    "postal": ("postal", "postal.py"),
+    "routes": ("postal", "routes.py"),
+    "briefing": ("infrastructure", "briefing.py"),
+    "dispatch": ("infrastructure", "dispatch.py"),
+    "testtrack": ("testtrack", "testtrack.py"),
+    "repairshop": ("repairshop", "repairshop.py"),
+    "guide": ("museum", "guide.py"),
+    "curator": ("museum", "curator.py"),
+    "archivist": ("museum", "archivist.py"),
+    "cartographer_base": ("museum", "cartographer_base.py"),
+    "cartographer": ("kitchen", "cartographer.py"),
+    "notion_sync": ("museum", "notion_sync.py"),
+}
+
+
+class Guide:
+    """
+    City navigation and mapping service.
+
+    Provides city-wide maps, building locations, and path finding.
+    """
+
+    def __init__(self):
+        self.layout = CITY_LAYOUT
+        self.connections = CONNECTIONS
+        self._adjacency: dict[str, list[str]] | None = None
+
+    @property
+    def adjacency(self) -> dict[str, list[str]]:
+        """Build adjacency list from connections."""
+        if self._adjacency is None:
+            self._adjacency = {}
+            for a, b in self.connections:
+                self._adjacency.setdefault(a, []).append(b)
+                self._adjacency.setdefault(b, []).append(a)
+        return self._adjacency
+
+    def city_map(self) -> str:
+        """Generate ASCII city map showing all buildings and connections."""
+        return city_map()
+
+    def locate(self, query: str) -> list[dict]:
+        """
+        Find where something is (file, module, building).
+
+        Returns list of matches with building, file, and type info.
+        """
+        query_lower = query.lower()
+        results = []
+
+        # Check buildings
+        for key, bld in self.layout.items():
+            if query_lower in key or query_lower in bld.name.lower():
+                results.append(
+                    {
+                        "type": "building",
+                        "name": bld.name,
+                        "key": key,
+                        "status": bld.status,
+                        "location": f"paradise-city/{key}/",
+                    }
+                )
+
+        # Check files
+        for file_key, (building, filename) in FILE_LOCATIONS.items():
+            if query_lower in file_key or query_lower in filename.lower():
+                results.append(
+                    {
+                        "type": "file",
+                        "name": filename,
+                        "building": building,
+                        "location": f"paradise-city/{building}/{filename}",
+                    }
+                )
+
+        return results
+
+    def path(self, from_building: str, to_building: str) -> list[str]:
+        """
+        Find path between buildings using BFS.
+
+        Returns list of building keys in order, or empty list if no path.
+        """
+        from_key = from_building.lower().replace(" ", "").replace("-", "")
+        to_key = to_building.lower().replace(" ", "").replace("-", "")
+
+        if from_key not in self.adjacency:
+            return []
+        if to_key not in self.adjacency:
+            return []
+
+        queue = deque([(from_key, [from_key])])
+        visited = {from_key}
+
+        while queue:
+            current, current_path = queue.popleft()
+
+            if current == to_key:
+                return current_path
+
+            for neighbor in self.adjacency.get(current, []):
+                if neighbor not in visited:
+                    visited.add(neighbor)
+                    queue.append((neighbor, current_path + [neighbor]))
+
+        return []
+
+    def building_status(self) -> dict:
+        """
+        Get implementation status of all buildings.
+
+        Returns dict with summary stats and per-building status.
+        """
+        stats = {"complete": 0, "partial": 0, "planned": 0}
+        buildings = {}
+
+        for key, bld in self.layout.items():
+            stats[bld.status] = stats.get(bld.status, 0) + 1
+            buildings[key] = {
+                "name": bld.name,
+                "status": bld.status,
+                "short": bld.short,
+            }
+
+        return {
+            "summary": stats,
+            "total": len(self.layout),
+            "buildings": buildings,
+        }
+
+
 def draw_building(name: str, short: str, status: str) -> list[str]:
     """Draw a single building box"""
     # Status indicators
@@ -64,9 +212,9 @@ def draw_building(name: str, short: str, status: str) -> list[str]:
     ind = indicators.get(status, "?")
 
     return [
-        f"┌──────────┐",
+        "┌──────────┐",
         f"│ {short:^8} │{ind}",
-        f"└──────────┘",
+        "└──────────┘",
     ]
 
 
@@ -81,7 +229,7 @@ def city_map(show_status: bool = True) -> str:
 
     # City Hall (top center)
     lines.append("║" + " " * 30 + "┌──────────┐" + " " * 30 + "║")
-    lines.append("║" + " " * 30 + "│ CITY HALL│○" + " " * 29 + "║")
+    lines.append("║" + " " * 30 + "│ CITY HALL│◐" + " " * 29 + "║")
     lines.append("║" + " " * 30 + "└─────┬────┘" + " " * 30 + "║")
     lines.append("║" + " " * 36 + "│" + " " * 35 + "║")
     lines.append("║" + " " * 15 + "┌──────────┼──────────┐" + " " * 24 + "║")
@@ -90,15 +238,15 @@ def city_map(show_status: bool = True) -> str:
     # Second row: Kitchen, Postal, Academy
     lines.append("║" + " " * 15 + "▼          ▼          ▼" + " " * 24 + "║")
     lines.append("║   ┌──────────┐   ┌──────────┐   ┌──────────┐" + " " * 26 + "║")
-    lines.append("║   │ KITCHEN  │◐──│  POSTAL  │○──│ ACADEMY  │○" + " " * 25 + "║")
+    lines.append("║   │ KITCHEN  │●──│  POSTAL  │●──│ ACADEMY  │◐" + " " * 25 + "║")
     lines.append("║   └────┬─────┘   └────┬─────┘   └────┬─────┘" + " " * 26 + "║")
     lines.append("║        │              │              │" + " " * 30 + "║")
 
-    # Third row: Test Track, Repair Shop, Port
+    # Third row: Test Track, Repair Shop, Port, Locksmith
     lines.append("║        ▼              ▼              ▼" + " " * 30 + "║")
-    lines.append("║   ┌──────────┐   ┌──────────┐   ┌──────────┐" + " " * 26 + "║")
-    lines.append("║   │TESTTRACK │○──│REPAIRSHOP│○──│   PORT   │○" + " " * 25 + "║")
-    lines.append("║   └──────────┘   └────┬─────┘   └────┬─────┘" + " " * 26 + "║")
+    lines.append("║   ┌──────────┐   ┌──────────┐   ┌──────────┐   ┌──────────┐║")
+    lines.append("║   │TESTTRACK │●──│REPAIRSHOP│●──│   PORT   │○──│LOCKSMITH │●║")
+    lines.append("║   └──────────┘   └────┬─────┘   └────┬─────┘   └──────────┘║")
     lines.append("║                       │              │" + " " * 30 + "║")
 
     # Fourth row: Library, Lab, Museum
@@ -111,7 +259,7 @@ def city_map(show_status: bool = True) -> str:
     # Bottom: Infrastructure
     lines.append("║" + " " * 43 + "▼" + " " * 28 + "║")
     lines.append("║" + " " * 31 + "┌──────────────┐" + " " * 25 + "║")
-    lines.append("║" + " " * 31 + "│INFRASTRUCTURE│○" + " " * 24 + "║")
+    lines.append("║" + " " * 31 + "│INFRASTRUCTURE│●" + " " * 24 + "║")
     lines.append("║" + " " * 31 + "└──────────────┘" + " " * 25 + "║")
 
     lines.append("║" + " " * 72 + "║")
@@ -145,107 +293,87 @@ def building_status() -> str:
     return "\n".join(lines)
 
 
-def locate(query: str) -> str:
-    """Find where something is in the city"""
-    query_lower = query.lower()
+def locate_text(query: str) -> str:
+    """Find where something is in the city (text output)."""
+    guide = Guide()
+    results = guide.locate(query)
 
-    # Check buildings
-    for key, bld in CITY_LAYOUT.items():
-        if query_lower in key or query_lower in bld.name.lower():
-            return f"Found: {bld.name} (building)\nStatus: {bld.status}"
+    if not results:
+        return f"Not found: {query}\nTry: building names or file names"
 
-    # Check for known files/concepts
-    file_locations = {
-        "orchestrator": "Kitchen",
-        "passes": "Kitchen",
-        "daemon": "Kitchen",
-        "postal": "Postal",
-        "briefing": "Infrastructure",
-        "dispatch": "Infrastructure",
-        "testtrack": "Test Track",
-        "repairshop": "Repair Shop",
-        "catalog": "Academy",
-        "swarms": "City Hall",
-        "decisions": "City Hall",
-        "router": "Port",
-        "library": "Library",
-        "lab": "Lab",
-        "curator": "Museum",
-        "cartographer": "Museum (base) / Each building",
-    }
+    lines = []
+    for r in results:
+        if r["type"] == "building":
+            lines.append(f"Found: {r['name']} (building)")
+            lines.append(f"Status: {r['status']}")
+            lines.append(f"Location: {r['location']}")
+        else:
+            lines.append(f"Found: {r['name']} (file)")
+            lines.append(f"Building: {r['building']}")
+            lines.append(f"Location: {r['location']}")
+        lines.append("")
 
-    for file_key, location in file_locations.items():
-        if query_lower in file_key:
-            return f"Found: {file_key}.py\nLocation: {location}"
-
-    return f"Not found: {query}\nTry: building names or file names"
+    return "\n".join(lines).strip()
 
 
-def path(from_bld: str, to_bld: str) -> str:
-    """Find path between buildings"""
-    # Simple BFS for path finding
-    from collections import deque
+def path_text(from_bld: str, to_bld: str) -> str:
+    """Find path between buildings (text output)."""
+    guide = Guide()
+    path_result = guide.path(from_bld, to_bld)
 
-    # Build adjacency list
-    adj = {}
-    for a, b in CONNECTIONS:
-        adj.setdefault(a, []).append(b)
-        adj.setdefault(b, []).append(a)
+    if not path_result:
+        return f"No path found from {from_bld} to {to_bld}"
 
-    # BFS
-    from_key = from_bld.lower().replace(" ", "")
-    to_key = to_bld.lower().replace(" ", "")
-
-    if from_key not in adj:
-        return f"Unknown building: {from_bld}"
-    if to_key not in adj:
-        return f"Unknown building: {to_bld}"
-
-    queue = deque([(from_key, [from_key])])
-    visited = {from_key}
-
-    while queue:
-        current, current_path = queue.popleft()
-
-        if current == to_key:
-            # Format path
-            names = [CITY_LAYOUT[k].name for k in current_path]
-            arrows = " → ".join(names)
-            return f"Path: {arrows}\nHops: {len(current_path) - 1}"
-
-        for neighbor in adj.get(current, []):
-            if neighbor not in visited:
-                visited.add(neighbor)
-                queue.append((neighbor, current_path + [neighbor]))
-
-    return f"No path found from {from_bld} to {to_bld}"
+    names = [CITY_LAYOUT[k].name for k in path_result]
+    arrows = " -> ".join(names)
+    return f"Path: {arrows}\nHops: {len(path_result) - 1}"
 
 
 def main():
     import argparse
+    import json
 
     parser = argparse.ArgumentParser(description="Museum Guide - City Navigation")
-    parser.add_argument("command", choices=["city-map", "status", "locate", "path"])
-    parser.add_argument("--query", "-q", help="Search query for locate")
+    parser.add_argument(
+        "command",
+        choices=["city-map", "status", "locate", "path", "building-status"],
+    )
+    parser.add_argument("query", nargs="?", help="Search query for locate")
     parser.add_argument("--from", dest="from_bld", help="Starting building for path")
     parser.add_argument("--to", help="Destination building for path")
+    parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     args = parser.parse_args()
+    guide = Guide()
 
     if args.command == "city-map":
         print(city_map())
-    elif args.command == "status":
-        print(building_status())
+
+    elif args.command in ("status", "building-status"):
+        if args.json:
+            print(json.dumps(guide.building_status(), indent=2))
+        else:
+            print(building_status())
+
     elif args.command == "locate":
-        if not args.query:
-            print("Usage: guide.py locate --query <search>")
+        query = args.query
+        if not query:
+            print("Usage: guide.py locate <search>")
+            print("       guide.py locate 'orchestrator.py'")
             return
-        print(locate(args.query))
+        if args.json:
+            print(json.dumps(guide.locate(query), indent=2))
+        else:
+            print(locate_text(query))
+
     elif args.command == "path":
         if not args.from_bld or not args.to:
             print("Usage: guide.py path --from <building> --to <building>")
             return
-        print(path(args.from_bld, args.to))
+        if args.json:
+            print(json.dumps(guide.path(args.from_bld, args.to)))
+        else:
+            print(path_text(args.from_bld, args.to))
 
 
 if __name__ == "__main__":

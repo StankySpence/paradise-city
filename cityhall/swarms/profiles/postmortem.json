@@ -1,0 +1,7 @@
+{
+  "name": "POSTMORTEM",
+  "description": "Why did this fail?",
+  "modes": [39, 37, 40, 73],
+  "agent_types": ["investigator", "historian", "systemsanalyst", "preventionist"],
+  "synthesis_prompt": "Synthesize these failure analyses into a blameless postmortem. Include:\n1. Timeline of events\n2. Root causes (not symptoms)\n3. Contributing factors\n4. What went well despite the failure\n5. Specific action items with owners\n\nFocus on systemic improvements, not individual blame."
+}

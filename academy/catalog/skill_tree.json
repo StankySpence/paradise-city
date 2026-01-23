@@ -1,0 +1,264 @@
+{
+  "version": "1.0.0",
+  "description": "Skill tree progression paths and unlock requirements",
+  "unlock_requirements": {
+    "INTERMEDIATE": {
+      "prereq_uses": 5,
+      "prereq_success_rate": null,
+      "description": "Use prerequisite mode 5 times"
+    },
+    "ADVANCED": {
+      "prereq_uses": 10,
+      "prereq_success_rate": 0.8,
+      "description": "Use prerequisite mode 10 times with 80%+ success rate"
+    },
+    "EXPERT": {
+      "prereq_uses": 20,
+      "prereq_success_rate": 0.9,
+      "description": "Use prerequisite mode 20 times with 90%+ success rate"
+    },
+    "COMBO": {
+      "multiple_prereqs": true,
+      "all_at_advanced": true,
+      "description": "Unlock all prerequisite modes at ADVANCED tier or higher"
+    }
+  },
+  "clusters": {
+    "DIAGNOSTIC": {
+      "name": "Diagnostic Reasoning",
+      "description": "Identify problems and their causes",
+      "progression": [
+        {"tier": 1, "mode_id": 13, "name": "Root Cause Analysis"},
+        {"tier": 2, "mode_id": 37, "name": "Five Whys Deep Dive", "prereqs": [13]},
+        {"tier": 3, "mode_id": 41, "name": "Fault Tree Analysis", "prereqs": [37]},
+        {"tier": 4, "mode_id": 79, "name": "Systemic Failure Mode Analysis", "prereqs": [41]}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 16, "name": "Comparison Analysis"},
+        {"tier": 1, "mode_id": 22, "name": "SWOT Analysis"}
+      ]
+    },
+    "CRITICAL": {
+      "name": "Critical Thinking",
+      "description": "Evaluate and challenge ideas",
+      "progression": [
+        {"tier": 1, "mode_id": 35, "name": "Assumption Testing"},
+        {"tier": 2, "mode_id": 49, "name": "Logical Fallacy Detection", "prereqs": [35]},
+        {"tier": 3, "mode_id": 80, "name": "Epistemic Humility Analysis", "prereqs": [49]},
+        {"tier": 4, "mode_id": null, "name": "Dialectical Synthesis", "combo": [35, 49, 80], "type": "combo"}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 36, "name": "Devil's Advocate"},
+        {"tier": 1, "mode_id": 38, "name": "Evidence Evaluation"}
+      ]
+    },
+    "GENERATIVE": {
+      "name": "Generative Thinking",
+      "description": "Create new ideas and solutions",
+      "progression": [
+        {"tier": 1, "mode_id": 14, "name": "Brainstorming"},
+        {"tier": 2, "mode_id": 15, "name": "SCAMPER Method", "prereqs": [14]},
+        {"tier": 3, "mode_id": 17, "name": "Design Thinking Sprint", "prereqs": [15]},
+        {"tier": 4, "mode_id": 9, "name": "First Principles Innovation", "prereqs": [17]}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 20, "name": "Analogical Reasoning"},
+        {"tier": 1, "mode_id": 24, "name": "Constraint Removal"}
+      ]
+    },
+    "PREDICTIVE": {
+      "name": "Predictive Analysis",
+      "description": "Forecast futures and assess risks",
+      "progression": [
+        {"tier": 1, "mode_id": 10, "name": "Trend Analysis"},
+        {"tier": 2, "mode_id": 11, "name": "Scenario Planning", "prereqs": [10]},
+        {"tier": 3, "mode_id": 18, "name": "Monte Carlo Risk Modeling", "prereqs": [11]},
+        {"tier": 4, "mode_id": 19, "name": "Black Swan Detection", "prereqs": [18]}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 12, "name": "Risk Assessment"}
+      ]
+    },
+    "SYSTEMIC": {
+      "name": "Systems Thinking",
+      "description": "Understand complex interconnected systems",
+      "progression": [
+        {"tier": 1, "mode_id": 29, "name": "Systems Mapping"},
+        {"tier": 2, "mode_id": 42, "name": "Stock & Flow Modeling", "prereqs": [29]},
+        {"tier": 3, "mode_id": 43, "name": "System Dynamics Simulation", "prereqs": [42]},
+        {"tier": 4, "mode_id": null, "name": "Complex Adaptive Systems", "combo": [29, 42, 43], "type": "combo"}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 30, "name": "Feedback Loop Analysis"},
+        {"tier": 1, "mode_id": 32, "name": "Bottleneck Identification"}
+      ]
+    },
+    "STRATEGIC": {
+      "name": "Strategic Planning",
+      "description": "Plan and execute long-term objectives",
+      "progression": [
+        {"tier": 1, "mode_id": 45, "name": "Goal Setting"},
+        {"tier": 2, "mode_id": 47, "name": "OKR Framework", "prereqs": [45]},
+        {"tier": 3, "mode_id": 55, "name": "Game Theory Analysis", "prereqs": [47]},
+        {"tier": 4, "mode_id": 57, "name": "Strategic Foresight", "prereqs": [55]}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 46, "name": "Resource Assessment"}
+      ]
+    },
+    "NORMATIVE": {
+      "name": "Normative Reasoning",
+      "description": "Navigate values, ethics, and trade-offs",
+      "progression": [
+        {"tier": 1, "mode_id": 65, "name": "Stakeholder Analysis"},
+        {"tier": 2, "mode_id": 72, "name": "Ethical Framework Application", "prereqs": [65]},
+        {"tier": 3, "mode_id": 77, "name": "Value Alignment Testing", "prereqs": [72]},
+        {"tier": 4, "mode_id": null, "name": "Moral Philosophy Integration", "combo": [65, 72, 77], "type": "combo"}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 66, "name": "Trade-off Analysis"}
+      ]
+    },
+    "META": {
+      "name": "Meta-Cognition",
+      "description": "Reason about reasoning itself",
+      "progression": [
+        {"tier": 1, "mode_id": 59, "name": "Problem Definition"},
+        {"tier": 2, "mode_id": 63, "name": "Cognitive Bias Audit", "prereqs": [59]},
+        {"tier": 3, "mode_id": 75, "name": "Reasoning Chain Validation", "prereqs": [63]},
+        {"tier": 4, "mode_id": 76, "name": "Metacognitive Calibration", "prereqs": [75]}
+      ],
+      "alt_paths": [
+        {"tier": 1, "mode_id": 60, "name": "Approach Selection"}
+      ]
+    }
+  },
+  "mode_definitions": {
+    "37": {
+      "name": "Five Whys Deep Dive",
+      "description": "Iteratively ask 'why' to drill down to root causes",
+      "preamble": "Ask 'why' five times in succession. Each answer reveals a deeper cause. Don't stop at symptoms - keep drilling until you hit the fundamental issue.",
+      "keywords": ["why", "root", "cause", "deep", "drill", "iterate"]
+    },
+    "41": {
+      "name": "Fault Tree Analysis",
+      "description": "Build hierarchical failure causation trees",
+      "preamble": "Construct a fault tree. Start with the failure event at top. Branch into immediate causes with AND/OR logic. Continue until you reach basic events.",
+      "keywords": ["fault", "tree", "failure", "logic", "cause", "branch"]
+    },
+    "79": {
+      "name": "Systemic Failure Mode Analysis",
+      "description": "Analyze failure modes across interconnected systems",
+      "preamble": "Conduct systemic FMEA. How do failures in one subsystem cascade? What are the hidden coupling points? Map failure propagation paths.",
+      "keywords": ["fmea", "systemic", "cascade", "coupling", "propagate", "mode"]
+    },
+    "49": {
+      "name": "Logical Fallacy Detection",
+      "description": "Identify logical errors in arguments",
+      "preamble": "Analyze the argument for logical fallacies. Check for: false dichotomy, slippery slope, ad hominem, strawman, circular reasoning, appeal to authority, etc.",
+      "keywords": ["fallacy", "logic", "error", "argument", "flaw", "reasoning"]
+    },
+    "80": {
+      "name": "Epistemic Humility Analysis",
+      "description": "Acknowledge and account for knowledge limits",
+      "preamble": "What don't we know? What can't we know? Where might we be overconfident? Build in margins for uncertainty and unknown unknowns.",
+      "keywords": ["uncertainty", "unknown", "humble", "limit", "confidence", "epistemic"]
+    },
+    "15": {
+      "name": "SCAMPER Method",
+      "description": "Systematic creative modification technique",
+      "preamble": "Apply SCAMPER: Substitute, Combine, Adapt, Modify, Put to other use, Eliminate, Reverse. Work through each lens systematically.",
+      "keywords": ["scamper", "substitute", "combine", "adapt", "modify", "creative"]
+    },
+    "17": {
+      "name": "Design Thinking Sprint",
+      "description": "Rapid empathize-define-ideate-prototype-test cycle",
+      "preamble": "Run a compressed design thinking cycle. Empathize with users, define the core need, ideate solutions, prototype quickly, test assumptions.",
+      "keywords": ["design", "thinking", "empathy", "prototype", "test", "iterate"]
+    },
+    "9": {
+      "name": "First Principles Innovation",
+      "description": "Reason from fundamental truths without assumptions",
+      "preamble": "Break down to first principles. What are the fundamental truths? Build up from there without importing conventional assumptions. What's physically possible?",
+      "keywords": ["first", "principles", "fundamental", "truth", "physics", "rebuild"]
+    },
+    "11": {
+      "name": "Scenario Planning",
+      "description": "Develop multiple plausible future scenarios",
+      "preamble": "Develop 3-4 distinct scenarios. Not predictions, but plausible futures. What would make each come true? How would we respond to each?",
+      "keywords": ["scenario", "future", "plausible", "plan", "contingency", "if"]
+    },
+    "18": {
+      "name": "Monte Carlo Risk Modeling",
+      "description": "Probabilistic simulation of outcomes",
+      "preamble": "Think probabilistically. What's the distribution of possible outcomes? Run mental simulations with varied inputs. What does the probability surface look like?",
+      "keywords": ["probability", "simulation", "distribution", "monte", "carlo", "range"]
+    },
+    "19": {
+      "name": "Black Swan Detection",
+      "description": "Identify high-impact, low-probability events",
+      "preamble": "Hunt for black swans. What rare events could have massive impact? What would we miss with normal analysis? Where are we vulnerable to surprises?",
+      "keywords": ["black", "swan", "rare", "tail", "extreme", "unexpected"]
+    },
+    "42": {
+      "name": "Stock & Flow Modeling",
+      "description": "Model accumulations and rates of change",
+      "preamble": "Identify stocks (accumulations) and flows (rates). What's building up? What's draining? How do delays affect the system behavior?",
+      "keywords": ["stock", "flow", "accumulate", "rate", "delay", "model"]
+    },
+    "43": {
+      "name": "System Dynamics Simulation",
+      "description": "Simulate dynamic behavior over time",
+      "preamble": "Trace the system dynamics over time. How do initial conditions evolve? Where are the equilibria? What triggers phase transitions?",
+      "keywords": ["dynamics", "simulate", "evolve", "equilibrium", "phase", "time"]
+    },
+    "47": {
+      "name": "OKR Framework",
+      "description": "Objectives and Key Results planning",
+      "preamble": "Define Objectives (qualitative) and Key Results (quantitative, measurable). Ensure KRs are specific, measurable, achievable, relevant, time-bound.",
+      "keywords": ["okr", "objective", "key", "result", "measurable", "smart"]
+    },
+    "55": {
+      "name": "Game Theory Analysis",
+      "description": "Analyze strategic interactions between agents",
+      "preamble": "Model as a game. Who are the players? What are their payoffs? What are the equilibria? How do information asymmetries affect outcomes?",
+      "keywords": ["game", "theory", "player", "payoff", "equilibrium", "strategy"]
+    },
+    "57": {
+      "name": "Strategic Foresight",
+      "description": "Long-horizon strategic planning with uncertainty",
+      "preamble": "Look 10+ years ahead. What mega-trends will shape the landscape? What capabilities must we build now? How do we stay adaptable?",
+      "keywords": ["foresight", "long", "term", "horizon", "trend", "adapt"]
+    },
+    "72": {
+      "name": "Ethical Framework Application",
+      "description": "Apply structured ethical reasoning frameworks",
+      "preamble": "Apply multiple ethical lenses: utilitarian (greatest good), deontological (duties/rights), virtue ethics (character), care ethics (relationships). What does each suggest?",
+      "keywords": ["ethics", "moral", "utilitarian", "duty", "rights", "virtue"]
+    },
+    "77": {
+      "name": "Value Alignment Testing",
+      "description": "Test solutions against stated values",
+      "preamble": "Test against core values. Does this align with stated principles? Where might it conflict? How do we resolve value tensions?",
+      "keywords": ["value", "align", "principle", "conflict", "priority", "integrity"]
+    },
+    "63": {
+      "name": "Cognitive Bias Audit",
+      "description": "Check for systematic reasoning errors",
+      "preamble": "Audit for cognitive biases: confirmation bias, anchoring, availability heuristic, sunk cost fallacy, hindsight bias, etc. Where might we be fooling ourselves?",
+      "keywords": ["bias", "cognitive", "heuristic", "blind", "spot", "audit"]
+    },
+    "75": {
+      "name": "Reasoning Chain Validation",
+      "description": "Verify logical steps in a reasoning chain",
+      "preamble": "Validate the reasoning chain. Is each step valid? Do the conclusions follow from premises? Are there gaps or leaps in logic?",
+      "keywords": ["chain", "validate", "step", "logical", "premise", "conclusion"]
+    },
+    "76": {
+      "name": "Metacognitive Calibration",
+      "description": "Calibrate confidence in your own reasoning",
+      "preamble": "Calibrate your confidence. How accurate have similar judgments been? Where do you tend to be over/underconfident? Adjust accordingly.",
+      "keywords": ["meta", "calibrate", "confidence", "accuracy", "self", "aware"]
+    }
+  }
+}

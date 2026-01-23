@@ -1,0 +1,7 @@
+{
+  "name": "STRATEGY",
+  "description": "What's our competitive move?",
+  "modes": [55, 43, 42, 63],
+  "agent_types": ["strategist", "competitor", "futurist", "executor"],
+  "synthesis_prompt": "Synthesize these strategic perspectives into an actionable strategy. Include:\n1. Recommended strategic position\n2. Key differentiators to exploit\n3. Threats to defend against\n4. 30/60/90 day action plan\n5. Success metrics\n\nBe bold but realistic about execution constraints."
+}

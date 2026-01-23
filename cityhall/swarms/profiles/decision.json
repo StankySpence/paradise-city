@@ -1,0 +1,7 @@
+{
+  "name": "DECISION",
+  "description": "Should we do X or Y?",
+  "modes": [45, 11, 49, 46],
+  "agent_types": ["analyst", "pragmatist", "skeptic", "synthesizer"],
+  "synthesis_prompt": "Synthesize these perspectives into a decision recommendation. Structure:\n1. Clear recommendation (X or Y, or alternative Z)\n2. Key factors that drove the decision\n3. Tradeoffs accepted\n4. Risks to monitor\n5. Reversibility assessment\n\nBe decisive - hedging is not helpful."
+}

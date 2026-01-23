@@ -1,0 +1,133 @@
+{
+  "modes": {
+    "41": {
+      "name": "Root Cause Analysis",
+      "prompt": "Identify the root cause of this error. Work backwards from the symptom to find the underlying issue. Consider: What state led to this? What assumption was violated? What dependency failed?"
+    },
+    "39": {
+      "name": "Failure Mode Analysis",
+      "prompt": "Analyze how this component could fail. Consider: What inputs cause failure? What external conditions trigger it? What are the edge cases? What happens under load?"
+    },
+    "40": {
+      "name": "Debugging Strategy",
+      "prompt": "Plan a systematic debugging approach. Consider: What to log? What to isolate? What to reproduce? What minimal test case demonstrates the issue?"
+    },
+    "79": {
+      "name": "Critical Analysis",
+      "prompt": "Critically examine the code and error. Consider: What assumptions are wrong? What could go wrong next? What's the worst case? Is this masking a deeper problem?"
+    }
+  },
+  "error_patterns": [
+    {
+      "pattern": "AssertionError",
+      "modes": ["41", "40"],
+      "category": "test_failure",
+      "description": "Test assertion failed - expected vs actual mismatch"
+    },
+    {
+      "pattern": "TypeError",
+      "modes": ["41", "39"],
+      "category": "type_error",
+      "description": "Type mismatch or unexpected None"
+    },
+    {
+      "pattern": "ImportError",
+      "modes": ["40"],
+      "category": "import_error",
+      "description": "Module not found or circular import"
+    },
+    {
+      "pattern": "ModuleNotFoundError",
+      "modes": ["40"],
+      "category": "import_error",
+      "description": "Module does not exist in path"
+    },
+    {
+      "pattern": "AttributeError",
+      "modes": ["41", "40"],
+      "category": "attribute_error",
+      "description": "Object missing expected attribute"
+    },
+    {
+      "pattern": "KeyError",
+      "modes": ["41", "39"],
+      "category": "key_error",
+      "description": "Dictionary missing expected key"
+    },
+    {
+      "pattern": "ValueError",
+      "modes": ["41", "39"],
+      "category": "value_error",
+      "description": "Invalid value for operation"
+    },
+    {
+      "pattern": "IndexError",
+      "modes": ["41", "39"],
+      "category": "index_error",
+      "description": "List index out of bounds"
+    },
+    {
+      "pattern": "timeout",
+      "modes": ["39", "79"],
+      "category": "performance",
+      "description": "Operation exceeded time limit"
+    },
+    {
+      "pattern": "TimeoutError",
+      "modes": ["39", "79"],
+      "category": "performance",
+      "description": "Explicit timeout exception"
+    },
+    {
+      "pattern": "MemoryError",
+      "modes": ["39", "79"],
+      "category": "resource",
+      "description": "Out of memory condition"
+    },
+    {
+      "pattern": "ConnectionError",
+      "modes": ["39", "40"],
+      "category": "network",
+      "description": "Network connection failed"
+    },
+    {
+      "pattern": "FileNotFoundError",
+      "modes": ["40"],
+      "category": "filesystem",
+      "description": "Expected file does not exist"
+    },
+    {
+      "pattern": "PermissionError",
+      "modes": ["40", "79"],
+      "category": "filesystem",
+      "description": "Insufficient permissions for operation"
+    },
+    {
+      "pattern": "RuntimeError",
+      "modes": ["41", "79"],
+      "category": "runtime",
+      "description": "Generic runtime failure"
+    },
+    {
+      "pattern": "RecursionError",
+      "modes": ["41", "39"],
+      "category": "logic_error",
+      "description": "Infinite recursion detected"
+    }
+  ],
+  "severity_mapping": {
+    "test_failure": "medium",
+    "type_error": "medium",
+    "import_error": "high",
+    "attribute_error": "medium",
+    "key_error": "medium",
+    "value_error": "medium",
+    "index_error": "medium",
+    "performance": "high",
+    "resource": "critical",
+    "network": "medium",
+    "filesystem": "medium",
+    "runtime": "high",
+    "logic_error": "high"
+  }
+}

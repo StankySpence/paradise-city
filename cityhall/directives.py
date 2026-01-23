@@ -1,0 +1,857 @@
+#!/usr/bin/env python3
+"""
+City Hall Directive Issuer - Autonomous Self-Improvement for Paradise City
+
+Issues directives to buildings for implementation. Enables Paradise City
+to improve itself by orchestrating the full development flow:
+DECISION -> RESEARCH -> PROTOTYPE -> IMPLEMENT -> TEST -> FIX -> COMPLETE
+
+USAGE:
+    # As library
+    from directives import DirectiveIssuer, DirectiveType, Directive
+
+    issuer = DirectiveIssuer()
+    directive_id = issuer.issue(
+        DirectiveType.IMPLEMENT,
+        "kitchen",
+        "Add verbose logging to postal.py"
+    )
+    status = issuer.status(directive_id)
+
+    # Self-improvement (full autonomous flow)
+    directive_id = issuer.self_improve("Add verbose logging to postal.py")
+
+    # CLI
+    python directives.py issue --type implement --target kitchen --desc "Add feature X"
+    python directives.py self-improve "Add logging to postal.py"
+    python directives.py status --directive DIR-001
+    python directives.py active
+    python directives.py complete --directive DIR-001
+"""
+
+import argparse
+import json
+import secrets
+import sqlite3
+import sys
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Optional
+
+
+class DirectiveType(Enum):
+    """Types of directives City Hall can issue."""
+
+    IMPLEMENT = "implement"  # Build something
+    FIX = "fix"  # Fix a bug
+    RESEARCH = "research"  # Research a topic
+    EXPERIMENT = "experiment"  # Run an experiment
+    AUDIT = "audit"  # Audit something
+
+
+class DirectiveStatus(Enum):
+    """Status of a directive through its lifecycle."""
+
+    ISSUED = "issued"  # Created, sent to target
+    ACCEPTED = "accepted"  # Target acknowledged
+    IN_PROGRESS = "in_progress"  # Work underway
+    TESTING = "testing"  # In Test Track
+    FIXING = "fixing"  # In Repair Shop
+    COMPLETE = "complete"  # Successfully done
+    FAILED = "failed"  # Could not complete
+
+
+@dataclass
+class Directive:
+    """A directive issued by City Hall."""
+
+    id: str
+    type: DirectiveType
+    target_building: str
+    description: str
+    context: dict
+    priority: str  # P0-P3
+    status: DirectiveStatus
+    issued_at: datetime
+    accepted_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    ticket_id: Optional[str] = None  # Kitchen ticket if created
+    swarm_id: Optional[str] = None  # Decision swarm if launched
+    research_id: Optional[str] = None  # Library project if research needed
+    experiment_id: Optional[str] = None  # Lab experiment if prototyping
+    test_ids: list[str] = None  # Test Track tests
+    case_ids: list[str] = None  # Repair Shop cases
+    error_message: Optional[str] = None
+
+    def __post_init__(self):
+        if self.test_ids is None:
+            self.test_ids = []
+        if self.case_ids is None:
+            self.case_ids = []
+
+    def to_dict(self) -> dict:
+        """Convert to dictionary for serialization."""
+        return {
+            "id": self.id,
+            "type": self.type.value,
+            "target_building": self.target_building,
+            "description": self.description,
+            "context": self.context,
+            "priority": self.priority,
+            "status": self.status.value,
+            "issued_at": self.issued_at.isoformat(),
+            "accepted_at": self.accepted_at.isoformat() if self.accepted_at else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "ticket_id": self.ticket_id,
+            "swarm_id": self.swarm_id,
+            "research_id": self.research_id,
+            "experiment_id": self.experiment_id,
+            "test_ids": self.test_ids,
+            "case_ids": self.case_ids,
+            "error_message": self.error_message,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Directive":
+        """Create from dictionary."""
+        return cls(
+            id=data["id"],
+            type=DirectiveType(data["type"]),
+            target_building=data["target_building"],
+            description=data["description"],
+            context=data.get("context", {}),
+            priority=data.get("priority", "P2"),
+            status=DirectiveStatus(data["status"]),
+            issued_at=datetime.fromisoformat(data["issued_at"]),
+            accepted_at=(
+                datetime.fromisoformat(data["accepted_at"])
+                if data.get("accepted_at")
+                else None
+            ),
+            completed_at=(
+                datetime.fromisoformat(data["completed_at"])
+                if data.get("completed_at")
+                else None
+            ),
+            ticket_id=data.get("ticket_id"),
+            swarm_id=data.get("swarm_id"),
+            research_id=data.get("research_id"),
+            experiment_id=data.get("experiment_id"),
+            test_ids=data.get("test_ids", []),
+            case_ids=data.get("case_ids", []),
+            error_message=data.get("error_message"),
+        )
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "Directive":
+        """Create from SQLite row."""
+        return cls(
+            id=row["directive_id"],
+            type=DirectiveType(row["type"]),
+            target_building=row["target_building"],
+            description=row["description"],
+            context=json.loads(row["context"]) if row["context"] else {},
+            priority=row["priority"],
+            status=DirectiveStatus(row["status"]),
+            issued_at=datetime.fromisoformat(row["issued_at"]),
+            accepted_at=(
+                datetime.fromisoformat(row["accepted_at"])
+                if row["accepted_at"]
+                else None
+            ),
+            completed_at=(
+                datetime.fromisoformat(row["completed_at"])
+                if row["completed_at"]
+                else None
+            ),
+            ticket_id=row["ticket_id"],
+            swarm_id=row["swarm_id"],
+            research_id=row["research_id"],
+            experiment_id=row["experiment_id"],
+            test_ids=json.loads(row["test_ids"]) if row["test_ids"] else [],
+            case_ids=json.loads(row["case_ids"]) if row["case_ids"] else [],
+            error_message=row["error_message"],
+        )
+
+
+class DirectiveIssuer:
+    """
+    City Hall Directive Issuer.
+
+    Issues directives to Paradise City buildings for implementation.
+    Tracks directive lifecycle and enables autonomous self-improvement.
+    """
+
+    DEFAULT_DB_PATH = (
+        Path.home() / ".autonomous" / "paradise-city" / "cityhall" / "directives.db"
+    )
+
+    def __init__(self, db_path: Optional[Path] = None):
+        """
+        Initialize the directive issuer.
+
+        Args:
+            db_path: Path to SQLite database. Defaults to
+                    ~/.autonomous/paradise-city/cityhall/directives.db
+        """
+        self.db_path = Path(db_path) if db_path else self.DEFAULT_DB_PATH
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _init_db(self) -> None:
+        """Initialize the SQLite database."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS directives (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    directive_id TEXT UNIQUE NOT NULL,
+                    type TEXT NOT NULL,
+                    target_building TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    context TEXT,
+                    priority TEXT DEFAULT 'P2',
+                    status TEXT NOT NULL DEFAULT 'issued',
+                    issued_at TEXT NOT NULL,
+                    accepted_at TEXT,
+                    completed_at TEXT,
+                    ticket_id TEXT,
+                    swarm_id TEXT,
+                    research_id TEXT,
+                    experiment_id TEXT,
+                    test_ids TEXT,
+                    case_ids TEXT,
+                    error_message TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_directives_status
+                    ON directives(status);
+                CREATE INDEX IF NOT EXISTS idx_directives_target
+                    ON directives(target_building);
+                CREATE INDEX IF NOT EXISTS idx_directives_issued_at
+                    ON directives(issued_at);
+            """
+            )
+
+    def _generate_directive_id(self) -> str:
+        """Generate a unique directive ID."""
+        now = datetime.now(timezone.utc)
+        suffix = secrets.token_hex(4).upper()
+        return f"DIR-{now.strftime('%Y%m%d')}-{suffix}"
+
+    def _get_postal(self):
+        """Get PostalService instance."""
+        postal_path = Path(__file__).parent.parent / "postal"
+        if str(postal_path) not in sys.path:
+            sys.path.insert(0, str(postal_path))
+        from postal import PostalService
+
+        return PostalService()
+
+    def _get_swarm_launcher(self):
+        """Get SwarmLauncher instance."""
+        from swarms import SwarmLauncher
+
+        return SwarmLauncher()
+
+    def _get_library(self):
+        """Get Library instance."""
+        library_path = Path(__file__).parent.parent / "library"
+        if str(library_path) not in sys.path:
+            sys.path.insert(0, str(library_path))
+        from library import Library
+
+        return Library()
+
+    def _get_lab(self):
+        """Get Lab instance."""
+        lab_path = Path(__file__).parent.parent / "lab"
+        if str(lab_path) not in sys.path:
+            sys.path.insert(0, str(lab_path))
+        from lab import Lab
+
+        return Lab()
+
+    def issue(
+        self,
+        directive_type: DirectiveType,
+        target: str,
+        description: str,
+        context: Optional[dict] = None,
+        priority: str = "P2",
+    ) -> str:
+        """
+        Issue a directive to a building.
+
+        Args:
+            directive_type: Type of directive (IMPLEMENT, FIX, etc.)
+            target: Target building name
+            description: What needs to be done
+            context: Additional context for the directive
+            priority: Priority level (P0-P3)
+
+        Returns:
+            directive_id: Unique ID for tracking
+
+        Raises:
+            ValueError: If target building is invalid or priority is invalid
+        """
+        # Validate priority
+        if priority not in ("P0", "P1", "P2", "P3"):
+            raise ValueError(f"Invalid priority: {priority}. Must be P0-P3.")
+
+        # Validate target is a known building
+        valid_targets = {
+            "kitchen",
+            "testtrack",
+            "repairshop",
+            "library",
+            "lab",
+            "academy",
+            "port",
+            "locksmith",
+            "museum",
+        }
+        if target.lower() not in valid_targets:
+            raise ValueError(f"Unknown building: {target}. Valid: {valid_targets}")
+
+        directive_id = self._generate_directive_id()
+        now = datetime.now(timezone.utc)
+
+        # Create directive record
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO directives (
+                    directive_id, type, target_building, description,
+                    context, priority, status, issued_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+                (
+                    directive_id,
+                    directive_type.value,
+                    target.lower(),
+                    description,
+                    json.dumps(context or {}),
+                    priority,
+                    DirectiveStatus.ISSUED.value,
+                    now.isoformat(),
+                ),
+            )
+
+        # Send via Postal to target building
+        try:
+            postal = self._get_postal()
+            postal.send(
+                source="cityhall",
+                destination=target.lower(),
+                work_item_id=directive_id,
+                payload={
+                    "directive_id": directive_id,
+                    "type": directive_type.value,
+                    "description": description,
+                    "context": context or {},
+                    "priority": priority,
+                },
+                context={
+                    "source": "cityhall",
+                    "reason": "directive_issued",
+                    "directive_type": directive_type.value,
+                },
+                priority="urgent" if priority == "P0" else "normal",
+            )
+        except Exception as e:
+            # Log but don't fail - directive is recorded
+            print(f"Warning: Could not send postal notification: {e}", file=sys.stderr)
+
+        return directive_id
+
+    def self_improve(self, description: str, prototype: bool = False) -> str:
+        """
+        Special directive for Paradise City to improve itself.
+
+        Orchestrates the full self-improvement flow:
+        1. Launch DECISION swarm to assess approach
+        2. Have Library research best patterns
+        3. Have Lab prototype if needed
+        4. Issue IMPLEMENT directive to Kitchen
+        5. Test Track verifies
+        6. Repair Shop fixes if needed
+
+        Args:
+            description: What improvement to make
+            prototype: Whether to prototype in Lab first (default: False)
+
+        Returns:
+            directive_id: Master directive ID for tracking
+        """
+        # Create the master directive
+        directive_id = self.issue(
+            directive_type=DirectiveType.IMPLEMENT,
+            target="kitchen",
+            description=description,
+            context={
+                "self_improvement": True,
+                "prototype_requested": prototype,
+                "target_project": "paradise-city",
+            },
+            priority="P2",
+        )
+
+        # Step 1: Launch DECISION swarm to assess approach
+        try:
+            launcher = self._get_swarm_launcher()
+            swarm_id = launcher.launch(
+                "DECISION",
+                {
+                    "target": "paradise-city",
+                    "description": description,
+                    "question": f"What is the best approach to: {description}?",
+                },
+            )
+
+            # Run all agents and aggregate
+            swarm = launcher.status(swarm_id)
+            if swarm:
+                for agent in swarm.agents:
+                    launcher.run_agent(swarm_id, agent.agent_id)
+                launcher.aggregate(swarm_id)
+
+            # Update directive with swarm ID
+            self._update_directive(directive_id, swarm_id=swarm_id)
+
+        except Exception as e:
+            print(f"Warning: Swarm launch failed: {e}", file=sys.stderr)
+
+        # Step 2: Have Library research patterns
+        try:
+            library = self._get_library()
+            research_id = library.question(
+                f"Best practices for: {description}",
+                context={
+                    "directive_id": directive_id,
+                    "domain": "paradise-city",
+                    "destination": "kitchen",
+                },
+            )
+            library.research(research_id)
+            self._update_directive(directive_id, research_id=research_id)
+
+        except Exception as e:
+            print(f"Warning: Library research failed: {e}", file=sys.stderr)
+
+        # Step 3: Prototype in Lab if requested
+        if prototype:
+            try:
+                lab = self._get_lab()
+                experiment_id = lab.sketch(
+                    name=f"prototype-{directive_id}",
+                    hypothesis=f"Implementing {description} will work",
+                    approach=f"Prototype the implementation of: {description}",
+                )
+                lab.experiment(experiment_id)
+                self._update_directive(directive_id, experiment_id=experiment_id)
+
+            except Exception as e:
+                print(f"Warning: Lab prototype failed: {e}", file=sys.stderr)
+
+        # The Kitchen will handle the actual implementation via the directive
+        # Test Track will verify, Repair Shop will fix if needed
+        # Updates flow back to directives via postal handoffs
+
+        return directive_id
+
+    def _update_directive(
+        self,
+        directive_id: str,
+        status: Optional[DirectiveStatus] = None,
+        ticket_id: Optional[str] = None,
+        swarm_id: Optional[str] = None,
+        research_id: Optional[str] = None,
+        experiment_id: Optional[str] = None,
+        test_id: Optional[str] = None,
+        case_id: Optional[str] = None,
+        error_message: Optional[str] = None,
+    ) -> None:
+        """Update directive fields in the database."""
+        updates = []
+        params = []
+
+        if status is not None:
+            updates.append("status = ?")
+            params.append(status.value)
+            if status == DirectiveStatus.ACCEPTED:
+                updates.append("accepted_at = ?")
+                params.append(datetime.now(timezone.utc).isoformat())
+            elif status in (DirectiveStatus.COMPLETE, DirectiveStatus.FAILED):
+                updates.append("completed_at = ?")
+                params.append(datetime.now(timezone.utc).isoformat())
+
+        if ticket_id is not None:
+            updates.append("ticket_id = ?")
+            params.append(ticket_id)
+
+        if swarm_id is not None:
+            updates.append("swarm_id = ?")
+            params.append(swarm_id)
+
+        if research_id is not None:
+            updates.append("research_id = ?")
+            params.append(research_id)
+
+        if experiment_id is not None:
+            updates.append("experiment_id = ?")
+            params.append(experiment_id)
+
+        if error_message is not None:
+            updates.append("error_message = ?")
+            params.append(error_message)
+
+        if not updates:
+            return
+
+        params.append(directive_id)
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                f"UPDATE directives SET {', '.join(updates)} WHERE directive_id = ?",
+                params,
+            )
+
+            # Handle list fields separately (append)
+            if test_id is not None:
+                conn.row_factory = sqlite3.Row
+                row = conn.execute(
+                    "SELECT test_ids FROM directives WHERE directive_id = ?",
+                    (directive_id,),
+                ).fetchone()
+                current = json.loads(row["test_ids"]) if row["test_ids"] else []
+                current.append(test_id)
+                conn.execute(
+                    "UPDATE directives SET test_ids = ? WHERE directive_id = ?",
+                    (json.dumps(current), directive_id),
+                )
+
+            if case_id is not None:
+                conn.row_factory = sqlite3.Row
+                row = conn.execute(
+                    "SELECT case_ids FROM directives WHERE directive_id = ?",
+                    (directive_id,),
+                ).fetchone()
+                current = json.loads(row["case_ids"]) if row["case_ids"] else []
+                current.append(case_id)
+                conn.execute(
+                    "UPDATE directives SET case_ids = ? WHERE directive_id = ?",
+                    (json.dumps(current), directive_id),
+                )
+
+    def accept(self, directive_id: str, ticket_id: str) -> Directive:
+        """
+        Mark directive as accepted (called by target building).
+
+        Args:
+            directive_id: ID of the directive
+            ticket_id: ID of the ticket created by the building
+
+        Returns:
+            Updated Directive object
+        """
+        self._update_directive(
+            directive_id,
+            status=DirectiveStatus.ACCEPTED,
+            ticket_id=ticket_id,
+        )
+        return self.status(directive_id)
+
+    def mark_in_progress(self, directive_id: str) -> Directive:
+        """Mark directive as in progress."""
+        self._update_directive(directive_id, status=DirectiveStatus.IN_PROGRESS)
+        return self.status(directive_id)
+
+    def mark_testing(self, directive_id: str, test_id: str) -> Directive:
+        """Mark directive as being tested."""
+        self._update_directive(
+            directive_id, status=DirectiveStatus.TESTING, test_id=test_id
+        )
+        return self.status(directive_id)
+
+    def mark_fixing(self, directive_id: str, case_id: str) -> Directive:
+        """Mark directive as being fixed."""
+        self._update_directive(
+            directive_id, status=DirectiveStatus.FIXING, case_id=case_id
+        )
+        return self.status(directive_id)
+
+    def complete(self, directive_id: str) -> Directive:
+        """
+        Mark directive as complete.
+
+        Args:
+            directive_id: ID of the directive
+
+        Returns:
+            Updated Directive object
+        """
+        self._update_directive(directive_id, status=DirectiveStatus.COMPLETE)
+        return self.status(directive_id)
+
+    def fail(self, directive_id: str, error: str) -> Directive:
+        """
+        Mark directive as failed.
+
+        Args:
+            directive_id: ID of the directive
+            error: Error message
+
+        Returns:
+            Updated Directive object
+        """
+        self._update_directive(
+            directive_id, status=DirectiveStatus.FAILED, error_message=error
+        )
+        return self.status(directive_id)
+
+    def status(self, directive_id: str) -> Optional[Directive]:
+        """
+        Get directive status.
+
+        Args:
+            directive_id: ID of the directive
+
+        Returns:
+            Directive object or None if not found
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                "SELECT * FROM directives WHERE directive_id = ?",
+                (directive_id,),
+            )
+            row = cursor.fetchone()
+            if row:
+                return Directive.from_row(row)
+            return None
+
+    def active(self) -> list[Directive]:
+        """
+        List active directives.
+
+        Returns:
+            List of Directive objects not yet complete or failed
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                WHERE status NOT IN (?, ?)
+                ORDER BY
+                    CASE priority WHEN 'P0' THEN 0 WHEN 'P1' THEN 1
+                                  WHEN 'P2' THEN 2 ELSE 3 END,
+                    issued_at DESC
+            """,
+                (DirectiveStatus.COMPLETE.value, DirectiveStatus.FAILED.value),
+            )
+
+            return [Directive.from_row(row) for row in cursor.fetchall()]
+
+    def history(self, limit: int = 20) -> list[Directive]:
+        """
+        Get directive history.
+
+        Args:
+            limit: Maximum number of directives to return
+
+        Returns:
+            List of Directive objects, most recent first
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                ORDER BY issued_at DESC
+                LIMIT ?
+            """,
+                (limit,),
+            )
+
+            return [Directive.from_row(row) for row in cursor.fetchall()]
+
+
+def main():
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(
+        description="City Hall Directive Issuer - Autonomous Self-Improvement",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  %(prog)s issue --type implement --target kitchen --desc "Add feature X"
+  %(prog)s self-improve "Add verbose logging to postal.py"
+  %(prog)s self-improve "Add verbose logging" --prototype
+  %(prog)s status --directive DIR-20260123-ABCD1234
+  %(prog)s active
+  %(prog)s complete --directive DIR-20260123-ABCD1234
+  %(prog)s history
+        """,
+    )
+
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # issue command
+    issue_parser = subparsers.add_parser("issue", help="Issue a directive")
+    issue_parser.add_argument(
+        "--type",
+        "-t",
+        required=True,
+        choices=["implement", "fix", "research", "experiment", "audit"],
+        help="Directive type",
+    )
+    issue_parser.add_argument(
+        "--target", "-T", required=True, help="Target building"
+    )
+    issue_parser.add_argument(
+        "--desc", "-d", required=True, help="Description of what to do"
+    )
+    issue_parser.add_argument(
+        "--context", "-c", default="{}", help="JSON context object"
+    )
+    issue_parser.add_argument(
+        "--priority",
+        "-p",
+        default="P2",
+        choices=["P0", "P1", "P2", "P3"],
+        help="Priority level",
+    )
+
+    # self-improve command
+    improve_parser = subparsers.add_parser(
+        "self-improve", help="Issue self-improvement directive"
+    )
+    improve_parser.add_argument("description", help="What to improve")
+    improve_parser.add_argument(
+        "--prototype", action="store_true", help="Run Lab prototype first"
+    )
+
+    # status command
+    status_parser = subparsers.add_parser("status", help="Get directive status")
+    status_parser.add_argument("--directive", "-d", required=True, help="Directive ID")
+
+    # active command
+    subparsers.add_parser("active", help="List active directives")
+
+    # complete command
+    complete_parser = subparsers.add_parser("complete", help="Mark directive complete")
+    complete_parser.add_argument("--directive", "-d", required=True, help="Directive ID")
+
+    # fail command
+    fail_parser = subparsers.add_parser("fail", help="Mark directive failed")
+    fail_parser.add_argument("--directive", "-d", required=True, help="Directive ID")
+    fail_parser.add_argument("--error", "-e", required=True, help="Error message")
+
+    # history command
+    history_parser = subparsers.add_parser("history", help="Show directive history")
+    history_parser.add_argument(
+        "--limit", "-n", type=int, default=20, help="Number of directives to show"
+    )
+
+    args = parser.parse_args()
+    issuer = DirectiveIssuer()
+
+    if args.command == "issue":
+        try:
+            context = json.loads(args.context)
+            directive_id = issuer.issue(
+                directive_type=DirectiveType(args.type),
+                target=args.target,
+                description=args.desc,
+                context=context,
+                priority=args.priority,
+            )
+            print(f"Directive issued: {directive_id}")
+            print(f"  Type: {args.type}")
+            print(f"  Target: {args.target}")
+            print(f"  Priority: {args.priority}")
+            print(f"  Description: {args.desc}")
+        except (json.JSONDecodeError, ValueError) as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+
+    elif args.command == "self-improve":
+        directive_id = issuer.self_improve(
+            args.description,
+            prototype=args.prototype,
+        )
+        print(f"Self-improvement directive issued: {directive_id}")
+        print(f"  Description: {args.description}")
+        print(f"  Prototype: {args.prototype}")
+        directive = issuer.status(directive_id)
+        if directive:
+            if directive.swarm_id:
+                print(f"  Swarm: {directive.swarm_id}")
+            if directive.research_id:
+                print(f"  Research: {directive.research_id}")
+            if directive.experiment_id:
+                print(f"  Experiment: {directive.experiment_id}")
+
+    elif args.command == "status":
+        directive = issuer.status(args.directive)
+        if directive:
+            print(json.dumps(directive.to_dict(), indent=2))
+        else:
+            print(f"Directive not found: {args.directive}", file=sys.stderr)
+            sys.exit(1)
+
+    elif args.command == "active":
+        directives = issuer.active()
+        if directives:
+            print(f"Active directives ({len(directives)}):\n")
+            for d in directives:
+                print(f"  [{d.priority}] {d.id}: {d.description[:50]}...")
+                print(f"       Target: {d.target_building}")
+                print(f"       Type: {d.type.value}")
+                print(f"       Status: {d.status.value}")
+                if d.ticket_id:
+                    print(f"       Ticket: {d.ticket_id}")
+                print()
+        else:
+            print("No active directives")
+
+    elif args.command == "complete":
+        directive = issuer.complete(args.directive)
+        print(f"Directive completed: {args.directive}")
+        print(f"  Status: {directive.status.value}")
+        print(f"  Completed at: {directive.completed_at.isoformat()}")
+
+    elif args.command == "fail":
+        directive = issuer.fail(args.directive, args.error)
+        print(f"Directive failed: {args.directive}")
+        print(f"  Status: {directive.status.value}")
+        print(f"  Error: {args.error}")
+
+    elif args.command == "history":
+        directives = issuer.history(args.limit)
+        if directives:
+            print(f"Directive history (last {len(directives)}):\n")
+            for d in directives:
+                status_marker = {
+                    DirectiveStatus.ISSUED: "[ISSUED]",
+                    DirectiveStatus.ACCEPTED: "[ACCEPTED]",
+                    DirectiveStatus.IN_PROGRESS: "[WORKING]",
+                    DirectiveStatus.TESTING: "[TESTING]",
+                    DirectiveStatus.FIXING: "[FIXING]",
+                    DirectiveStatus.COMPLETE: "[DONE]",
+                    DirectiveStatus.FAILED: "[FAILED]",
+                }.get(d.status, d.status.value)
+                print(f"  {d.id} {status_marker}: {d.description[:40]}...")
+                print(f"       Target: {d.target_building}, Type: {d.type.value}")
+                print(f"       Issued: {d.issued_at.strftime('%Y-%m-%d %H:%M')}")
+                print()
+        else:
+            print("No directive history")
+
+
+if __name__ == "__main__":
+    main()

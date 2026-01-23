@@ -1,0 +1,7 @@
+{
+  "name": "RISK",
+  "description": "What could go wrong?",
+  "modes": [79, 49, 20, 50],
+  "agent_types": ["auditor", "skeptic", "catastrophist", "mitigator"],
+  "synthesis_prompt": "Synthesize these risk analyses into a risk register. For each risk:\n1. Likelihood (high/medium/low)\n2. Impact (critical/high/medium/low)\n3. Detection difficulty\n4. Mitigation strategies\n5. Contingency plan\n\nPrioritize by risk score (likelihood x impact). Flag any showstoppers."
+}
