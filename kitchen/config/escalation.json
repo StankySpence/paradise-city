@@ -1,0 +1,76 @@
+{
+  "rules": [
+    {
+      "trigger": "time_warning",
+      "threshold": 5,
+      "action": "notify",
+      "params": {"level": "warn", "channel": "orchestrator"}
+    },
+    {
+      "trigger": "time_exceeded",
+      "threshold": 10,
+      "action": "spawn_helper",
+      "params": {"helper_type": "worker", "inherit_context": true}
+    },
+    {
+      "trigger": "cost_warning",
+      "threshold": 0.25,
+      "action": "notify",
+      "params": {"level": "warn", "channel": "orchestrator"}
+    },
+    {
+      "trigger": "cost_exceeded",
+      "threshold": 0.50,
+      "action": "escalate_human",
+      "params": {"reason": "cost_overrun", "severity": "high"}
+    },
+    {
+      "trigger": "turns_warning",
+      "threshold": 15,
+      "action": "notify",
+      "params": {"level": "warn", "channel": "orchestrator"}
+    },
+    {
+      "trigger": "turns_exceeded",
+      "threshold": 20,
+      "action": "reassign",
+      "params": {"prefer_station": "expeditor", "reason": "turns_overrun"}
+    },
+    {
+      "trigger": "retries_exceeded",
+      "threshold": 3,
+      "action": "abort",
+      "params": {"preserve_artifacts": true, "notify_human": true}
+    },
+    {
+      "trigger": "blocked_too_long",
+      "threshold": 5,
+      "action": "escalate_human",
+      "params": {"reason": "stalled", "severity": "medium"}
+    }
+  ],
+  "defaults": {
+    "notify_channel": "orchestrator",
+    "human_escalation_path": "~/.autonomous/kitchen/escalations/",
+    "history_retention_days": 7,
+    "max_history_entries": 1000
+  },
+  "action_configs": {
+    "spawn_helper": {
+      "max_helpers_per_ticket": 2,
+      "helper_timeout_minutes": 5
+    },
+    "reassign": {
+      "fallback_station": "grill",
+      "preserve_progress": true
+    },
+    "abort": {
+      "create_postmortem": true,
+      "archive_artifacts": true
+    },
+    "escalate_human": {
+      "notification_file": "human_review_needed.json",
+      "auto_pause_ticket": true
+    }
+  }
+}

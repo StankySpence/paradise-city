@@ -1,0 +1,276 @@
+# Museum Protocol
+
+**Purpose:** Central repository for architecture diagrams, maps, and visual documentation across Paradise City.
+
+**Metaphor:** The Museum preserves and displays the city's blueprints, maps, and architectural records. Every building has a Cartographer who creates maps that get archived here.
+
+---
+
+## Core Concepts
+
+### Maps vs Diagrams vs Architecture
+
+| Type | What | Created By | Stored In |
+|------|------|------------|-----------|
+| **Map** | Visual representation of a building/project structure | Cartographer | `maps/` |
+| **Diagram** | Flowcharts, sequences, data flows | Cartographer | `diagrams/` |
+| **Architecture** | High-level system design, decisions | City Hall + Museum | `architecture/` |
+
+### The Cartographer Pattern
+
+Every building has a `cartographer.py` that:
+1. Scans its own structure (files, modules, workflows)
+2. Generates ASCII maps using art-museum library
+3. Sends maps to the Museum via Postal
+
+```
+Building              Museum
+┌─────────────┐       ┌─────────────┐
+│ cartographer│──────►│ curator     │
+│   .py       │ map   │   .py       │
+└─────────────┘       └─────────────┘
+                            │
+                            ▼
+                      ┌─────────────┐
+                      │ archives/   │
+                      │  - maps/    │
+                      │  - diagrams/│
+                      │  - arch/    │
+                      └─────────────┘
+```
+
+---
+
+## Museum Staff
+
+### Curator (`curator.py`)
+- Receives maps from building Cartographers
+- Catalogs and indexes all visual assets
+- Maintains the master city map
+- Syncs to Notion (optional)
+
+### Archivist (`archivist.py`)
+- Stores maps with versioning
+- Tracks map history (what changed when)
+- Provides map retrieval API
+
+### Guide (`guide.py`)
+- Generates city-wide views
+- Creates navigation aids
+- Answers "where is X?" queries
+
+---
+
+## Map Types
+
+### 1. Building Map
+Shows internal structure of a single building.
+
+```
+┌─────────────────── Kitchen ───────────────────┐
+│                                               │
+│  ┌─────────┐  ┌─────────┐  ┌─────────┐       │
+│  │ Grill   │  │ Saucier │  │ Pastry  │       │
+│  │ Station │  │ Station │  │ Station │       │
+│  └────┬────┘  └────┬────┘  └────┬────┘       │
+│       │            │            │             │
+│       └────────────┼────────────┘             │
+│                    ▼                          │
+│              ┌──────────┐                     │
+│              │ The Pass │                     │
+│              └──────────┘                     │
+│                                               │
+└───────────────────────────────────────────────┘
+```
+
+### 2. City Map
+Shows all buildings and their connections.
+
+```
+                    ┌───────────┐
+                    │ City Hall │
+                    └─────┬─────┘
+                          │
+        ┌─────────────────┼─────────────────┐
+        │                 │                 │
+        ▼                 ▼                 ▼
+  ┌──────────┐     ┌──────────┐     ┌──────────┐
+  │ Kitchen  │◄───►│  Postal  │◄───►│ Academy  │
+  └────┬─────┘     └──────────┘     └──────────┘
+       │
+       ▼
+  ┌──────────┐     ┌──────────┐
+  │TestTrack │◄───►│RepairShop│
+  └──────────┘     └──────────┘
+```
+
+### 3. Flow Diagram
+Shows ticket/work flow through buildings.
+
+```
+Ticket TKT-001 Flow:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Kitchen          Test Track       Repair Shop
+  ┌──────┐         ┌──────┐         ┌──────┐
+  │ IMPL │────────►│ TEST │────────►│ FIX  │
+  └──────┘         └──────┘         └──────┘
+     │                │                 │
+     │                ▼                 │
+     │            ┌──────┐              │
+     │            │ PASS │◄─────────────┘
+     │            └──────┘
+     │                │
+     ▼                ▼
+  ┌────────────────────────────────────────┐
+  │              COMPLETE                   │
+  └────────────────────────────────────────┘
+```
+
+### 4. Dependency Map
+Shows module/file dependencies.
+
+```
+orchestrator.py
+├── planning_loop.py
+│   └── patterns.py
+├── heartbeat.py
+├── passes.py
+│   └── escalation.py
+└── dashboard.py
+    └── art-museum (external)
+```
+
+---
+
+## Directory Structure
+
+```
+museum/
+├── PROTOCOL.md          # This file
+├── curator.py           # Receives and catalogs maps
+├── archivist.py         # Storage and versioning
+├── guide.py             # City-wide navigation
+├── renderer.py          # Uses art-museum library
+├── notion_sync.py       # Optional Notion integration
+├── archives/
+│   ├── maps/            # Building maps
+│   │   ├── kitchen/
+│   │   ├── postal/
+│   │   └── ...
+│   ├── diagrams/        # Flow diagrams
+│   └── architecture/    # System design docs
+└── templates/
+    ├── building.txt     # Building map template
+    ├── city.txt         # City map template
+    └── flow.txt         # Flow diagram template
+```
+
+---
+
+## Cartographer Interface
+
+Every building's `cartographer.py` must implement:
+
+```python
+class Cartographer:
+    def scan(self) -> BuildingStructure:
+        """Analyze building's current state"""
+
+    def map(self) -> str:
+        """Generate ASCII map of building"""
+
+    def diagram(self, flow_type: str) -> str:
+        """Generate specific diagram type"""
+
+    def send_to_museum(self, artifact: str, type: str):
+        """Send via Postal to Museum"""
+```
+
+---
+
+## Notion Sync (Optional)
+
+Museum can sync to Notion for human-friendly viewing:
+
+| Museum Archive | Notion Location |
+|----------------|-----------------|
+| `maps/kitchen` | Paradise City / Kitchen / Architecture |
+| `diagrams/flow-*` | Paradise City / Flows |
+| `architecture/` | Paradise City / Architecture |
+
+Sync is one-way: Museum → Notion (Museum is source of truth).
+
+---
+
+## Integration Points
+
+| Building | Sends To Museum | Receives From Museum |
+|----------|-----------------|----------------------|
+| Kitchen | Station maps, ticket flows | - |
+| Postal | Route maps | - |
+| Test Track | Test coverage maps | - |
+| Academy | Skill tree diagrams | - |
+| City Hall | Decision trees | City map for planning |
+| Infrastructure | Dispatch board | - |
+| All Buildings | Via Cartographer | Map templates |
+
+---
+
+## Commands
+
+```bash
+# Curator
+python curator.py receive --from kitchen --type map
+python curator.py catalog --list
+python curator.py search "ticket flow"
+
+# Archivist
+python archivist.py store --file kitchen-map.txt --version
+python archivist.py history --building kitchen
+python archivist.py retrieve --building kitchen --version latest
+
+# Guide
+python guide.py city-map
+python guide.py locate "orchestrator.py"
+python guide.py path --from kitchen --to repairshop
+
+# Notion sync
+python notion_sync.py push --all
+python notion_sync.py push --building kitchen
+```
+
+---
+
+## Sprint Plan
+
+### Sprint M.1: Core Curator
+| Task | File | Change |
+|------|------|--------|
+| M.1.1 | `curator.py` | Create Curator with receive/catalog/search |
+| M.1.2 | `archivist.py` | Create Archivist with store/retrieve/history |
+| M.1.3 | `renderer.py` | Integrate art-museum library |
+| M.1.4 | `archives/` | Create directory structure |
+
+### Sprint M.2: Cartographer Pattern
+| Task | File | Change |
+|------|------|--------|
+| M.2.1 | `cartographer_base.py` | Base class for building cartographers |
+| M.2.2 | `kitchen/cartographer.py` | First implementation (Kitchen) |
+| M.2.3 | `postal/routes.py` | Add Museum routes |
+| M.2.4 | `templates/` | Map templates |
+
+### Sprint M.3: City Guide
+| Task | File | Change |
+|------|------|--------|
+| M.3.1 | `guide.py` | Create Guide with city-map/locate/path |
+| M.3.2 | `guide.py` | Generate master city map |
+| M.3.3 | `notion_sync.py` | Optional Notion push |
+
+---
+
+## Dependencies
+
+- **art-museum**: ASCII rendering library (local: `~/DEV/art-museum`)
+- **Postal**: For receiving maps from buildings
+- **Notion MCP**: For optional sync (uses existing `~/.mcp.json` config)

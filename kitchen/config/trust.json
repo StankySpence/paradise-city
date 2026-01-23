@@ -1,0 +1,37 @@
+{
+  "levels": {
+    "L0": {
+      "name": "Probation",
+      "description": "Everything reviewed - new agents or >5% failure rate",
+      "max_failure_rate": 1.0,
+      "min_tasks": 0
+    },
+    "L1": {
+      "name": "Trusted",
+      "description": "P1+ reviewed - <5% failure rate",
+      "max_failure_rate": 0.05,
+      "min_tasks": 10
+    },
+    "L2": {
+      "name": "Senior",
+      "description": "P0 only reviewed - <2% failure rate",
+      "max_failure_rate": 0.02,
+      "min_tasks": 25
+    },
+    "L3": {
+      "name": "Expert",
+      "description": "Exceptions only - <1% failure rate, 50+ completed",
+      "max_failure_rate": 0.01,
+      "min_tasks": 50
+    }
+  },
+  "review_requirements": {
+    "L0": ["P0", "P1", "P2", "P3"],
+    "L1": ["P0", "P1"],
+    "L2": ["P0"],
+    "L3": []
+  },
+  "demotion_threshold": 3,
+  "window_days": 30,
+  "cooldown_hours": 24
+}

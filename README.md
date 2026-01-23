@@ -88,7 +88,6 @@ See [locksmith/PROTOCOL.md](locksmith/PROTOCOL.md) for details.
 
 ## Related Projects
 
-- **Tesseract** (`~/.tesseract/`) - Knowledge management (separate project)
 - **Kitchen Protocol** - Origin of the building concept
 
 ## Status

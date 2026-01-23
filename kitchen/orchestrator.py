@@ -27,6 +27,17 @@ from typing import Optional
 import hashlib
 import re
 
+# Lazy import for escalation engine (avoid circular)
+_escalation_engine = None
+
+def get_escalation_engine():
+    """Lazily load the escalation engine."""
+    global _escalation_engine
+    if _escalation_engine is None:
+        from escalation import EscalationEngine
+        _escalation_engine = EscalationEngine()
+    return _escalation_engine
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
@@ -283,6 +294,38 @@ class Orchestrator:
 
         return violations
 
+    def check_and_escalate(self, ticket: Ticket) -> list:
+        """Check ticket thresholds and trigger escalation engine if violations found."""
+        violations = self.check_thresholds(ticket)
+        escalations = []
+
+        if violations:
+            try:
+                engine = get_escalation_engine()
+                ticket_data = ticket.to_dict()
+                escalations = engine.check_ticket(ticket_data)
+
+                # Process each escalation
+                for esc in escalations:
+                    print(f"ESCALATION [{esc.escalation_type.value}] {ticket.id}: {esc.violation_details}")
+                    print(f"  -> Action: {esc.action.value}")
+
+                    # Execute the action through the escalation engine
+                    rule = engine._get_rule(esc.escalation_type)
+                    if rule:
+                        engine.execute_action(ticket_data, rule.action, rule.params)
+
+            except ImportError as e:
+                # Escalation engine not available, log warnings only
+                for v in violations:
+                    print(f"WARN {ticket.id}: {v}")
+            except Exception as e:
+                print(f"ERROR in escalation: {e}")
+                for v in violations:
+                    print(f"WARN {ticket.id}: {v}")
+
+        return escalations
+
     def abort_ticket(self, ticket: Ticket, reason: str) -> None:
         """Abort a ticket that exceeded thresholds."""
         # Move from current location
@@ -494,34 +537,42 @@ if __name__ == "__main__":
         print(json.dumps(status, indent=2))
 
     elif args.command in ("health-inspector", "watchdog"):
-        print("🔍 Health Inspector on duty...")
+        print("Health Inspector on duty (with escalation engine)...")
         while True:
-            # Check all active tickets
+            # Check all active tickets with escalation engine
             for path in (TICKETS_DIR / "active").glob("*.json"):
                 try:
                     data = json.loads(path.read_text())
                     ticket = Ticket.from_dict(data)
-                    violations = orch.check_thresholds(ticket)
-                    if violations:
-                        for v in violations:
-                            if "EXCEEDED" in v:
-                                print(f"ABORT {ticket.id}: {v}")
-                                orch.abort_ticket(ticket, v)
-                                break
-                            else:
-                                print(f"WARN {ticket.id}: {v}")
+                    # Use the new escalation-aware check
+                    escalations = orch.check_and_escalate(ticket)
+                    # Handle aborts from escalation actions
+                    for esc in escalations:
+                        if esc.action.value == "abort":
+                            orch.abort_ticket(ticket, esc.violation_details)
+                            break
                 except Exception as e:
                     print(f"Error checking {path}: {e}")
 
-            # Check for deadlocks
+            # Check for deadlocks with escalation
             deadlocks = orch.detect_deadlocks()
-            for a, b in deadlocks:
-                print(f"DEADLOCK detected: {a} <-> {b}")
+            for cycle in deadlocks:
+                print(f"DEADLOCK detected: {cycle[0]} <-> {cycle[1]}")
+                try:
+                    engine = get_escalation_engine()
+                    engine.check_deadlock(cycle)
+                except Exception as e:
+                    print(f"  Escalation error: {e}")
 
-            # Check heartbeats
+            # Check heartbeats with escalation
             stale = orch.check_heartbeats()
             for worker in stale:
                 print(f"STALE worker: {worker}")
+                try:
+                    engine = get_escalation_engine()
+                    engine.check_stale_worker(worker, None, 120)
+                except Exception as e:
+                    print(f"  Escalation error: {e}")
 
             time.sleep(30)
 
