@@ -1,6 +1,6 @@
-# Keysmith Protocol
+# Locksmith Protocol
 
-**Building:** Keysmith
+**Building:** Locksmith
 **Purpose:** Secure Credential Management
 **Status:** Active (Phase 1)
 
@@ -8,7 +8,7 @@
 
 ## Mission
 
-Keysmith is the secure credential identity layer for Paradise City. "Sign in with Keysmith" for APIs, MCPs, and agent authentication.
+The Locksmith is the secure credential identity layer for Paradise City. The craftsman who forges, stores, and manages all keys for APIs, MCPs, and agent authentication.
 
 ---
 
@@ -56,7 +56,7 @@ ks health                    # Check credential health
 
 ## Agent Integration
 
-Keysmith provides credentials to Paradise City agents:
+The Locksmith provides credentials to Paradise City agents:
 
 | Agent | Access Level | Scopes |
 |-------|--------------|--------|
@@ -86,7 +86,7 @@ See [MASTER_PLAN.md](MASTER_PLAN.md) for full 6-phase implementation plan.
 
 ```json
 {
-  "from": "keysmith",
+  "from": "locksmith",
   "to": "*",
   "type": "credential_request",
   "description": "Any building can request credentials"
@@ -98,7 +98,7 @@ See [MASTER_PLAN.md](MASTER_PLAN.md) for full 6-phase implementation plan.
 ## Files
 
 ```
-keysmith/
+locksmith/
 ├── PROTOCOL.md          # This file
 ├── MASTER_PLAN.md       # Full implementation plan
 ├── Cargo.toml           # Rust dependencies

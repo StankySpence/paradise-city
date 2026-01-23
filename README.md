@@ -11,7 +11,7 @@ Paradise City is a modular framework where specialized "buildings" handle differ
 | Building | Purpose | Status |
 |----------|---------|--------|
 | **Kitchen** | Implementation & coding | Active |
-| **Keysmith** | Secure credential management | Active |
+| **Locksmith** | Secure credential management | Active |
 | **Library** | Research & learning | Draft |
 | **Lab** | Experiments & prototypes | Draft |
 | **City Hall** | Strategy, oversight, swarms | Draft |
@@ -27,7 +27,7 @@ Paradise City is a modular framework where specialized "buildings" handle differ
 ```
 paradise-city/
 ├── kitchen/           # Implementation protocols
-├── keysmith/          # Secure credential management (Rust)
+├── locksmith/         # Secure credential management (Rust)
 ├── library/           # Research protocols
 ├── lab/               # Experiment protocols
 ├── cityhall/          # Oversight & swarm protocols
@@ -75,16 +75,16 @@ See [kitchen/CORE.md](kitchen/CORE.md) for the full protocol.
 3. Start with the Kitchen protocol for implementation tasks
 4. Use Postal routes for cross-building handoffs
 
-## Keysmith
+## Locksmith
 
-The secure credential identity layer for Paradise City:
+The craftsman who forges and manages all keys for Paradise City:
 
 - Encrypted vault with macOS Keychain integration
 - CLI: `ks get`, `ks set`, `ks list`, `ks health`
 - Claude Code integration via `apiKeyHelper`
 - Agent authentication and approval flows
 
-See [keysmith/PROTOCOL.md](keysmith/PROTOCOL.md) for details.
+See [locksmith/PROTOCOL.md](locksmith/PROTOCOL.md) for details.
 
 ## Related Projects
 
