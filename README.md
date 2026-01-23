@@ -1,8 +1,26 @@
-# Paradise City
+<p align="center">
+  <img src="https://img.shields.io/badge/buildings-12-blue?style=for-the-badge" alt="12 Buildings"/>
+  <img src="https://img.shields.io/badge/lines-20k+-green?style=for-the-badge" alt="20k+ Lines"/>
+  <img src="https://img.shields.io/badge/python-3.10+-yellow?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/rust-locksmith-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"/>
+  <img src="https://img.shields.io/badge/self--improving-yes-purple?style=for-the-badge" alt="Self-Improving"/>
+</p>
 
-Multi-agent collaborative infrastructure for autonomous AI development.
+<h1 align="center">
+  🏙️ Paradise City
+</h1>
 
-## Quick Start
+<p align="center">
+  <strong>Multi-agent collaborative infrastructure for autonomous AI development</strong>
+</p>
+
+<p align="center">
+  <em>A city where AI agents live and work together</em>
+</p>
+
+---
+
+## 🚀 Quick Start
 
 ```bash
 # Install full city
@@ -13,115 +31,312 @@ pip install paradise-city[kitchen]
 pip install paradise-city[cityhall]
 ```
 
-## Overview
+---
 
-Paradise City is a modular framework where specialized "buildings" handle different aspects of software development. Each building can be used independently or as part of the full city.
+## 🏛️ The City
 
-## Buildings
+```
+                              ┌─────────────────────────────────────────────────────────────┐
+                              │                    🏙️  PARADISE CITY                        │
+                              └─────────────────────────────────────────────────────────────┘
 
-| Building | Purpose | Status | Standalone? |
-|----------|---------|--------|-------------|
-| **Kitchen** | Task orchestration, ticket lifecycle | Active | Yes |
-| **Postal** | Cross-building message routing | Active | Yes |
-| **Infrastructure** | Dispatch boards, agent briefings | Active | Yes |
-| **Test Track** | Automated test execution | Active | Yes |
-| **Repair Shop** | Debugging workflows | Active | Yes |
-| **Academy** | Reasoning modes, agent assembly | Active | Yes |
-| **City Hall** | Strategic decisions, swarm coordination | Active | Yes |
-| **Port** | Multi-model routing (Ollama/Gemini/Claude) | Active | Yes |
-| **Library** | Research workflows | Active | Yes |
-| **Lab** | Experiments, improvement discovery | Active | Yes |
-| **Museum** | Documentation, artifact preservation | Active | Yes |
-| **Locksmith** | Credential vault (Rust) | Active | Yes |
+    ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+    │   🍳 KITCHEN  │────▶│  🧪 TEST     │────▶│  🔧 REPAIR   │────▶│  ✅ COMPLETE │
+    │              │     │    TRACK     │     │    SHOP      │     │              │
+    │ Orchestrate  │     │ Validate     │     │ Debug & Fix  │     │ Ship It!     │
+    └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
+           │                                                              │
+           │                    ┌──────────────┐                         │
+           │                    │  📮 POSTAL   │                         │
+           └───────────────────▶│              │◀────────────────────────┘
+                                │ Route msgs   │
+                                └──────────────┘
+                                       │
+        ┌──────────────────────────────┼──────────────────────────────┐
+        │                              │                              │
+        ▼                              ▼                              ▼
+┌──────────────┐              ┌──────────────┐              ┌──────────────┐
+│  🏛️ CITY HALL │              │  🎓 ACADEMY  │              │  ⚓ PORT     │
+│              │              │              │              │              │
+│ Directives   │              │ 80 Reasoning │              │ Multi-Model  │
+│ Decisions    │              │ Modes        │              │ Routing      │
+│ Swarms       │              │ Agent Build  │              │ Ollama/Cloud │
+└──────────────┘              └──────────────┘              └──────────────┘
 
-## Architecture
+        ┌──────────────────────────────┼──────────────────────────────┐
+        │                              │                              │
+        ▼                              ▼                              ▼
+┌──────────────┐              ┌──────────────┐              ┌──────────────┐
+│  📚 LIBRARY  │              │  🔬 LAB      │              │  🏛️ MUSEUM   │
+│              │              │              │              │              │
+│ Research     │              │ Experiments  │              │ Docs & Maps  │
+│ Workflows    │              │ Discovery    │              │ Artifacts    │
+└──────────────┘              └──────────────┘              └──────────────┘
+
+                              ┌──────────────┐              ┌──────────────┐
+                              │  🏗️ INFRA    │              │  🔐 LOCKSMITH│
+                              │              │              │              │
+                              │ Dispatch     │              │ Credentials  │
+                              │ Briefings    │              │ Vault (Rust) │
+                              └──────────────┘              └──────────────┘
+```
+
+---
+
+## 🏢 Buildings
+
+| Building | Icon | Purpose | Key Features |
+|----------|------|---------|--------------|
+| **Kitchen** | 🍳 | Task orchestration | Tickets, passes, heat management, trust ladder |
+| **Postal** | 📮 | Message routing | Cross-building handoffs, status tracking |
+| **Test Track** | 🧪 | Test execution | Queue, run, analyze, report |
+| **Repair Shop** | 🔧 | Debug workflows | Diagnostic modes, fix generation |
+| **Academy** | 🎓 | Agent assembly | 80 reasoning modes, skill tree |
+| **City Hall** | 🏛️ | Strategic control | Directives, decisions, swarm coordination |
+| **Port** | ⚓ | Model routing | Ollama (free) → Gemini → Claude |
+| **Library** | 📚 | Research | Question → Research → Notes → Synthesis |
+| **Lab** | 🔬 | Experiments | Sketch → Experiment → Iterate → Artifact |
+| **Museum** | 🏛️ | Documentation | Maps, guides, artifact preservation |
+| **Infrastructure** | 🏗️ | City services | Dispatch board, agent briefings |
+| **Locksmith** | 🔐 | Credentials | Encrypted vault, macOS Keychain (Rust) |
+
+---
+
+## 🔄 Self-Improvement Loop
+
+Paradise City can autonomously improve itself:
+
+```
+  ┌─────────────┐         ┌─────────────┐         ┌─────────────┐         ┌─────────────┐
+  │             │         │             │         │             │         │             │
+  │  CITY HALL  │────────▶│   KITCHEN   │────────▶│  TEST TRACK │────────▶│   COMPLETE  │
+  │             │         │             │         │             │         │             │
+  │  Issue      │         │  Implement  │         │  Validate   │         │  Record     │
+  │  Directive  │         │  Changes    │         │  Tests Pass │         │  Decision   │
+  │             │         │             │         │             │         │             │
+  └─────────────┘         └─────────────┘         └─────────────┘         └─────────────┘
+                                                         │
+                                                         ▼ (if fails)
+                                                  ┌─────────────┐
+                                                  │ REPAIR SHOP │
+                                                  │  Fix & Loop │
+                                                  └─────────────┘
+```
+
+```bash
+# Issue a self-improvement directive
+python cityhall/directives.py issue "add verbose mode to dispatch"
+
+# Watch the city work
+python infrastructure/dispatch.py status --verbose
+```
+
+---
+
+## ⚓ Model Routing (Port)
+
+Smart routing to minimize cost while maximizing capability:
+
+```
+                    ┌─────────────────────────────────────────┐
+                    │              ⚓ PORT ROUTER              │
+                    └─────────────────────────────────────────┘
+                                        │
+                    ┌───────────────────┼───────────────────┐
+                    │                   │                   │
+                    ▼                   ▼                   ▼
+            ┌───────────┐       ┌───────────┐       ┌───────────┐
+            │  OLLAMA   │       │  GEMINI   │       │  CLAUDE   │
+            │   🦙      │       │   ✨      │       │   🧠      │
+            │           │       │           │       │           │
+            │  FREE     │       │  $0.0001  │       │  $0.003   │
+            │  LOCAL    │       │  FAST     │       │  BEST     │
+            │  PRIVATE  │       │  PARALLEL │       │  REASONING│
+            └───────────┘       └───────────┘       └───────────┘
+                 ▲                                        ▲
+                 │                                        │
+           ┌─────┴─────┐                           ┌─────┴─────┐
+           │ Simple    │                           │ Complex   │
+           │ Tasks     │                           │ Tasks     │
+           └───────────┘                           └───────────┘
+
+    Sensitivity: PUBLIC ────────▶ INTERNAL ────────▶ CONFIDENTIAL
+                 (any)            (prefer local)      (local only)
+```
+
+---
+
+## 🎓 Academy Skill Tree
+
+Reasoning modes unlock progressively:
+
+```
+    TIER 1 (Basic)      TIER 2 (Intermediate)     TIER 3 (Advanced)      TIER 4 (Expert)
+    ──────────────      ────────────────────      ─────────────────      ───────────────
+
+    DIAGNOSTIC:
+    ┌────────┐          ┌────────┐                ┌────────┐             ┌────────┐
+    │ Mode 13│─────────▶│ Mode 37│───────────────▶│ Mode 41│────────────▶│ Mode 79│
+    └────────┘          └────────┘                └────────┘             └────────┘
+
+    CRITICAL:
+    ┌────────┐          ┌────────┐                ┌────────┐
+    │ Mode 35│─────────▶│ Mode 49│───────────────▶│ Mode 80│────────────▶ (unlocks combo)
+    └────────┘          └────────┘                └────────┘
+
+    GENERATIVE:
+    ┌────────┐          ┌────────┐                ┌────────┐             ┌────────┐
+    │ Mode 14│─────────▶│ Mode 15│───────────────▶│ Mode 17│────────────▶│ Mode 9 │
+    └────────┘          └────────┘                └────────┘             └────────┘
+```
+
+---
+
+## 💻 Usage
+
+### Individual Buildings
+
+```python
+# Use Kitchen for task orchestration
+from paradise_city.kitchen import Kitchen, Ticket
+
+kitchen = Kitchen()
+ticket = kitchen.create_ticket("implement feature X")
+kitchen.route(ticket)
+```
+
+```python
+# Use Lab for improvement discovery
+from paradise_city.lab import Lab
+
+lab = Lab()
+improvements = lab.discover(project="my-project")
+# Found: 42 TODOs, 3 security issues, 12 missing tests
+```
+
+```python
+# Use Port for smart model routing
+from paradise_city.port import ModelRouter
+
+router = ModelRouter(prefer_local=True)
+provider, model = router.route(
+    task="analyze complex code",
+    sensitivity="internal"
+)
+# Returns: (OLLAMA, "nemotron-3-nano") - free & private!
+```
+
+### CLI Commands
+
+```bash
+# City-wide dispatch board
+paradise dispatch status
+paradise dispatch status --verbose
+
+# Project management
+paradise projects list
+paradise projects scan
+paradise projects work
+
+# Lab discovery
+paradise lab discover
+paradise lab discover --project poolz
+paradise lab summary
+
+# Kitchen daemon
+paradise kitchen --test-mode
+```
+
+---
+
+## 📁 Project Structure
 
 ```
 paradise-city/
-├── kitchen/           # Implementation protocols
-├── locksmith/         # Secure credential management (Rust)
-├── library/           # Research protocols
-├── lab/               # Experiment protocols
-├── cityhall/          # Oversight & swarm protocols
-├── repairshop/        # Debug protocols
-├── testtrack/         # Testing protocols
-├── academy/           # Agent training & modes
-├── port/              # Multi-agent bridges
-├── postal/            # Handoff protocols
-└── infrastructure/    # Shared services
+├── 🍳 kitchen/           # Task orchestration
+│   ├── orchestrator.py   # Ticket lifecycle
+│   ├── daemon.py         # Continuous processing
+│   ├── passes.py         # Cross-station handoffs
+│   ├── heat.py           # Model heat management
+│   └── trust.py          # Trust ladder (L0-L3)
+│
+├── 📮 postal/            # Message routing
+├── 🏗️ infrastructure/    # Dispatch & briefings
+├── 🧪 testtrack/         # Test execution
+├── 🔧 repairshop/        # Debug workflows
+├── 🎓 academy/           # Reasoning modes
+├── 🏛️ cityhall/          # Strategic control
+├── ⚓ port/              # Multi-model routing
+├── 📚 library/           # Research workflows
+├── 🔬 lab/               # Experiments
+├── 🏛️ museum/            # Documentation
+└── 🔐 locksmith/         # Credentials (Rust)
 ```
 
-## Multi-Agent Support
+---
 
-Paradise City supports collaboration between:
+## 🔧 Building Your Own City
 
-- **Claude** - Primary implementation agent
-- **Gemini (Antigrav)** - Parallel research & validation
-- **Kiro** - Spec-driven development
-- **Ollama** - Local model routing (cost optimization)
-
-Each external agent has an "embassy" in the Port building for protocol translation.
-
-## Runtime vs Protocol
-
-| Location | Purpose |
-|----------|---------|
-| `~/DEV/paradise-city/` | Protocol definitions (this repo) |
-| `~/.autonomous/paradise-city/` | Runtime data, state, handoffs |
-
-## Kitchen Protocol
-
-The Kitchen is the most mature building, featuring:
-
-- **YesChef** feedback system (DB/DBN/DBYC signals)
-- Sprint-based implementation
-- Sub-agent review gates
-- Trust ladder (L0-L3)
-
-See [kitchen/CORE.md](kitchen/CORE.md) for the full protocol.
-
-## Getting Started
-
-1. Clone this repo to `~/DEV/paradise-city/`
-2. Ensure runtime directory exists: `~/.autonomous/paradise-city/`
-3. Start with the Kitchen protocol for implementation tasks
-4. Use Postal routes for cross-building handoffs
-
-## Locksmith
-
-The craftsman who forges and manages all keys for Paradise City:
-
-- Encrypted vault with macOS Keychain integration
-- CLI: `ks get`, `ks set`, `ks list`, `ks health`
-- Claude Code integration via `apiKeyHelper`
-- Agent authentication and approval flows
-
-See [locksmith/PROTOCOL.md](locksmith/PROTOCOL.md) for details.
-
-## Related Projects
-
-- **Kitchen Protocol** - Origin of the building concept
-
-## Self-Improvement
-
-Paradise City can improve itself:
+Each building is **independently installable**:
 
 ```bash
-# Issue a directive
-python cityhall/directives.py issue "add verbose mode to dispatch"
-
-# Flow: City Hall → Kitchen → Test Track → Complete
+# Install only what you need
+pip install paradise-city[kitchen]      # Just orchestration
+pip install paradise-city[lab]          # Just experiments
+pip install paradise-city[port]         # Just model routing
+pip install paradise-city[full]         # Everything
 ```
 
-## Building Your Own City
+### Create a Custom Building
 
-Each building is designed to work independently. You can:
+```python
+# my_building/__init__.py
+"""
+My Custom Building - Does something cool
+"""
+from .core import MyBuilding
 
-1. **Use one building**: Install just what you need
-2. **Mix buildings**: Combine buildings from different forks
-3. **Fork a building**: Customize for your use case
-4. **Create new buildings**: Follow the protocol pattern
+__version__ = "0.1.0"
+__all__ = ["MyBuilding"]
+```
 
-## Status
+Follow the pattern:
+```
+my_building/
+├── __init__.py      # Public API
+├── PROTOCOL.md      # Building specification
+├── core.py          # Main implementation
+└── config/          # Building configuration
+```
 
-Paradise City is 100% implemented across all 12 buildings (~20,000 lines of Python + Rust).
+---
+
+## 📊 Stats
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                    📊 PARADISE CITY STATS                  │
+├────────────────────────────────────────────────────────────┤
+│  Buildings:        12                                      │
+│  Lines of Code:    ~20,000 (Python) + Rust                │
+│  Reasoning Modes:  80                                      │
+│  Swarm Profiles:   6 (AUDIT, IDEATION, DECISION, etc.)   │
+│  Model Providers:  3 (Ollama, Gemini, Claude)             │
+│  Status:           100% Implemented                        │
+│  Self-Improving:   Yes ✓                                  │
+└────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 📜 License
+
+MIT
+
+---
+
+<p align="center">
+  <strong>🏙️ Welcome to Paradise City 🏙️</strong>
+  <br/>
+  <em>Where the grass is green and the agents are pretty</em>
+</p>
