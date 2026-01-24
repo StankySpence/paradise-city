@@ -2,7 +2,9 @@
 
 **Building:** Port District
 **Purpose:** Multi-Agent Bridges & External Connections
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -72,8 +74,32 @@ Connects to local Ollama models for privacy and cost optimization.
 
 - **To Academy:** Model availability info
 - **From Academy:** Agent spawn requests
-- **To City Hall:** External service status
+- **To Control Tower:** External service status
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- Multi-provider routing via `router.py` (Ollama, Gemini, Claude, Antigrav, Kiro)
+- Cost-optimized provider selection
+- Sensitivity-based routing (PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED)
+- Fallback chain on provider failures
+- Provider health monitoring and status reporting
+- Embassy adapters for all providers in `embassies/`
+
+## Integration Points
+
+- **To Academy:** Model availability info
+- **From Academy:** Agent spawn requests
+- **To Control Tower:** External service status
+- **To Library:** LLM synthesis requests
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Streaming support for all providers
+- Advanced cost tracking and budgeting
+- Provider performance analytics

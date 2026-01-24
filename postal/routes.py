@@ -16,21 +16,21 @@ from typing import Optional
 # Valid routes between buildings
 # Key: source building, Value: list of valid destinations
 VALID_ROUTES: dict[str, list[str]] = {
-    "kitchen": ["testtrack", "repairshop", "library", "lab"],
+    "kitchen": ["testtrack", "repairshop", "library", "lab", "controltower"],
     "testtrack": ["kitchen", "repairshop"],
     "repairshop": ["kitchen", "testtrack"],
-    "library": ["kitchen", "lab", "cityhall"],
+    "library": ["kitchen", "lab", "controltower"],
     "lab": ["kitchen", "library"],
-    "cityhall": ["kitchen", "library", "academy", "port"],
-    "academy": ["cityhall", "kitchen"],
-    "port": ["cityhall", "kitchen"],
-    "locksmith": ["kitchen", "cityhall"],  # Credential management
+    "controltower": ["kitchen", "library", "academy", "port"],
+    "academy": ["controltower", "kitchen"],
+    "port": ["controltower", "kitchen"],
+    "locksmith": ["kitchen", "controltower"],  # Credential management
     "museum": ["kitchen", "library"],  # Historical artifacts
 }
 
 # Buildings that can send/receive from anywhere (wildcards)
-UNIVERSAL_SENDERS = {"cityhall"}  # Mayor can direct any building
-UNIVERSAL_RECEIVERS = {"cityhall"}  # Anyone can escalate to City Hall
+UNIVERSAL_SENDERS = {"controltower"}  # Control Tower can direct any building
+UNIVERSAL_RECEIVERS = {"controltower"}  # Anyone can escalate to Control Tower
 
 
 def is_valid_route(source: str, dest: str) -> bool:

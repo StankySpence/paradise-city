@@ -1,0 +1,30 @@
+{
+    "patterns": [
+        {
+            "pattern": "implement|add|create|build",
+            "building": "kitchen",
+            "confidence": 0.9,
+            "keywords": ["feature", "functionality", "component"]
+        },
+        {
+            "pattern": "test|verify|validate",
+            "building": "testtrack",
+            "confidence": 0.9,
+            "keywords": ["test", "spec", "validation"]
+        },
+        {
+            "pattern": "fix|debug|repair",
+            "building": "repairshop",
+            "confidence": 0.9,
+            "keywords": ["bug", "error", "issue"]
+        },
+        {
+            "pattern": "research|learn|document",
+            "building": "library",
+            "confidence": 0.8,
+            "keywords": ["research", "documentation", "learning"]
+        }
+    ],
+    "default_building": "kitchen",
+    "multi_building_keywords": ["integrate", "end-to-end", "full-stack"]
+}

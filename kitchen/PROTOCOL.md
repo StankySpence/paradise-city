@@ -1,19 +1,21 @@
 # Kitchen Protocol
 
-The Restaurant Model for Claude Orchestration.
+The Restaurant Model for Tactical Execution.
 
 ## Concept
 
-Every project is a **restaurant**. Every Claude session is a **service** (shift). Every agent is a **cook** working a **station**.
+The Kitchen is Paradise City's **tactical execution building**. It receives **execution plans** from Control Tower and executes them using specialized **stations** (cooks). The Kitchen focuses purely on execution - all strategic planning and routing happens in Control Tower.
+
+Every execution is a **service** (shift). Every agent is a **cook** working a **station**. Every work item is a **ticket**.
 
 ## Terminology
 
 | Old Term | Kitchen Term | Description |
 |----------|--------------|-------------|
-| session | service | A work shift, handling tickets |
+| execution plan | order | Detailed plan from Control Tower |
+| work item | ticket | A unit of work to execute |
 | agent | cook | A worker at a station |
 | agent type | station | Where a cook works (grill, saucier, etc.) |
-| event | ticket | An order, callback, or update |
 | learning | recipe | Knowledge captured for the recipe book |
 | reflection | special | Synthesized insight (daily special) |
 | project | restaurant | The codebase being worked on |
@@ -22,46 +24,209 @@ Every project is a **restaurant**. Every Claude session is a **service** (shift)
 
 ## Stations
 
+Kitchen stations execute specific types of work. Strategic planning and routing are handled by Control Tower.
+
 | Station | Role | Maps To | Heat |
 |---------|------|---------|------|
-| **Head Chef** | Orchestration, final decisions | plan-agent (opus) | High |
-| **Sous Chef** | Planning, prep | plan-agent | High |
 | **Grill** | Main implementation | general-purpose | Medium |
 | **Saucier** | Research, integration | research-agent | Medium |
 | **Garde Manger** | Cold prep, exploration | Explore | Low |
+| **Pastry** | UI/frontend work | frontend-agent | Medium |
 | **Dishwasher** | Testing, cleanup | general-purpose | Low |
 | **Expeditor** | Quality control at The Pass | review-agent | High |
 
-## The Pass
+**Note:** Head Chef and Sous Chef roles have moved to Control Tower's orchestration layer.
 
-The Pass is the counter between kitchen and dining room. It has two modes:
+## Control Tower Integration
 
-### INTAKE (Expo)
-- Reads incoming tickets (user prompts)
-- Enriches context with project detection
-- Asks clarifying questions when orders are unclear
-- Routes to appropriate stations
+The Kitchen receives execution plans from Control Tower and reports status back.
 
-### OUTPUT (Expeditor)
-- Checks finished dishes before serving
-- Quality control on session outcomes
-- Suggests improvements
-- Can send back for refire
+### Receiving Execution Plans
 
-## Planning Loop
+Control Tower sends detailed execution plans via Postal:
 
-The Sous Chef follows a planning process:
+```python
+{
+    "type": "execution_plan",
+    "plan": {
+        "plan_id": "PLAN-001",
+        "directive_id": "DIR-001",
+        "goal": "Implement OAuth authentication",
+        "phases": [
+            {
+                "name": "Setup",
+                "description": "Install dependencies",
+                "station": "grill",
+                "estimated_time_minutes": 5,
+                "estimated_cost_dollars": 0.25,
+                "success_criteria": ["Dependencies installed", "Config created"],
+                "dependencies": []
+            },
+            {
+                "name": "Implementation",
+                "description": "Implement OAuth flow",
+                "station": "grill",
+                "estimated_time_minutes": 15,
+                "estimated_cost_dollars": 0.75,
+                "success_criteria": ["OAuth flow working", "Tests passing"],
+                "dependencies": ["Setup"]
+            }
+        ],
+        "thresholds": {
+            "max_time_minutes": 30,
+            "max_cost_dollars": 2.0,
+            "max_turns": 50
+        },
+        "escalation_rules": {
+            "time_exceeded": "notify",
+            "cost_exceeded": "abort",
+            "turns_exceeded": "route_repair"
+        },
+        "success_criteria": [
+            "All phases complete",
+            "Tests passing",
+            "Documentation updated"
+        ]
+    }
+}
+```
 
-1. **Minimum 3 iterations** before execution
-2. **Maximum 5 iterations** to prevent over-planning
-3. Head Chef review required before firing (executing)
+### Kitchen Response
+
+Kitchen acknowledges receipt and creates a ticket:
+
+```python
+{
+    "type": "plan_accepted",
+    "plan_id": "PLAN-001",
+    "ticket_id": "TICKET-001",
+    "status": "accepted",
+    "estimated_start": "2026-01-23T10:00:00Z"
+}
+```
+
+### Status Reporting
+
+Kitchen sends regular status updates to Control Tower:
+
+```python
+{
+    "type": "status_update",
+    "ticket_id": "TICKET-001",
+    "plan_id": "PLAN-001",
+    "status": "in_progress",  # queued, in_progress, completed, failed, blocked
+    "progress": {
+        "current_phase": 2,
+        "total_phases": 5,
+        "phases_completed": 1,
+        "elapsed_minutes": 5,
+        "cost_so_far": 0.25,
+        "turns_used": 10
+    },
+    "current_station": "grill",
+    "message": "Implementing OAuth flow"
+}
+```
+
+### Escalation Reporting
+
+When thresholds are violated, Kitchen reports to Control Tower:
+
+```python
+{
+    "type": "escalation",
+    "ticket_id": "TICKET-001",
+    "plan_id": "PLAN-001",
+    "violation_type": "time_exceeded",  # time_exceeded, cost_exceeded, turns_exceeded, blocked
+    "details": {
+        "threshold": 10,
+        "actual": 12,
+        "reason": "Complex implementation required additional refactoring",
+        "recommendation": "extend"  # extend, abort, route_repair
+    },
+    "current_status": {
+        "phase": 2,
+        "progress": "75%",
+        "blocking_issue": null
+    }
+}
+```
+
+### Control Tower Commands
+
+Control Tower can send commands to Kitchen:
+
+```python
+# Continue with extended thresholds
+{
+    "type": "command",
+    "command": "extend_thresholds",
+    "ticket_id": "TICKET-001",
+    "new_thresholds": {
+        "max_time_minutes": 45,
+        "max_cost_dollars": 3.0
+    }
+}
+
+# Abort work
+{
+    "type": "command",
+    "command": "abort",
+    "ticket_id": "TICKET-001",
+    "reason": "Cost exceeded budget"
+}
+
+# Route to Repair Shop
+{
+    "type": "command",
+    "command": "route_repair",
+    "ticket_id": "TICKET-001",
+    "issue_description": "Persistent test failures"
+}
+```
+
+## Execution Flow
 
 ```
-Ticket → Sous Chef → Draft Plan → Head Chef Review
-                          ↑              ↓
-                          └── Iterate ←──┘
-                                         ↓
-                               Approved → Fire (Execute)
+┌──────────────────┐
+│ Control Tower    │
+│                  │
+│ - Planning       │
+│ - Routing        │
+│ - Coordination   │
+└────────┬─────────┘
+         │ Execution Plan
+         ↓
+    ┌─────────┐
+    │ Kitchen │
+    │         │
+    │ Receive │ ← Execution plan arrives
+    │    ↓    │
+    │ Create  │ ← Create ticket from plan
+    │ Ticket  │
+    │    ↓    │
+    │ Assign  │ ← Route to station
+    │ Station │
+    │    ↓    │
+    │ Execute │ ← Cook executes work
+    │ Phases  │
+    │    ↓    │
+    │ Monitor │ ← Track thresholds
+    │    ↓    │
+    │ Report  │ ← Send status to Control Tower
+    │ Status  │
+    │    ↓    │
+    │Complete │ ← Mark ticket done
+    └─────────┘
+         │ Status Updates
+         ↓
+┌──────────────────┐
+│ Control Tower    │
+│                  │
+│ - Track progress │
+│ - Handle issues  │
+│ - Update records │
+└──────────────────┘
 ```
 
 ## Cuisines
@@ -78,84 +243,169 @@ Ticket → Sous Chef → Draft Plan → Head Chef Review
 
 ## Database Schema
 
-Kitchen tables with backward-compatible views:
+Kitchen tables for execution tracking:
 
-- `services` (was `sessions`)
-- `cooks` (was `agents`)
-- `tickets` (was `events`)
-- `equipment_usage` (was `mcp_usage`)
-- `recipes` (was `learnings`)
-- `specials` (was `reflections`)
+- `services` (was `sessions`) - Work shifts
+- `cooks` (was `agents`) - Station workers
+- `tickets` (was `events`) - Work items from execution plans
+- `equipment_usage` (was `mcp_usage`) - Tool usage tracking
+- `recipes` (was `learnings`) - Knowledge capture
+- `specials` (was `reflections`) - Synthesized insights
+
+**New fields in tickets table:**
+- `plan_id` - Links to Control Tower execution plan
+- `directive_id` - Links to Control Tower directive
+- `thresholds` - JSON with time/cost/turn limits
+- `escalation_rules` - JSON with escalation policy
 
 ## Files
 
 ```
-~/.autonomous/kitchen/
+kitchen/
 ├── PROTOCOL.md          # This file
-├── planning_loop.py     # 3-5 iteration planning
-├── head_chef.py         # Review and coordination
-├── restaurant_detector.py # Project/cuisine detection
+├── orchestrator.py      # Ticket lifecycle management
+├── passes.py            # Quality control
+├── heat.py              # Model selection
+├── trust.py             # Trust scoring
+├── heartbeat.py         # Health monitoring
 └── stations/
     ├── grill.yaml       # Implementation config
     ├── saucier.yaml     # Research config
-    ├── sous_chef.yaml   # Planning config
     ├── garde_manger.yaml # Exploration config
+    ├── pastry.yaml      # Frontend config
     ├── dishwasher.yaml  # Testing config
-    ├── expeditor.yaml   # QA config
-    └── head_chef.yaml   # Orchestration config
+    └── expeditor.yaml   # QA config
 
-~/.autonomous/db/
-├── orchestrator.db      # SQLite database
-├── kitchen-schema.sql   # New schema
-└── kitchen.py           # Python interface
+kitchen/config/
+├── stations.json        # Station configurations
+├── thresholds.json      # Default execution thresholds
+└── trust.json           # Trust level configs
 
-~/.claude/hooks/
-├── the-pass.ts          # INTAKE/OUTPUT hook
-├── the-pass.sh          # Shell wrapper
-└── ticket-router.sh     # Complex order routing
+~/.autonomous/paradise-city/kitchen/
+├── tickets/             # Active and completed tickets
+├── recipes/             # Captured knowledge
+└── specials/            # Synthesized insights
 ```
+
+**Note:** Planning and routing configs have moved to Control Tower.
 
 ## Usage
 
-### Starting a Service
+### Receiving an Execution Plan
 ```python
-from kitchen import start_service, hire_cook
+from kitchen import receive_execution_plan
 
-service_id = start_service("/path/to/project", "Asian Fusion")
-cook_id = hire_cook(service_id, "grill", "line_cook", heat_level="medium")
+# Kitchen receives plan from Control Tower via Postal
+plan = receive_execution_plan(plan_id="PLAN-001")
+
+# Create ticket from plan
+ticket = create_ticket_from_plan(plan)
+
+# Assign to station
+station = assign_station(ticket)
+
+# Execute
+execute_ticket(ticket, station)
 ```
 
-### Planning
+### Reporting Status
 ```python
-from planning_loop import create_plan
-from head_chef import get_head_chef
+from kitchen import report_status
 
-plan = create_plan("Add dark mode", "my-app", "nextjs")
-plan.goal = "Implement dark mode toggle"
-plan.phases = [{"name": "Setup", "description": "..."}]
-plan.add_iteration(["Initial draft"])
-
-chef = get_head_chef()
-review = chef.review_plan(plan)
+# Send status update to Control Tower
+report_status(
+    ticket_id="TICKET-001",
+    status="in_progress",
+    progress={
+        "current_phase": 2,
+        "elapsed_minutes": 5,
+        "cost_so_far": 0.25
+    }
+)
 ```
 
-### Detection
+### Escalating Issues
 ```python
-from restaurant_detector import detect_restaurant
+from kitchen import escalate_to_control_tower
 
-restaurant = detect_restaurant("/path/to/project")
-print(f"Cuisine: {restaurant.cuisine}")
-print(f"Stations: {restaurant.stations_available}")
+# Report threshold violation
+escalate_to_control_tower(
+    ticket_id="TICKET-001",
+    violation_type="time_exceeded",
+    details={
+        "threshold": 10,
+        "actual": 12,
+        "reason": "Complex implementation"
+    }
+)
 ```
 
 ## Principles
 
-1. **Quality over speed** - Every dish inspected at the pass
-2. **Clear communication** - Tickets called loud and clear
-3. **Minimum 3 iterations** - No half-baked plans
+1. **Execute the plan** - Follow Control Tower's execution plan faithfully
+2. **Quality over speed** - Every dish inspected before completion
+3. **Clear communication** - Report status regularly and escalate early
 4. **Station ownership** - Each cook owns their output
-5. **Continuous improvement** - Recipes become specials
+5. **Continuous improvement** - Capture recipes and specials
+6. **Respect thresholds** - Monitor time, cost, and turns; escalate when exceeded
+
+## Threshold Monitoring
+
+Kitchen monitors execution against thresholds defined in the execution plan:
+
+### Time Threshold
+- Track elapsed time per phase and overall
+- Warn at 80% of threshold
+- Escalate at 100% of threshold
+
+### Cost Threshold
+- Track API costs (model usage)
+- Warn at 80% of threshold
+- Escalate at 100% of threshold
+
+### Turn Threshold
+- Track conversation turns
+- Warn at 80% of threshold
+- Escalate at 100% of threshold
+
+### Quality Threshold
+- Run tests and validation
+- Escalate on repeated failures
+- Request Repair Shop routing if needed
+
+## Escalation Policy
+
+When thresholds are violated, Kitchen follows this policy:
+
+1. **Detect** - Monitor detects threshold violation
+2. **Assess** - Determine severity and cause
+3. **Report** - Send escalation to Control Tower with details
+4. **Wait** - Pause execution pending Control Tower decision
+5. **Execute** - Follow Control Tower's command (extend, abort, or route)
+
+**Kitchen does NOT make strategic decisions** - all escalations go to Control Tower.
+
+## Integration with Other Buildings
+
+### Control Tower
+- **Receives:** Execution plans, commands, threshold extensions
+- **Sends:** Status updates, escalations, completion reports
+
+### Test Track
+- **Receives:** Test requests (if routed by Control Tower)
+- **Sends:** Test results
+
+### Repair Shop
+- **Receives:** Debug requests (if routed by Control Tower)
+- **Sends:** Fix reports
+
+### Postal Service
+- All inter-building communication goes through Postal
+- Kitchen subscribes to `kitchen` channel
+- Kitchen sends to `controltower` channel
 
 ---
 
 *"Yes Chef!" - The Kitchen Protocol*
+
+*Strategic planning happens in Control Tower. Tactical execution happens in Kitchen.*

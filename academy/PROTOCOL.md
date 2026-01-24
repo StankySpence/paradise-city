@@ -2,7 +2,9 @@
 
 **Building:** Training Academy
 **Purpose:** Agent Assembly, Model Routing, 80 Reasoning Modes
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -63,8 +65,30 @@ Route to optimal provider based on:
 ## Integration
 
 - **To All Buildings:** Assembled agents
-- **From City Hall:** Swarm agent requests
+- **From Control Tower:** Swarm agent requests
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- **80-mode catalog:** Complete NTM taxonomy in `catalog/modes.json`
+- **80 preambles:** Full preamble library in `preambles/` (01-80)
+- **Agent assembly:** Build agents with modes, models, and context via `assembly.py`
+- **Mode selection:** Choose optimal reasoning modes for tasks
+- **Integration with Port:** Routes to optimal AI providers
+
+## Integration Points
+
+- **From Control Tower:** Agent assembly requests
+- **To Port:** Model routing decisions
+- **To All Buildings:** Reasoning mode selection
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Mode effectiveness tracking
+- Adaptive mode selection based on outcomes
+- Custom mode creation

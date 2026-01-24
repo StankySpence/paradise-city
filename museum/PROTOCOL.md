@@ -1,6 +1,10 @@
 # Museum Protocol
 
+**Building:** Museum
 **Purpose:** Central repository for architecture diagrams, maps, and visual documentation across Paradise City.
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 **Metaphor:** The Museum preserves and displays the city's blueprints, maps, and architectural records. Every building has a Cartographer who creates maps that get archived here.
 
@@ -14,7 +18,7 @@
 |------|------|------------|-----------|
 | **Map** | Visual representation of a building/project structure | Cartographer | `maps/` |
 | **Diagram** | Flowcharts, sequences, data flows | Cartographer | `diagrams/` |
-| **Architecture** | High-level system design, decisions | City Hall + Museum | `architecture/` |
+| **Architecture** | High-level system design, decisions | Control Tower + Museum | `architecture/` |
 
 ### The Cartographer Pattern
 
@@ -87,9 +91,9 @@ Shows internal structure of a single building.
 Shows all buildings and their connections.
 
 ```
-                    ┌───────────┐
-                    │ City Hall │
-                    └─────┬─────┘
+                    ┌───────────────┐
+                    │ Control Tower │
+                    └───────┬───────┘
                           │
         ┌─────────────────┼─────────────────┐
         │                 │                 │
@@ -211,7 +215,7 @@ Sync is one-way: Museum → Notion (Museum is source of truth).
 | Postal | Route maps | - |
 | Test Track | Test coverage maps | - |
 | Academy | Skill tree diagrams | - |
-| City Hall | Decision trees | City map for planning |
+| Control Tower | Decision trees | City map for planning |
 | Infrastructure | Dispatch board | - |
 | All Buildings | Via Cartographer | Map templates |
 
@@ -274,3 +278,30 @@ python notion_sync.py push --building kitchen
 - **art-museum**: ASCII rendering library (local: `~/DEV/art-museum`)
 - **Postal**: For receiving maps from buildings
 - **Notion MCP**: For optional sync (uses existing `~/.mcp.json` config)
+
+---
+
+## Capabilities
+
+- **Cartographer system:** Base class and 7 building-specific cartographers (Postal, TestTrack, RepairShop, Library, Lab, Academy, Port)
+- **Museum Guide:** City-wide maps, component location, building pathfinding via `guide.py`
+- **Curator:** Receives and catalogs map artifacts via `curator.py`
+- **Archivist:** Storage and versioning via `archivist.py`
+- **Notion sync:** Optional one-way sync to Notion for human viewing
+
+## Integration Points
+
+- **From All Buildings:** Maps and diagrams via Cartographer pattern
+- **To All Buildings:** Map templates and city-wide navigation
+- **Via Postal:** Receives map artifacts from building cartographers
+- **Art Studio:** Uses Art Studio for beautiful Mermaid diagrams (`city-map --format mermaid`)
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Enhanced ASCII rendering with art-museum library
+- Interactive map viewer
+- Map diff visualization

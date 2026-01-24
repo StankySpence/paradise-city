@@ -3,10 +3,13 @@
 //! Core library providing encrypted credential storage, health monitoring,
 //! and approval flows for AI agent integrations.
 
+pub mod approval;
 pub mod audit;
 pub mod cli;
 pub mod health;
+pub mod integration;
 pub mod providers;
+pub mod sync;
 pub mod vault;
 
 pub use vault::Vault;

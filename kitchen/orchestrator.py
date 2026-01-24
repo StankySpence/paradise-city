@@ -196,12 +196,12 @@ class Orchestrator:
             d.mkdir(parents=True, exist_ok=True)
 
     def _load_stations(self):
-        """Load station configuration."""
+        """Load station configuration (for station capabilities only, not routing)."""
         path = CONFIG_DIR / "stations.json"
         if path.exists():
             self.stations_config = json.loads(path.read_text())
         else:
-            self.stations_config = {"stations": {}, "routing_rules": []}
+            self.stations_config = {"stations": {}}
 
     def _load_priorities(self):
         """Load priority configuration."""
@@ -211,15 +211,137 @@ class Orchestrator:
         else:
             self.priorities_config = {"levels": {}, "keywords": {}}
 
+    def receive_execution_plan(self, plan_data: dict) -> Ticket:
+        """
+        Receive an execution plan from Control Tower and create a ticket.
+        
+        Args:
+            plan_data: Execution plan dictionary from Control Tower
+            
+        Returns:
+            Created ticket
+            
+        The execution plan contains:
+        - plan_id: Unique plan identifier
+        - directive_id: Associated directive
+        - goal: Overall goal description
+        - phases: List of work phases
+        - station_assignments: Which stations handle which phases
+        - thresholds: Time, cost, turns limits
+        - escalation_rules: What to do when thresholds exceeded
+        - success_criteria: How to know when done
+        """
+        # Extract key information from plan
+        plan_id = plan_data.get("plan_id")
+        goal = plan_data.get("goal", "Execute plan")
+        phases = plan_data.get("phases", [])
+        thresholds = plan_data.get("thresholds", {})
+        
+        # Determine primary station from first phase
+        primary_station = "grill"  # Default
+        if phases:
+            primary_station = phases[0].get("station", "grill")
+        
+        # Determine priority from plan metadata or default to P2
+        priority = plan_data.get("priority", "P2")
+        
+        # Create ticket from execution plan
+        ticket = Ticket(
+            id=plan_id,  # Use plan_id as ticket_id for traceability
+            description=goal,
+            priority=Priority[priority],
+            status=TicketStatus.ROUTED,
+            station=primary_station,
+        )
+        
+        # Store the full execution plan with the ticket for reference
+        ticket_data = ticket.to_dict()
+        ticket_data["execution_plan"] = plan_data
+        
+        # Save ticket with execution plan
+        dir_path = TICKETS_DIR / "active"
+        dir_path.mkdir(parents=True, exist_ok=True)
+        path = dir_path / f"{ticket.id}.json"
+        path.write_text(json.dumps(ticket_data, indent=2))
+        
+        # Report acceptance to Control Tower
+        self._report_to_tower(ticket.id, "plan_accepted", {
+            "plan_id": plan_id,
+            "ticket_id": ticket.id,
+            "station": primary_station
+        })
+        
+        return ticket
+
+    def _report_to_tower(self, ticket_id: str, report_type: str, data: dict) -> None:
+        """
+        Report status back to Control Tower.
+        
+        Args:
+            ticket_id: Ticket identifier
+            report_type: Type of report (plan_accepted, status_update, escalation, completed, failed)
+            data: Report data
+            
+        Reports are sent via Postal service to Control Tower.
+        """
+        try:
+            # Try to import postal for sending messages
+            # This is a lazy import to avoid circular dependencies
+            import sys
+            from pathlib import Path
+            
+            # Add postal to path if needed
+            postal_path = Path.home() / ".autonomous" / "paradise-city" / "postal"
+            if postal_path.exists() and str(postal_path.parent) not in sys.path:
+                sys.path.insert(0, str(postal_path.parent))
+            
+            from postal.service import PostalService
+            
+            postal = PostalService()
+            
+            # Prepare message payload
+            payload = {
+                "type": report_type,
+                "ticket_id": ticket_id,
+                "timestamp": datetime.now().isoformat(),
+                **data
+            }
+            
+            # Send to Control Tower
+            postal.send(
+                source="kitchen",
+                destination="controltower",
+                work_item_id=ticket_id,
+                payload=payload,
+                priority="normal"
+            )
+            
+        except ImportError:
+            # Postal not available, log locally
+            report_dir = KITCHEN_ROOT / "reports"
+            report_dir.mkdir(parents=True, exist_ok=True)
+            
+            report_file = report_dir / f"{ticket_id}_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+            report_file.write_text(json.dumps({
+                "ticket_id": ticket_id,
+                "report_type": report_type,
+                "timestamp": datetime.now().isoformat(),
+                "data": data
+            }, indent=2))
+            
+        except Exception as e:
+            # Log error but don't fail the operation
+            print(f"Warning: Could not report to Control Tower: {e}")
+
     def create_ticket(self, description: str, priority: Optional[str] = None) -> Ticket:
         """Create a new ticket."""
         ticket_id = hashlib.sha256(
             f"{description}{datetime.now().isoformat()}".encode()
         ).hexdigest()[:12]
 
-        # Auto-detect priority from keywords
+        # Priority must be provided (from Control Tower)
         if priority is None:
-            priority = self._detect_priority(description)
+            priority = "P2"  # Default fallback
 
         ticket = Ticket(
             id=ticket_id,
@@ -229,37 +351,7 @@ class Orchestrator:
         ticket.save()
         return ticket
 
-    def _detect_priority(self, description: str) -> str:
-        """Detect priority from description keywords."""
-        desc_lower = description.lower()
-        for level, keywords in self.priorities_config.get("keywords", {}).items():
-            for kw in keywords:
-                if kw in desc_lower:
-                    return level
-        return self.priorities_config.get("default", "P2")
 
-    def route_ticket(self, ticket: Ticket) -> str:
-        """Route ticket to appropriate station."""
-        desc_lower = ticket.description.lower()
-
-        for rule in self.stations_config.get("routing_rules", []):
-            if re.search(rule["pattern"], desc_lower):
-                ticket.station = rule["station"]
-                ticket.status = TicketStatus.ROUTED
-
-                # Check if we need other stations
-                for needed in rule.get("may_need", []):
-                    dep_id = f"{ticket.id}-dep-{needed}"
-                    ticket.dependencies.append(dep_id)
-
-                ticket.save()
-                return rule["station"]
-
-        # Default to grill
-        ticket.station = "grill"
-        ticket.status = TicketStatus.ROUTED
-        ticket.save()
-        return "grill"
 
     def check_thresholds(self, ticket: Ticket) -> list[str]:
         """Check if ticket has exceeded any thresholds."""
@@ -295,11 +387,23 @@ class Orchestrator:
         return violations
 
     def check_and_escalate(self, ticket: Ticket) -> list:
-        """Check ticket thresholds and trigger escalation engine if violations found."""
+        """
+        Check ticket thresholds and report to Control Tower if violations found.
+        
+        Control Tower now handles escalation policy decisions.
+        Kitchen reports violations and waits for Control Tower's decision.
+        """
         violations = self.check_thresholds(ticket)
         escalations = []
 
         if violations:
+            # Report violations to Control Tower
+            self._report_to_tower(ticket.id, "escalation", {
+                "violations": violations,
+                "ticket_data": ticket.to_dict()
+            })
+            
+            # Also try local escalation engine for immediate action if available
             try:
                 engine = get_escalation_engine()
                 ticket_data = ticket.to_dict()
@@ -508,11 +612,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Kitchen Orchestrator")
     subparsers = parser.add_subparsers(dest="command")
 
-    # Route command
-    route_parser = subparsers.add_parser("route", help="Create and route a ticket")
-    route_parser.add_argument("description", help="Ticket description")
-    route_parser.add_argument("--priority", "-p", choices=["P0", "P1", "P2", "P3"])
-
     # Status command
     subparsers.add_parser("status", help="Show kitchen status")
 
@@ -527,12 +626,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     orch = Orchestrator()
 
-    if args.command == "route":
-        ticket = orch.create_ticket(args.description, args.priority)
-        station = orch.route_ticket(ticket)
-        print(f"Ticket {ticket.id} → {station} (priority: {ticket.priority.name})")
-
-    elif args.command == "status":
+    if args.command == "status":
         status = orch.get_status()
         print(json.dumps(status, indent=2))
 

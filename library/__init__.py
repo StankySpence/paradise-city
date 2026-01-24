@@ -12,11 +12,11 @@ Usage:
     notes = lib.notes(query="auth")
 """
 
-from .library import Library, ResearchQuery, ResearchResult
+from .library import Library, ResearchProject, ResearchStatus
 
 __version__ = "0.1.0"
 __all__ = [
     "Library",
-    "ResearchQuery",
-    "ResearchResult",
+    "ResearchProject",
+    "ResearchStatus",
 ]

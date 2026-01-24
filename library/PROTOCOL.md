@@ -2,7 +2,9 @@
 
 **Building:** Library
 **Purpose:** Research & Learning
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -49,4 +51,27 @@ QUESTION → RESEARCH → NOTES → SYNTHESIS
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- Research workflow management via `library.py`
+- Question → Research → Notes → Synthesis pipeline
+- MCP integration hooks (`_has_mcp_tools`, `_research_via_mcp`)
+- LLM synthesis integration (`_has_llm_access`, `_llm_synthesize`)
+- Graceful fallback when MCP/LLM unavailable
+
+## Integration Points
+
+- **From Control Tower:** Research directives
+- **To Kitchen:** Research complete, ready to implement
+- **To Lab:** Research complete, ready to prototype
+- **To Port:** LLM synthesis requests
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Enhanced MCP tool integration (Perplexity, Nia, Firecrawl)
+- Research note templates
+- Citation management

@@ -2,7 +2,9 @@
 
 **Building:** Postal Service
 **Purpose:** Cross-Building Handoffs
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -65,4 +67,25 @@ See `routes/routes.json` for valid building-to-building routes.
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- Cross-building message routing via `postal.py` and `routes.py`
+- Handoff tracking and delivery confirmation
+- Route validation and discovery
+- Integration with all Paradise City buildings
+
+## Integration Points
+
+- **From/To:** All buildings (Kitchen, Control Tower, Repair Shop, Test Track, Lab, Library, Museum, Academy, Port, Infrastructure)
+- **Routes:** Defined in `routes/routes.json`
+- **Tracking:** Status updates via Postal tracking system
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Priority routing for urgent handoffs
+- Delivery receipts and acknowledgments
+- Handoff batching for efficiency

@@ -22,7 +22,7 @@ Usage:
     # Use individual buildings
     from paradise_city.kitchen import Kitchen, Ticket
     from paradise_city.postal import PostalService
-    from paradise_city.cityhall import DirectiveIssuer
+    from paradise_city.controltower import DirectiveIssuer
 
     # Or import the full city
     from paradise_city import ParadiseCity

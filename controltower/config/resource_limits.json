@@ -1,0 +1,29 @@
+{
+    "global": {
+        "max_concurrent_directives": 20,
+        "max_concurrent_plans": 10,
+        "max_plan_iterations": 5,
+        "plan_timeout_minutes": 30
+    },
+    "kitchen": {
+        "max_concurrent_tickets": 10,
+        "max_ticket_time_minutes": 60,
+        "max_ticket_cost_dollars": 10.0,
+        "max_ticket_turns": 50
+    },
+    "testtrack": {
+        "max_concurrent_tests": 5,
+        "max_test_time_minutes": 30,
+        "max_test_cost_dollars": 5.0
+    },
+    "repairshop": {
+        "max_concurrent_cases": 3,
+        "max_case_time_minutes": 120,
+        "max_case_cost_dollars": 15.0
+    },
+    "thresholds": {
+        "time_warning_percent": 75,
+        "cost_warning_percent": 75,
+        "turns_warning_percent": 80
+    }
+}

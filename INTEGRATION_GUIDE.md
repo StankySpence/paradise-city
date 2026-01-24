@@ -1,0 +1,415 @@
+# Paradise City - Integration Guide
+
+**Purpose:** How buildings interact, data flows, and integration patterns  
+**Last Updated:** 2026-01-23
+
+---
+
+## Overview
+
+Paradise City is a multi-building system where each building has a specific role. Buildings communicate via **Postal** (message routing) and coordinate through **Control Tower** (strategic orchestration).
+
+---
+
+## Core Data Flows
+
+### 1. Self-Improvement Flow
+
+```
+Control Tower (directive) 
+    ↓
+Control Tower (plan + route)
+    ↓
+Kitchen (execute)
+    ↓
+Test Track (verify)
+    ↓
+Complete → Learning Loop
+    ↓ (if fails)
+Repair Shop (fix) → Test Track → Complete
+```
+
+**Key Files:**
+- `controltower/directives.py` - Issue directives
+- `controltower/planner.py` - Create execution plans
+- `controltower/router.py` - Route work to buildings
+- `kitchen/orchestrator.py` - Execute work
+- `testtrack/testtrack.py` - Validate results
+- `repairshop/repairshop.py` - Fix failures
+- `infrastructure/learning.py` - Record outcomes
+
+---
+
+## 2. Research Flow
+
+```
+Control Tower (research directive)
+    ↓
+Library (question → research → notes → synthesis)
+    ↓ (uses Port for LLM synthesis)
+Port (route to LLM provider)
+    ↓
+Library (synthesis complete)
+    ↓
+Kitchen (implement findings)
+```
+
+**Key Files:**
+- `library/library.py` - Research workflow
+- `port/router.py` - LLM routing
+- `infrastructure/briefing.py` - Context assembly
+
+---
+
+## 3. Discovery Flow
+
+```
+Lab (discover improvements)
+    ↓
+Lab (scan for issues: TODOs, security, performance)
+    ↓
+Kitchen (create tickets for improvements)
+    ↓
+Kitchen (execute fixes)
+```
+
+**Key Files:**
+- `lab/lab.py` - Discovery system
+- `lab/discovery.py` - Issue scanning
+- `kitchen/orchestrator.py` - Ticket execution
+
+---
+
+## 4. Map Generation Flow
+
+```
+Building (cartographer scans structure)
+    ↓
+Building (generates map)
+    ↓
+Postal (sends map artifact)
+    ↓
+Museum (receives and catalogs)
+    ↓
+Museum (archives for future reference)
+```
+
+**Key Files:**
+- `museum/cartographers/*.py` - Building cartographers
+- `museum/curator.py` - Receives and catalogs
+- `museum/archivist.py` - Storage and versioning
+- `postal/postal.py` - Message routing
+
+---
+
+## Building Integration Matrix
+
+| Building | Sends To | Receives From | Communication Type |
+|----------|----------|---------------|---------------------|
+| **Control Tower** | All | All | Directives, plans, status queries |
+| **Kitchen** | Test Track, Repair Shop, Control Tower | Control Tower, Postal | Work items, status updates |
+| **Postal** | All | All | Handoffs, messages |
+| **Test Track** | Kitchen, Repair Shop | Kitchen, Postal | Test results, failures |
+| **Repair Shop** | Kitchen, Test Track | Kitchen, Test Track | Fixes, diagnostics |
+| **Academy** | Port | Control Tower | Mode selection, agent assembly |
+| **Port** | Library, Academy | Academy, Library | Model routing, LLM requests |
+| **Library** | Kitchen, Lab | Control Tower, Port | Research synthesis |
+| **Lab** | Kitchen | Library | Improvement discoveries |
+| **Museum** | All (maps) | All (via Postal) | Map artifacts |
+| **Infrastructure** | All (briefings) | All (status) | Briefings, dispatch board |
+| **Locksmith** | All (credentials) | All (requests) | Credential access |
+
+---
+
+## Key Integration Points
+
+### Postal Service
+
+All cross-building communication uses Postal:
+
+```python
+from postal.postal import PostalService
+
+postal = PostalService()
+postal.send(
+    source="kitchen",
+    destination="testtrack",
+    work_item_id="TKT-001",
+    payload={"type": "test_request", "suite": "unit"},
+    context={"priority": "normal"}
+)
+```
+
+**Routes:** Defined in `postal/routes/routes.json`
+
+### Control Tower Coordination
+
+Control Tower orchestrates work across buildings:
+
+```python
+from controltower.directives import DirectiveIssuer
+from controltower.planner import Planner
+from controltower.router import Router
+
+# Issue directive
+directive = DirectiveIssuer()
+dir_id = directive.issue("add feature X")
+
+# Create plan
+planner = Planner()
+plan = planner.create_plan(dir_id)
+
+# Route work
+router = Router()
+router.route_work(plan)
+```
+
+### Infrastructure Services
+
+**Briefing Room:** Assembles context before work starts
+```python
+from infrastructure.briefing import BriefingAssembler
+
+assembler = BriefingAssembler()
+briefing = assembler.assemble(
+    building="kitchen",
+    work_item_id="TKT-001",
+    context={"task": "implement feature"}
+)
+```
+
+**Dispatch Board:** Aggregates city-wide work status
+```python
+from infrastructure.dispatch import DispatchBoard
+
+board = DispatchBoard()
+status = board.status()  # All active work across buildings
+health = board.get_system_health()
+```
+
+**Learning Loop:** Records outcomes for improvement
+```python
+from infrastructure.learning import LearningLoop, Outcome
+
+loop = LearningLoop()
+outcome = Outcome(
+    id="OUT-001",
+    building="kitchen",
+    work_item_id="TKT-001",
+    success=True,
+    context={},
+    metrics={"duration_ms": 1000},
+    timestamp=datetime.now(timezone.utc),
+)
+loop.record_outcome(outcome)
+patterns = loop.identify_patterns()
+recommendations = loop.generate_recommendations()
+```
+
+---
+
+## Model Routing (Port)
+
+Port routes AI model requests based on task complexity, sensitivity, and cost:
+
+```python
+from port.router import ModelRouter, SensitivityLevel
+
+router = ModelRouter(prefer_local=True)
+
+# Route to optimal provider
+provider, model = router.route(
+    task="analyze code complexity",
+    sensitivity="internal"  # PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED
+)
+
+# Execute with automatic fallback
+result = router.execute(
+    task="synthesize research notes",
+    sensitivity="internal"
+)
+```
+
+**Sensitivity Rules:**
+- **PUBLIC:** Any provider (cost-optimized)
+- **INTERNAL:** Prefer local (Ollama), cloud OK
+- **CONFIDENTIAL:** Local only (Ollama, Antigrav, Kiro)
+- **RESTRICTED:** Local only + audit trail
+
+---
+
+## Academy Mode Selection
+
+Academy provides 80 reasoning modes organized into 8 clusters:
+
+```python
+from academy.assembly import AgentAssembler
+
+assembler = AgentAssembler()
+agent = assembler.build(
+    task="debug complex issue",
+    building="repairshop",
+    modes=["Root Cause Analysis", "Hypothesis Generation"]
+)
+```
+
+**Mode Clusters:**
+- ANALYTICAL (1-10)
+- CREATIVE (11-20)
+- STRATEGIC (21-30)
+- TACTICAL (31-40)
+- COLLABORATIVE (41-50)
+- REFLECTIVE (51-60)
+- DIAGNOSTIC (61-70)
+- SYNTHESIS (71-80)
+
+---
+
+## Data Paths
+
+| Data Type | Location |
+|-----------|----------|
+| Decisions | `~/.autonomous/paradise-city/controltower/decisions/` |
+| Directives | `~/.autonomous/paradise-city/controltower/directives/` |
+| Projects DB | `~/.autonomous/paradise-city/controltower/projects.db` |
+| Tickets | `~/.autonomous/kitchen/tickets/` |
+| Research | `~/.autonomous/paradise-city/library/` |
+| Outcomes | `~/.autonomous/paradise-city/infrastructure/outcomes.db` |
+| Maps | `~/.autonomous/paradise-city/museum/archives/` |
+| Credentials | `~/.keysmith/vault.db` (Locksmith) |
+
+---
+
+## Common Integration Patterns
+
+### Pattern 1: Work Request → Execution → Verification
+
+```python
+# 1. Control Tower issues directive
+directive_id = directives.issue("add logging")
+
+# 2. Kitchen executes
+kitchen.create_ticket(directive_id)
+kitchen.route_ticket(ticket_id)
+
+# 3. Test Track validates
+testtrack.run_tests(ticket_id)
+
+# 4. Learning Loop records
+learning.record_outcome(Outcome(...))
+```
+
+### Pattern 2: Research → Implementation
+
+```python
+# 1. Library researches
+project_id = library.question("best practices for X")
+library.research(project_id)  # Uses MCP if available
+synthesis = library.synthesize(project_id)  # Uses Port LLM if available
+
+# 2. Kitchen implements
+kitchen.create_ticket_from_research(project_id, synthesis)
+```
+
+### Pattern 3: Discovery → Fix
+
+```python
+# 1. Lab discovers issues
+issues = lab.discover(project="my-project")
+
+# 2. Kitchen creates tickets
+for issue in issues:
+    kitchen.create_ticket(issue)
+
+# 3. Repair Shop fixes if needed
+repairshop.intake(ticket_id)
+repairshop.diagnose(ticket_id)
+repairshop.recommend_fix(ticket_id)
+```
+
+---
+
+## Error Handling and Escalation
+
+### Escalation Flow
+
+```
+Building (error detected)
+    ↓
+Repair Shop (diagnose)
+    ↓ (if critical)
+Control Tower (escalate)
+    ↓
+Control Tower (replan or abort)
+```
+
+### Retry Logic
+
+- Max retries: 3 (configurable)
+- Exponential backoff
+- After max: escalate to Repair Shop or Control Tower
+
+---
+
+## Testing Integration
+
+### Integration Test Pattern
+
+```python
+def test_kitchen_to_testtrack():
+    # Kitchen creates work
+    ticket = kitchen.create_ticket("test task")
+    
+    # Postal routes to Test Track
+    handoff = postal.send(
+        source="kitchen",
+        destination="testtrack",
+        work_item_id=ticket.id
+    )
+    
+    # Test Track receives and runs
+    result = testtrack.run(handoff.work_item_id)
+    
+    # Verify result
+    assert result.status == "passed"
+```
+
+---
+
+## Performance Considerations
+
+- **Postal:** Handoffs are async; use callbacks for responses
+- **Port:** Provider selection cached; health checks periodic
+- **Learning Loop:** Outcomes batched; patterns computed on-demand
+- **Dispatch Board:** Scans are cached; refresh on demand
+
+---
+
+## Security Considerations
+
+- **Credentials:** Always use Locksmith; never hardcode
+- **Sensitivity:** Use appropriate Port sensitivity levels
+- **Audit:** RESTRICTED operations logged via audit system
+- **Isolation:** Buildings are independent; failures don't cascade
+
+---
+
+## Debugging Integration Issues
+
+1. **Check Postal routes:** `postal/routes/routes.json`
+2. **Check Dispatch Board:** `infrastructure/dispatch.py status --verbose`
+3. **Check Learning Loop:** `infrastructure/learning.py patterns`
+4. **Check Museum maps:** `museum/guide.py locate <component>`
+
+---
+
+## References
+
+- **Building Protocols:** See each building's `PROTOCOL.md`
+- **Standards:** `infrastructure/standards/` (code, docs, comms)
+- **Architecture:** `CLAUDE.md` for high-level overview
+- **Commands:** `CLAUDE.md` for CLI reference
+
+---
+
+**Last Updated:** 2026-01-23

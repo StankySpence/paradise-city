@@ -600,11 +600,11 @@ class Lab:
     # =========================================================================
 
     def _get_project_registry(self):
-        """Get the project registry from City Hall."""
+        """Get the project registry from Control Tower."""
         try:
-            cityhall_path = Path(__file__).parent.parent / "cityhall"
-            if str(cityhall_path) not in sys.path:
-                sys.path.insert(0, str(cityhall_path))
+            controltower_path = Path(__file__).parent.parent / "controltower"
+            if str(controltower_path) not in sys.path:
+                sys.path.insert(0, str(controltower_path))
             from projects import ProjectRegistry
             return ProjectRegistry()
         except ImportError:

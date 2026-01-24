@@ -34,13 +34,13 @@ from pathlib import Path
 from typing import Optional
 
 # Kitchen modules
-from orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
-from passes import PassManager, PassStatus
-from heat import HeatManager
-from escalation import EscalationEngine, EscalationAction
-from trust import TrustManager
-from heartbeat import HeartbeatManager
-from dashboard import get_full_status
+from .orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
+from .passes import PassManager, PassStatus
+from .heat import HeatManager
+from .escalation import EscalationEngine, EscalationAction
+from .trust import TrustManager
+from .heartbeat import HeartbeatManager
+from .dashboard import get_full_status
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
@@ -201,10 +201,11 @@ class KitchenDaemon:
             try:
                 data = json.loads(handoff_file.read_text())
                 payload = data.get("payload", {})
-
-                # Check if this is a directive from City Hall
                 context = data.get("context", {})
-                if context.get("source") == "cityhall" and context.get("reason") == "directive_issued":
+                message_type = payload.get("type")
+
+                # Handle directive from Control Tower
+                if context.get("source") == "controltower" and context.get("reason") == "directive_issued":
                     directive_id = payload.get("directive_id")
                     directive_type = payload.get("type")
                     description = payload.get("description")
@@ -227,8 +228,42 @@ class KitchenDaemon:
                         f"Created ticket {ticket.id} from directive {directive_id}, routed to {station}"
                     )
 
-                    # Notify City Hall that directive was accepted
+                    # Notify Control Tower that directive was accepted
                     self._accept_directive(directive_id, ticket.id)
+
+                    # Mark the handoff as delivered
+                    self._deliver_handoff(data.get("handoff_id"))
+
+                    # Remove the inbox file
+                    handoff_file.unlink()
+                    count += 1
+
+                # Handle execution_plan from Control Tower
+                elif message_type == "execution_plan":
+                    plan_id = payload.get("plan", {}).get("plan_id")
+                    directive_id = payload.get("plan", {}).get("directive_id")
+                    goal = payload.get("plan", {}).get("goal", "")
+                    priority = payload.get("plan", {}).get("priority", "P2")
+
+                    self.logger.info(
+                        f"Received execution plan {plan_id} for directive {directive_id}: {goal[:50]}..."
+                    )
+
+                    # Create a ticket from the execution plan
+                    ticket = self.orchestrator.create_ticket(
+                        description=goal,
+                        priority=priority,
+                    )
+
+                    # Route the ticket
+                    station = self.orchestrator.route_ticket(ticket)
+
+                    self.logger.info(
+                        f"Created ticket {ticket.id} from execution plan {plan_id}, routed to {station}"
+                    )
+
+                    # Send acceptance back to Control Tower
+                    self._accept_execution_plan(plan_id, ticket.id)
 
                     # Mark the handoff as delivered
                     self._deliver_handoff(data.get("handoff_id"))
@@ -244,12 +279,12 @@ class KitchenDaemon:
         return count
 
     def _accept_directive(self, directive_id: str, ticket_id: str) -> None:
-        """Notify City Hall that a directive was accepted."""
+        """Notify Control Tower that a directive was accepted."""
         try:
-            # Import directive issuer from cityhall
-            cityhall_path = Path(__file__).parent.parent / "cityhall"
-            if str(cityhall_path) not in sys.path:
-                sys.path.insert(0, str(cityhall_path))
+            # Import directive issuer from controltower
+            controltower_path = Path(__file__).parent.parent / "controltower"
+            if str(controltower_path) not in sys.path:
+                sys.path.insert(0, str(controltower_path))
             from directives import DirectiveIssuer
 
             issuer = DirectiveIssuer()
@@ -260,6 +295,39 @@ class KitchenDaemon:
             self.logger.warning("Could not import DirectiveIssuer")
         except Exception as e:
             self.logger.warning(f"Failed to accept directive {directive_id}: {e}")
+
+    def _accept_execution_plan(self, plan_id: str, ticket_id: str) -> None:
+        """Notify Control Tower that an execution plan was accepted."""
+        try:
+            # Send acceptance message back to Control Tower via Postal
+            postal_path = Path(__file__).parent.parent / "postal"
+            if str(postal_path) not in sys.path:
+                sys.path.insert(0, str(postal_path))
+            from postal import PostalService
+
+            postal = PostalService()
+            postal.send(
+                source="kitchen",
+                destination="controltower",
+                work_item_id=plan_id,
+                payload={
+                    "type": "plan_accepted",
+                    "plan_id": plan_id,
+                    "ticket_id": ticket_id,
+                    "status": "accepted"
+                },
+                context={
+                    "source": "kitchen",
+                    "reason": "execution_plan_accepted"
+                },
+                priority="normal"
+            )
+            self.logger.info(f"Accepted execution plan {plan_id} with ticket {ticket_id}")
+
+        except ImportError:
+            self.logger.warning("Could not import PostalService")
+        except Exception as e:
+            self.logger.warning(f"Failed to accept execution plan {plan_id}: {e}")
 
     def _deliver_handoff(self, handoff_id: str) -> None:
         """Mark a postal handoff as delivered."""

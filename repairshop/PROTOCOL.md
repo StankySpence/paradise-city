@@ -2,7 +2,9 @@
 
 **Building:** Repair Shop
 **Purpose:** Debug & Code Review
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -60,4 +62,26 @@ Repair Shop primarily uses DIAGNOSTIC cluster modes:
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- Diagnostic engine with pattern matching via `repairshop.py`
+- Case management (intake, diagnose, fix, verify, escalate)
+- Metrics tracking and resolution statistics
+- Integration with diagnostic modes from `diagnostic_modes.json`
+
+## Integration Points
+
+- **From Kitchen:** Bug found during implementation
+- **From Test Track:** Test failure needs debugging
+- **To Kitchen:** Fix complete, ready to merge
+- **To Test Track:** Fix needs verification
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Machine learning for pattern recognition
+- Automated fix suggestions
+- Integration with external bug trackers

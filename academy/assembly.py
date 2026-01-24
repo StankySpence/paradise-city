@@ -421,7 +421,7 @@ class AgentBuilder:
         for agent_spec in profile["agents"]:
             config = self.build(
                 agent_type=agent_spec["type"],
-                building="cityhall",  # Swarms are coordinated from City Hall
+                building="controltower",  # Swarms are coordinated from City Hall
                 task_context={
                     **task_context,
                     "swarm_profile": swarm_profile,

@@ -1,342 +1,235 @@
-<p align="center">
-  <img src="https://img.shields.io/badge/buildings-12-blue?style=for-the-badge" alt="12 Buildings"/>
-  <img src="https://img.shields.io/badge/lines-20k+-green?style=for-the-badge" alt="20k+ Lines"/>
-  <img src="https://img.shields.io/badge/python-3.10+-yellow?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"/>
-  <img src="https://img.shields.io/badge/rust-locksmith-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"/>
-  <img src="https://img.shields.io/badge/self--improving-yes-purple?style=for-the-badge" alt="Self-Improving"/>
-</p>
+# Paradise City
 
-<h1 align="center">
-  🏙️ Paradise City
-</h1>
+**Multi-agent collaborative infrastructure for autonomous AI development.**
 
-<p align="center">
-  <strong>Multi-agent collaborative infrastructure for autonomous AI development</strong>
-</p>
-
-<p align="center">
-  <em>A city where AI agents live and work together</em>
-</p>
+Thirteen “buildings” (modules) work together: task orchestration (Kitchen), cross-building messaging (Postal), strategic control (Control Tower), model routing (Port), research (Library), experiments (Lab), docs & maps (Museum), beautiful diagrams (Art Studio), credentials (Locksmith), and shared services (Infrastructure). The system can issue directives, execute work, run tests, and route fixes through Repair Shop when needed.
 
 ---
 
-## 🚀 Quick Start
+## Status
+
+- **GitHub:** Not updated. Current branch `refactor/port-ollama-only` has many uncommitted changes; Paradise City completion (Waves 0–4) has not been pushed. To update: commit, then `git push origin refactor/port-ollama-only` (or merge to `main` and push).
+- **Repo:** Clone-and-run. Use `python <building>/<module>.py` from project root. Optional: `pip install -e ".[dev]"` for tests.
+- **Development:** Alpha. Some optional deps (Claude/Gemini adapters) and legacy `paradise` CLI entry points in `pyproject.toml` are not fully wired; use the `python` commands above.
+
+---
+
+## Quick Start
 
 ```bash
-# Install full city
-pip install paradise-city[full]
-
-# Or install individual buildings
-pip install paradise-city[kitchen]
-pip install paradise-city[cityhall]
+git clone https://github.com/idirectships/paradise-city.git
+cd paradise-city
+python -m venv .venv && source .venv/bin/activate   # or .venv\Scripts\activate on Windows
+pip install -e ".[dev]"
+pytest lab/tests infrastructure/tests repairshop/tests controltower/tests \
+  port/tests/test_router_integration.py port/tests/test_antigrav_adapter.py \
+  museum/tests library/tests -q
+cd locksmith && cargo test --lib && cd ..
 ```
 
 ---
 
-## 🏛️ The City
+## Buildings
 
-```
-                              ┌─────────────────────────────────────────────────────────────┐
-                              │                    🏙️  PARADISE CITY                        │
-                              └─────────────────────────────────────────────────────────────┘
-
-    ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-    │   🍳 KITCHEN  │────▶│  🧪 TEST     │────▶│  🔧 REPAIR   │────▶│  ✅ COMPLETE │
-    │              │     │    TRACK     │     │    SHOP      │     │              │
-    │ Orchestrate  │     │ Validate     │     │ Debug & Fix  │     │ Ship It!     │
-    └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
-           │                                                              │
-           │                    ┌──────────────┐                         │
-           │                    │  📮 POSTAL   │                         │
-           └───────────────────▶│              │◀────────────────────────┘
-                                │ Route msgs   │
-                                └──────────────┘
-                                       │
-        ┌──────────────────────────────┼──────────────────────────────┐
-        │                              │                              │
-        ▼                              ▼                              ▼
-┌──────────────┐              ┌──────────────┐              ┌──────────────┐
-│  🏛️ CITY HALL │              │  🎓 ACADEMY  │              │  ⚓ PORT     │
-│              │              │              │              │              │
-│ Directives   │              │ 80 Reasoning │              │ Multi-Model  │
-│ Decisions    │              │ Modes        │              │ Routing      │
-│ Swarms       │              │ Agent Build  │              │ Ollama/Cloud │
-└──────────────┘              └──────────────┘              └──────────────┘
-
-        ┌──────────────────────────────┼──────────────────────────────┐
-        │                              │                              │
-        ▼                              ▼                              ▼
-┌──────────────┐              ┌──────────────┐              ┌──────────────┐
-│  📚 LIBRARY  │              │  🔬 LAB      │              │  🏛️ MUSEUM   │
-│              │              │              │              │              │
-│ Research     │              │ Experiments  │              │ Docs & Maps  │
-│ Workflows    │              │ Discovery    │              │ Artifacts    │
-└──────────────┘              └──────────────┘              └──────────────┘
-
-                              ┌──────────────┐              ┌──────────────┐
-                              │  🏗️ INFRA    │              │  🔐 LOCKSMITH│
-                              │              │              │              │
-                              │ Dispatch     │              │ Credentials  │
-                              │ Briefings    │              │ Vault (Rust) │
-                              └──────────────┘              └──────────────┘
-```
+| Building | Purpose | Key entry points |
+|----------|---------|------------------|
+| **Kitchen** | Task orchestration, ticket lifecycle | `kitchen/daemon.py`, `kitchen/orchestrator.py` |
+| **Postal** | Cross-building message routing | `postal/postal.py`, `postal/routes.py` |
+| **Control Tower** | Directives, planning, routing, escalation | `controltower/directives.py`, `controltower/planner.py`, `controltower/router.py`, `controltower/projects.py` |
+| **Infrastructure** | Dispatch board, briefings, learning loop, standards | `infrastructure/dispatch.py`, `infrastructure/learning.py` |
+| **Test Track** | Test execution | `testtrack/testtrack.py` |
+| **Repair Shop** | Debug workflows, diagnostics | `repairshop/repairshop.py` |
+| **Academy** | 80 reasoning modes, preambles, agent assembly | `academy/catalog/modes.json`, `academy/preambles/`, `academy/assembly.py` |
+| **Port** | Multi-model routing (Ollama, Gemini, Claude, Antigrav, Kiro) | `port/router.py` |
+| **Library** | Research (question → research → notes → synthesis) | `library/library.py` |
+| **Lab** | Experiments, improvement discovery | `lab/lab.py`, `lab/discovery.py` |
+| **Museum** | Maps, cartographers, guide | `museum/guide.py`, `museum/cartographers/` |
+| **Art Studio** | Beautiful diagrams (Mermaid, ASCII) | `python -m artstudio` |
+| **Locksmith** | Credential vault (Rust) | `locksmith/` → `cargo build`, `cargo test` |
 
 ---
 
-## 🏢 Buildings
-
-| Building | Icon | Purpose | Key Features |
-|----------|------|---------|--------------|
-| **Kitchen** | 🍳 | Task orchestration | Tickets, passes, heat management, trust ladder |
-| **Postal** | 📮 | Message routing | Cross-building handoffs, status tracking |
-| **Test Track** | 🧪 | Test execution | Queue, run, analyze, report |
-| **Repair Shop** | 🔧 | Debug workflows | Diagnostic modes, fix generation |
-| **Academy** | 🎓 | Agent assembly | 80 reasoning modes, skill tree |
-| **City Hall** | 🏛️ | Strategic control | Directives, decisions, swarm coordination |
-| **Port** | ⚓ | Model routing | Ollama (free) → Gemini → Claude |
-| **Library** | 📚 | Research | Question → Research → Notes → Synthesis |
-| **Lab** | 🔬 | Experiments | Sketch → Experiment → Iterate → Artifact |
-| **Museum** | 🏛️ | Documentation | Maps, guides, artifact preservation |
-| **Infrastructure** | 🏗️ | City services | Dispatch board, agent briefings |
-| **Locksmith** | 🔐 | Credentials | Encrypted vault, macOS Keychain (Rust) |
-
----
-
-## 🔄 Self-Improvement Loop
-
-Paradise City can autonomously improve itself:
-
-```
-  ┌─────────────┐         ┌─────────────┐         ┌─────────────┐         ┌─────────────┐
-  │             │         │             │         │             │         │             │
-  │  CITY HALL  │────────▶│   KITCHEN   │────────▶│  TEST TRACK │────────▶│   COMPLETE  │
-  │             │         │             │         │             │         │             │
-  │  Issue      │         │  Implement  │         │  Validate   │         │  Record     │
-  │  Directive  │         │  Changes    │         │  Tests Pass │         │  Decision   │
-  │             │         │             │         │             │         │             │
-  └─────────────┘         └─────────────┘         └─────────────┘         └─────────────┘
-                                                         │
-                                                         ▼ (if fails)
-                                                  ┌─────────────┐
-                                                  │ REPAIR SHOP │
-                                                  │  Fix & Loop │
-                                                  └─────────────┘
-```
+## Commands (run from repo root)
 
 ```bash
-# Issue a self-improvement directive
-python cityhall/directives.py issue "add verbose mode to dispatch"
+# Control Tower
+python controltower/directives.py issue "add feature X"
+python controltower/directives.py active
+python controltower/directives.py status --directive DIR-XXX
+python controltower/directives.py complete DIR-XXX
+python controltower/projects.py scan
+python controltower/projects.py list
+python controltower/projects.py status
 
-# Watch the city work
+# Kitchen
+python kitchen/daemon.py --test-mode
+python kitchen/daemon.py
+
+# Infrastructure
 python infrastructure/dispatch.py status --verbose
+python infrastructure/learning.py patterns
+python infrastructure/learning.py recommendations
+python infrastructure/learning.py list --building kitchen
+
+# Lab
+python lab/lab.py discover --project <name>
+python lab/lab.py summary
+
+# Port (model routing)
+python port/router.py route --task "analyze code" --sensitivity internal
+python port/router.py execute --task "what is python"
+python port/router.py status
+
+# Museum
+python museum/guide.py city-map
+python museum/guide.py city-map --format mermaid  # Art Studio Mermaid
+python museum/guide.py locate "orchestrator"
+
+# Library
+python library/library.py question "best practices for X"
+python library/library.py research -p PROJ-001
+python library/library.py synthesize -p PROJ-001
+
+# Art Studio (diagrams)
+python -m artstudio city-map --format mermaid
+python -m artstudio self-improvement --format ascii
+python -m artstudio city-map --format mermaid --fence -o docs/city-map.md
 ```
 
 ---
 
-## ⚓ Model Routing (Port)
+## Self-Improvement Flow
 
-Smart routing to minimize cost while maximizing capability:
-
-```
-                    ┌─────────────────────────────────────────┐
-                    │              ⚓ PORT ROUTER              │
-                    └─────────────────────────────────────────┘
-                                        │
-                    ┌───────────────────┼───────────────────┐
-                    │                   │                   │
-                    ▼                   ▼                   ▼
-            ┌───────────┐       ┌───────────┐       ┌───────────┐
-            │  OLLAMA   │       │  GEMINI   │       │  CLAUDE   │
-            │   🦙      │       │   ✨      │       │   🧠      │
-            │           │       │           │       │           │
-            │  FREE     │       │  $0.0001  │       │  $0.003   │
-            │  LOCAL    │       │  FAST     │       │  BEST     │
-            │  PRIVATE  │       │  PARALLEL │       │  REASONING│
-            └───────────┘       └───────────┘       └───────────┘
-                 ▲                                        ▲
-                 │                                        │
-           ┌─────┴─────┐                           ┌─────┴─────┐
-           │ Simple    │                           │ Complex   │
-           │ Tasks     │                           │ Tasks     │
-           └───────────┘                           └───────────┘
-
-    Sensitivity: PUBLIC ────────▶ INTERNAL ────────▶ CONFIDENTIAL
-                 (any)            (prefer local)      (local only)
+```mermaid
+flowchart LR
+    subgraph FLOW["Self-Improvement Flow"]
+        A["📋 Issue Directive"] --> B["📐 Plan & Route"]
+        B --> C["🍳 Kitchen Execute"]
+        C --> D["🧪 Test Track Verify"]
+        D -->|"pass"| E["✅ Complete"]
+        D -->|"fail"| F["🔧 Repair Shop Fix"]
+        F --> D
+    end
 ```
 
 ---
 
-## 🎓 Academy Skill Tree
+## City Map (Art Studio)
 
-Reasoning modes unlock progressively:
+```mermaid
+flowchart TB
+    subgraph STRATEGIC["🗼 Strategic"]
+        CT["Control Tower"]
+        AC["🎓 Academy"]
+        INF["🏗️ Infrastructure"]
+    end
 
+    subgraph EXEC["🍳 Execution"]
+        K["Kitchen"]
+        TT["🧪 Test Track"]
+        RS["🔧 Repair Shop"]
+    end
+
+    subgraph COMMS["📮 Comms & Knowledge"]
+        PO["Postal"]
+        PT["⚓ Port"]
+        LIB["📚 Library"]
+        LAB["🔬 Lab"]
+        MU["🏛️ Museum"]
+    end
+
+    CT --> K
+    K --> TT
+    TT -->|"pass"| DONE["✅ Complete"]
+    TT -->|"fail"| RS
+    RS --> TT
+    K <-.-> PO
+    AC --> PT
 ```
-    TIER 1 (Basic)      TIER 2 (Intermediate)     TIER 3 (Advanced)      TIER 4 (Expert)
-    ──────────────      ────────────────────      ─────────────────      ───────────────
 
-    DIAGNOSTIC:
-    ┌────────┐          ┌────────┐                ┌────────┐             ┌────────┐
-    │ Mode 13│─────────▶│ Mode 37│───────────────▶│ Mode 41│────────────▶│ Mode 79│
-    └────────┘          └────────┘                └────────┘             └────────┘
-
-    CRITICAL:
-    ┌────────┐          ┌────────┐                ┌────────┐
-    │ Mode 35│─────────▶│ Mode 49│───────────────▶│ Mode 80│────────────▶ (unlocks combo)
-    └────────┘          └────────┘                └────────┘
-
-    GENERATIVE:
-    ┌────────┐          ┌────────┐                ┌────────┐             ┌────────┐
-    │ Mode 14│─────────▶│ Mode 15│───────────────▶│ Mode 17│────────────▶│ Mode 9 │
-    └────────┘          └────────┘                └────────┘             └────────┘
-```
+Generated via **Art Studio**: `python -m artstudio city-map --format mermaid`.
 
 ---
 
-## 💻 Usage
+## Port (Model Routing)
 
-### Individual Buildings
-
-```python
-# Use Kitchen for task orchestration
-from paradise_city.kitchen import Kitchen, Ticket
-
-kitchen = Kitchen()
-ticket = kitchen.create_ticket("implement feature X")
-kitchen.route(ticket)
-```
-
-```python
-# Use Lab for improvement discovery
-from paradise_city.lab import Lab
-
-lab = Lab()
-improvements = lab.discover(project="my-project")
-# Found: 42 TODOs, 3 security issues, 12 missing tests
-```
-
-```python
-# Use Port for smart model routing
-from paradise_city.port import ModelRouter
-
-router = ModelRouter(prefer_local=True)
-provider, model = router.route(
-    task="analyze complex code",
-    sensitivity="internal"
-)
-# Returns: (OLLAMA, "nemotron-3-nano") - free & private!
-```
-
-### CLI Commands
-
-```bash
-# City-wide dispatch board
-paradise dispatch status
-paradise dispatch status --verbose
-
-# Project management
-paradise projects list
-paradise projects scan
-paradise projects work
-
-# Lab discovery
-paradise lab discover
-paradise lab discover --project poolz
-paradise lab summary
-
-# Kitchen daemon
-paradise kitchen --test-mode
-```
+Routes requests by task, sensitivity, and cost. Supports Ollama (local), Gemini, Claude, Antigrav, Kiro. Sensitivity: `PUBLIC` (any) → `INTERNAL` (prefer local) → `CONFIDENTIAL` (local only) → `RESTRICTED` (local + audit).
 
 ---
 
-## 📁 Project Structure
+## Academy
+
+80 reasoning modes in 8 clusters: **ANALYTICAL**, **CREATIVE**, **STRATEGIC**, **TACTICAL**, **COLLABORATIVE**, **REFLECTIVE**, **DIAGNOSTIC**, **SYNTHESIS**. Catalog: `academy/catalog/modes.json`. Preambles: `academy/preambles/` (01–80).
+
+---
+
+## Project Layout
 
 ```
 paradise-city/
-├── 🍳 kitchen/           # Task orchestration
-│   ├── orchestrator.py   # Ticket lifecycle
-│   ├── daemon.py         # Continuous processing
-│   ├── passes.py         # Cross-station handoffs
-│   ├── heat.py           # Model heat management
-│   └── trust.py          # Trust ladder (L0-L3)
-│
-├── 📮 postal/            # Message routing
-├── 🏗️ infrastructure/    # Dispatch & briefings
-├── 🧪 testtrack/         # Test execution
-├── 🔧 repairshop/        # Debug workflows
-├── 🎓 academy/           # Reasoning modes
-├── 🏛️ cityhall/          # Strategic control
-├── ⚓ port/              # Multi-model routing
-├── 📚 library/           # Research workflows
-├── 🔬 lab/               # Experiments
-├── 🏛️ museum/            # Documentation
-└── 🔐 locksmith/         # Credentials (Rust)
+├── kitchen/          # Orchestration, daemon, stations
+├── postal/           # Messaging, routes
+├── controltower/     # Directives, planner, router, projects
+├── infrastructure/   # Dispatch, briefing, learning, standards
+├── testtrack/        # Test execution
+├── repairshop/       # Diagnostics, fixes
+├── academy/          # Modes, preambles, assembly
+├── port/             # Router, embassies (Ollama, Gemini, Claude, …)
+├── library/          # Research workflow
+├── lab/              # Discovery, experiments
+├── museum/           # Guide, cartographers, curator
+├── artstudio/        # Beautiful diagrams (Mermaid, ASCII)
+├── locksmith/        # Credentials (Rust)
+├── INTEGRATION_GUIDE.md
+├── CLAUDE.md
+└── README.md
 ```
 
 ---
 
-## 🔧 Building Your Own City
+## Integration & Standards
 
-Each building is **independently installable**:
+- **[INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md)** — How buildings interact, data flows, handoffs.
+- **`infrastructure/standards/`** — `code.md`, `docs.md`, `comms.md`.
+- **`<building>/PROTOCOL.md`** — Per-building capabilities, integration points, status.
+- **Art Studio** — `python -m artstudio <diagram> --format mermaid|ascii` for city-map, self-improvement, port-routing, building-connections.
+
+---
+
+## Testing
 
 ```bash
-# Install only what you need
-pip install paradise-city[kitchen]      # Just orchestration
-pip install paradise-city[lab]          # Just experiments
-pip install paradise-city[port]         # Just model routing
-pip install paradise-city[full]         # Everything
+pytest lab/tests infrastructure/tests repairshop/tests controltower/tests \
+  port/tests/test_router_integration.py port/tests/test_antigrav_adapter.py \
+  museum/tests library/tests artstudio/tests -v
+cd locksmith && cargo test --lib
 ```
 
-### Create a Custom Building
-
-```python
-# my_building/__init__.py
-"""
-My Custom Building - Does something cool
-"""
-from .core import MyBuilding
-
-__version__ = "0.1.0"
-__all__ = ["MyBuilding"]
-```
-
-Follow the pattern:
-```
-my_building/
-├── __init__.py      # Public API
-├── PROTOCOL.md      # Building specification
-├── core.py          # Main implementation
-└── config/          # Building configuration
-```
+Omit Claude/Gemini/Kiro adapter tests if optional deps are not installed.
 
 ---
 
-## 📊 Stats
+## Data Paths
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                    📊 PARADISE CITY STATS                  │
-├────────────────────────────────────────────────────────────┤
-│  Buildings:        12                                      │
-│  Lines of Code:    ~20,000 (Python) + Rust                │
-│  Reasoning Modes:  80                                      │
-│  Swarm Profiles:   6 (AUDIT, IDEATION, DECISION, etc.)   │
-│  Model Providers:  3 (Ollama, Gemini, Claude)             │
-│  Status:           100% Implemented                        │
-│  Self-Improving:   Yes ✓                                  │
-└────────────────────────────────────────────────────────────┘
-```
+| Data | Location |
+|------|----------|
+| Directives | `~/.autonomous/paradise-city/controltower/directives/` |
+| Decisions | `~/.autonomous/paradise-city/controltower/decisions/` |
+| Projects DB | `~/.autonomous/paradise-city/controltower/projects.db` |
+| Kitchen tickets | `~/.autonomous/kitchen/tickets/` |
+| Outcomes (learning) | `~/.autonomous/paradise-city/infrastructure/outcomes.db` |
+| Locksmith vault | `~/.keysmith/` |
 
 ---
 
-## 📜 License
+## Requirements
+
+- **Python** 3.10+
+- **Rust** (for Locksmith)
+- **Ollama** (optional, for local model routing)
+
+---
+
+## License
 
 MIT
-
----
-
-<p align="center">
-  <strong>🏙️ Welcome to Paradise City 🏙️</strong>
-  <br/>
-  <em>Where the grass is green and the agents are pretty</em>
-</p>

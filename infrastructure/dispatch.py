@@ -90,7 +90,7 @@ class DispatchBoard:
             "repairshop",
             "library",
             "lab",
-            "cityhall",
+            "controltower",
             "academy",
             "port",
             "postal",
@@ -176,7 +176,7 @@ class DispatchBoard:
                 for f in status_path.glob("*.json"):
                     try:
                         data = json.loads(f.read_text())
-                        item_id = data.get("id", f.stem)[:12]
+                        item_id = (data.get("id") or f.stem)[:12]
 
                         # Skip duplicates
                         if item_id in seen_ids:

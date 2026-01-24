@@ -2,7 +2,9 @@
 
 **Building:** Infrastructure
 **Purpose:** Shared Services
-**Status:** Draft
+**Status:** Active
+**Last Updated:** 2026-01-23
+**Completion:** 100%
 
 ---
 
@@ -59,4 +61,25 @@ All buildings use infrastructure services:
 
 ---
 
-**Status:** Placeholder - awaiting full protocol definition
+## Capabilities
+
+- **Briefing Room:** Context packet assembly via `briefing.py` (BriefingAssembler, BriefingPacket)
+- **Dispatch Board:** City-wide work aggregation via `dispatch.py` (DispatchBoard, WorkItem)
+- **Standards Office:** Code, documentation, and communication standards (see `standards/`)
+- **Learning Loop:** Outcome recording and pattern identification (see `learning.py`)
+
+## Integration Points
+
+- **To All Buildings:** Briefing packets before work starts
+- **From All Buildings:** Work status and completion reports
+- **Standards:** Referenced by all buildings for consistency
+
+## Known Issues
+
+- None
+
+## Future Enhancements
+
+- Automated briefing generation
+- Real-time dispatch board updates
+- Machine learning for pattern recognition in learning loop

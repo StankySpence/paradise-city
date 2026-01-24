@@ -15,19 +15,21 @@ USAGE:
     python repairshop.py status --case CASE-001
     python repairshop.py active
     python repairshop.py escalate --case CASE-001 --reason "Too complex"
+    python repairshop.py metrics
+    python repairshop.py rotate --days 30
 """
 
 import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass, field, asdict
-from datetime import datetime
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
 import uuid
-import sys as _sys
 
 
 class CaseStatus(Enum):
@@ -57,6 +59,8 @@ class DiagnosticCase:
     matched_patterns: list[str] = field(default_factory=list)
     applied_modes: list[str] = field(default_factory=list)
     severity: str = "medium"
+    retry_count: int = 0
+    max_retries: int = 2
 
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
@@ -75,6 +79,8 @@ class DiagnosticCase:
             "matched_patterns": self.matched_patterns,
             "applied_modes": self.applied_modes,
             "severity": self.severity,
+            "retry_count": self.retry_count,
+            "max_retries": self.max_retries,
         }
 
     @classmethod
@@ -95,6 +101,8 @@ class DiagnosticCase:
             matched_patterns=data.get("matched_patterns", []),
             applied_modes=data.get("applied_modes", []),
             severity=data.get("severity", "medium"),
+            retry_count=data.get("retry_count", 0),
+            max_retries=data.get("max_retries", 2),
         )
 
 
@@ -105,6 +113,9 @@ class DiagnosticEngine:
     Manages the lifecycle of diagnostic cases from intake through resolution.
     Uses diagnostic modes to analyze errors and generate fix recommendations.
     """
+
+    # Cache TTL in seconds for active_cases()
+    CACHE_TTL = 5.0
 
     def __init__(self, repairshop_dir: Path = None):
         """
@@ -124,25 +135,40 @@ class DiagnosticEngine:
         self.resolved_dir = self.base_dir / "resolved"
         self.escalated_dir = self.base_dir / "escalated"
 
+        # Status to directory mapping (used for fast lookups)
+        self._status_to_dir = {
+            CaseStatus.INTAKE: self.intake_dir,
+            CaseStatus.DIAGNOSING: self.diagnosing_dir,
+            CaseStatus.FIX_READY: self.fixes_dir,
+            CaseStatus.VERIFYING: self.fixes_dir,
+            CaseStatus.RESOLVED: self.resolved_dir,
+            CaseStatus.ESCALATED: self.escalated_dir,
+        }
+
         # Ensure directories exist
-        for dir_path in [self.intake_dir, self.diagnosing_dir, self.fixes_dir,
-                         self.resolved_dir, self.escalated_dir]:
+        for dir_path in self._status_to_dir.values():
             dir_path.mkdir(parents=True, exist_ok=True)
 
         # Load diagnostic modes
         self.modes = {}
         self.error_patterns = []
         self.severity_mapping = {}
+        self._compiled_patterns: list[tuple[re.Pattern, dict]] = []  # Pre-compiled regex
         self._load_diagnostic_modes()
 
+        # Cache for active_cases()
+        self._active_cases_cache: list[DiagnosticCase] = []
+        self._cache_timestamp: float = 0.0
+
     def _load_diagnostic_modes(self) -> None:
-        """Load diagnostic modes from config file."""
+        """Load diagnostic modes from config file and pre-compile patterns."""
         # Try project location first, then package location
         config_paths = [
             Path(__file__).parent / "diagnostic_modes.json",
             self.base_dir / "diagnostic_modes.json",
         ]
 
+        config_loaded = False
         for config_path in config_paths:
             if config_path.exists():
                 with open(config_path) as f:
@@ -150,24 +176,54 @@ class DiagnosticEngine:
                     self.modes = config.get("modes", {})
                     self.error_patterns = config.get("error_patterns", [])
                     self.severity_mapping = config.get("severity_mapping", {})
-                return
+                    config_loaded = True
+                break
 
-        # Default modes if no config found
-        self.modes = {
-            "41": {"name": "Root Cause Analysis", "prompt": "Identify the root cause..."},
-            "39": {"name": "Failure Mode Analysis", "prompt": "Analyze how this could fail..."},
-            "40": {"name": "Debugging Strategy", "prompt": "Plan debugging approach..."},
-            "79": {"name": "Critical Analysis", "prompt": "Critically examine..."},
-        }
+        if not config_loaded:
+            # Log warning but use defaults
+            print(
+                f"Warning: diagnostic_modes.json not found at {config_paths}. Using defaults.",
+                file=sys.stderr
+            )
+            self.modes = {
+                "41": {"name": "Root Cause Analysis", "prompt": "Identify the root cause..."},
+                "39": {"name": "Failure Mode Analysis", "prompt": "Analyze how this could fail..."},
+                "40": {"name": "Debugging Strategy", "prompt": "Plan debugging approach..."},
+                "79": {"name": "Critical Analysis", "prompt": "Critically examine..."},
+            }
+
+        # Pre-compile error patterns to regex for faster matching
+        self._compiled_patterns = []
+        for pattern_def in self.error_patterns:
+            pattern_str = pattern_def["pattern"]
+            # Escape special regex chars and compile as case-insensitive
+            compiled = re.compile(re.escape(pattern_str), re.IGNORECASE)
+            self._compiled_patterns.append((compiled, pattern_def))
 
     def _generate_case_id(self) -> str:
         """Generate a unique case ID."""
         return f"CASE-{uuid.uuid4().hex[:8].upper()}"
 
-    def _find_case_file(self, case_id: str) -> Optional[Path]:
-        """Find the file for a given case ID across all directories."""
-        for dir_path in [self.intake_dir, self.diagnosing_dir, self.fixes_dir,
-                         self.resolved_dir, self.escalated_dir]:
+    def _find_case_file(self, case_id: str, status_hint: Optional[CaseStatus] = None) -> Optional[Path]:
+        """
+        Find the file for a given case ID.
+
+        Args:
+            case_id: The case ID to find
+            status_hint: If provided, check this status's directory first (optimization)
+
+        Returns:
+            Path to case file or None if not found
+        """
+        # If we have a status hint, check that directory first
+        if status_hint is not None:
+            hinted_dir = self._status_to_dir[status_hint]
+            case_file = hinted_dir / f"{case_id}.json"
+            if case_file.exists():
+                return case_file
+
+        # Fall back to checking all directories
+        for dir_path in self._status_to_dir.values():
             case_file = dir_path / f"{case_id}.json"
             if case_file.exists():
                 return case_file
@@ -182,33 +238,41 @@ class DiagnosticEngine:
         with open(case_file) as f:
             return DiagnosticCase.from_dict(json.load(f))
 
-    def _save_case(self, case: DiagnosticCase) -> None:
-        """Save a case to the appropriate directory based on status."""
-        # Determine target directory
-        status_to_dir = {
-            CaseStatus.INTAKE: self.intake_dir,
-            CaseStatus.DIAGNOSING: self.diagnosing_dir,
-            CaseStatus.FIX_READY: self.fixes_dir,
-            CaseStatus.VERIFYING: self.fixes_dir,
-            CaseStatus.RESOLVED: self.resolved_dir,
-            CaseStatus.ESCALATED: self.escalated_dir,
-        }
+    def _save_case(self, case: DiagnosticCase, previous_status: Optional[CaseStatus] = None) -> None:
+        """
+        Save a case to the appropriate directory based on status.
 
-        target_dir = status_to_dir[case.status]
+        Args:
+            case: The case to save
+            previous_status: If provided, used to efficiently find old file location
+        """
+        target_dir = self._status_to_dir[case.status]
         target_file = target_dir / f"{case.id}.json"
 
-        # Remove from old location if it exists elsewhere
-        old_file = self._find_case_file(case.id)
-        if old_file and old_file != target_file:
-            old_file.unlink()
+        # Only look for old file if status might have changed
+        if previous_status is not None and previous_status != case.status:
+            old_dir = self._status_to_dir[previous_status]
+            old_file = old_dir / f"{case.id}.json"
+            if old_file.exists():
+                old_file.unlink()
+        elif previous_status is None:
+            # No hint - fall back to search (needed for new cases)
+            old_file = self._find_case_file(case.id, status_hint=case.status)
+            if old_file and old_file != target_file:
+                old_file.unlink()
 
-        # Save to new location
-        with open(target_file, "w") as f:
+        # Invalidate cache on any save
+        self._cache_timestamp = 0.0
+
+        # Save to new location atomically
+        temp_file = target_file.with_suffix(".json.tmp")
+        with open(temp_file, "w") as f:
             json.dump(case.to_dict(), f, indent=2)
+        temp_file.rename(target_file)
 
     def _match_error_patterns(self, error_message: str, error_type: str) -> tuple[list[str], list[str], str]:
         """
-        Match error against known patterns.
+        Match error against known patterns using pre-compiled regex.
 
         Returns:
             Tuple of (matched_patterns, recommended_modes, severity)
@@ -217,23 +281,27 @@ class DiagnosticEngine:
         recommended_modes = set()
         categories = set()
 
-        # Check error type and message against patterns
+        # Combine once (no need to lowercase - regex is case-insensitive)
         combined = f"{error_type} {error_message}"
 
-        for pattern_def in self.error_patterns:
-            pattern = pattern_def["pattern"]
-            if pattern.lower() in combined.lower():
-                matched_patterns.append(pattern)
+        # Use pre-compiled patterns for fast matching
+        for compiled_pattern, pattern_def in self._compiled_patterns:
+            if compiled_pattern.search(combined):
+                matched_patterns.append(pattern_def["pattern"])
                 recommended_modes.update(pattern_def.get("modes", []))
                 categories.add(pattern_def.get("category", "unknown"))
 
         # Determine highest severity from matched categories
-        severity_order = ["critical", "high", "medium", "low"]
+        severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         max_severity = "medium"
+        max_severity_rank = severity_order["medium"]
+
         for category in categories:
             cat_severity = self.severity_mapping.get(category, "medium")
-            if severity_order.index(cat_severity) < severity_order.index(max_severity):
+            cat_rank = severity_order.get(cat_severity, 2)
+            if cat_rank < max_severity_rank:
                 max_severity = cat_severity
+                max_severity_rank = cat_rank
 
         return matched_patterns, list(recommended_modes), max_severity
 
@@ -295,6 +363,7 @@ class DiagnosticEngine:
         if case.status not in [CaseStatus.INTAKE, CaseStatus.DIAGNOSING]:
             raise ValueError(f"Case {case_id} is not available for diagnosis (status: {case.status.value})")
 
+        previous_status = case.status
         case.status = CaseStatus.DIAGNOSING
 
         # Generate diagnosis based on error patterns and modes
@@ -321,7 +390,7 @@ class DiagnosticEngine:
             diagnosis_parts.append(f"\nAnalysis:\n{analysis}")
 
         case.diagnosis = "\n".join(diagnosis_parts)
-        self._save_case(case)
+        self._save_case(case, previous_status=previous_status)
 
         return case
 
@@ -418,15 +487,16 @@ class DiagnosticEngine:
             recommendations.append("2. Add debug logging around the failure point")
             recommendations.append("3. Create a minimal reproduction case")
 
+        previous_status = case.status
         case.fix_recommendation = "\n".join(recommendations)
         case.status = CaseStatus.FIX_READY
-        self._save_case(case)
+        self._save_case(case, previous_status=previous_status)
 
         return case.fix_recommendation
 
     def verify(self, case_id: str, test_result: bool) -> CaseStatus:
         """
-        Verify if fix worked.
+        Verify if fix worked. Auto-retries before escalating.
 
         Args:
             case_id: The case to verify
@@ -442,17 +512,28 @@ class DiagnosticEngine:
         if case is None:
             raise ValueError(f"Case not found: {case_id}")
 
+        previous_status = case.status
         if test_result:
             case.status = CaseStatus.RESOLVED
             case.resolved_at = datetime.now()
             # Send fix verification back to kitchen
             self._on_fix_verified(case)
         else:
-            # Fix didn't work - back to diagnosing
-            case.status = CaseStatus.DIAGNOSING
-            case.fix_recommendation = None  # Clear old recommendation
+            # Fix didn't work - increment retry count
+            case.retry_count += 1
 
-        self._save_case(case)
+            if case.retry_count >= case.max_retries:
+                # Max retries exceeded - auto-escalate
+                case.status = CaseStatus.ESCALATED
+                case.escalation_reason = (
+                    f"Auto-escalated after {case.retry_count} failed fix attempts"
+                )
+            else:
+                # Back to diagnosing for another attempt
+                case.status = CaseStatus.DIAGNOSING
+                case.fix_recommendation = None  # Clear old recommendation
+
+        self._save_case(case, previous_status=previous_status)
         return case.status
 
     def _on_fix_verified(self, case: DiagnosticCase) -> Optional[str]:
@@ -468,7 +549,6 @@ class DiagnosticEngine:
         try:
             # Import postal service (relative path from repairshop)
             postal_dir = Path(__file__).parent.parent / "postal"
-            import sys
             if str(postal_dir) not in sys.path:
                 sys.path.insert(0, str(postal_dir))
             from postal import PostalService
@@ -509,7 +589,7 @@ class DiagnosticEngine:
             return None
         except Exception as e:
             # Log but don't fail the verification
-            print(f"Warning: Failed to create handoff to kitchen: {e}", file=_sys.stderr)
+            print(f"Warning: Failed to create handoff to kitchen: {e}", file=sys.stderr)
             return None
 
     def escalate(self, case_id: str, reason: str) -> None:
@@ -527,9 +607,10 @@ class DiagnosticEngine:
         if case is None:
             raise ValueError(f"Case not found: {case_id}")
 
+        previous_status = case.status
         case.status = CaseStatus.ESCALATED
         case.escalation_reason = reason
-        self._save_case(case)
+        self._save_case(case, previous_status=previous_status)
 
     def status(self, case_id: str) -> Optional[DiagnosticCase]:
         """
@@ -543,16 +624,26 @@ class DiagnosticEngine:
         """
         return self._load_case(case_id)
 
-    def active_cases(self) -> list[DiagnosticCase]:
+    def active_cases(self, force_refresh: bool = False) -> list[DiagnosticCase]:
         """
-        Get all active cases.
+        Get all active cases with caching.
+
+        Args:
+            force_refresh: If True, bypass cache and reload from disk
 
         Returns:
-            List of cases not yet resolved or escalated
+            List of cases not yet resolved or escalated, sorted by severity then time
         """
-        cases = []
+        now = time.monotonic()
 
-        for dir_path in [self.intake_dir, self.diagnosing_dir, self.fixes_dir]:
+        # Return cached result if still valid
+        if not force_refresh and (now - self._cache_timestamp) < self.CACHE_TTL:
+            return self._active_cases_cache
+
+        cases = []
+        active_dirs = [self.intake_dir, self.diagnosing_dir, self.fixes_dir]
+
+        for dir_path in active_dirs:
             for case_file in dir_path.glob("*.json"):
                 try:
                     with open(case_file) as f:
@@ -565,7 +656,135 @@ class DiagnosticEngine:
         severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         cases.sort(key=lambda c: (severity_order.get(c.severity, 2), c.created_at))
 
+        # Update cache
+        self._active_cases_cache = cases
+        self._cache_timestamp = now
+
         return cases
+
+    def rotate_cases(self, max_age_days: int = 30) -> tuple[int, int]:
+        """
+        Archive old resolved/escalated cases to reduce disk clutter.
+
+        Args:
+            max_age_days: Cases older than this are archived
+
+        Returns:
+            Tuple of (archived_count, error_count)
+        """
+        cutoff = datetime.now() - timedelta(days=max_age_days)
+        archived = 0
+        errors = 0
+
+        archive_dir = self.base_dir / "archive"
+        archive_dir.mkdir(parents=True, exist_ok=True)
+
+        for dir_path in [self.resolved_dir, self.escalated_dir]:
+            for case_file in dir_path.glob("*.json"):
+                try:
+                    with open(case_file) as f:
+                        data = json.load(f)
+
+                    # Check resolved_at or created_at for age
+                    resolved_at = data.get("resolved_at")
+                    if resolved_at:
+                        case_time = datetime.fromisoformat(resolved_at)
+                    else:
+                        case_time = datetime.fromisoformat(data["created_at"])
+
+                    if case_time < cutoff:
+                        # Move to archive
+                        archive_file = archive_dir / case_file.name
+                        case_file.rename(archive_file)
+                        archived += 1
+
+                except (json.JSONDecodeError, KeyError, ValueError) as e:
+                    print(f"Warning: Could not process {case_file}: {e}", file=sys.stderr)
+                    errors += 1
+
+        return archived, errors
+
+    def metrics(self) -> dict:
+        """
+        Get repair shop metrics for monitoring and learning.
+
+        Returns:
+            Dictionary with case counts, resolution rates, pattern effectiveness
+        """
+        metrics = {
+            "active": {"intake": 0, "diagnosing": 0, "fix_ready": 0},
+            "completed": {"resolved": 0, "escalated": 0},
+            "patterns": {},
+            "resolution_rate": 0.0,
+            "avg_time_to_resolve": None,
+        }
+
+        # Count active cases by status
+        for case_file in self.intake_dir.glob("*.json"):
+            metrics["active"]["intake"] += 1
+        for case_file in self.diagnosing_dir.glob("*.json"):
+            metrics["active"]["diagnosing"] += 1
+        for case_file in self.fixes_dir.glob("*.json"):
+            metrics["active"]["fix_ready"] += 1
+
+        # Count resolved/escalated and gather pattern stats
+        resolve_times = []
+        pattern_outcomes = {}  # pattern -> {resolved: N, escalated: N}
+
+        for case_file in self.resolved_dir.glob("*.json"):
+            metrics["completed"]["resolved"] += 1
+            try:
+                with open(case_file) as f:
+                    data = json.load(f)
+                    # Track resolution time
+                    created = datetime.fromisoformat(data["created_at"])
+                    resolved = data.get("resolved_at")
+                    if resolved:
+                        resolve_times.append(
+                            (datetime.fromisoformat(resolved) - created).total_seconds()
+                        )
+                    # Track pattern outcomes
+                    for pattern in data.get("matched_patterns", []):
+                        if pattern not in pattern_outcomes:
+                            pattern_outcomes[pattern] = {"resolved": 0, "escalated": 0}
+                        pattern_outcomes[pattern]["resolved"] += 1
+            except (json.JSONDecodeError, KeyError, ValueError):
+                pass
+
+        for case_file in self.escalated_dir.glob("*.json"):
+            metrics["completed"]["escalated"] += 1
+            try:
+                with open(case_file) as f:
+                    data = json.load(f)
+                    for pattern in data.get("matched_patterns", []):
+                        if pattern not in pattern_outcomes:
+                            pattern_outcomes[pattern] = {"resolved": 0, "escalated": 0}
+                        pattern_outcomes[pattern]["escalated"] += 1
+            except (json.JSONDecodeError, KeyError, ValueError):
+                pass
+
+        # Calculate resolution rate
+        total_completed = metrics["completed"]["resolved"] + metrics["completed"]["escalated"]
+        if total_completed > 0:
+            metrics["resolution_rate"] = metrics["completed"]["resolved"] / total_completed
+
+        # Calculate average resolution time
+        if resolve_times:
+            avg_seconds = sum(resolve_times) / len(resolve_times)
+            metrics["avg_time_to_resolve"] = f"{avg_seconds / 60:.1f} minutes"
+
+        # Calculate pattern effectiveness
+        for pattern, outcomes in pattern_outcomes.items():
+            total = outcomes["resolved"] + outcomes["escalated"]
+            effectiveness = outcomes["resolved"] / total if total > 0 else 0
+            metrics["patterns"][pattern] = {
+                "total": total,
+                "resolved": outcomes["resolved"],
+                "escalated": outcomes["escalated"],
+                "effectiveness": f"{effectiveness:.0%}",
+            }
+
+        return metrics
 
 
 def main():
@@ -582,6 +801,8 @@ Examples:
   %(prog)s status --case CASE-12345678
   %(prog)s active
   %(prog)s escalate --case CASE-12345678 --reason "Too complex"
+  %(prog)s metrics
+  %(prog)s rotate --days 30
         """
     )
 
@@ -621,6 +842,13 @@ Examples:
     escalate_parser.add_argument("--case", required=True, help="Case ID")
     escalate_parser.add_argument("--reason", required=True, help="Escalation reason")
 
+    # rotate command
+    rotate_parser = subparsers.add_parser("rotate", help="Archive old resolved cases")
+    rotate_parser.add_argument("--days", type=int, default=30, help="Archive cases older than N days (default: 30)")
+
+    # metrics command
+    subparsers.add_parser("metrics", help="Show repair shop metrics")
+
     args = parser.parse_args()
 
     if not args.command:
@@ -656,6 +884,8 @@ Examples:
             print(f"Case {args.case} status: {new_status.value}")
             if new_status == CaseStatus.RESOLVED:
                 print("Fix verified successfully!")
+            elif new_status == CaseStatus.ESCALATED:
+                print("Max retries exceeded - case escalated.")
             else:
                 print("Fix did not work - case returned to diagnosis.")
 
@@ -668,6 +898,7 @@ Examples:
             print(f"Ticket: {case.ticket_id}")
             print(f"Status: {case.status.value}")
             print(f"Severity: {case.severity}")
+            print(f"Retries: {case.retry_count}/{case.max_retries}")
             print(f"Error Type: {case.error_type}")
             print(f"Error: {case.error_message}")
             if case.diagnosis:
@@ -691,6 +922,31 @@ Examples:
         elif args.command == "escalate":
             engine.escalate(args.case, args.reason)
             print(f"Case {args.case} escalated: {args.reason}")
+
+        elif args.command == "rotate":
+            archived, errors = engine.rotate_cases(max_age_days=args.days)
+            print(f"Archived {archived} cases older than {args.days} days.")
+            if errors:
+                print(f"Encountered {errors} errors during rotation.")
+
+        elif args.command == "metrics":
+            m = engine.metrics()
+            print("Repair Shop Metrics")
+            print("=" * 40)
+            print(f"\nActive Cases:")
+            print(f"  Intake:     {m['active']['intake']}")
+            print(f"  Diagnosing: {m['active']['diagnosing']}")
+            print(f"  Fix Ready:  {m['active']['fix_ready']}")
+            print(f"\nCompleted:")
+            print(f"  Resolved:   {m['completed']['resolved']}")
+            print(f"  Escalated:  {m['completed']['escalated']}")
+            print(f"\nResolution Rate: {m['resolution_rate']:.0%}")
+            if m['avg_time_to_resolve']:
+                print(f"Avg Time to Resolve: {m['avg_time_to_resolve']}")
+            if m['patterns']:
+                print(f"\nPattern Effectiveness:")
+                for pattern, stats in sorted(m['patterns'].items(), key=lambda x: -x[1]['total']):
+                    print(f"  {pattern}: {stats['effectiveness']} ({stats['resolved']}/{stats['total']})")
 
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

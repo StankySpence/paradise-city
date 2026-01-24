@@ -1,0 +1,29 @@
+{
+    "time_exceeded": {
+        "action": "notify",
+        "threshold_multiplier": 1.5,
+        "max_extensions": 2
+    },
+    "cost_exceeded": {
+        "action": "abort",
+        "threshold_multiplier": 2.0,
+        "notify_user": true
+    },
+    "turns_exceeded": {
+        "action": "route_repair",
+        "threshold_multiplier": 1.5,
+        "max_retries": 3
+    },
+    "quality_failed": {
+        "action": "route_repair",
+        "max_retries": 3
+    },
+    "blocked_too_long": {
+        "action": "escalate_user",
+        "threshold_minutes": 5
+    },
+    "deadlock_detected": {
+        "action": "abort",
+        "notify_user": true
+    }
+}

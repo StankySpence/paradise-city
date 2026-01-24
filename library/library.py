@@ -28,6 +28,7 @@ USAGE:
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -237,21 +238,87 @@ class Library:
 
         return gathered_notes or project.notes
 
+    def _has_mcp_tools(self) -> bool:
+        """Check if MCP research tools (Perplexity, Nia, Firecrawl) are available."""
+        if os.environ.get("LIBRARY_MCP_RESEARCH") == "1":
+            return True
+        try:
+            # Optional: try importing MCP research integration if present
+            import importlib.util
+            for name in ("perplexity", "nia", "firecrawl"):
+                if importlib.util.find_spec(name) is not None:
+                    return True
+        except Exception:
+            pass
+        return False
+
+    def _research_via_mcp(self, project: ResearchProject, depth: str = "standard") -> list[dict]:
+        """Execute research via MCP tools. Returns list of note dicts (source, content, timestamp)."""
+        if not self._has_mcp_tools():
+            return []
+        # Placeholder: when MCP integration exists, call it and return notes.
+        # Env hook for tests: LIBRARY_MCP_RESEARCH=1 and LIBRARY_MCP_MOCK_NOTES=1
+        if os.environ.get("LIBRARY_MCP_MOCK_NOTES") == "1":
+            note = {
+                "source": "mcp-mock",
+                "content": f"MCP research placeholder for: {project.question}",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            return [note]
+        return []
+
+    def _add_research_note(self, project_id: str, source: str, content: str) -> dict:
+        """Internal helper to add a research note (e.g. from MCP results). Delegates to add_note."""
+        return self.add_note(project_id, source, content)
+
+    def _has_llm_access(self) -> bool:
+        """Check if LLM access (Port router) is available for synthesis."""
+        try:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from port.router import ModelRouter
+            r = ModelRouter(prefer_local=True)
+            providers = r.get_available_providers()
+            return len(providers) > 0
+        except Exception:
+            return False
+
+    def _llm_synthesize(self, project_id: str) -> str:
+        """Synthesize project notes using Port LLM. Falls back to _generate_synthesis if unavailable."""
+        project = self._load_project(project_id)
+        if project is None or not project.notes:
+            raise ValueError(f"Project {project_id} not found or has no notes")
+        try:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from port.router import ModelRouter
+            r = ModelRouter(prefer_local=True)
+            prompt = (
+                f"Synthesize these research notes into a concise summary.\n\n"
+                f"Question: {project.question}\n\n"
+                f"Notes:\n"
+            )
+            for i, n in enumerate(project.notes, 1):
+                prompt += f"\n--- Source {i}: {n['source']} ---\n{n['content']}\n"
+            prompt += "\nProvide a clear summary with key findings and actionable insights."
+            out = r.execute(prompt, sensitivity="internal")
+            return out.strip() if isinstance(out, str) else str(out).strip()
+        except Exception:
+            return self._generate_synthesis(project)
+
     def _invoke_research_skill(self, project: ResearchProject) -> Optional[list[dict]]:
         """
         Attempt to invoke external research tooling.
 
-        This is a hook point for /research skill integration.
+        Uses _has_mcp_tools / _research_via_mcp when available.
         Returns gathered notes if successful, None otherwise.
         """
-        # Placeholder for skill integration
-        # In full integration, this would:
-        # 1. Call Perplexity/Nia/Firecrawl via MCP
-        # 2. Parse responses into note format
-        # 3. Auto-add notes to project
-
-        # For now, just return None to indicate manual research needed
-        return None
+        if not self._has_mcp_tools():
+            return None
+        notes = self._research_via_mcp(project, "standard")
+        if not notes:
+            return None
+        for n in notes:
+            self._add_research_note(project.id, n["source"], n["content"])
+        return notes
 
     def add_note(self, project_id: str, source: str, content: str) -> dict:
         """
@@ -313,8 +380,9 @@ class Library:
 
         if manual_synthesis:
             synthesis = manual_synthesis
+        elif self._has_llm_access():
+            synthesis = self._llm_synthesize(project_id)
         else:
-            # Auto-generate synthesis from notes
             synthesis = self._generate_synthesis(project)
 
         project.synthesis = synthesis

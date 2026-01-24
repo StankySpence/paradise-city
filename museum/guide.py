@@ -23,7 +23,7 @@ class Building:
 # City layout - positions for ASCII rendering
 # Status reflects actual implementation as of 2026-01
 CITY_LAYOUT = {
-    "cityhall": Building("City Hall", "CITY", 30, 0, status="complete"),
+    "controltower": Building("City Hall", "CITY", 30, 0, status="complete"),
     "kitchen": Building("Kitchen", "KTCH", 10, 8, status="complete"),
     "postal": Building("Postal", "POST", 30, 8, status="complete"),
     "academy": Building("Academy", "ACAD", 50, 8, status="complete"),
@@ -39,9 +39,9 @@ CITY_LAYOUT = {
 
 # Connections between buildings
 CONNECTIONS = [
-    ("cityhall", "kitchen"),
-    ("cityhall", "postal"),
-    ("cityhall", "academy"),
+    ("controltower", "kitchen"),
+    ("controltower", "postal"),
+    ("controltower", "academy"),
     ("kitchen", "postal"),
     ("kitchen", "testtrack"),
     ("postal", "academy"),
@@ -342,12 +342,35 @@ def main():
     parser.add_argument("--from", dest="from_bld", help="Starting building for path")
     parser.add_argument("--to", help="Destination building for path")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument(
+        "--format", "-f",
+        choices=["ascii", "mermaid"],
+        default="ascii",
+        help="For city-map: ascii (default) or mermaid (Art Studio)",
+    )
 
     args = parser.parse_args()
     guide = Guide()
 
     if args.command == "city-map":
-        print(city_map())
+        if args.format == "mermaid":
+            try:
+                import sys
+                from pathlib import Path
+                # Ensure project root is on path (like conftest.py)
+                project_root = Path(__file__).resolve().parent.parent
+                if str(project_root) not in sys.path:
+                    sys.path.insert(0, str(project_root))
+                from artstudio import city_map_mermaid
+                out = city_map_mermaid()
+                print("```mermaid")
+                print(out)
+                print("```")
+            except Exception:
+                # Fallback to ASCII if Art Studio unavailable
+                print(city_map())
+        else:
+            print(city_map())
 
     elif args.command in ("status", "building-status"):
         if args.json:

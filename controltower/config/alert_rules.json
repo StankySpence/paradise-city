@@ -1,0 +1,146 @@
+{
+  "escalation_alerts": {
+    "description": "Alert rules for escalation events",
+    "rules": [
+      {
+        "name": "high_escalation_rate",
+        "metric": "escalation_rate",
+        "thresholds": {
+          "warning": 0.10,
+          "error": 0.25,
+          "critical": 0.50
+        },
+        "window_minutes": 60,
+        "description": "Alert when escalation rate exceeds thresholds"
+      },
+      {
+        "name": "repeated_escalations",
+        "metric": "escalations",
+        "thresholds": {
+          "warning": 5,
+          "error": 10,
+          "critical": 20
+        },
+        "window_minutes": 60,
+        "description": "Alert when too many escalations occur in time window"
+      },
+      {
+        "name": "escalation_timeout",
+        "metric": "escalation_resolution_time_minutes",
+        "thresholds": {
+          "warning": 30,
+          "error": 60,
+          "critical": 120
+        },
+        "description": "Alert when escalations take too long to resolve"
+      }
+    ]
+  },
+  "performance_alerts": {
+    "description": "Alert rules for performance issues",
+    "rules": [
+      {
+        "name": "slow_routing",
+        "metric": "routing_time_ms",
+        "thresholds": {
+          "warning": 1000,
+          "error": 2000,
+          "critical": 5000
+        },
+        "description": "Alert when routing decisions are slow"
+      },
+      {
+        "name": "slow_planning",
+        "metric": "plan_generation_time_ms",
+        "thresholds": {
+          "warning": 5000,
+          "error": 10000,
+          "critical": 30000
+        },
+        "description": "Alert when plan generation is slow"
+      },
+      {
+        "name": "excessive_iterations",
+        "metric": "plan_iteration_count",
+        "thresholds": {
+          "warning": 4,
+          "error": 5,
+          "critical": 6
+        },
+        "description": "Alert when plans require too many iterations"
+      }
+    ]
+  },
+  "quality_alerts": {
+    "description": "Alert rules for quality issues",
+    "rules": [
+      {
+        "name": "low_success_rate",
+        "metric": "directive_success_rate",
+        "thresholds": {
+          "warning": 0.80,
+          "error": 0.70,
+          "critical": 0.50
+        },
+        "inverted": true,
+        "description": "Alert when success rate drops below thresholds"
+      },
+      {
+        "name": "high_failure_rate",
+        "metric": "directive_failure_rate",
+        "thresholds": {
+          "warning": 0.05,
+          "error": 0.15,
+          "critical": 0.30
+        },
+        "description": "Alert when failure rate exceeds thresholds"
+      }
+    ]
+  },
+  "capacity_alerts": {
+    "description": "Alert rules for capacity issues",
+    "rules": [
+      {
+        "name": "high_active_directives",
+        "metric": "active_directives",
+        "thresholds": {
+          "warning": 10,
+          "error": 20,
+          "critical": 50
+        },
+        "description": "Alert when too many directives are active"
+      },
+      {
+        "name": "kitchen_overload",
+        "metric": "kitchen_queue_depth",
+        "thresholds": {
+          "warning": 5,
+          "error": 10,
+          "critical": 20
+        },
+        "description": "Alert when Kitchen queue is too deep"
+      }
+    ]
+  },
+  "notification_channels": {
+    "console": {
+      "enabled": true,
+      "severities": ["info", "warning", "error", "critical"]
+    },
+    "log_file": {
+      "enabled": true,
+      "path": "~/.autonomous/paradise-city/controltower/alerts.jsonl",
+      "severities": ["warning", "error", "critical"]
+    },
+    "email": {
+      "enabled": false,
+      "recipients": [],
+      "severities": ["error", "critical"]
+    },
+    "slack": {
+      "enabled": false,
+      "webhook_url": "",
+      "severities": ["critical"]
+    }
+  }
+}

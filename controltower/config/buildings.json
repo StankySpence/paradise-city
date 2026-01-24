@@ -1,0 +1,21 @@
+{
+    "kitchen": {
+        "capabilities": ["implement", "build", "create", "add", "modify"],
+        "stations": ["grill", "saucier", "garde_manger", "pastry", "dishwasher"],
+        "max_concurrent_tickets": 10,
+        "cost_per_hour": 5.0,
+        "accepts_execution_plans": true
+    },
+    "testtrack": {
+        "capabilities": ["test", "verify", "validate", "check"],
+        "max_concurrent_tickets": 5,
+        "cost_per_hour": 2.0,
+        "accepts_execution_plans": false
+    },
+    "repairshop": {
+        "capabilities": ["fix", "debug", "repair", "diagnose"],
+        "max_concurrent_tickets": 3,
+        "cost_per_hour": 3.0,
+        "accepts_execution_plans": false
+    }
+}
