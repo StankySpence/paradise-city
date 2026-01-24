@@ -19,7 +19,10 @@ classifiers = [
 ]
 
 # Core dependencies - minimal for base functionality
-dependencies = []
+dependencies = [
+    "aiohttp>=3.13.3",
+    "cognee[ollama]>=0.5.1",
+]
 
 [project.optional-dependencies]
 # Individual buildings - install only what you need
@@ -34,6 +37,9 @@ port = []
 library = []
 lab = []
 museum = []
+memory = [
+    "cognee[ollama]>=0.1.0",
+]
 
 # Bundles
 core = [
@@ -92,6 +98,7 @@ packages = [
     "library",
     "lab",
     "museum",
+    "memory",
     "core",
 ]
 

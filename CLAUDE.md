@@ -7,7 +7,7 @@
 
 ## Architecture
 
-12 buildings, each with a specific function:
+13 buildings, each with a specific function:
 
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
@@ -22,6 +22,7 @@
 | **Library** | Research workflows | `library.py` |
 | **Lab** | Experiments, improvement discovery | `lab.py`, `discovery.py` |
 | **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py`, `cartographers/*.py` |
+| **Memory** | Cognee-powered knowledge management, cross-session memory | `memory.py`, `cli.py`, `config.py` |
 | **Locksmith** | Credential vault (Rust) | `src/vault/` |
 
 ---
@@ -48,6 +49,7 @@ Control Tower (directive + plan + route) → Kitchen (execute) → Test Track (v
 - Research: `~/.autonomous/paradise-city/library/`
 - Outcomes: `~/.autonomous/paradise-city/infrastructure/outcomes.db`
 - Maps: `~/.autonomous/paradise-city/museum/archives/`
+- Memory: `~/.autonomous/paradise-city/memory/`
 
 ---
 
