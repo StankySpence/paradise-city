@@ -40,6 +40,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
+from controltower.projects import ProjectRegistry
+
 
 class DirectiveType(Enum):
     """Types of directives City Hall can issue."""
@@ -85,6 +87,7 @@ class Directive:
     test_ids: list[str] = None  # Test Track tests
     case_ids: list[str] = None  # Repair Shop cases
     error_message: Optional[str] = None
+    project_id: Optional[str] = None  # Linked project from registry
 
     def __post_init__(self):
         if self.test_ids is None:
@@ -113,6 +116,7 @@ class Directive:
             "test_ids": self.test_ids,
             "case_ids": self.case_ids,
             "error_message": self.error_message,
+            "project_id": self.project_id,
         }
 
     @classmethod
@@ -145,6 +149,7 @@ class Directive:
             test_ids=data.get("test_ids", []),
             case_ids=data.get("case_ids", []),
             error_message=data.get("error_message"),
+            project_id=data.get("project_id"),
         )
 
     @classmethod
@@ -177,6 +182,7 @@ class Directive:
             test_ids=json.loads(row["test_ids"]) if row["test_ids"] else [],
             case_ids=json.loads(row["case_ids"]) if row["case_ids"] else [],
             error_message=row["error_message"],
+            project_id=row["project_id"] if "project_id" in row.keys() else None,
         )
 
 
@@ -228,7 +234,8 @@ class DirectiveIssuer:
                     plan_id TEXT,
                     test_ids TEXT,
                     case_ids TEXT,
-                    error_message TEXT
+                    error_message TEXT,
+                    project_id TEXT
                 );
 
                 -- Primary indexes for common queries
@@ -256,14 +263,27 @@ class DirectiveIssuer:
                     ON directives(target_building, status);
                 CREATE INDEX IF NOT EXISTS idx_directives_issued_status
                     ON directives(issued_at DESC, status);
+
             """
             )
-            
+
             # Add plan_id column if it doesn't exist (migration)
             try:
                 conn.execute("SELECT plan_id FROM directives LIMIT 1")
             except sqlite3.OperationalError:
                 conn.execute("ALTER TABLE directives ADD COLUMN plan_id TEXT")
+
+            # Add project_id column if it doesn't exist (migration)
+            try:
+                conn.execute("SELECT project_id FROM directives LIMIT 1")
+            except sqlite3.OperationalError:
+                conn.execute("ALTER TABLE directives ADD COLUMN project_id TEXT")
+
+            # Project tracking index (created after migration to ensure column exists)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_directives_project_id
+                    ON directives(project_id) WHERE project_id IS NOT NULL
+            """)
 
     def _generate_directive_id(self) -> str:
         """Generate a unique directive ID."""
@@ -350,14 +370,35 @@ class DirectiveIssuer:
         directive_id = self._generate_directive_id()
         now = datetime.now(timezone.utc)
 
+        # Resolve project_id from context
+        project_id = None
+        if context:
+            # Try explicit project_id first
+            project_id = context.get("project_id") or context.get("project")
+            if project_id:
+                # Normalize to slug format
+                project_id = project_id.lower().replace(" ", "-").replace("_", "-")
+
+        # Update project last_activity if we have a project
+        if project_id:
+            try:
+                registry = ProjectRegistry()
+                with sqlite3.connect(registry.db_path) as pconn:
+                    pconn.execute(
+                        "UPDATE projects SET last_activity = ? WHERE project_id = ?",
+                        (now.isoformat(), project_id),
+                    )
+            except Exception as e:
+                print(f"Warning: Could not update project activity: {e}", file=sys.stderr)
+
         # Create directive record
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """
                 INSERT INTO directives (
                     directive_id, type, target_building, description,
-                    context, priority, status, issued_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    context, priority, status, issued_at, project_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     directive_id,
@@ -368,6 +409,7 @@ class DirectiveIssuer:
                     priority,
                     DirectiveStatus.ISSUED.value,
                     now.isoformat(),
+                    project_id,
                 ),
             )
 
@@ -376,7 +418,10 @@ class DirectiveIssuer:
         routing_context["priority"] = priority
         
         try:
-            from .router import WorkRouter
+            try:
+                from .router import WorkRouter
+            except ImportError:
+                from router import WorkRouter
             router = WorkRouter()
             routing_decision = router.route_work(description, routing_context)
             
@@ -393,8 +438,12 @@ class DirectiveIssuer:
         plan_id = None
         if target.lower() == "kitchen":
             try:
-                from .planner import create_plan, review_plan
-                from .coordinator import Coordinator
+                try:
+                    from .planner import create_plan, review_plan
+                    from .coordinator import Coordinator
+                except ImportError:
+                    from planner import create_plan, review_plan
+                    from coordinator import Coordinator
                 
                 # Create initial plan
                 plan = create_plan(
@@ -801,6 +850,71 @@ class DirectiveIssuer:
             )
 
             return [Directive.from_row(row) for row in cursor.fetchall()]
+
+    def by_project(self, project_id: str, limit: int = 50) -> list[Directive]:
+        """
+        Get directives for a specific project.
+
+        Args:
+            project_id: The project ID to filter by
+            limit: Maximum number of directives to return
+
+        Returns:
+            List of Directive objects for the project
+        """
+        normalized = project_id.lower().replace(" ", "-").replace("_", "-")
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                WHERE project_id = ?
+                ORDER BY issued_at DESC
+                LIMIT ?
+            """,
+                (normalized, limit),
+            )
+
+            return [Directive.from_row(row) for row in cursor.fetchall()]
+
+    def project_stats(self) -> dict[str, dict]:
+        """
+        Get directive statistics grouped by project.
+
+        Returns:
+            Dict of project_id -> {total, completed, failed, active, success_rate}
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT
+                    project_id,
+                    COUNT(*) as total,
+                    SUM(CASE WHEN status = 'complete' THEN 1 ELSE 0 END) as completed,
+                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
+                    SUM(CASE WHEN status NOT IN ('complete', 'failed') THEN 1 ELSE 0 END) as active
+                FROM directives
+                WHERE project_id IS NOT NULL
+                GROUP BY project_id
+                ORDER BY total DESC
+            """
+            )
+
+            stats = {}
+            for row in cursor.fetchall():
+                pid = row["project_id"]
+                total = row["total"]
+                completed = row["completed"]
+                stats[pid] = {
+                    "total": total,
+                    "completed": completed,
+                    "failed": row["failed"],
+                    "active": row["active"],
+                    "success_rate": completed / total if total > 0 else 0.0,
+                }
+
+            return stats
 
 
 def main():

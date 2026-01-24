@@ -22,7 +22,7 @@ triggers:
 # Tools this station uses
 equipment:
   - mcp__kiro__kiro_orchestrate
-  - mcp__kiro__tesseract_search
+  - memory.search  # Cognee-powered knowledge search
   - mcp__kiro__ledger_*
   - TodoWrite
 

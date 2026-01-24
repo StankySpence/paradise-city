@@ -295,7 +295,7 @@ class Orchestrator:
             if postal_path.exists() and str(postal_path.parent) not in sys.path:
                 sys.path.insert(0, str(postal_path.parent))
             
-            from postal.service import PostalService
+            from postal.postal import PostalService
             
             postal = PostalService()
             

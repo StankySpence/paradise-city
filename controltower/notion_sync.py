@@ -103,9 +103,12 @@ class NotionSync:
         """Lazy load dispatch board."""
         if self._dispatch is None:
             try:
-                infra_path = Path(__file__).parent.parent / "infrastructure"
-                sys.path.insert(0, str(infra_path))
-                from dispatch import DispatchBoard
+                try:
+                    from infrastructure.dispatch import DispatchBoard
+                except ImportError:
+                    infra_path = Path(__file__).parent.parent / "infrastructure"
+                    sys.path.insert(0, str(infra_path))
+                    from dispatch import DispatchBoard
                 self._dispatch = DispatchBoard()
             except ImportError:
                 pass

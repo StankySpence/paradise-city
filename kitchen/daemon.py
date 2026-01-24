@@ -33,14 +33,23 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-# Kitchen modules
-from .orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
-from .passes import PassManager, PassStatus
-from .heat import HeatManager
-from .escalation import EscalationEngine, EscalationAction
-from .trust import TrustManager
-from .heartbeat import HeartbeatManager
-from .dashboard import get_full_status
+# Kitchen modules - support both package and standalone usage
+try:
+    from .orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
+    from .passes import PassManager, PassStatus
+    from .heat import HeatManager
+    from .escalation import EscalationEngine, EscalationAction
+    from .trust import TrustManager
+    from .heartbeat import HeartbeatManager
+    from .dashboard import get_full_status
+except ImportError:
+    from orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
+    from passes import PassManager, PassStatus
+    from heat import HeatManager
+    from escalation import EscalationEngine, EscalationAction
+    from trust import TrustManager
+    from heartbeat import HeartbeatManager
+    from dashboard import get_full_status
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"

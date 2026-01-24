@@ -22,7 +22,6 @@ from typing import Optional
 
 # Paths
 KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-TESSERACT_ROOT = Path.home() / ".tesseract"
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -69,7 +68,7 @@ class BriefingPacket:
     recent_decisions: list = field(default_factory=list)
     relevant_patterns: list = field(default_factory=list)
     current_state: dict = field(default_factory=dict)
-    tesseract_context: dict = field(default_factory=dict)
+    memory_context: dict = field(default_factory=dict)
     token_count: int = 0
     created_at: datetime = field(default_factory=datetime.now)
 
@@ -82,7 +81,7 @@ class BriefingPacket:
             "recent_decisions": self.recent_decisions,
             "relevant_patterns": self.relevant_patterns,
             "current_state": self.current_state,
-            "tesseract_context": self.tesseract_context,
+            "memory_context": self.memory_context,
             "token_count": self.token_count,
             "created_at": self.created_at.isoformat(),
         }
@@ -135,7 +134,7 @@ class BriefingAssembler:
         state_budget = int(max_tokens * 0.25)
         decisions_budget = int(max_tokens * 0.25)
         patterns_budget = int(max_tokens * 0.25)
-        tesseract_budget = int(max_tokens * 0.25)
+        memory_budget = int(max_tokens * 0.25)
 
         # 1. Get current state from building
         packet.current_state = self._get_building_state(building)
@@ -157,12 +156,12 @@ class BriefingAssembler:
             packet.relevant_patterns, patterns_budget
         )
 
-        # 4. Get Tesseract context if available
-        packet.tesseract_context = self._get_tesseract_context(
+        # 4. Get memory context from Memory building
+        packet.memory_context = self._get_memory_context(
             agent_type, task_context
         )
-        packet.tesseract_context = self._apply_token_budget(
-            packet.tesseract_context, tesseract_budget
+        packet.memory_context = self._apply_token_budget(
+            packet.memory_context, memory_budget
         )
 
         # Calculate total token count
@@ -336,40 +335,41 @@ class BriefingAssembler:
         except (sqlite3.Error, KeyError):
             return []
 
-    def _get_tesseract_context(
+    def _get_memory_context(
         self, agent_type: str, task_context: Optional[dict]
     ) -> dict:
-        """Get context from Tesseract if available."""
-        if not TESSERACT_ROOT.exists():
-            return {}
-
+        """Get context from Memory building."""
         context = {}
 
-        # Try to get recent learnings via CLI
         try:
-            result = subprocess.run(
-                ["python", "-m", "tesseract", "recent", "--limit", "3"],
-                cwd=TESSERACT_ROOT,
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            if result.returncode == 0 and result.stdout:
-                context["recent_learnings"] = result.stdout.strip()[:500]
-        except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
-            pass
+            from memory import CogneeMemory
 
-        # Check for digest file
-        digest_file = TESSERACT_ROOT / "digest.json"
-        if digest_file.exists():
-            try:
-                digest = json.loads(digest_file.read_text())
-                context["digest_summary"] = {
-                    "total_atoms": digest.get("total_atoms", 0),
-                    "total_nuclei": digest.get("total_nuclei", 0),
-                }
-            except (json.JSONDecodeError, KeyError):
-                pass
+            memory = CogneeMemory()
+
+            # Get recent learnings
+            recent = memory.recent(limit=3)
+            if recent:
+                context["recent_learnings"] = [
+                    {
+                        "content": r["content"][:200],
+                        "source": r.get("metadata", {}).get("source", "unknown"),
+                    }
+                    for r in recent
+                ]
+
+            # Get stats
+            stats = memory.stats()
+            context["stats"] = {
+                "total_memories": stats.get("total_memories", 0),
+                "avg_quality": stats.get("avg_quality", 0),
+            }
+
+        except ImportError:
+            # Memory building not available
+            context["error"] = "Memory building not installed"
+        except Exception as e:
+            # Graceful degradation
+            context["error"] = str(e)[:100]
 
         return context
 
@@ -449,8 +449,13 @@ class BriefingAssembler:
             "{{relevant_patterns}}", self._format_patterns(packet.relevant_patterns)
         )
         prompt = prompt.replace(
+            "{{memory_context}}",
+            json.dumps(packet.memory_context, indent=2),
+        )
+        # Backward compatibility
+        prompt = prompt.replace(
             "{{tesseract_context}}",
-            json.dumps(packet.tesseract_context, indent=2),
+            json.dumps(packet.memory_context, indent=2),
         )
         prompt = prompt.replace("{{token_count}}", str(packet.token_count))
         prompt = prompt.replace(

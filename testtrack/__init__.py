@@ -12,11 +12,12 @@ Usage:
     results = runner.run()
 """
 
-from .testtrack import TestRunner, TestResult, TestStatus
+from .testtrack import TestRunner, TestCase, TestCase as TestResult, TestStatus
 
 __version__ = "0.1.0"
 __all__ = [
     "TestRunner",
-    "TestResult",
+    "TestCase",
+    "TestResult",  # Alias for TestCase (backwards compatibility)
     "TestStatus",
 ]

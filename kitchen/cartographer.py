@@ -10,13 +10,22 @@ from pathlib import Path
 # Add museum to path for base class
 sys.path.insert(0, str(Path(__file__).parent.parent / "museum"))
 
-from cartographer_base import (
-    CartographerBase,
-    BuildingStructure,
-    simple_box,
-    simple_tree,
-    simple_flow,
-)
+try:
+    from cartographer_base import (
+        CartographerBase,
+        BuildingStructure,
+        simple_box,
+        simple_tree,
+        simple_flow,
+    )
+except ImportError:
+    from museum.cartographer_base import (
+        CartographerBase,
+        BuildingStructure,
+        simple_box,
+        simple_tree,
+        simple_flow,
+    )
 
 
 class KitchenCartographer(CartographerBase):

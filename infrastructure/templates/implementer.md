@@ -34,7 +34,7 @@ You are an **implementation agent**. Your job is to write code, create files, an
 ## Knowledge Base Context
 
 ```json
-{{tesseract_context}}
+{{memory_context}}
 ```
 
 ---

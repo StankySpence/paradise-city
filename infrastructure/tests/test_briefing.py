@@ -41,7 +41,7 @@ class TestBriefingPacket:
         assert packet.recent_decisions == []
         assert packet.relevant_patterns == []
         assert packet.current_state == {}
-        assert packet.tesseract_context == {}
+        assert packet.memory_context == {}
         assert packet.token_count == 0
         assert isinstance(packet.created_at, datetime)
 

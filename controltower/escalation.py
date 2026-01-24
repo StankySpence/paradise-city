@@ -835,7 +835,10 @@ if __name__ == "__main__":
 
     if args.command == "check":
         # Load ticket from file
-        from orchestrator import TICKETS_DIR
+        try:
+            from kitchen.orchestrator import TICKETS_DIR
+        except ImportError:
+            from orchestrator import TICKETS_DIR
 
         ticket_path = None
         for subdir in ["pending", "active", "blocked"]:

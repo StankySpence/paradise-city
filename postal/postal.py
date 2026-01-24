@@ -30,7 +30,10 @@ from pathlib import Path
 from typing import Optional
 import secrets
 
-from routes import is_valid_route, get_destinations, get_all_buildings, VALID_ROUTES
+try:
+    from .routes import is_valid_route, get_destinations, get_all_buildings, VALID_ROUTES
+except ImportError:
+    from routes import is_valid_route, get_destinations, get_all_buildings, VALID_ROUTES
 
 
 class HandoffStatus(Enum):

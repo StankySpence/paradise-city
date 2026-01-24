@@ -344,5 +344,5 @@ Currently operating at **Level 0** - human reviews all iteration boundaries.
 |--------|------|
 | Audit DB | Tracks all events, occurrence patterns |
 | Kitchen Protocol (DB/DBN/DBNM/DBYC) | Feedback on quality |
-| Tesseract | Cross-session memory |
+| Memory Building (Cognee) | Cross-session memory, pattern learning |
 | Notion | External sync of learnings |

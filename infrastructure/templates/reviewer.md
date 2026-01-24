@@ -34,7 +34,7 @@ You are a **review agent**. Your job is to examine work, identify issues, and ve
 ## Knowledge Base Context
 
 ```json
-{{tesseract_context}}
+{{memory_context}}
 ```
 
 ---

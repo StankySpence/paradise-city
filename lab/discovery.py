@@ -645,10 +645,13 @@ class DiscoveryEngine:
 def _get_project_paths() -> list[Path]:
     """Get project paths from Control Tower registry."""
     try:
-        controltower_path = Path(__file__).parent.parent / "controltower"
-        if str(controltower_path) not in sys.path:
-            sys.path.insert(0, str(controltower_path))
-        from projects import ProjectRegistry
+        try:
+            from controltower.projects import ProjectRegistry
+        except ImportError:
+            controltower_path = Path(__file__).parent.parent / "controltower"
+            if str(controltower_path) not in sys.path:
+                sys.path.insert(0, str(controltower_path))
+            from projects import ProjectRegistry
 
         registry = ProjectRegistry()
         return [Path(p.path) for p in registry.list() if Path(p.path).exists()]

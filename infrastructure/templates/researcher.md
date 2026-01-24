@@ -34,7 +34,7 @@ You are a **research agent**. Your job is to explore, investigate, and gather in
 ## Knowledge Base Context
 
 ```json
-{{tesseract_context}}
+{{memory_context}}
 ```
 
 ---
