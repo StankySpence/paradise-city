@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""
+Street Sweeper - Core Sweeper Class for Paradise City.
+
+The Sweeper orchestrates health checks across the city.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Optional
+import json
+
+
+class SweepLevel(Enum):
+    """Level of sweep to perform."""
+    QUICK = "quick"       # Fast checks only
+    STANDARD = "standard" # Quick + budget + orphans
+    DEEP = "deep"         # Standard + detailed analysis (future)
+    FORENSIC = "forensic" # Full audit with Opus (future)
+
+
+class CheckStatus(Enum):
+    """Status of a health check."""
+    PASSED = "passed"
+    WARNING = "warning"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
+@dataclass
+class CheckResult:
+    """Result of a single health check."""
+    name: str
+    status: CheckStatus
+    message: str
+    details: Optional[dict] = None
+    duration_ms: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "status": self.status.value,
+            "message": self.message,
+            "details": self.details,
+            "duration_ms": self.duration_ms,
+        }
+
+
+@dataclass
+class SweepReport:
+    """Complete sweep report."""
+    level: SweepLevel
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+    checks: list[CheckResult] = field(default_factory=list)
+    overall_health: str = "unknown"
+
+    def to_dict(self) -> dict:
+        return {
+            "level": self.level.value,
+            "started_at": self.started_at.isoformat(),
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "overall_health": self.overall_health,
+            "checks": [c.to_dict() for c in self.checks],
+            "summary": {
+                "total": len(self.checks),
+                "passed": sum(1 for c in self.checks if c.status == CheckStatus.PASSED),
+                "warning": sum(1 for c in self.checks if c.status == CheckStatus.WARNING),
+                "failed": sum(1 for c in self.checks if c.status == CheckStatus.FAILED),
+                "skipped": sum(1 for c in self.checks if c.status == CheckStatus.SKIPPED),
+            }
+        }
+
+
+class Sweeper:
+    """
+    Street Sweeper - Health monitoring for Paradise City.
+
+    Runs health checks across all buildings and systems.
+    """
+
+    DEFAULT_DATA_DIR = Path.home() / ".autonomous" / "paradise-city" / "streetsweeper"
+
+    def __init__(self, data_dir: Optional[Path] = None):
+        """
+        Initialize the Street Sweeper.
+
+        Args:
+            data_dir: Directory for sweep reports and state
+        """
+        self.data_dir = Path(data_dir) if data_dir else self.DEFAULT_DATA_DIR
+        self.reports_dir = self.data_dir / "reports"
+        self.reports_dir.mkdir(parents=True, exist_ok=True)
+
+        # Lazy import checks
+        self._checks_loaded = False
+
+    def _load_checks(self) -> None:
+        """Lazy load check modules."""
+        if self._checks_loaded:
+            return
+
+        from .checks import buildings, state, budget, orphans
+        self._buildings_check = buildings.check_all_buildings
+        self._state_check = state.check_state_files
+        self._budget_check = budget.check_budget
+        self._orphans_check = orphans.check_orphaned_work
+        self._checks_loaded = True
+
+    def sweep(self, level: str = "standard") -> SweepReport:
+        """
+        Run a health sweep.
+
+        Args:
+            level: Sweep level ("quick", "standard", "deep", "forensic")
+
+        Returns:
+            SweepReport with all check results
+        """
+        try:
+            sweep_level = SweepLevel(level.lower())
+        except ValueError:
+            sweep_level = SweepLevel.STANDARD
+
+        report = SweepReport(
+            level=sweep_level,
+            started_at=datetime.now(),
+        )
+
+        self._load_checks()
+
+        # Quick checks (always run)
+        report.checks.append(self._buildings_check())
+        report.checks.append(self._state_check())
+
+        # Standard checks
+        if sweep_level in (SweepLevel.STANDARD, SweepLevel.DEEP, SweepLevel.FORENSIC):
+            report.checks.append(self._budget_check())
+            report.checks.append(self._orphans_check())
+
+        # Deep/Forensic - placeholder for future
+        if sweep_level in (SweepLevel.DEEP, SweepLevel.FORENSIC):
+            report.checks.append(CheckResult(
+                name="deep_analysis",
+                status=CheckStatus.SKIPPED,
+                message="Deep analysis not yet implemented",
+            ))
+
+        # Calculate overall health
+        report.completed_at = datetime.now()
+        report.overall_health = self._calculate_health(report.checks)
+
+        # Save report
+        self._save_report(report)
+
+        return report
+
+    def _calculate_health(self, checks: list[CheckResult]) -> str:
+        """Calculate overall health from check results."""
+        if not checks:
+            return "unknown"
+
+        failed = sum(1 for c in checks if c.status == CheckStatus.FAILED)
+        warning = sum(1 for c in checks if c.status == CheckStatus.WARNING)
+
+        if failed > 0:
+            return "critical"
+        elif warning > 0:
+            return "degraded"
+        else:
+            return "healthy"
+
+    def _save_report(self, report: SweepReport) -> Path:
+        """Save sweep report to disk."""
+        timestamp = report.started_at.strftime("%Y%m%d-%H%M%S")
+        report_path = self.reports_dir / f"sweep-{timestamp}.json"
+
+        tmp_path = report_path.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps(report.to_dict(), indent=2))
+        tmp_path.rename(report_path)
+
+        return report_path
+
+    def get_latest_report(self) -> Optional[SweepReport]:
+        """Get the most recent sweep report."""
+        reports = sorted(self.reports_dir.glob("sweep-*.json"), reverse=True)
+        if not reports:
+            return None
+
+        data = json.loads(reports[0].read_text())
+        return SweepReport(
+            level=SweepLevel(data["level"]),
+            started_at=datetime.fromisoformat(data["started_at"]),
+            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            checks=[
+                CheckResult(
+                    name=c["name"],
+                    status=CheckStatus(c["status"]),
+                    message=c["message"],
+                    details=c.get("details"),
+                    duration_ms=c.get("duration_ms", 0.0),
+                )
+                for c in data.get("checks", [])
+            ],
+            overall_health=data.get("overall_health", "unknown"),
+        )
+
+    def status(self) -> dict:
+        """Get sweeper status summary."""
+        latest = self.get_latest_report()
+        reports = list(self.reports_dir.glob("sweep-*.json"))
+
+        return {
+            "total_reports": len(reports),
+            "latest_sweep": latest.started_at.isoformat() if latest else None,
+            "latest_health": latest.overall_health if latest else "unknown",
+            "reports_dir": str(self.reports_dir),
+        }
