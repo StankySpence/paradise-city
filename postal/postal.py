@@ -383,11 +383,11 @@ def main():
 Examples:
   %(prog)s send kitchen repairshop --item TKT-001 --payload '{"bug": "auth"}'
   %(prog)s track H-20260123-abcd1234
-  %(prog)s pending --building kitchen
+  %(prog)s pending --building factory
   %(prog)s deliver H-20260123-abcd1234
   %(prog)s fail H-20260123-abcd1234 --error "Building offline"
   %(prog)s routes
-  %(prog)s routes --from kitchen
+  %(prog)s routes --from factory
         """,
     )
 

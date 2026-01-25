@@ -644,11 +644,22 @@ facade rather than deprecating the originals. This preserves backwards compat.
   ```
 
 ### Sprint 8 Complete When:
-- [ ] Swarm profiles have agent_mix
-- [ ] Mixed Claude + Gemini agents spawn
-- [ ] Cross-provider consensus works
-- [ ] Partial results synthesize
-- [ ] Timeouts don't block swarm
+- [x] Swarm profiles have agent_mix
+- [x] Mixed Claude + Gemini agents spawn
+- [x] Cross-provider consensus works
+- [x] Partial results synthesize
+- [x] Timeouts don't block swarm
+
+**COMPLETED:** 2026-01-24
+
+**Implementation Details:**
+- Created `academy/swarm_profiles/` with 6 profile JSONs (audit, ideation, decision, postmortem, strategy, risk)
+- Each profile specifies agent_mix ratios and per-agent provider assignments
+- Created `academy/swarm_engine.py` - SwarmEngine with async multi-provider spawning
+- Created `academy/synthesis.py` - Cross-provider consensus detection with claim extraction
+- SwarmEngine handles partial results (min_agents_for_synthesis=2)
+- Created `academy/swarm_display.py` - Provider indicators and progress visualization
+- Timeout handling per-agent without blocking swarm (asyncio.gather with return_exceptions)
 
 ---
 
@@ -720,11 +731,24 @@ facade rather than deprecating the originals. This preserves backwards compat.
   ```
 
 ### Sprint 9 Complete When:
-- [ ] Outcomes tracked per task
-- [ ] Success rates calculated
-- [ ] Trust adjusts automatically
-- [ ] Review requirements vary by level
-- [ ] Trust status viewable via CLI
+- [x] Outcomes tracked per task
+- [x] Success rates calculated
+- [x] Trust adjusts automatically
+- [x] Review requirements vary by level
+- [x] Trust status viewable via CLI
+
+**COMPLETED:** 2026-01-24
+
+**Implementation Details:**
+- Created `controltower/feedback.py` - Outcome tracking with SQLite persistence
+- Feedback tracks task_id, building, task_type, model, provider, success, cost, duration
+- Success rates calculated by model/task_type with configurable min_samples
+- Routing adjustments recommended based on failure/success thresholds
+- Created `controltower/trust.py` - Trust ladder (L0-L3) with automatic adjustment
+- Trust upgrades after 10+ successful tasks at 95%+ success rate
+- Trust downgrades on 3 consecutive failures or <80% success rate
+- Review requirements vary by level: L0=all, L1=P1+, L2=P0, L3=exceptions
+- CLI: `python -m controltower.trust status` shows all trust levels
 
 ---
 

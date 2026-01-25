@@ -836,7 +836,7 @@ if __name__ == "__main__":
     if args.command == "check":
         # Load ticket from file
         try:
-            from kitchen.orchestrator import TICKETS_DIR
+            from factory.orchestrator import TICKETS_DIR
         except ImportError:
             from orchestrator import TICKETS_DIR
 

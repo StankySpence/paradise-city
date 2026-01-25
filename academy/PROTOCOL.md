@@ -1,16 +1,16 @@
 # Academy Protocol
 
 **Building:** Training Academy
-**Purpose:** Agent Assembly, Model Routing, 80 Reasoning Modes
+**Purpose:** Agent Assembly, Tier-Based Model Routing, 80 Reasoning Modes, Swarm Orchestration
 **Status:** Active
-**Last Updated:** 2026-01-23
+**Last Updated:** 2026-01-24
 **Completion:** 100%
 
 ---
 
 ## The Metaphor
 
-The Academy trains agents. It maintains the catalog of 80 reasoning modes, assembles agents with appropriate modes and models, and routes tasks to the optimal provider (Claude, Gemini, Ollama).
+The Academy trains agents. It maintains the catalog of 80 reasoning modes, assembles agents with appropriate modes and models, routes tasks to capability tiers (fast/balanced/powerful), and orchestrates multi-agent swarms with cross-provider synthesis.
 
 ## Functions
 
@@ -33,21 +33,34 @@ Build agents with:
 - Task context
 - Building assignment
 - Reasoning mode(s)
-- Model selection
+- Model selection via tier routing
 
-### 3. Model Routing
-Route to optimal provider based on:
-- Task complexity
-- Cost constraints
-- Speed requirements
-- Privacy needs
+### 3. Tier-Based Model Routing
+Route to capability tiers (not hardcoded models):
 
-| Complexity | Provider | Cost |
-|------------|----------|------|
-| Trivial | Ollama | FREE |
-| Simple | Gemini Flash | $ |
-| Moderate | Claude Sonnet | $$ |
-| Complex | Claude Opus | $$$ |
+| Tier | Purpose | Primary Model | Fallback |
+|------|---------|---------------|----------|
+| **fast** | Quick tasks | Ollama (FREE) | Gemini Flash |
+| **balanced** | Standard work | Ollama/Claude Sonnet | Gemini Pro |
+| **powerful** | Complex/Human-facing | Claude Sonnet/Opus | Gemini Pro |
+| **embedding** | Vector embeddings | Ollama nomic | OpenAI |
+
+### 4. Quality Gates
+- **Quality Checker:** Heuristic checks (completeness, format, clarity)
+- **Tier Escalation:** Auto-upgrade fast → balanced → powerful on quality failure
+- **Human Review:** All human-facing output requires POWERFUL tier
+
+### 5. Swarm Engine
+Multi-agent orchestration with cross-provider synthesis:
+
+| Profile | Purpose | Agent Mix |
+|---------|---------|-----------|
+| **AUDIT** | Find weaknesses | Claude + Gemini (50/50) |
+| **IDEATION** | Generate ideas | Claude-heavy (75/25) |
+| **DECISION** | Evaluate options | Balanced (50/50) |
+| **POSTMORTEM** | Analyze failures | Claude-heavy (75/25) |
+| **STRATEGY** | Plan moves | Claude-heavy (75/25) |
+| **RISK** | Assess risks | Balanced (50/50) |
 
 ## Directory Structure (Runtime)
 

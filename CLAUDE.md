@@ -7,58 +7,71 @@
 
 ## Architecture
 
-13 buildings, each with a specific function:
+14 buildings, each with a specific function:
 
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Kitchen** | Task orchestration, ticket lifecycle | `orchestrator.py`, `daemon.py` |
+| **Factory** | Task orchestration, ticket lifecycle | `orchestrator.py`, `daemon.py` |
 | **Postal** | Cross-building message routing | `postal.py`, `routes.py` |
 | **Infrastructure** | Agent briefings, dispatch board | `dispatch.py`, `briefing.py` |
 | **Test Track** | Automated test execution | `testtrack.py` |
 | **Repair Shop** | Debugging workflows | `repairshop.py` |
-| **Academy** | Reasoning modes, agent assembly | `catalog/modes.json`, `preambles/`, `assembly.py` |
-| **Control Tower** | Command center: strategic decisions, directives, orchestration, planning, routing, escalation | `directives.py`, `projects.py`, `planner.py`, `router.py`, `escalation.py` |
+| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine | `assembly.py`, `tier_routing.py`, `swarm_engine.py` |
+| **Control Tower** | Command center: decisions, directives, planning, routing, feedback, trust | `directives.py`, `planner.py`, `feedback.py`, `trust.py` |
 | **Port** | Multi-model routing (Ollama/Gemini/Claude/Antigrav/Kiro) | `router.py`, `embassies/*/adapter.py` |
 | **Library** | Research workflows | `library.py` |
 | **Lab** | Experiments, improvement discovery | `lab.py`, `discovery.py` |
-| **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py`, `cartographers/*.py` |
-| **Memory** | Cognee-powered knowledge management, cross-session memory | `memory.py`, `cli.py`, `config.py` |
+| **R&D** | Unified research + discovery pipeline | `rnd.py` |
+| **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py` |
+| **Memory** | Cognee-powered knowledge management | `memory.py`, `config.py` |
+| **Street Sweeper** | Health monitoring, system checks | `sweeper.py`, `checks/*.py` |
 | **Locksmith** | Credential vault (Rust) | `src/vault/` |
 
 ---
 
 ## Key Concepts
 
-### Kitchen Protocol
+### Trust Ladder (Kitchen Protocol)
+- **L0** = Review everything (new agents)
+- **L1** = Review P1+ priority
+- **L2** = Review P0 only
+- **L3** = Exceptions only (trusted agents)
 - **DB/DBN** = "Fix it yourself" - self-correct and learn
 - **DBYC** = "I had to become the chef" - critical failure
-- Trust ladder: L0 (review everything) → L3 (exceptions only)
+
+### Model Tier Routing
+| Tier | Purpose | Primary Model |
+|------|---------|---------------|
+| **fast** | Quick tasks | Ollama (FREE) |
+| **balanced** | Standard work | Ollama/Claude Sonnet |
+| **powerful** | Complex/Human-facing | Claude Sonnet/Opus |
+| **embedding** | Vector embeddings | Ollama nomic |
 
 ### Self-Improvement Flow
 ```
-Control Tower (directive + plan + route) → Kitchen (execute) → Test Track (verify) → Complete
-                                              ↓ (if fails)
-                                         Repair Shop (fix)
+Control Tower (directive + plan) → Factory (execute) → Test Track (verify) → Complete
+                                      ↓ (if fails)
+                                 Repair Shop (fix)
 ```
 
 ### Data Paths
 - Decisions: `~/.autonomous/paradise-city/controltower/decisions/`
-- Tickets: `~/.autonomous/kitchen/tickets/`
+- Tickets: `~/.autonomous/factory/tickets/`
 - Directives: `~/.autonomous/paradise-city/controltower/directives/`
 - Projects DB: `~/.autonomous/paradise-city/controltower/projects.db`
+- Feedback DB: `~/.autonomous/paradise-city/controltower/feedback.db`
+- Trust DB: `~/.autonomous/paradise-city/controltower/trust.db`
 - Research: `~/.autonomous/paradise-city/library/`
-- Outcomes: `~/.autonomous/paradise-city/infrastructure/outcomes.db`
-- Maps: `~/.autonomous/paradise-city/museum/archives/`
 - Memory: `~/.autonomous/paradise-city/memory/`
 
 ---
 
 ## Commands
 
-### Kitchen Daemon
+### Factory Daemon
 ```bash
-python kitchen/daemon.py --test-mode  # 60s test run
-python kitchen/daemon.py              # Production daemon
+python factory/daemon.py --test-mode  # 60s test run
+python factory/daemon.py              # Production daemon
 ```
 
 ### Project Registry
@@ -68,36 +81,31 @@ python controltower/projects.py list      # Show all registered projects
 python controltower/projects.py status    # Health summary
 ```
 
-### Directives (Self-Improvement)
+### Trust Management
 ```bash
-python controltower/directives.py issue "add feature X"
-python controltower/directives.py status
-python controltower/directives.py complete DIR-XXX
+python -m controltower.trust status       # Show trust levels
+python -m controltower.trust get agent-1  # Get agent trust
 ```
 
-### Lab Discovery
+### Feedback
 ```bash
-python lab/lab.py discover --project <name>  # Find improvements
-python lab/lab.py summary                     # Aggregate stats
+python -m controltower.feedback stats     # Show feedback statistics
+python -m controltower.feedback rates     # Show success rates
+python -m controltower.feedback adjustments  # Routing recommendations
 ```
 
-### Dispatch Board
+### Street Sweeper
 ```bash
-python infrastructure/dispatch.py status --verbose
+python -m streetsweeper sweep quick       # Quick health check
+python -m streetsweeper sweep standard    # Standard check
+python -m streetsweeper sweep deep        # Deep analysis
 ```
 
-### Learning Loop
+### Swarm Engine
 ```bash
-python infrastructure/learning.py patterns
-python infrastructure/learning.py recommendations
-python infrastructure/learning.py list --building kitchen
-```
-
-### Museum Guide
-```bash
-python museum/guide.py city-map
-python museum/guide.py locate "orchestrator"
-python museum/guide.py path --from kitchen --to repairshop
+python -m academy.swarm_engine list       # List profiles
+python -m academy.swarm_engine info audit # Show profile details
+python -m academy.swarm_engine run audit  # Run swarm
 ```
 
 ### Port Router
@@ -105,14 +113,6 @@ python museum/guide.py path --from kitchen --to repairshop
 python port/router.py route --task "analyze code" --sensitivity internal
 python port/router.py execute --task "what is python"
 python port/router.py status
-python port/router.py estimate --task "complex analysis"
-```
-
-### Library Research
-```bash
-python library/library.py question "best practices for X"
-python library/library.py research --project PROJ-001
-python library/library.py synthesize --project PROJ-001
 ```
 
 ---
@@ -122,6 +122,7 @@ python library/library.py synthesize --project PROJ-001
 ```bash
 python integration_test.py     # Full integration test
 python self_improve_test.py    # Self-improvement verification
+pytest streetsweeper/tests/    # Street Sweeper tests
 ```
 
 ---
@@ -147,22 +148,4 @@ python self_improve_test.py    # Self-improvement verification
 
 ---
 
-## Building Maps
-
-Each building has a cartographer that generates ASCII maps:
-```bash
-python museum/guide.py city-map
-python kitchen/cartographer.py
-```
-
-Cartographers available for: Postal, TestTrack, RepairShop, Library, Lab, Academy, Port
-
----
-
-## Integration
-
-See [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) for detailed integration patterns, data flows, and building interactions.
-
----
-
-**Last Updated:** 2026-01-23
+**Last Updated:** 2026-01-24
