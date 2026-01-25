@@ -12,20 +12,54 @@ from museum.cartographer_base import (
     simple_tree,
     simple_flow,
 )
-from museum.cartographers.postal_cartographer import PostalCartographer
-from museum.cartographers.testtrack_cartographer import TestTrackCartographer
-from museum.cartographers.repairshop_cartographer import RepairShopCartographer
-from museum.cartographers.library_cartographer import LibraryCartographer
-from museum.cartographers.lab_cartographer import LabCartographer
+
+# Core buildings
+from museum.cartographers.controltower_cartographer import ControlTowerCartographer
+from museum.cartographers.factory_cartographer import FactoryCartographer
 from museum.cartographers.academy_cartographer import AcademyCartographer
+from museum.cartographers.rnd_cartographer import RnDCartographer
+from museum.cartographers.testtrack_cartographer import ValidationTrackCartographer
+from museum.cartographers.repairshop_cartographer import RepairShopCartographer
+
+# Commons buildings
+from museum.cartographers.memory_cartographer import MemoryCartographer
+from museum.cartographers.museum_cartographer import MuseumCartographer
+from museum.cartographers.postal_cartographer import PostalCartographer
+from museum.cartographers.infrastructure_cartographer import InfrastructureCartographer
+from museum.cartographers.streetsweeper_cartographer import StreetSweeperCartographer
 from museum.cartographers.port_cartographer import PortCartographer
 
+# Deprecated cartographers (kept for backwards compatibility)
+from museum.cartographers.library_cartographer import LibraryCartographer
+from museum.cartographers.lab_cartographer import LabCartographer
+
+# Backwards compatibility aliases
+TestTrackCartographer = ValidationTrackCartographer
+
 __all__ = [
-    "PostalCartographer",
-    "TestTrackCartographer",
+    # Base classes
+    "BuildingStructure",
+    "MapArtifact",
+    "CartographerBase",
+    "simple_box",
+    "simple_tree",
+    "simple_flow",
+    # Core buildings
+    "ControlTowerCartographer",
+    "FactoryCartographer",
+    "AcademyCartographer",
+    "RnDCartographer",
+    "ValidationTrackCartographer",
+    "TestTrackCartographer",  # Alias
     "RepairShopCartographer",
+    # Commons buildings
+    "MemoryCartographer",
+    "MuseumCartographer",
+    "PostalCartographer",
+    "InfrastructureCartographer",
+    "StreetSweeperCartographer",
+    "PortCartographer",
+    # Deprecated
     "LibraryCartographer",
     "LabCartographer",
-    "AcademyCartographer",
-    "PortCartographer",
 ]

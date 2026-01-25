@@ -64,7 +64,7 @@ class BuildingTestReport:
         return path
 
 
-def run_test(name: str, building: str, test_fn: Callable) -> TestResult:
+def run_test(name: str, building: str, test_fn: Callable) -> FunctionalTestResult:
     """Run a single test and capture result."""
     import time
     start = time.monotonic()
