@@ -28,6 +28,34 @@ import uuid
 
 from memory.config import get_config, ensure_data_dir
 
+# Lazy Governor integration for cost tracking
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Get Governor instance (lazy load)."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Get work registry instance (lazy load)."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
+
 
 @dataclass
 class MemoryEntry:
@@ -120,6 +148,11 @@ class CogneeMemory:
         Returns:
             Memory ID
         """
+        # Request resource allocation from Governor (cheap local op)
+        gov = get_governor()
+        if gov:
+            gov.request_spawn("memory", 0.01, "memory_add")
+
         entry = MemoryEntry(
             id=str(uuid.uuid4())[:8],
             content=content,
@@ -135,6 +168,11 @@ class CogneeMemory:
         # Note: Cognee indexing is deferred for performance
         # The cache provides instant access; Cognee enhances search quality
         # To index accumulated memories, run: python memory/cli.py sync
+
+        # Record spend with Governor
+        if gov:
+            source = (metadata or {}).get("source", "unknown")
+            gov.record_spend("memory", 0.01, f"add memory from {source}")
 
         return entry.id
 
@@ -168,7 +206,18 @@ class CogneeMemory:
         Returns:
             List of matching memories with scores
         """
-        return asyncio.run(self._search_async(query, limit))
+        # Request resource allocation from Governor
+        gov = get_governor()
+        if gov:
+            gov.request_spawn("memory", 0.01, "memory_search")
+
+        results = asyncio.run(self._search_async(query, limit))
+
+        # Record spend with Governor
+        if gov:
+            gov.record_spend("memory", 0.01, f"search: {query[:50]}")
+
+        return results
 
     async def _search_async(self, query: str, limit: int) -> list[dict]:
         """Async search implementation."""
@@ -215,11 +264,21 @@ class CogneeMemory:
         Returns:
             True if feedback was recorded
         """
+        # Request resource allocation from Governor (minimal cost)
+        gov = get_governor()
+        if gov:
+            gov.request_spawn("memory", 0.005, "memory_feedback")
+
         for entry in self._recent_cache:
             if entry.id == memory_id:
                 # Weighted average with existing score
                 entry.quality_score = (entry.quality_score + quality) / 2
                 self._save_cache()
+
+                # Record spend with Governor
+                if gov:
+                    gov.record_spend("memory", 0.005, f"feedback on {memory_id}")
+
                 return True
         return False
 
@@ -302,7 +361,22 @@ class CogneeMemory:
         Returns:
             Dict with indexed count and any errors
         """
-        return asyncio.run(self._sync_to_cognee_async(batch_size))
+        # Request resource allocation from Governor (heavier op with Cognee)
+        gov = get_governor()
+        entries_count = len(self._recent_cache)
+        estimated_cost = 0.05 + (entries_count * 0.01)  # Base + per-entry
+
+        if gov:
+            gov.request_spawn("memory", estimated_cost, "memory_sync_cognee")
+
+        result = asyncio.run(self._sync_to_cognee_async(batch_size))
+
+        # Record actual spend based on indexed count
+        if gov:
+            actual_cost = 0.05 + (result["indexed"] * 0.01)
+            gov.record_spend("memory", actual_cost, f"sync {result['indexed']} entries to Cognee")
+
+        return result
 
     async def _sync_to_cognee_async(self, batch_size: int) -> dict:
         """Async implementation of Cognee sync."""

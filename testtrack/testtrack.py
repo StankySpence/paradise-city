@@ -37,6 +37,38 @@ from typing import Optional
 import os
 
 
+# =============================================================================
+# Lazy Governor/Registry Integration
+# =============================================================================
+
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Lazily load Governor for cost tracking (graceful if unavailable)."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Lazily load WorkRegistry for work tracking (graceful if unavailable)."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
+
+
 class TestStatus(Enum):
     """Status of a test run."""
 
@@ -272,6 +304,37 @@ class TestRunner:
         test.status = TestStatus.RUNNING
         self._save_test(test, "running")
 
+        # Governor: Request spawn before work
+        # Estimated cost is minimal for test execution (local subprocess)
+        estimated_cost = 0.001  # ~$0.001 for CPU time
+        gov = get_governor()
+        spawn_approved = True
+        if gov:
+            try:
+                spawn_approved, spawn_msg = gov.request_spawn(
+                    "testtrack", estimated_cost, "tester"
+                )
+                if not spawn_approved:
+                    # Log but don't block - tests should run regardless
+                    print(f"Governor: {spawn_msg}", file=sys.stderr)
+            except Exception as e:
+                # Graceful degradation - continue without Governor
+                print(f"Governor unavailable: {e}", file=sys.stderr)
+
+        # WorkRegistry: Register work
+        registry = get_work_registry()
+        if registry:
+            try:
+                registry.register_work(
+                    building="testtrack",
+                    work_id=test.id,
+                    topics=["test", test.test_type.value, test.ticket_id],
+                    estimated_cost=estimated_cost,
+                    description=f"Running {test.test_type.value} test: {test.command[:50]}",
+                )
+            except Exception:
+                pass  # Graceful degradation
+
         # Execute the test
         start_time = time.time()
         try:
@@ -297,6 +360,26 @@ class TestRunner:
 
         test.duration_seconds = time.time() - start_time
         test.completed_at = datetime.now(timezone.utc)
+
+        # Governor: Record actual cost
+        if gov:
+            try:
+                # Actual cost based on duration (very minimal for local subprocess)
+                actual_cost = test.duration_seconds * 0.0001  # ~$0.0001 per second
+                gov.record_spend(
+                    "testtrack",
+                    actual_cost,
+                    f"Test {test.id}: {test.status.value} ({test.duration_seconds:.1f}s)",
+                )
+            except Exception:
+                pass  # Graceful degradation
+
+        # WorkRegistry: Complete work
+        if registry:
+            try:
+                registry.complete_work(test.id)
+            except Exception:
+                pass  # Graceful degradation
 
         # Move from running to results
         self._remove_test(test.id, "running")

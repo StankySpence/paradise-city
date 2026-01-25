@@ -51,6 +51,37 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
+# =============================================================================
+# GOVERNOR INTEGRATION - Lazy Imports for Cost Tracking
+# =============================================================================
+
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Get Governor instance for cost tracking. Returns None if unavailable."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Get WorkRegistry instance for work tracking. Returns None if unavailable."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
+
 
 class ExperimentStatus(Enum):
     """Status of an experiment through its lifecycle."""
@@ -862,6 +893,32 @@ class Lab:
         else:
             projects_to_scan = registry.list()
 
+        # Governor integration: request spawn and register work
+        gov = get_governor()
+        work_reg = get_work_registry()
+        work_id = f"LAB-DISCOVER-{secrets.token_hex(4).upper()}"
+
+        # Estimate cost: $0.01 per project scanned (conservative)
+        estimated_cost = len(projects_to_scan) * 0.01
+
+        if gov:
+            approved, msg = gov.request_spawn("lab", estimated_cost, "experimenter")
+            if not approved:
+                print(f"Governor: {msg}", file=sys.stderr)
+                # Continue anyway - graceful degradation
+
+        if work_reg:
+            topics = ["discovery", "improvement-scan"]
+            if project:
+                topics.append(project)
+            work_reg.register_work(
+                building="lab",
+                work_id=work_id,
+                topics=topics,
+                estimated_cost=estimated_cost,
+                description=f"Scanning {len(projects_to_scan)} project(s) for improvements",
+            )
+
         for proj in projects_to_scan:
             project_path = Path(proj.path)
             if not project_path.exists():
@@ -904,6 +961,16 @@ class Lab:
 
         # Save discoveries
         self._save_discoveries(improvements)
+
+        # Governor integration: record spend and complete work
+        # Actual cost is lower than estimate (local scanning is cheap)
+        actual_cost = len(projects_to_scan) * 0.001  # $0.001 per project
+        if gov:
+            desc = f"Discovered {len(improvements)} improvements in {len(projects_to_scan)} project(s)"
+            gov.record_spend("lab", actual_cost, desc)
+
+        if work_reg:
+            work_reg.complete_work(work_id)
 
         return improvements
 

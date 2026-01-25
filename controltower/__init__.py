@@ -1,36 +1,85 @@
 """
-Paradise City Hall - Strategic Decisions & Swarm Coordination
+Paradise City Control Tower - Strategic Decisions, Swarm Coordination & Resource Allocation
 
-City Hall manages directives, strategic decisions, project registry, and swarm execution.
-Can be used standalone or as part of Paradise City.
+Control Tower manages:
+- Directives and strategic decisions
+- Project registry
+- Swarm execution
+- Resource allocation (Governor)
+- Work registry and conflict detection
 
 Usage:
-    from paradise_city.controltower import DirectiveIssuer, ProjectRegistry, SwarmLauncher
+    from controltower import DirectiveIssuer, ProjectRegistry, SwarmLauncher
+    from controltower import Governor, get_governor, WorkRegistry, get_registry
 
+    # Directives
     directives = DirectiveIssuer()
     directive_id = directives.issue("add logging to postal")
 
+    # Projects
     registry = ProjectRegistry()
     projects = registry.list()
 
+    # Swarms
     swarms = SwarmLauncher()
     swarm_id = swarms.launch("AUDIT", input="review code quality")
+
+    # Governor (budget management)
+    gov = get_governor()
+    approved, msg = gov.request_spawn("kitchen", 0.10, "worker")
+    gov.record_spend("kitchen", 0.08, "task completed")
+
+    # Work Registry (conflict detection)
+    work_registry = get_registry()
+    conflicts = work_registry.check_conflicts(["auth", "security"])
 """
 
 from .directives import DirectiveIssuer, Directive, DirectiveStatus
 from .projects import ProjectRegistry, Project, ProjectStatus
 from .swarms import SwarmLauncher, SwarmProfile
 from .decisions import DecisionEngine
+from .registry import WorkRegistry, get_registry, ActiveWork
+from .governor import (
+    Governor,
+    get_governor,
+    reset_governor,
+    BudgetState,
+    ResourceGate,
+    GateState,
+    PressureLevel,
+    FeasibilityResult,
+    Checkpoint,
+    CheckpointManager,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
+    # Directives
     "DirectiveIssuer",
     "Directive",
     "DirectiveStatus",
+    # Projects
     "ProjectRegistry",
     "Project",
     "ProjectStatus",
+    # Swarms
     "SwarmLauncher",
     "SwarmProfile",
+    # Decisions
     "DecisionEngine",
+    # Governor (budget management)
+    "Governor",
+    "get_governor",
+    "reset_governor",
+    "BudgetState",
+    "ResourceGate",
+    "GateState",
+    "PressureLevel",
+    "FeasibilityResult",
+    "Checkpoint",
+    "CheckpointManager",
+    # Work Registry (conflict detection)
+    "WorkRegistry",
+    "get_registry",
+    "ActiveWork",
 ]

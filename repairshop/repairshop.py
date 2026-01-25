@@ -31,6 +31,37 @@ from pathlib import Path
 from typing import Optional
 import uuid
 
+# =============================================================================
+# Governor Integration (Lazy Imports for Graceful Degradation)
+# =============================================================================
+
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Get the Governor singleton, or None if unavailable."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Get the WorkRegistry singleton, or None if unavailable."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
+
 
 class CaseStatus(Enum):
     """Status of a diagnostic case."""
@@ -363,6 +394,26 @@ class DiagnosticEngine:
         if case.status not in [CaseStatus.INTAKE, CaseStatus.DIAGNOSING]:
             raise ValueError(f"Case {case_id} is not available for diagnosis (status: {case.status.value})")
 
+        # Governor: Request spawn for diagnostic work
+        estimated_cost = 0.05  # ~$0.05 for diagnosis
+        gov = get_governor()
+        if gov:
+            approved, msg = gov.request_spawn("repairshop", estimated_cost, "mechanic")
+            if not approved:
+                # Log but don't block - graceful degradation
+                print(f"Governor: {msg}", file=sys.stderr)
+
+        # WorkRegistry: Register active work
+        registry = get_work_registry()
+        if registry:
+            registry.register_work(
+                building="repairshop",
+                work_id=case_id,
+                topics=["diagnosis", case.error_type.lower()],
+                estimated_cost=estimated_cost,
+                description=f"Diagnosing {case.error_type}: {case.error_message[:50]}",
+            )
+
         previous_status = case.status
         case.status = CaseStatus.DIAGNOSING
 
@@ -391,6 +442,15 @@ class DiagnosticEngine:
 
         case.diagnosis = "\n".join(diagnosis_parts)
         self._save_case(case, previous_status=previous_status)
+
+        # Governor: Record spend for diagnosis
+        if gov:
+            gov.record_spend("repairshop", estimated_cost, f"Diagnosed case {case_id}")
+
+        # WorkRegistry: Mark work complete (diagnosis step done)
+        # Note: Work continues through fix phase, but we complete the diagnostic unit
+        if registry:
+            registry.complete_work(case_id)
 
         return case
 
@@ -453,6 +513,25 @@ class DiagnosticEngine:
         if case.status == CaseStatus.INTAKE:
             raise ValueError(f"Case {case_id} must be diagnosed first")
 
+        # Governor: Request spawn for fix recommendation work
+        estimated_cost = 0.03  # ~$0.03 for fix recommendation
+        gov = get_governor()
+        if gov:
+            approved, msg = gov.request_spawn("repairshop", estimated_cost, "mechanic")
+            if not approved:
+                print(f"Governor: {msg}", file=sys.stderr)
+
+        # WorkRegistry: Register fix recommendation work
+        registry = get_work_registry()
+        if registry:
+            registry.register_work(
+                building="repairshop",
+                work_id=f"{case_id}-fix",
+                topics=["fix", case.error_type.lower()],
+                estimated_cost=estimated_cost,
+                description=f"Fix recommendation for {case_id}",
+            )
+
         # Generate fix recommendation based on diagnosis
         recommendations = []
         error_type = case.error_type.lower()
@@ -491,6 +570,14 @@ class DiagnosticEngine:
         case.fix_recommendation = "\n".join(recommendations)
         case.status = CaseStatus.FIX_READY
         self._save_case(case, previous_status=previous_status)
+
+        # Governor: Record spend for fix recommendation
+        if gov:
+            gov.record_spend("repairshop", estimated_cost, f"Fix recommendation for {case_id}")
+
+        # WorkRegistry: Complete fix recommendation work
+        if registry:
+            registry.complete_work(f"{case_id}-fix")
 
         return case.fix_recommendation
 

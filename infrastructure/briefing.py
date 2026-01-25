@@ -3,7 +3,7 @@
 Infrastructure Briefing Room
 
 Assembles context packets for agents before they start work.
-Pulls from Kitchen state, decisions, patterns, and Tesseract.
+Pulls from Kitchen state, decisions, patterns, and Memory (Cognee).
 
 Usage:
     python briefing.py assemble --agent researcher --building library --max-tokens 500
@@ -452,11 +452,6 @@ class BriefingAssembler:
             "{{memory_context}}",
             json.dumps(packet.memory_context, indent=2),
         )
-        # Backward compatibility
-        prompt = prompt.replace(
-            "{{tesseract_context}}",
-            json.dumps(packet.memory_context, indent=2),
-        )
         prompt = prompt.replace("{{token_count}}", str(packet.token_count))
         prompt = prompt.replace(
             "{{created_at}}", packet.created_at.strftime("%Y-%m-%d %H:%M:%S")
@@ -489,9 +484,9 @@ class BriefingAssembler:
 ## Relevant Patterns
 {{relevant_patterns}}
 
-## Knowledge Context
+## Memory Context
 ```json
-{{tesseract_context}}
+{{memory_context}}
 ```
 
 ---

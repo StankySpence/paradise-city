@@ -27,8 +27,34 @@ from typing import Optional
 import hashlib
 import re
 
-# Lazy import for escalation engine (avoid circular)
+# Lazy imports
 _escalation_engine = None
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Lazily load the Governor."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Lazily load the WorkRegistry."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
 
 def get_escalation_engine():
     """Lazily load the escalation engine."""
@@ -343,6 +369,26 @@ class Orchestrator:
         if priority is None:
             priority = "P2"  # Default fallback
 
+        # Check Governor for budget approval
+        gov = get_governor()
+        if gov:
+            estimated_cost = self.thresholds.ticket_max_dollars
+            approved, msg = gov.request_spawn("kitchen", estimated_cost, "ticket")
+            if not approved:
+                # Log but don't block - allow graceful degradation
+                print(f"WARN: Governor declined ticket creation: {msg}")
+
+        # Register with WorkRegistry for conflict detection
+        registry = get_work_registry()
+        if registry:
+            # Extract topics from description for conflict detection
+            topics = self._extract_topics(description)
+            conflicts = registry.check_conflicts(topics)
+            if conflicts:
+                print(f"WARN: Potential conflict with {conflicts[0].work_id}")
+            registry.register_work("kitchen", ticket_id, topics,
+                                   estimated_cost=self.thresholds.ticket_max_dollars)
+
         ticket = Ticket(
             id=ticket_id,
             description=description,
@@ -350,6 +396,14 @@ class Orchestrator:
         )
         ticket.save()
         return ticket
+
+    def _extract_topics(self, description: str) -> list[str]:
+        """Extract topic tags from description for conflict detection."""
+        # Simple keyword extraction
+        keywords = ["auth", "login", "api", "database", "config", "test",
+                    "build", "deploy", "security", "performance", "ui"]
+        desc_lower = description.lower()
+        return [k for k in keywords if k in desc_lower]
 
 
 
@@ -440,12 +494,47 @@ class Orchestrator:
         ticket.status = TicketStatus.ABORTED
         ticket.completed_at = datetime.now()
 
+        # Record final cost with Governor
+        gov = get_governor()
+        if gov and ticket.cost > 0:
+            gov.record_spend("kitchen", ticket.cost, f"Aborted: {ticket.id}")
+
+        # Complete work registration
+        registry = get_work_registry()
+        if registry:
+            registry.complete_work(ticket.id)
+
         # Save to failed plates with reason
         ticket_data = ticket.to_dict()
         ticket_data["abort_reason"] = reason
 
         path = PLATES_DIR / "failed" / f"{ticket.id}.json"
         path.write_text(json.dumps(ticket_data, indent=2))
+
+    def complete_ticket(self, ticket: Ticket) -> None:
+        """Complete a ticket successfully."""
+        # Move from current location
+        old_path = self._find_ticket_path(ticket.id)
+        if old_path and old_path.exists():
+            old_path.unlink()
+
+        ticket.status = TicketStatus.COMPLETE
+        ticket.completed_at = datetime.now()
+
+        # Record final cost with Governor
+        gov = get_governor()
+        if gov and ticket.cost > 0:
+            gov.record_spend("kitchen", ticket.cost, f"Completed: {ticket.id}")
+
+        # Complete work registration
+        registry = get_work_registry()
+        if registry:
+            registry.complete_work(ticket.id)
+
+        # Save to success plates
+        path = PLATES_DIR / "success" / f"{ticket.id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(ticket.to_dict(), indent=2))
 
     def _find_ticket_path(self, ticket_id: str) -> Optional[Path]:
         """Find a ticket file by ID."""

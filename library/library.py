@@ -37,6 +37,38 @@ from pathlib import Path
 from typing import Optional
 import uuid
 
+# =============================================================================
+# Lazy Governor and WorkRegistry integration (graceful degradation if unavailable)
+# =============================================================================
+_governor = None
+_work_registry = None
+
+
+def get_governor():
+    """Get Governor instance (lazy load, returns None if unavailable)."""
+    global _governor
+    if _governor is None:
+        try:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
+
+
+def get_work_registry():
+    """Get WorkRegistry instance (lazy load, returns None if unavailable)."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
+
 
 class ResearchStatus(Enum):
     """Status of a research project."""
@@ -208,6 +240,7 @@ class Library:
         Execute research, gather notes from sources.
 
         Integrates with /research skill when available.
+        Now with Governor cost tracking for budget management.
 
         Args:
             project_id: The project to research
@@ -226,6 +259,27 @@ class Library:
         if project.status == ResearchStatus.COMPLETE:
             raise ValueError(f"Project {project_id} is already complete")
 
+        # Governor integration: request spawn approval
+        estimated_cost = 0.10  # Base research cost estimate
+        gov = get_governor()
+        registry = get_work_registry()
+
+        if gov is not None:
+            approved, msg = gov.request_spawn("library", estimated_cost, "researcher")
+            if not approved:
+                # Log but don't block - graceful degradation
+                print(f"Governor: {msg}", file=sys.stderr)
+
+        # Register work if registry available
+        if registry is not None:
+            registry.register_work(
+                building="library",
+                work_id=project_id,
+                topics=["research", project.question[:50]],
+                estimated_cost=estimated_cost,
+                description=f"Research: {project.question[:100]}",
+            )
+
         # Update status and sources
         project.status = ResearchStatus.RESEARCHING
         if sources:
@@ -235,6 +289,15 @@ class Library:
 
         # Try to invoke /research skill integration
         gathered_notes = self._invoke_research_skill(project)
+
+        # Record actual spend with Governor
+        actual_cost = 0.05  # Placeholder - would be actual API cost
+        if gov is not None and gathered_notes:
+            gov.record_spend("library", actual_cost, f"Research for {project_id}")
+
+        # Complete work registration
+        if registry is not None:
+            registry.complete_work(project_id)
 
         return gathered_notes or project.notes
 
@@ -361,6 +424,8 @@ class Library:
         """
         Synthesize notes into conclusion.
 
+        Now with Governor cost tracking for budget management.
+
         Args:
             project_id: The project to synthesize
             manual_synthesis: Optional manual synthesis text (otherwise auto-generated)
@@ -378,9 +443,32 @@ class Library:
         if not project.notes:
             raise ValueError(f"Project {project_id} has no notes to synthesize")
 
+        # Governor integration: request spawn for synthesis work
+        # LLM synthesis costs more than manual/fallback
+        uses_llm = not manual_synthesis and self._has_llm_access()
+        estimated_cost = 0.15 if uses_llm else 0.0
+        gov = get_governor()
+        registry = get_work_registry()
+
+        if gov is not None and estimated_cost > 0:
+            approved, msg = gov.request_spawn("library", estimated_cost, "synthesizer")
+            if not approved:
+                print(f"Governor: {msg}", file=sys.stderr)
+
+        # Register synthesis work
+        synthesis_work_id = f"{project_id}-synthesis"
+        if registry is not None:
+            registry.register_work(
+                building="library",
+                work_id=synthesis_work_id,
+                topics=["synthesis", project.question[:50]],
+                estimated_cost=estimated_cost,
+                description=f"Synthesis for {project_id}",
+            )
+
         if manual_synthesis:
             synthesis = manual_synthesis
-        elif self._has_llm_access():
+        elif uses_llm:
             synthesis = self._llm_synthesize(project_id)
         else:
             synthesis = self._generate_synthesis(project)
@@ -389,6 +477,15 @@ class Library:
         project.status = ResearchStatus.SYNTHESIS
 
         self._save_project(project)
+
+        # Record spend with Governor
+        actual_cost = 0.10 if uses_llm else 0.0
+        if gov is not None and actual_cost > 0:
+            gov.record_spend("library", actual_cost, f"Synthesis for {project_id}")
+
+        # Complete work registration
+        if registry is not None:
+            registry.complete_work(synthesis_work_id)
 
         # Notify Kitchen that research is complete
         self._on_synthesis_complete(project)
