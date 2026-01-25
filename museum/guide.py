@@ -61,7 +61,7 @@ FILE_LOCATIONS = {
     "orchestrator": ("factory", "orchestrator.py"),
     "passes": ("factory", "passes.py"),
     "daemon": ("factory", "daemon.py"),
-    "head_chef": ("factory", "head_chef.py"),
+    "supervisor": ("factory", "supervisor.py"),
     "heat": ("factory", "heat.py"),
     "trust": ("factory", "trust.py"),
     "escalation": ("factory", "escalation.py"),

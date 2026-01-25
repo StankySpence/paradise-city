@@ -634,10 +634,10 @@ class DiagnosticEngine:
             Handoff ID if created, None if postal not available
         """
         try:
-            # Import postal service (relative path from repairshop)
-            postal_dir = Path(__file__).parent.parent / "postal"
-            if str(postal_dir) not in sys.path:
-                sys.path.insert(0, str(postal_dir))
+            # Import postal service - add project root to path
+            project_root = Path(__file__).parent.parent
+            if str(project_root) not in sys.path:
+                sys.path.insert(0, str(project_root))
             from postal import PostalService
 
             postal = PostalService()

@@ -140,6 +140,11 @@ class FactoryDaemon:
         signal.signal(signal.SIGTERM, self._handle_shutdown)
         signal.signal(signal.SIGINT, self._handle_shutdown)
 
+        # Resume any suspended tickets from previous shutdown (Gap 7.2)
+        resumed = self._resume_suspended_tickets()
+        if resumed > 0:
+            self.logger.info(f"Resumed {resumed} suspended tickets from previous shutdown")
+
         try:
             while self.running:
                 self.tick()
@@ -309,9 +314,10 @@ class FactoryDaemon:
         """Notify Control Tower that an execution plan was accepted."""
         try:
             # Send acceptance message back to Control Tower via Postal
-            postal_path = Path(__file__).parent.parent / "postal"
-            if str(postal_path) not in sys.path:
-                sys.path.insert(0, str(postal_path))
+            # Add project root to path, not postal dir itself
+            project_root = Path(__file__).parent.parent
+            if str(project_root) not in sys.path:
+                sys.path.insert(0, str(project_root))
             from postal import PostalService
 
             postal = PostalService()
@@ -344,9 +350,10 @@ class FactoryDaemon:
             return
 
         try:
-            postal_path = Path(__file__).parent.parent / "postal"
-            if str(postal_path) not in sys.path:
-                sys.path.insert(0, str(postal_path))
+            # Add project root to path, not postal dir itself
+            project_root = Path(__file__).parent.parent
+            if str(project_root) not in sys.path:
+                sys.path.insert(0, str(project_root))
             from postal import PostalService
 
             postal = PostalService()
@@ -400,14 +407,14 @@ class FactoryDaemon:
         return count
 
     def check_passes(self) -> int:
-        """Check for timed-out passes, escalate to expeditor."""
+        """Check for timed-out passes, escalate to dispatcher."""
         count = 0
 
         # Check for expired passes
         expired = self.pass_manager.check_timeouts()
 
         for pass_id in expired:
-            self.logger.warning(f"Pass {pass_id} expired, escalating to expeditor")
+            self.logger.warning(f"Pass {pass_id} expired, escalating to dispatcher")
 
             # Get pass details for escalation
             pass_obj = self.pass_manager._load_pass(pass_id)
@@ -418,8 +425,8 @@ class FactoryDaemon:
                     pass_obj.what
                 )
 
-                # Create escalation pass for expeditor
-                self.pass_manager.escalate_to_expeditor(pass_id, "timeout")
+                # Create escalation pass for dispatcher
+                self.pass_manager.escalate_to_dispatcher(pass_id, "timeout")
 
             count += 1
 
@@ -531,9 +538,9 @@ class FactoryDaemon:
             self.logger.info(f"Created human review request for {ticket_id[:8]}")
 
         elif action in (EscalationAction.REASSIGN, EscalationAction.EXPEDITE):
-            # Reassign to expeditor
+            # Reassign to dispatcher
             self.pass_manager.need(
-                requesting_station="expeditor",
+                requesting_station="dispatcher",
                 what=f"reassign-{ticket_id[:8]}",
                 context={
                     "ticket_id": ticket_id,
@@ -541,7 +548,7 @@ class FactoryDaemon:
                 },
                 timeout_minutes=30,
             )
-            self.logger.info(f"Reassigned ticket {ticket_id[:8]} to expeditor")
+            self.logger.info(f"Reassigned ticket {ticket_id[:8]} to dispatcher")
 
         elif action == EscalationAction.SPAWN_HELPER:
             # Request additional worker
@@ -640,15 +647,129 @@ class FactoryDaemon:
         self.stop()
 
     def _cleanup(self):
-        """Clean up on exit."""
-        # Remove PID file
+        """
+        Graceful shutdown - preserve state for resume on restart.
+
+        Gap 7.2: Session End State Preservation
+        - Marks active tickets as SUSPENDED (not BLOCKED)
+        - Saves current agent states to disk
+        - On restart, resumes from suspended state
+        """
+        self.logger.info("Starting graceful shutdown...")
+
+        # 1. Suspend all active tickets
+        suspended_count = self._suspend_active_tickets()
+        self.logger.info(f"Suspended {suspended_count} active tickets")
+
+        # 2. Save agent states
+        self._save_agent_states()
+
+        # 3. Write shutdown state for resume
+        self._write_shutdown_state()
+
+        # 4. Remove PID file
         if DAEMON_PID_FILE.exists():
             DAEMON_PID_FILE.unlink()
 
-        # Final status update
+        # 5. Final status update
         self.update_dashboard()
 
-        self.logger.info(f"Factory daemon stopped. Stats: {self.stats}")
+        self.logger.info(f"Factory daemon stopped gracefully. Stats: {self.stats}")
+
+    def _suspend_active_tickets(self) -> int:
+        """Mark all active/routed tickets as SUSPENDED for later resume."""
+        count = 0
+
+        # Check all station directories for active work
+        for station_dir in (FACTORY_ROOT / "tickets").glob("*"):
+            if not station_dir.is_dir():
+                continue
+
+            for ticket_file in station_dir.glob("*.json"):
+                try:
+                    ticket = Ticket.from_file(ticket_file)
+                    if ticket.status in (TicketStatus.ACTIVE, TicketStatus.ROUTED):
+                        # Mark as suspended with reason
+                        ticket.status = TicketStatus.SUSPENDED
+                        if not hasattr(ticket, 'metadata') or ticket.metadata is None:
+                            ticket.metadata = {}
+                        ticket.metadata['suspended_at'] = datetime.now().isoformat()
+                        ticket.metadata['suspended_reason'] = 'daemon_shutdown'
+                        ticket.metadata['resume_station'] = ticket.station
+                        ticket.save()
+                        count += 1
+                        self.logger.debug(f"Suspended ticket {ticket.id}")
+                except Exception as e:
+                    self.logger.warning(f"Failed to suspend ticket {ticket_file}: {e}")
+
+        return count
+
+    def _save_agent_states(self):
+        """Save current agent states for resume."""
+        agent_states_file = FACTORY_ROOT / "agent_states.json"
+
+        # Collect heartbeat data as proxy for agent states
+        states = {}
+        heartbeat_dir = FACTORY_ROOT / "health"
+        if heartbeat_dir.exists():
+            for hb_file in heartbeat_dir.glob("*.json"):
+                try:
+                    data = json.loads(hb_file.read_text())
+                    agent_id = hb_file.stem
+                    states[agent_id] = {
+                        'last_heartbeat': data.get('timestamp'),
+                        'ticket_id': data.get('ticket_id'),
+                        'station': data.get('station'),
+                        'turns': data.get('turns', 0),
+                    }
+                except Exception as e:
+                    self.logger.warning(f"Failed to read agent state {hb_file}: {e}")
+
+        agent_states_file.write_text(json.dumps({
+            'shutdown_at': datetime.now().isoformat(),
+            'agents': states,
+        }, indent=2))
+        self.logger.info(f"Saved {len(states)} agent states")
+
+    def _write_shutdown_state(self):
+        """Write shutdown state for resume detection."""
+        shutdown_file = FACTORY_ROOT / "last_shutdown.json"
+        shutdown_file.write_text(json.dumps({
+            'timestamp': datetime.now().isoformat(),
+            'graceful': True,
+            'ticks_completed': self.ticks,
+            'stats': self.stats,
+        }, indent=2))
+
+    def _resume_suspended_tickets(self) -> int:
+        """Resume any tickets suspended from previous shutdown."""
+        count = 0
+        suspended_dir = FACTORY_ROOT / "tickets" / "suspended"
+
+        if not suspended_dir.exists():
+            # Also check for suspended tickets in station directories
+            for station_dir in (FACTORY_ROOT / "tickets").glob("*"):
+                if not station_dir.is_dir():
+                    continue
+                for ticket_file in station_dir.glob("*.json"):
+                    try:
+                        ticket = Ticket.from_file(ticket_file)
+                        if ticket.status == TicketStatus.SUSPENDED:
+                            # Resume the ticket
+                            resume_station = ticket.metadata.get('resume_station', ticket.station)
+                            ticket.status = TicketStatus.ROUTED
+                            ticket.station = resume_station
+                            if 'suspended_at' in ticket.metadata:
+                                del ticket.metadata['suspended_at']
+                            if 'suspended_reason' in ticket.metadata:
+                                del ticket.metadata['suspended_reason']
+                            ticket.save()
+                            count += 1
+                            self.logger.info(f"Resumed ticket {ticket.id} to station {resume_station}")
+                    except Exception as e:
+                        self.logger.warning(f"Failed to resume ticket {ticket_file}: {e}")
+
+        return count
 
 
 def is_daemon_running() -> tuple[bool, Optional[int]]:

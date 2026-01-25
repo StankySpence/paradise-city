@@ -84,16 +84,22 @@ class DispatchBoard:
     """City-wide dispatch board showing all active work."""
 
     def __init__(self):
+        # v3 Annexes architecture
         self.buildings = [
-            "factory",
-            "testtrack",
-            "repairshop",
-            "library",
-            "lab",
+            # Command Annex
             "controltower",
             "academy",
-            "port",
+            # Factory Annex
+            "factory",
+            "rnd",
+            # QA Annex
+            "testtrack",
+            "repairshop",
+            # Commons Annex
+            "memory",
+            "museum",
             "postal",
+            "infrastructure",
         ]
 
     def status(self, building: Optional[str] = None) -> dict:
@@ -145,9 +151,10 @@ class DispatchBoard:
                 "queued": len([i for i in items if i.status in ("pending", "queued")]),
                 "running": len([i for i in items if i.status in ("active", "running")]),
             }
-        elif building == "lab":
+        elif building == "rnd":
             return {
                 "experiments": len([i for i in items if i.type == "experiment"]),
+                "research": len([i for i in items if i.type == "research"]),
                 "active": len([i for i in items if i.status == "active"]),
             }
         else:
@@ -302,16 +309,16 @@ class DispatchBoard:
                 updated_at=datetime.fromtimestamp(stat.st_mtime),
             )
 
-    def _scan_lab(self) -> list[WorkItem]:
-        """Scan lab for experiments."""
+    def _scan_rnd(self) -> list[WorkItem]:
+        """Scan R&D for experiments and research."""
         items = []
 
-        lab_dir = PARADISE_RUNTIME / "lab"
-        if not lab_dir.exists():
+        rnd_dir = PARADISE_RUNTIME / "rnd"
+        if not rnd_dir.exists():
             return items
 
         # Check experiments directory
-        experiments_dir = lab_dir / "experiments"
+        experiments_dir = rnd_dir / "experiments"
         if experiments_dir.exists():
             for f in experiments_dir.glob("*.json"):
                 try:
@@ -321,11 +328,36 @@ class DispatchBoard:
                     items.append(
                         WorkItem(
                             id=data.get("id", f.stem)[:12],
-                            building="lab",
+                            building="rnd",
                             type="experiment",
                             status=status,
                             priority=data.get("priority", "P3"),
                             description=data.get("description", data.get("name", ""))[:50],
+                            created_at=self._parse_datetime(data.get("created_at"))
+                            or datetime.fromtimestamp(stat.st_ctime),
+                            updated_at=self._parse_datetime(data.get("updated_at"))
+                            or datetime.fromtimestamp(stat.st_mtime),
+                        )
+                    )
+                except (json.JSONDecodeError, OSError):
+                    pass
+
+        # Check research directory
+        research_dir = rnd_dir / "research"
+        if research_dir.exists():
+            for f in research_dir.glob("*.json"):
+                try:
+                    data = json.loads(f.read_text())
+                    status = data.get("status", "active")
+                    stat = f.stat()
+                    items.append(
+                        WorkItem(
+                            id=data.get("id", f.stem)[:12],
+                            building="rnd",
+                            type="research",
+                            status=status,
+                            priority=data.get("priority", "P3"),
+                            description=data.get("question", data.get("name", ""))[:50],
                             created_at=self._parse_datetime(data.get("created_at"))
                             or datetime.fromtimestamp(stat.st_ctime),
                             updated_at=self._parse_datetime(data.get("updated_at"))
@@ -345,8 +377,8 @@ class DispatchBoard:
             return self._scan_postal()
         elif building == "testtrack":
             return self._scan_testtrack()
-        elif building == "lab":
-            return self._scan_lab()
+        elif building == "rnd":
+            return self._scan_rnd()
         else:
             # Generic scan for other buildings
             items = []

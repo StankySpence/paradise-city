@@ -138,6 +138,120 @@ The R&D building provides unified access but doesn't replace them.
 
 ---
 
+---
+
+## Expert Patterns
+
+### Scientific Method
+```
+OBSERVE → HYPOTHESIZE → PREDICT → EXPERIMENT → ANALYZE → CONCLUDE
+    ↑                                                        │
+    └────────────────────────────────────────────────────────┘
+```
+Every experiment MUST have a falsifiable hypothesis before starting.
+
+### Hypothesis Testing Framework
+| Component | Required | Example |
+|-----------|----------|---------|
+| **Null Hypothesis (H0)** | Yes | "Caching has no effect on latency" |
+| **Alternative (H1)** | Yes | "Caching reduces latency by >20%" |
+| **Success Criteria** | Yes | "p < 0.05, effect size > 20%" |
+| **Sample Size** | Yes | "N=100 requests" |
+
+### A/B Experiment Framework
+1. **Control:** Current implementation (baseline)
+2. **Treatment:** New approach
+3. **Metric:** Single primary metric to decide
+4. **Duration:** Run until statistical significance OR max time
+5. **Rollback:** Always have instant rollback ready
+
+---
+
+## Decision Trees
+
+```
+                    ┌─────────────────────┐
+                    │ Research Question   │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+              Yes ← │ Actionable answer   │ → No
+               ↓    │ exists?             │    ↓
+        Synthesize  └─────────────────────┘  Design Experiment
+        & Document                                 ↓
+               ↓                          ┌─────────────────┐
+        Send to Factory                   │ Can isolate     │
+                                          │ single variable?│
+                                    Yes ← └─────────────────┘ → No
+                                     ↓                          ↓
+                                 Run A/B                   Run Exploratory
+                                     ↓                          ↓
+                              ┌─────────────────┐         Document Findings
+                              │ Significant?    │               ↓
+                        Yes ← └─────────────────┘ → No    More Research
+                         ↓                          ↓
+                    Adopt Winner              Inconclusive
+                         ↓                          ↓
+                    Send to Factory           Refine Hypothesis
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why Bad | Fix |
+|--------------|---------|-----|
+| **HiPPO** (Highest Paid Person's Opinion) | Ignores data | Require hypothesis + data |
+| **Premature Optimization** | Wasted effort | Research before building |
+| **Confirmation Bias** | Miss real insights | Pre-register hypothesis |
+| **Changing Metrics Mid-Experiment** | Invalid results | Lock metrics before start |
+
+---
+
+## Observability
+
+### Key Metrics
+- **Research Velocity:** Questions answered/week
+- **Experiment Success Rate:** % with conclusive results
+- **Time to Insight:** Question → Actionable finding
+- **Discovery Conversion:** % of discoveries acted on
+
+### Health Signals
+```bash
+# Active pipelines
+ls ~/.autonomous/paradise-city/rnd/pipelines/ | wc -l
+
+# Pending discoveries
+cat ~/.autonomous/paradise-city/lab/discoveries/*.json | grep -c '"status": "pending"'
+
+# Research queue depth
+ls ~/.autonomous/paradise-city/library/queue/ 2>/dev/null | wc -l
+```
+
+---
+
+## Recovery Playbooks
+
+### Inconclusive Experiment
+1. Check sample size (may need more data)
+2. Review measurement (noisy metric?)
+3. Consider confounding variables
+4. Either: increase N, refine metric, or pivot hypothesis
+
+### Research Rabbit Hole
+1. Time-box research phases (max 2 hours)
+2. Synthesize partial findings
+3. Document open questions
+4. Move to experiment with best available knowledge
+
+### Discovery Backlog
+1. Triage by severity (P1 first)
+2. Auto-convert P1 discoveries to directives
+3. Batch P3 for weekly review
+4. Archive stale discoveries (>30 days untouched)
+
+---
+
 ## Future Enhancements
 
 - [ ] MCP tool integration for research

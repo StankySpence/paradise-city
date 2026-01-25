@@ -373,7 +373,7 @@ Route work to specific Factory station.
 - `description` (str): Work description
 
 **Returns:**
-- `str`: Station name (e.g., "grill", "saucier")
+- `str`: Station name (e.g., "builder", "researcher")
 
 **Example:**
 ```python
@@ -475,7 +475,7 @@ ticket = {
     "started_at": "2026-01-23T10:00:00",
     "turns": 25,
     "cost": 0.60,
-    "station": "grill"
+    "station": "builder"
 }
 
 escalations = engine.check_ticket(ticket)
@@ -674,7 +674,7 @@ plan = create_execution_plan(
         {
             "name": "Setup",
             "description": "Install dependencies",
-            "station": "grill",
+            "station": "builder",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.15,
             "success_criteria": ["Dependencies installed"],

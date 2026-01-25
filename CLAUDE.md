@@ -5,31 +5,49 @@
 
 ---
 
-## Architecture
+## Architecture (v3 - Annexes)
 
-14 buildings, each with a specific function:
+Paradise City is organized into **4 Annexes**, each containing related buildings:
 
+### Command Annex (Thinking)
+| Building | Purpose | Key Files |
+|----------|---------|-----------|
+| **Control Tower** | Command center: decisions, directives, planner, feedback, trust, Governor, Grid | `directives.py`, `planner.py`, `feedback.py`, `trust.py` |
+| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine | `assembly.py`, `tier_routing.py`, `swarm_engine.py` |
+
+### Factory Annex (Building)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
 | **Factory** | Task orchestration, ticket lifecycle | `orchestrator.py`, `daemon.py` |
-| **Postal** | Cross-building message routing | `postal.py`, `routes.py` |
-| **Infrastructure** | Agent briefings, dispatch board | `dispatch.py`, `briefing.py` |
+| **R&D** | Unified research + discovery (absorbs Library + Lab) | `rnd.py`, `discovery.py` |
+
+### QA Annex (Testing)
+| Building | Purpose | Key Files |
+|----------|---------|-----------|
 | **Test Track** | Automated test execution | `testtrack.py` |
 | **Repair Shop** | Debugging workflows | `repairshop.py` |
-| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine | `assembly.py`, `tier_routing.py`, `swarm_engine.py` |
-| **Control Tower** | Command center: decisions, directives, planning, routing, feedback, trust | `directives.py`, `planner.py`, `feedback.py`, `trust.py` |
-| **Port** | Multi-model routing (Ollama/Gemini/Claude/Antigrav/Kiro) | `router.py`, `embassies/*/adapter.py` |
-| **Library** | Research workflows | `library.py` |
-| **Lab** | Experiments, improvement discovery | `lab.py`, `discovery.py` |
-| **R&D** | Unified research + discovery pipeline | `rnd.py` |
-| **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py` |
+
+### Commons Annex (Shared Services)
+| Building | Purpose | Key Files |
+|----------|---------|-----------|
 | **Memory** | Cognee-powered knowledge management | `memory.py`, `config.py` |
-| **Street Sweeper** | Health monitoring, system checks | `sweeper.py`, `checks/*.py` |
+| **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py` |
 | **Locksmith** | Credential vault (Rust) | `src/vault/` |
+| **Postal** | Human-in-the-loop output ONLY (reports, approvals) | `postal.py` |
+| **Infrastructure** | Agent briefings, dispatch board | `dispatch.py`, `briefing.py` |
+| **Street Sweeper** | Health monitoring, system checks (Paradise City ONLY) | `sweeper.py`, `checks/*.py` |
 
 ---
 
 ## Key Concepts
+
+### Grid (Underground)
+Fast pub/sub machine-to-machine communication layer inside Control Tower.
+- Microsecond latency for inter-building messaging
+- Postal is for human output only; Grid handles machine comms
+
+### Governor (Inside Control Tower)
+Budget management: tracks API costs, sets limits, pauses work when exhausted.
 
 ### Trust Ladder (Factory Protocol)
 - **L0** = Review everything (new agents)
@@ -37,9 +55,9 @@
 - **L2** = Review P0 only
 - **L3** = Exceptions only (trusted agents)
 - **DB/DBN** = "Fix it yourself" - self-correct and learn
-- **DBYC** = "I had to become the chef" - critical failure
+- **DBYC** = "I had to become the supervisor" - critical failure
 
-### Model Tier Routing
+### Model Tier Routing (Academy)
 | Tier | Purpose | Primary Model |
 |------|---------|---------------|
 | **fast** | Quick tasks | Ollama (FREE) |
@@ -49,9 +67,10 @@
 
 ### Self-Improvement Flow
 ```
-Control Tower (directive + plan) → Factory (execute) → Test Track (verify) → Complete
-                                      ↓ (if fails)
-                                 Repair Shop (fix)
+Control Tower (directive + plan) --> Factory (execute) --> Test Track (verify) --> Complete
+                                         |
+                                         v (if fails)
+                                    Repair Shop (fix)
 ```
 
 ### Data Paths
@@ -61,7 +80,7 @@ Control Tower (directive + plan) → Factory (execute) → Test Track (verify) �
 - Projects DB: `~/.autonomous/paradise-city/controltower/projects.db`
 - Feedback DB: `~/.autonomous/paradise-city/controltower/feedback.db`
 - Trust DB: `~/.autonomous/paradise-city/controltower/trust.db`
-- Research: `~/.autonomous/paradise-city/library/`
+- Research: `~/.autonomous/paradise-city/rnd/`
 - Memory: `~/.autonomous/paradise-city/memory/`
 
 ---
@@ -101,6 +120,8 @@ python -m streetsweeper sweep standard    # Standard check
 python -m streetsweeper sweep deep        # Deep analysis
 ```
 
+**Note:** Street Sweeper runs automatically on SessionStart via `.claude/hooks/session-start-sweeper.sh`
+
 ### Swarm Engine
 ```bash
 python -m academy.swarm_engine list       # List profiles
@@ -137,14 +158,13 @@ pytest streetsweeper/tests/    # Street Sweeper tests
 
 ---
 
-## Model Routing (Port)
+## Key Documentation
 
-| Sensitivity | Provider | Reason |
-|-------------|----------|--------|
-| PUBLIC | Any | Cost optimize |
-| INTERNAL | Prefer Ollama | Privacy |
-| CONFIDENTIAL | Ollama only | Local |
-| RESTRICTED | Ollama + audit | Compliance |
+| Document | Purpose |
+|----------|---------|
+| `ARCHITECTURE_PLAN.md` | Master v3 architecture with 14 sprints |
+| `INTEGRATION_GUIDE.md` | Building integration patterns |
+| `UNIFIED_SPRINT_PLAN.md` | Sprint task breakdown |
 
 ---
 

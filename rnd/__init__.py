@@ -38,15 +38,14 @@ from .rnd import (
     PipelineStage,
 )
 
-# Re-export from Library
-from library import (
+# Re-export from local modules (formerly Library and Lab buildings)
+from .research import (
     Library,
     ResearchProject,
     ResearchStatus,
 )
 
-# Re-export from Lab
-from lab import (
+from .experiments import (
     Lab,
     Experiment,
     ExperimentStatus,
@@ -54,21 +53,29 @@ from lab import (
     ImprovementType,
 )
 
+from .discovery import (
+    DiscoveryEngine,
+    discover,
+)
+
 __all__ = [
     # Primary interface
     "RnD",
     "Pipeline",
     "PipelineStage",
-    # Research types
+    # Research types (from research.py, formerly library)
     "Library",
     "ResearchProject",
     "ResearchStatus",
-    # Experiment types
+    # Experiment types (from experiments.py, formerly lab)
     "Lab",
     "Experiment",
     "ExperimentStatus",
     "Improvement",
     "ImprovementType",
+    # Discovery types (from discovery.py, formerly lab/discovery)
+    "DiscoveryEngine",
+    "discover",
 ]
 
 __version__ = "1.0.0"

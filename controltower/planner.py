@@ -153,12 +153,12 @@ class ExecutionPlan:
         # Import here to avoid circular dependencies
         from pathlib import Path
         import sys
-        
-        # Add postal to path if needed
-        postal_path = Path(__file__).parent.parent / "postal"
-        if str(postal_path) not in sys.path:
-            sys.path.insert(0, str(postal_path))
-        
+
+        # Add project root (parent of postal/) to path, not postal dir itself
+        project_root = Path(__file__).parent.parent
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
+
         from postal import PostalService
         
         postal = PostalService()
@@ -424,7 +424,7 @@ if __name__ == "__main__":
         {"name": "Update UI", "description": "Add login/logout buttons"},
         {"name": "Test", "description": "Verify auth flow works"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     plan.add_iteration(["Initial draft created"])
 
     # Second iteration - refine

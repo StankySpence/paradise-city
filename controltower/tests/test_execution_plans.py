@@ -31,7 +31,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Setup Database",
             description="Initialize database schema",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Schema created", "Tables exist"],
@@ -39,7 +39,7 @@ class TestPhaseDefinition(unittest.TestCase):
         )
         
         self.assertEqual(phase.name, "Setup Database")
-        self.assertEqual(phase.station, "grill")
+        self.assertEqual(phase.station, "builder")
         self.assertEqual(phase.estimated_time_minutes, 10)
         self.assertEqual(len(phase.success_criteria), 2)
     
@@ -48,7 +48,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Test Phase",
             description="Test description",
-            station="saucier",
+            station="researcher",
             estimated_time_minutes=5,
             estimated_cost_dollars=0.25,
             success_criteria=["Done"],
@@ -58,7 +58,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase_dict = phase.to_dict()
         
         self.assertEqual(phase_dict["name"], "Test Phase")
-        self.assertEqual(phase_dict["station"], "saucier")
+        self.assertEqual(phase_dict["station"], "researcher")
         self.assertEqual(phase_dict["dependencies"], ["Setup"])
     
     def test_phase_validate_valid(self):
@@ -66,7 +66,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Valid Phase",
             description="Valid description",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Success"]
@@ -79,7 +79,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="",
             description="Valid description",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Success"]
@@ -92,7 +92,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Test",
             description="Valid description",
-            station="grill",
+            station="builder",
             estimated_time_minutes=0,
             estimated_cost_dollars=0.50,
             success_criteria=["Success"]
@@ -105,7 +105,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Test",
             description="Valid description",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=-1.0,
             success_criteria=["Success"]
@@ -118,7 +118,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Test",
             description="Valid description",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=[]
@@ -131,7 +131,7 @@ class TestPhaseDefinition(unittest.TestCase):
         phase = PhaseDefinition(
             name="Test",
             description="",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Success"]
@@ -159,21 +159,21 @@ class TestStationAssignment(unittest.TestCase):
     def test_create_valid_assignment(self):
         """Test creating a valid station assignment."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase1", "Phase2"],
             estimated_total_time_minutes=20,
             estimated_total_cost_dollars=1.0,
             priority="high"
         )
         
-        self.assertEqual(assignment.station_name, "grill")
+        self.assertEqual(assignment.station_name, "builder")
         self.assertEqual(len(assignment.phases), 2)
         self.assertEqual(assignment.priority, "high")
     
     def test_assignment_to_dict(self):
         """Test converting assignment to dictionary."""
         assignment = StationAssignment(
-            station_name="saucier",
+            station_name="researcher",
             phases=["Phase1"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -181,13 +181,13 @@ class TestStationAssignment(unittest.TestCase):
         
         assignment_dict = assignment.to_dict()
         
-        self.assertEqual(assignment_dict["station_name"], "saucier")
+        self.assertEqual(assignment_dict["station_name"], "researcher")
         self.assertEqual(assignment_dict["priority"], "normal")
     
     def test_assignment_validate_valid(self):
         """Test validation of valid assignment."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase1"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -198,7 +198,7 @@ class TestStationAssignment(unittest.TestCase):
     def test_assignment_validate_invalid_priority(self):
         """Test validation fails with invalid priority."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase1"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5,
@@ -210,7 +210,7 @@ class TestStationAssignment(unittest.TestCase):
     def test_assignment_validate_no_phases(self):
         """Test validation fails without phases."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=[],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -232,7 +232,7 @@ class TestStationAssignment(unittest.TestCase):
     def test_assignment_validate_invalid_time(self):
         """Test validation fails with invalid time."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase1"],
             estimated_total_time_minutes=0,
             estimated_total_cost_dollars=0.5
@@ -243,7 +243,7 @@ class TestStationAssignment(unittest.TestCase):
     def test_assignment_validate_negative_cost(self):
         """Test validation fails with negative cost."""
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase1"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=-1.0
@@ -413,7 +413,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         self.phase1 = PhaseDefinition(
             name="Phase 1",
             description="First phase",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.5,
             success_criteria=["Done"]
@@ -422,7 +422,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         self.phase2 = PhaseDefinition(
             name="Phase 2",
             description="Second phase",
-            station="saucier",
+            station="researcher",
             estimated_time_minutes=15,
             estimated_cost_dollars=0.75,
             success_criteria=["Complete"],
@@ -430,14 +430,14 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         )
         
         self.assignment1 = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase 1"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
         )
         
         self.assignment2 = StationAssignment(
-            station_name="saucier",
+            station_name="researcher",
             phases=["Phase 2"],
             estimated_total_time_minutes=15,
             estimated_total_cost_dollars=0.75
@@ -556,7 +556,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         phase_bad = PhaseDefinition(
             name="Bad Phase",
             description="Has invalid dependency",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.5,
             success_criteria=["Done"],
@@ -564,7 +564,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         )
         
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Bad Phase"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -661,7 +661,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
     def test_plan_validate_invalid_phase_in_assignment(self):
         """Test validation fails when assignment references nonexistent phase."""
         bad_assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Nonexistent Phase"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -685,14 +685,14 @@ class TestFactoryExecutionPlan(unittest.TestCase):
         invalid_phase = PhaseDefinition(
             name="",  # Invalid: empty name
             description="Test",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.5,
             success_criteria=["Done"]
         )
         
         assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=[""],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.5
@@ -714,7 +714,7 @@ class TestFactoryExecutionPlan(unittest.TestCase):
     def test_plan_validate_invalid_station_assignment(self):
         """Test validation fails when station assignment is invalid."""
         invalid_assignment = StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Phase 1"],
             estimated_total_time_minutes=0,  # Invalid: zero time
             estimated_total_cost_dollars=0.5
@@ -838,13 +838,13 @@ class TestFactoryExecutionPlan(unittest.TestCase):
             success_criteria=["Done"]
         )
         
-        grill_phases = plan.get_phases_for_station("grill")
-        self.assertEqual(len(grill_phases), 1)
-        self.assertEqual(grill_phases[0].name, "Phase 1")
-        
-        saucier_phases = plan.get_phases_for_station("saucier")
-        self.assertEqual(len(saucier_phases), 1)
-        self.assertEqual(saucier_phases[0].name, "Phase 2")
+        builder_phases = plan.get_phases_for_station("builder")
+        self.assertEqual(len(builder_phases), 1)
+        self.assertEqual(builder_phases[0].name, "Phase 1")
+
+        researcher_phases = plan.get_phases_for_station("researcher")
+        self.assertEqual(len(researcher_phases), 1)
+        self.assertEqual(researcher_phases[0].name, "Phase 2")
 
 
 class TestCreateExecutionPlan(unittest.TestCase):
@@ -856,7 +856,7 @@ class TestCreateExecutionPlan(unittest.TestCase):
             {
                 "name": "Phase 1",
                 "description": "First phase",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.5,
                 "success_criteria": ["Done"]
@@ -864,7 +864,7 @@ class TestCreateExecutionPlan(unittest.TestCase):
             {
                 "name": "Phase 2",
                 "description": "Second phase",
-                "station": "saucier",
+                "station": "researcher",
                 "estimated_time_minutes": 15,
                 "estimated_cost_dollars": 0.75,
                 "success_criteria": ["Complete"],
@@ -904,7 +904,7 @@ class TestCreateExecutionPlan(unittest.TestCase):
             {
                 "name": "Phase 1",
                 "description": "First phase",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.5,
                 "success_criteria": ["Done"]
@@ -912,7 +912,7 @@ class TestCreateExecutionPlan(unittest.TestCase):
             {
                 "name": "Phase 2",
                 "description": "Second phase",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 15,
                 "estimated_cost_dollars": 0.75,
                 "success_criteria": ["Complete"]
@@ -937,9 +937,9 @@ class TestCreateExecutionPlan(unittest.TestCase):
             success_criteria=["All done"]
         )
         
-        # Should have only 1 station assignment for "grill"
+        # Should have only 1 station assignment for "builder"
         self.assertEqual(len(plan.station_assignments), 1)
-        self.assertEqual(plan.station_assignments[0].station_name, "grill")
+        self.assertEqual(plan.station_assignments[0].station_name, "builder")
         self.assertEqual(len(plan.station_assignments[0].phases), 2)
         self.assertEqual(plan.station_assignments[0].estimated_total_time_minutes, 25)
 

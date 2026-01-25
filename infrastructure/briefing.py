@@ -25,30 +25,64 @@ FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-# Building to data source mapping
+# Building to data source mapping (v3 Annexes architecture)
 BUILDING_SOURCES = {
+    # Command Annex
+    "controltower": {
+        "state_dir": PARADISE_CITY_ROOT / "controltower",
+        "decisions_db": PARADISE_CITY_ROOT / "controltower" / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "academy": {
+        "state_dir": PARADISE_CITY_ROOT / "academy",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    # Factory Annex
     "factory": {
         "state_dir": FACTORY_ROOT,
         "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
-    "library": {
-        "state_dir": PARADISE_CITY_ROOT / "library",
-        "decisions_db": FACTORY_ROOT / "decisions.db",  # Shared for now
+    "rnd": {
+        "state_dir": PARADISE_CITY_ROOT / "rnd",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
+    # QA Annex
     "testtrack": {
         "state_dir": PARADISE_CITY_ROOT / "testtrack",
         "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
-    "lab": {
-        "state_dir": PARADISE_CITY_ROOT / "lab",
+    "repairshop": {
+        "state_dir": PARADISE_CITY_ROOT / "repairshop",
         "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
-    "repairshop": {
-        "state_dir": PARADISE_CITY_ROOT / "repairshop",
+    # Commons Annex
+    "memory": {
+        "state_dir": PARADISE_CITY_ROOT / "memory",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "museum": {
+        "state_dir": PARADISE_CITY_ROOT / "museum",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "postal": {
+        "state_dir": PARADISE_CITY_ROOT / "postal",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "infrastructure": {
+        "state_dir": PARADISE_CITY_ROOT / "infrastructure",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "streetsweeper": {
+        "state_dir": PARADISE_CITY_ROOT / "streetsweeper",
         "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
@@ -535,6 +569,10 @@ class BriefingAssembler:
             max_tokens=10000,  # Large budget for preview
         )
         return self.to_prompt(packet)
+
+
+# Alias for backwards compatibility
+Briefing = BriefingAssembler
 
 
 def main():

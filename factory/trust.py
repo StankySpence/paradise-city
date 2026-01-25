@@ -12,11 +12,11 @@ Trust Levels:
 - L3 (Expert): Exceptions only - <1% failure rate, 50+ tasks
 
 Usage:
-    python trust.py status                         # Show all station trust
-    python trust.py status --station grill         # Show specific station
-    python trust.py history --station grill        # Show trust change history
-    python trust.py record --station grill --success
-    python trust.py record --station grill --failure --ticket TKT-001
+    python trust.py status                           # Show all station trust
+    python trust.py status --station builder         # Show specific station
+    python trust.py history --station builder        # Show trust change history
+    python trust.py record --station builder --success
+    python trust.py record --station builder --failure --ticket TKT-001
 """
 
 import json

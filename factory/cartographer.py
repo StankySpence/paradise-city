@@ -40,11 +40,11 @@ class FactoryCartographer(CartographerBase):
 
     # Factory stations
     STATIONS = [
-        "grill",      # Heavy computation
-        "saucier",    # API/integration work
-        "pastry",     # Frontend/polish
-        "garde",      # Research/prep
-        "expeditor",  # Coordination
+        "builder",      # Heavy computation
+        "researcher",   # API/integration work
+        "integrator",   # Frontend/polish
+        "verifier",     # Testing/verification
+        "dispatcher",   # Coordination
     ]
 
     def scan(self) -> BuildingStructure:

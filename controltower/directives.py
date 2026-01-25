@@ -293,9 +293,10 @@ class DirectiveIssuer:
 
     def _get_postal(self):
         """Get PostalService instance."""
-        postal_path = Path(__file__).parent.parent / "postal"
-        if str(postal_path) not in sys.path:
-            sys.path.insert(0, str(postal_path))
+        # Add the project root (parent of postal/) to path, not postal dir itself
+        project_root = Path(__file__).parent.parent
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
         from postal import PostalService
 
         return PostalService()
@@ -307,21 +308,13 @@ class DirectiveIssuer:
         return SwarmLauncher()
 
     def _get_library(self):
-        """Get Library instance."""
-        library_path = Path(__file__).parent.parent / "library"
-        if str(library_path) not in sys.path:
-            sys.path.insert(0, str(library_path))
-        from library import Library
-
+        """Get Library instance from R&D building."""
+        from rnd import Library
         return Library()
 
     def _get_lab(self):
-        """Get Lab instance."""
-        lab_path = Path(__file__).parent.parent / "lab"
-        if str(lab_path) not in sys.path:
-            sys.path.insert(0, str(lab_path))
-        from lab import Lab
-
+        """Get Lab instance from R&D building."""
+        from rnd import Lab
         return Lab()
 
     def issue(
@@ -352,17 +345,26 @@ class DirectiveIssuer:
         if priority not in ("P0", "P1", "P2", "P3"):
             raise ValueError(f"Invalid priority: {priority}. Must be P0-P3.")
 
-        # Validate target is a known building
+        # Validate target is a known building (v3 Annexes architecture)
         valid_targets = {
+            # Command Annex
+            "controltower",
+            "academy",
+            # Factory Annex
             "factory",
+            "rnd",
+            # QA Annex
             "testtrack",
             "repairshop",
-            "library",
-            "lab",
-            "academy",
-            "port",
-            "locksmith",
+            # Commons Annex
+            "memory",
             "museum",
+            "locksmith",
+            "postal",
+            "infrastructure",
+            "streetsweeper",
+            # Meta-target for self-improvement
+            "paradise-city",
         }
         if target.lower() not in valid_targets:
             raise ValueError(f"Unknown building: {target}. Valid: {valid_targets}")
@@ -455,13 +457,34 @@ class DirectiveIssuer:
                 # Set plan goal and initial structure
                 plan.goal = description
                 plan.constraints = context.get("constraints", []) if context else []
-                
-                # Add routing information if available
+
+                # Generate phases using phase generator
+                from .phase_generator import generate_phases, phases_summary
+
+                complexity = "medium"
                 if routing_decision:
+                    complexity = routing_decision.estimated_complexity
                     if routing_decision.primary_station:
                         plan.stations_needed = [routing_decision.primary_station]
                     plan.constraints.append(f"Priority: {routing_decision.priority.name}")
-                    plan.constraints.append(f"Complexity: {routing_decision.estimated_complexity}")
+                    plan.constraints.append(f"Complexity: {complexity}")
+
+                # Generate phases from directive description
+                plan.phases = generate_phases(
+                    directive=description,
+                    context=context,
+                    complexity=complexity,
+                )
+
+                # Extract stations needed from generated phases
+                plan.stations_needed = list(set(
+                    phase.get("station", "builder") for phase in plan.phases
+                ))
+
+                # Add phase summary to constraints
+                summary = phases_summary(plan.phases)
+                plan.constraints.append(f"Phases: {summary['count']}")
+                plan.constraints.append(f"Est. time: {summary['total_time_minutes']}min")
                 
                 # Planning loop: 3-5 iterations
                 coordinator = Coordinator()

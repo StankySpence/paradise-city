@@ -26,6 +26,39 @@ class TrustLevel(IntEnum):
     L3 = 3  # Exceptions only
 
 
+class AgentLifespan(IntEnum):
+    """Agent lifespan classification (Gap 9.2)."""
+    EPHEMERAL = 0  # Single-task, auto-cleanup
+    SESSION = 1    # Session-scoped, reusable within session
+    PERSISTENT = 2 # Long-lived, maintains history
+
+
+# Temp agent trust rules (Gap 9.2)
+TEMP_AGENT_RULES = {
+    # Ephemeral agents inherit trust from spawner but cap at L1
+    AgentLifespan.EPHEMERAL: {
+        "inherits_trust": True,
+        "max_inherited_level": TrustLevel.L1,
+        "can_earn_trust": False,  # Too short-lived
+        "auto_cleanup": True,
+    },
+    # Session agents can earn trust within session
+    AgentLifespan.SESSION: {
+        "inherits_trust": True,
+        "max_inherited_level": TrustLevel.L2,
+        "can_earn_trust": True,
+        "auto_cleanup": True,  # After session ends
+    },
+    # Persistent agents are fully tracked
+    AgentLifespan.PERSISTENT: {
+        "inherits_trust": False,  # Starts from L0
+        "max_inherited_level": None,
+        "can_earn_trust": True,
+        "auto_cleanup": False,
+    },
+}
+
+
 @dataclass
 class TrustRecord:
     """Trust record for an entity."""
@@ -38,6 +71,10 @@ class TrustRecord:
     success_rate: float
     last_outcome: Optional[str]  # "success" or "failure"
     last_updated: datetime
+    # Gap 9.2: Temp agent fields
+    lifespan: Optional[AgentLifespan] = None
+    parent_id: Optional[str] = None  # Spawner agent ID for inheritance
+    session_id: Optional[str] = None  # Session scope for cleanup
 
 
 @dataclass
@@ -117,9 +154,25 @@ class TrustManager:
                     failures INTEGER NOT NULL DEFAULT 0,
                     consecutive_failures INTEGER NOT NULL DEFAULT 0,
                     last_outcome TEXT,
-                    last_updated TEXT NOT NULL
+                    last_updated TEXT NOT NULL,
+                    lifespan INTEGER,
+                    parent_id TEXT,
+                    session_id TEXT
                 )
             """)
+            # Add columns if they don't exist (for migration)
+            try:
+                conn.execute("ALTER TABLE trust ADD COLUMN lifespan INTEGER")
+            except sqlite3.OperationalError:
+                pass  # Column already exists
+            try:
+                conn.execute("ALTER TABLE trust ADD COLUMN parent_id TEXT")
+            except sqlite3.OperationalError:
+                pass
+            try:
+                conn.execute("ALTER TABLE trust ADD COLUMN session_id TEXT")
+            except sqlite3.OperationalError:
+                pass
 
     def get_level(self, entity_id: str) -> TrustLevel:
         """
@@ -281,6 +334,125 @@ class TrustManager:
             return min(TrustLevel.L3, TrustLevel(current.value + 1))
 
         return current
+
+    def register_temp_agent(
+        self,
+        agent_id: str,
+        parent_id: Optional[str] = None,
+        lifespan: AgentLifespan = AgentLifespan.EPHEMERAL,
+        session_id: Optional[str] = None,
+    ) -> TrustLevel:
+        """
+        Register a temporary agent with inherited trust (Gap 9.2).
+
+        Temp agents inherit trust from their spawner (parent) but are
+        capped based on their lifespan classification.
+
+        Args:
+            agent_id: New agent ID
+            parent_id: Spawning agent ID (for trust inheritance)
+            lifespan: Agent lifespan classification
+            session_id: Session ID for cleanup
+
+        Returns:
+            Initial trust level for the temp agent
+        """
+        rules = TEMP_AGENT_RULES[lifespan]
+        now = datetime.now(timezone.utc).isoformat()
+
+        # Determine initial trust level
+        if rules["inherits_trust"] and parent_id:
+            parent_level = self.get_level(parent_id)
+            max_level = rules["max_inherited_level"]
+            if max_level is not None:
+                initial_level = min(parent_level, max_level)
+            else:
+                initial_level = parent_level
+        else:
+            initial_level = TrustLevel.L0
+
+        # Register the temp agent
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO trust
+                (entity_id, entity_type, level, total_tasks, successes,
+                 failures, consecutive_failures, last_outcome, last_updated,
+                 lifespan, parent_id, session_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                agent_id, "temp_agent", initial_level.value,
+                0, 0, 0, 0, None, now,
+                lifespan.value, parent_id, session_id,
+            ))
+
+        return initial_level
+
+    def promote_temp_agent(self, agent_id: str) -> bool:
+        """
+        Promote a temp agent to persistent status (Gap 9.2).
+
+        An ephemeral or session agent that has proven trustworthy can
+        be promoted to persistent status, preserving its trust history.
+
+        Args:
+            agent_id: Agent to promote
+
+        Returns:
+            True if promoted successfully
+        """
+        record = self.get_record(agent_id)
+        if not record:
+            return False
+
+        if record.lifespan == AgentLifespan.PERSISTENT:
+            return True  # Already persistent
+
+        # Check if agent has earned promotion
+        rules = TEMP_AGENT_RULES.get(record.lifespan)
+        if rules and not rules["can_earn_trust"]:
+            return False  # Ephemeral agents cannot be promoted
+
+        # Require minimum track record
+        if record.total_tasks < self.MIN_TASKS_FOR_UPGRADE:
+            return False
+
+        if record.success_rate < self.UPGRADE_THRESHOLD:
+            return False
+
+        # Promote to persistent
+        now = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("""
+                UPDATE trust SET
+                    entity_type = 'agent',
+                    lifespan = ?,
+                    last_updated = ?
+                WHERE entity_id = ?
+            """, (AgentLifespan.PERSISTENT.value, now, agent_id))
+
+        return True
+
+    def cleanup_session_agents(self, session_id: str) -> int:
+        """
+        Clean up temp agents from a completed session (Gap 9.2).
+
+        Args:
+            session_id: Session to clean up
+
+        Returns:
+            Number of agents cleaned up
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute("""
+                DELETE FROM trust
+                WHERE session_id = ?
+                AND lifespan IN (?, ?)
+            """, (session_id, AgentLifespan.EPHEMERAL.value, AgentLifespan.SESSION.value))
+            return cursor.rowcount
+
+    def get_temp_agent_rules(self, lifespan: AgentLifespan) -> dict:
+        """Get trust rules for a given lifespan."""
+        return TEMP_AGENT_RULES.get(lifespan, TEMP_AGENT_RULES[AgentLifespan.EPHEMERAL])
 
     def set_level(self, entity_id: str, level: TrustLevel) -> None:
         """

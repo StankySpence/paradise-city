@@ -1,0 +1,33 @@
+{
+  "name": "LOCAL_QUICK",
+  "description": "Quick local-only brainstorming using Ollama",
+  "use_case": "Fast local inference for simple tasks",
+  "modes": [1, 2],
+  "agent_mix": {
+    "ollama": 1.0
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 1,
+      "role": "analytical",
+      "focus": "Break down the problem logically"
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "mode": 2,
+      "role": "creative",
+      "focus": "Generate alternative approaches"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 1,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 60
+}

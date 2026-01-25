@@ -31,6 +31,7 @@ import re
 _escalation_engine = None
 _governor = None
 _work_registry = None
+_feedback = None
 
 
 def get_governor():
@@ -55,6 +56,18 @@ def get_work_registry():
         except ImportError:
             _work_registry = None
     return _work_registry
+
+def get_feedback():
+    """Lazily load the Feedback tracker."""
+    global _feedback
+    if _feedback is None:
+        try:
+            from controltower.feedback import Feedback
+            _feedback = Feedback()
+        except ImportError:
+            _feedback = None
+    return _feedback
+
 
 def get_escalation_engine():
     """Lazily load the escalation engine."""
@@ -90,6 +103,7 @@ class TicketStatus(Enum):
     ROUTED = "routed"
     ACTIVE = "active"
     BLOCKED = "blocked"
+    SUSPENDED = "suspended"  # Graceful shutdown - will resume on restart
     COMPLETE = "complete"
     FAILED = "failed"
     ABORTED = "aborted"
@@ -185,6 +199,8 @@ class Ticket:
             dir_path = TICKETS_DIR / "pending"
         elif self.status == TicketStatus.BLOCKED:
             dir_path = TICKETS_DIR / "blocked"
+        elif self.status == TicketStatus.SUSPENDED:
+            dir_path = TICKETS_DIR / "suspended"
         elif self.status in (TicketStatus.COMPLETE, TicketStatus.FAILED, TicketStatus.ABORTED):
             subdir = "success" if self.status == TicketStatus.COMPLETE else "failed"
             dir_path = PLATES_DIR / subdir
@@ -264,9 +280,9 @@ class Orchestrator:
         thresholds = plan_data.get("thresholds", {})
         
         # Determine primary station from first phase
-        primary_station = "grill"  # Default
+        primary_station = "builder"  # Default
         if phases:
-            primary_station = phases[0].get("station", "grill")
+            primary_station = phases[0].get("station", "builder")
         
         # Determine priority from plan metadata or default to P2
         priority = plan_data.get("priority", "P2")
@@ -405,7 +421,74 @@ class Orchestrator:
         desc_lower = description.lower()
         return [k for k in keywords if k in desc_lower]
 
+    def route_ticket(self, ticket: Ticket) -> str:
+        """
+        Route a ticket to the appropriate station.
 
+        Args:
+            ticket: The ticket to route
+
+        Returns:
+            Station name the ticket was routed to
+        """
+        station = self._determine_station(ticket.description)
+        ticket.station = station
+        ticket.status = TicketStatus.ROUTED
+
+        # Move from pending to active
+        pending_path = TICKETS_DIR / "pending" / f"{ticket.id}.json"
+        if pending_path.exists():
+            pending_path.unlink()
+
+        active_dir = TICKETS_DIR / "active"
+        active_dir.mkdir(parents=True, exist_ok=True)
+        active_path = active_dir / f"{ticket.id}.json"
+        active_path.write_text(json.dumps(ticket.to_dict(), indent=2))
+
+        self._report_to_tower(ticket.id, "status_update", {
+            "status": "routed",
+            "station": station,
+        })
+
+        return station
+
+    def _determine_station(self, description: str) -> str:
+        """Determine which station should handle this work."""
+        desc_lower = description.lower()
+
+        # Keyword-based routing (using factory terminology)
+        if any(kw in desc_lower for kw in ["test", "verify", "validate", "check", "assert"]):
+            return "verifier"
+        if any(kw in desc_lower for kw in ["research", "find", "explore", "investigate", "learn"]):
+            return "researcher"
+        if any(kw in desc_lower for kw in ["plan", "design", "architect", "coordinate"]):
+            return "coordinator"
+        if any(kw in desc_lower for kw in ["setup", "configure", "install", "prepare"]):
+            return "prep_worker"
+        if any(kw in desc_lower for kw in ["dispatch", "review", "approve", "release"]):
+            return "dispatcher"
+
+        return "builder"  # Default station
+
+    def _report_to_tower(self, ticket_id: str, event_type: str, data: dict) -> None:
+        """Report ticket event to Control Tower via Postal."""
+        try:
+            from postal import PostalService
+            postal = PostalService()
+            postal.send(
+                source="factory",
+                destination="controltower",
+                work_item_id=ticket_id,
+                payload={
+                    "type": event_type,
+                    "ticket_id": ticket_id,
+                    "timestamp": datetime.now().isoformat(),
+                    **data,
+                },
+                priority="normal",
+            )
+        except Exception as e:
+            print(f"Warning: Could not report to tower: {e}")
 
     def check_thresholds(self, ticket: Ticket) -> list[str]:
         """Check if ticket has exceeded any thresholds."""
@@ -504,6 +587,9 @@ class Orchestrator:
         if registry:
             registry.complete_work(ticket.id)
 
+        # Record failure outcome for feedback
+        self._record_outcome(ticket, success=False, error=reason)
+
         # Save to failed plates with reason
         ticket_data = ticket.to_dict()
         ticket_data["abort_reason"] = reason
@@ -531,10 +617,78 @@ class Orchestrator:
         if registry:
             registry.complete_work(ticket.id)
 
+        # Record success outcome for feedback
+        self._record_outcome(ticket, success=True)
+
         # Save to success plates
         path = PLATES_DIR / "success" / f"{ticket.id}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(ticket.to_dict(), indent=2))
+
+        # Send to TestTrack for verification
+        self._send_to_testtrack(ticket)
+
+    def _send_to_testtrack(self, ticket: Ticket) -> None:
+        """Send completed ticket to TestTrack for verification."""
+        try:
+            from postal import PostalService
+            postal = PostalService()
+            postal.send(
+                source="factory",
+                destination="testtrack",
+                work_item_id=ticket.id,
+                payload={
+                    "type": "verification_request",
+                    "ticket_id": ticket.id,
+                    "description": ticket.description,
+                    "station": ticket.station,
+                    "completed_at": ticket.completed_at.isoformat() if ticket.completed_at else None,
+                },
+                priority="normal",
+            )
+        except Exception as e:
+            print(f"Warning: Could not send to TestTrack: {e}")
+
+    def _record_outcome(self, ticket: Ticket, success: bool, error: Optional[str] = None) -> None:
+        """
+        Record ticket outcome for feedback learning.
+
+        Args:
+            ticket: The completed/failed ticket
+            success: Whether the ticket succeeded
+            error: Error message if failed
+        """
+        feedback = get_feedback()
+        if feedback is None:
+            return
+
+        # Calculate duration
+        duration = 0.0
+        if ticket.started_at and ticket.completed_at:
+            duration = (ticket.completed_at - ticket.started_at).total_seconds()
+
+        # Determine task type from station
+        task_type = ticket.station or "builder"
+
+        # Get model info (default to local for now)
+        model = getattr(ticket, "model_tier", "balanced")
+        provider = getattr(ticket, "provider", "ollama")
+
+        try:
+            feedback.record_outcome(
+                task_id=ticket.id,
+                building="factory",
+                task_type=task_type,
+                model=model,
+                provider=provider,
+                tier=model,
+                success=success,
+                cost=ticket.cost,
+                duration_seconds=duration,
+                error=error,
+            )
+        except Exception as e:
+            print(f"Warning: Could not record feedback: {e}")
 
     def _find_ticket_path(self, ticket_id: str) -> Optional[Path]:
         """Find a ticket file by ID."""

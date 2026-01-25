@@ -166,7 +166,7 @@ class EscalationEngine:
                     threshold=rule_data["threshold"],
                     action=action,
                     params=rule_data.get("params", {}),
-                    notify_stations=["expeditor"],
+                    notify_stations=["dispatcher"],
                 ))
 
         # Fall back to thresholds.json if no escalation.json
@@ -211,7 +211,7 @@ class EscalationEngine:
                         trigger="turns_exceeded",
                         threshold=config.get("turns", {}).get("worker_max", 20),
                         action=EscalationAction.REASSIGN,
-                        params={"prefer_station": "expeditor"},
+                        params={"prefer_station": "dispatcher"},
                     ),
                     EscalationRule(
                         trigger="retries_exceeded",
@@ -359,7 +359,7 @@ class EscalationEngine:
         reassign_request = {
             "ticket_id": ticket.get("id"),
             "current_station": ticket.get("station"),
-            "target_station": params.get("prefer_station", action_config.get("fallback_station", "expeditor")),
+            "target_station": params.get("prefer_station", action_config.get("fallback_station", "dispatcher")),
             "reason": params.get("reason", "threshold_violation"),
             "preserve_progress": action_config.get("preserve_progress", True),
             "requested_at": datetime.now().isoformat(),
@@ -757,7 +757,7 @@ if __name__ == "__main__":
         test_ticket = {
             "id": args.ticket_id,
             "description": "Test ticket",
-            "station": "grill",
+            "station": "builder",
             "turns": 0,
             "cost": 0.0,
             "retries": 0,
@@ -811,7 +811,7 @@ if __name__ == "__main__":
         mock_ticket = {
             "id": args.ticket_id,
             "status": "active",
-            "station": "grill",
+            "station": "builder",
         }
 
         if args.violation == "time_exceeded":

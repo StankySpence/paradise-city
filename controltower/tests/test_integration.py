@@ -69,7 +69,7 @@ def temp_dirs(tmp_path):
     buildings = {
         "factory": {
             "capabilities": ["implement", "build", "create"],
-            "stations": ["grill", "saucier", "dishwasher"],
+            "stations": ["builder", "researcher", "verifier"],
             "accepts_execution_plans": True
         },
         "testtrack": {
@@ -106,14 +106,14 @@ def temp_dirs(tmp_path):
     
     stations = {
         "stations": {
-            "grill": {"description": "Core implementation"},
-            "saucier": {"description": "Integration"},
-            "dishwasher": {"description": "Testing"}
+            "builder": {"description": "Core implementation"},
+            "researcher": {"description": "Integration"},
+            "verifier": {"description": "Testing"}
         },
         "routing_rules": [
             {
                 "pattern": "implement|build",
-                "station": "grill"
+                "station": "builder"
             }
         ]
     }
@@ -224,7 +224,7 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
         {"name": "Implement", "description": "Build auth logic"},
         {"name": "Test", "description": "Verify authentication"},
     ]
-    plan.stations_needed = ["grill", "dishwasher"]
+    plan.stations_needed = ["builder", "verifier"]
     plan.add_iteration(["Initial draft created"])
     
     # Step 3: Review - needs more iterations
@@ -247,7 +247,7 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
     # Step 7: Route the work
     routing = router.route_work(plan.directive)
     assert routing.primary_building == "factory"
-    assert routing.primary_station == "grill"
+    assert routing.primary_station == "builder"
     
     # Step 8: Coordinate stations
     station_assignments = coordinator.coordinate_stations(plan)
@@ -268,7 +268,7 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
             {
                 "name": phase["name"],
                 "description": phase["description"],
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.5,
                 "success_criteria": ["Complete"]
@@ -305,7 +305,7 @@ def test_planning_iteration_loop(temp_dirs, integrated_system):
     # Iteration 1
     plan.goal = "Create REST API"
     plan.phases = [{"name": "Setup", "description": "Initialize"}]
-    plan.stations_needed = ["grill"]
+    plan.stations_needed = ["builder"]
     plan.add_iteration(["Initial draft"])
     
     review = coordinator.review_plan(plan)
@@ -344,7 +344,7 @@ def test_routing_integration(temp_dirs, integrated_system):
         {"name": "Implement", "description": "Build auth"},
         {"name": "Test", "description": "Verify auth"},
     ]
-    plan.stations_needed = ["grill", "dishwasher"]
+    plan.stations_needed = ["builder", "verifier"]
     
     # Add iterations
     for i in range(MIN_ITERATIONS):
@@ -362,8 +362,8 @@ def test_routing_integration(temp_dirs, integrated_system):
     # Coordinate stations
     stations = coordinator.coordinate_stations(plan)
     assert len(stations) == 2
-    assert any(s["station"] == "grill" for s in stations)
-    assert any(s["station"] == "dishwasher" for s in stations)
+    assert any(s["station"] == "builder" for s in stations)
+    assert any(s["station"] == "verifier" for s in stations)
 
 
 def test_execution_plan_generation(temp_dirs, integrated_system):
@@ -383,7 +383,7 @@ def test_execution_plan_generation(temp_dirs, integrated_system):
         {"name": "Implement", "description": "Build feature"},
         {"name": "Test", "description": "Verify feature"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     
     for i in range(MIN_ITERATIONS):
         plan.add_iteration([f"Iteration {i+1}"])
@@ -400,7 +400,7 @@ def test_execution_plan_generation(temp_dirs, integrated_system):
             {
                 "name": phase["name"],
                 "description": phase["description"],
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": resources["resource_breakdown"][i]["estimated_time_minutes"],
                 "estimated_cost_dollars": resources["resource_breakdown"][i]["estimated_cost_dollars"],
                 "success_criteria": ["Complete"]
@@ -429,7 +429,7 @@ def test_escalation_monitoring(temp_dirs, integrated_system):
     ticket = {
         "id": "TICKET-001",
         "description": "Test ticket",
-        "station": "grill",
+        "station": "builder",
         "status": "active",
         "started_at": (datetime.now() - timedelta(minutes=15)).isoformat(),
         "turns": 5,
@@ -465,7 +465,7 @@ def test_multi_building_coordination(temp_dirs, integrated_system):
         {"name": "Test", "description": "Verify feature"},
         {"name": "Debug", "description": "Fix issues"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     
     for i in range(MIN_ITERATIONS):
         plan.add_iteration([f"Iteration {i+1}"])
@@ -542,7 +542,7 @@ def test_invalid_execution_plan(temp_dirs):
             {
                 "name": "Phase 1",
                 "description": "First",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.5,
                 "success_criteria": ["Done"],
@@ -572,7 +572,7 @@ def test_escalation_cooldown(temp_dirs, integrated_system):
         "cost": 0.10,
         "turns": 5,
         "retries": 0,
-        "station": "grill"
+        "station": "builder"
     }
     
     # First check triggers escalation
@@ -607,7 +607,7 @@ def test_planning_loop_performance(temp_dirs, integrated_system):
         {"name": f"Phase {i}", "description": f"Phase {i} work"}
         for i in range(10)
     ]
-    plan.stations_needed = ["grill", "saucier"]
+    plan.stations_needed = ["builder", "researcher"]
     
     for i in range(MIN_ITERATIONS):
         plan.add_iteration([f"Iteration {i+1}"])
@@ -665,7 +665,7 @@ def test_plan_serialization_roundtrip(temp_dirs):
     
     plan.goal = "Test goal"
     plan.phases = [{"name": "Phase 1", "description": "Test"}]
-    plan.stations_needed = ["grill"]
+    plan.stations_needed = ["builder"]
     plan.add_iteration(["Test iteration"])
     
     # Serialize

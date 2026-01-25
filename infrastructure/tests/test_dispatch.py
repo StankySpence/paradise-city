@@ -62,13 +62,13 @@ class TestWorkItem:
             updated_at=now,
             source_file="/path/to/file.json",
             context={"key": "value"},
-            assigned_to="grill",
+            assigned_to="builder",
             tags=["auth", "urgent"],
         )
         
         assert item.source_file == "/path/to/file.json"
         assert item.context == {"key": "value"}
-        assert item.assigned_to == "grill"
+        assert item.assigned_to == "builder"
         assert item.tags == ["auth", "urgent"]
 
     def test_work_item_to_dict(self):
@@ -127,7 +127,7 @@ class TestWorkItem:
             description="Critical fix needed",
             created_at=now,
             updated_at=now,
-            assigned_to="grill",
+            assigned_to="builder",
         )
         
         result = item.verbose_str()
@@ -136,7 +136,7 @@ class TestWorkItem:
         assert "TKT-005" in result
         assert "factory" in result
         assert "P0" in result
-        assert "grill" in result
+        assert "builder" in result
 
 
 # =============================================================================
@@ -767,7 +767,7 @@ class TestEdgeCases:
             updated_at=now,
             source_file="/path/to/file.json",
             context={"key": "value"},
-            assigned_to="grill",
+            assigned_to="builder",
             tags=["urgent", "auth"],
         )
         
@@ -776,7 +776,7 @@ class TestEdgeCases:
         assert "TKT-VERBOSE" in result
         assert "factory" in result
         assert "P0" in result
-        assert "grill" in result
+        assert "builder" in result
         assert "/path/to/file.json" in result
 
     def test_work_item_verbose_str_minimal(self):

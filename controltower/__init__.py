@@ -51,8 +51,16 @@ from .governor import (
     Checkpoint,
     CheckpointManager,
 )
+from .approval_workflow import (
+    ApprovalWorkflow,
+    ApprovalRequest,
+    ApprovalStatus,
+    RiskLevel,
+    AutoApprovalPolicy,
+)
+from .trust import TrustManager, TrustLevel, AgentLifespan
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     # Directives
     "DirectiveIssuer",
@@ -82,4 +90,14 @@ __all__ = [
     "WorkRegistry",
     "get_registry",
     "ActiveWork",
+    # Approval Workflow (Gap 10.1)
+    "ApprovalWorkflow",
+    "ApprovalRequest",
+    "ApprovalStatus",
+    "RiskLevel",
+    "AutoApprovalPolicy",
+    # Trust (Gap 9.2)
+    "TrustManager",
+    "TrustLevel",
+    "AgentLifespan",
 ]

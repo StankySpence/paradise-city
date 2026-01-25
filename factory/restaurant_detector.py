@@ -36,11 +36,11 @@ class Restaurant:
             self.stations_available = self._detect_stations()
 
     def _detect_stations(self) -> list[str]:
-        stations = ["grill"]  # Always have main implementation
+        stations = ["builder"]  # Always have main implementation
         if self.has_tests:
-            stations.append("dishwasher")
+            stations.append("verifier")
         if self.has_ci:
-            stations.append("garde_manger")
+            stations.append("prep_worker")
         return stations
 
 

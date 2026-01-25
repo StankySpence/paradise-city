@@ -226,4 +226,131 @@ Memory uses **Cognee**, not Tesseract:
 
 ---
 
+## Expert Patterns
+
+### Ontology Design
+Structure memories in domains:
+```
+Memory Ontology
+├── Patterns (how to do things)
+├── Decisions (why we chose X)
+├── Errors (what went wrong)
+├── Insights (discovered truths)
+└── Context (background info)
+```
+
+### RAG Patterns
+Retrieval-Augmented Generation best practices:
+1. **Query expansion:** Expand "auth" to "authentication, login, OAuth, session"
+2. **Hybrid search:** Combine keyword (fast) + semantic (relevant)
+3. **Reranking:** Score top-N results with cross-encoder
+4. **Context windowing:** Include surrounding memories for coherence
+
+### Feedback Loops
+```
+Search Query → Results → User Feedback
+      │                       │
+      │                       ▼
+      │               Adjust Rankings
+      │                       │
+      └───────────────────────┘
+```
+
+### Knowledge Decay
+Not all memories are equally fresh:
+```python
+effective_score = base_score * decay_factor(age) * feedback_boost
+decay_factor = 0.95 ** (days_since_creation)
+```
+
+---
+
+## Decision Trees
+
+### Memory Type Classification
+```
+New content received
+    │
+    ├─ Is it a how-to? ────────► Pattern
+    │
+    ├─ Is it a choice rationale? ► Decision
+    │
+    ├─ Is it a failure report? ─► Error
+    │
+    ├─ Is it a discovery? ─────► Insight
+    │
+    └─ Default ────────────────► Context
+```
+
+### Search Strategy Selection
+```
+Query received
+    │
+    ├─ Exact match needed? ────► Keyword search only
+    │
+    ├─ Conceptual match? ──────► Semantic search only
+    │
+    ├─ Exploratory? ───────────► Hybrid (keyword + semantic)
+    │
+    └─ High precision needed? ─► Hybrid + reranking
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It's Bad | Fix |
+|--------------|--------------|-----|
+| **Memory bloat** | Too many low-quality entries | Prune low-feedback memories |
+| **Stale knowledge** | Outdated info misleads | Apply decay, allow updates |
+| **Over-retrieval** | Too many results = noise | Limit to top-5, rerank |
+| **No feedback** | Can't improve retrieval | Always capture quality signals |
+
+---
+
+## Observability
+
+### Metrics to Track
+- **Search latency:** p50, p95, p99
+- **Cache hit rate:** Local cache effectiveness
+- **Feedback distribution:** Quality scores over time
+- **Memory growth rate:** Entries added per day
+
+### Quality Indicators
+| Metric | Good | Concerning |
+|--------|------|------------|
+| Avg feedback | > 0.7 | < 0.5 |
+| Cache hit rate | > 60% | < 30% |
+| Search latency p95 | < 500ms | > 2s |
+
+---
+
+## Recovery Playbooks
+
+### Cognee Unavailable
+1. Continue with local cache only
+2. Log degraded mode
+3. Queue adds for later sync
+4. Alert if cache is stale (> 24h)
+
+### Search Returns Garbage
+1. Check embedding model health
+2. Verify Cognee index not corrupted
+3. Fall back to keyword-only search
+4. Rebuild index if persistent
+
+### Memory Corruption
+1. Identify corrupted entries via validation
+2. Remove invalid entries from cache
+3. Trigger Cognee re-sync
+4. Restore from backup if needed
+
+### Feedback Loop Broken
+1. Check feedback endpoint health
+2. Review recent feedback (all zeros? all ones?)
+3. Reset ranking weights if corrupted
+4. Re-enable feedback collection
+
+---
+
 *"Those who cannot remember the past are condemned to repeat it."*

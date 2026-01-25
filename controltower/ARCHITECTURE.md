@@ -437,7 +437,7 @@ All configuration is:
 {
   "factory": {
     "capabilities": ["implement", "build", "create", "add", "modify"],
-    "stations": ["grill", "saucier", "garde-manger", "pastry"],
+    "stations": ["builder", "researcher", "verifier", "integrator"],
     "max_concurrent_tickets": 10,
     "cost_per_hour": 5.0,
     "accepts_execution_plans": true
@@ -707,7 +707,7 @@ def check_factory_tickets() -> list[Escalation]:
 
 **Changes:**
 - `factory/planning_loop.py` → `controltower/planner.py`
-- `factory/head_chef.py` → `controltower/coordinator.py`
+- `factory/supervisor.py` → `controltower/coordinator.py`
 - Extract routing → `controltower/router.py`
 - `factory/escalation.py` → `controltower/escalation.py`
 - Create `controltower/execution_plans.py`

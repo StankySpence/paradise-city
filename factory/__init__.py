@@ -50,6 +50,25 @@ except ImportError:
     PassManager = None
     WorkerPass = None
 
+try:
+    from factory.supervisor import (
+        FactorySupervisor,
+        SupervisorReview,
+        ReviewDecision,
+        get_supervisor,
+    )
+except ImportError:
+    FactorySupervisor = None
+    SupervisorReview = None
+    ReviewDecision = None
+    get_supervisor = None
+
+try:
+    from factory.protocol import STATION_MAP, HEAT_LEVEL_MAP
+except ImportError:
+    STATION_MAP = None
+    HEAT_LEVEL_MAP = None
+
 __all__ = [
     # Core
     "Orchestrator",
@@ -74,6 +93,14 @@ __all__ = [
     # Passes
     "PassManager",
     "WorkerPass",
+    # Supervisor
+    "FactorySupervisor",
+    "SupervisorReview",
+    "ReviewDecision",
+    "get_supervisor",
+    # Protocol
+    "STATION_MAP",
+    "HEAT_LEVEL_MAP",
 ]
 
 __version__ = "3.0.0"

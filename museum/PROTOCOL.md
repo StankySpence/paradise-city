@@ -300,6 +300,144 @@ python notion_sync.py push --building factory
 
 - None
 
+---
+
+## Expert Patterns
+
+### C4 Model
+Four levels of architecture documentation:
+```
+C1: System Context (how system fits in the world)
+        │
+        ▼
+C2: Container (major deployable units)
+        │
+        ▼
+C3: Component (internal structure)
+        │
+        ▼
+C4: Code (implementation details)
+```
+
+### Living Documentation
+Documentation that stays in sync:
+1. **Generated from code:** Cartographers scan actual structure
+2. **Versioned:** Maps stored with timestamps
+3. **Tested:** Stale detection via freshness checks
+4. **Linked:** Cross-references between documents
+
+### Information Architecture
+```
+Architecture Levels:
+├── Strategic (why we built it)
+│   └── ADRs, decision records
+├── Tactical (how it works)
+│   └── Building maps, flow diagrams
+└── Operational (how to use it)
+    └── Runbooks, commands
+```
+
+### Documentation as Code
+- Maps are generated, not hand-drawn
+- Templates enforce consistency
+- CI can validate documentation freshness
+- Version control tracks changes
+
+---
+
+## Decision Trees
+
+### Map Type Selection
+```
+Documentation request
+    │
+    ├─ "How does X work internally?" ──► Building Map (C3)
+    │
+    ├─ "How do buildings connect?" ────► City Map (C2)
+    │
+    ├─ "What happens when...?" ────────► Flow Diagram
+    │
+    ├─ "What depends on what?" ────────► Dependency Map
+    │
+    └─ "Why did we choose X?" ─────────► Architecture Decision Record
+```
+
+### Freshness Check
+```
+Map requested
+    │
+    ├─ Last updated < 24h? ────► Serve from cache
+    │
+    ├─ Building changed? ──────► Regenerate from Cartographer
+    │
+    ├─ Template changed? ──────► Regenerate all maps
+    │
+    └─ Force refresh flag? ────► Regenerate regardless
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It's Bad | Fix |
+|--------------|--------------|-----|
+| **Stale maps** | Mislead developers | Auto-regenerate on change |
+| **Over-documentation** | Maintenance burden | Document decisions, not details |
+| **Orphan diagrams** | No context, unclear purpose | Link to source, explain why |
+| **Hand-drawn maps** | Don't update with code | Generate from Cartographers |
+
+---
+
+## Observability
+
+### Metrics to Track
+- **Map freshness:** Age of most recent update
+- **Coverage:** % of buildings with maps
+- **Query frequency:** Which maps are accessed most
+- **Sync status:** Notion sync health
+
+### Freshness Thresholds
+| Age | Status |
+|-----|--------|
+| < 24h | Fresh |
+| 1-7 days | Stale warning |
+| > 7 days | Regenerate required |
+
+### Quality Indicators
+- All buildings have maps: Coverage = 100%
+- Maps regenerated after code changes: Freshness < 24h
+- Notion sync successful: Last sync < 1h
+
+---
+
+## Recovery Playbooks
+
+### Cartographer Failure
+1. Identify which building's Cartographer failed
+2. Check building is importable
+3. Run Cartographer manually with verbose output
+4. Use last known good map until fixed
+
+### Notion Sync Broken
+1. Check Notion API credentials
+2. Verify Notion page IDs are valid
+3. Test with single building sync
+4. Full sync after connection restored
+
+### Map Corruption
+1. Identify corrupted map file
+2. Check for backup in archives/
+3. Regenerate from Cartographer
+4. If Cartographer also broken, restore from git
+
+### Template Drift
+1. Detect inconsistent maps
+2. Update template to match desired format
+3. Regenerate all maps from template
+4. Verify via visual diff
+
+---
+
 ## Future Enhancements
 
 - Enhanced ASCII rendering with art-museum library

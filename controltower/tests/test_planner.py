@@ -70,7 +70,7 @@ def complete_plan():
         {"name": "Add providers", "description": "Configure OAuth providers", "status": "pending"},
         {"name": "Update UI", "description": "Add login/logout buttons", "status": "pending"},
     ]
-    plan.stations_needed = ["saucier", "grill"]
+    plan.stations_needed = ["researcher", "builder"]
     plan.estimated_tokens = 5000
     return plan
 
@@ -588,7 +588,7 @@ def test_full_planning_workflow(temp_plans_dir):
     plan.goal = "Add OAuth authentication"
     plan.constraints = ["Use NextAuth.js"]
     plan.phases = [{"name": "Setup", "description": "Install NextAuth"}]
-    plan.stations_needed = ["saucier"]
+    plan.stations_needed = ["researcher"]
     plan.add_iteration(["Initial draft"])
     
     # Second iteration - refine
@@ -621,7 +621,7 @@ def test_end_to_end_with_factory_send(temp_plans_dir, monkeypatch):
         plan = create_plan(directive="Implement feature")
         plan.goal = "Add feature X"
         plan.phases = [{"name": "Phase 1"}]
-        plan.stations_needed = ["grill"]
+        plan.stations_needed = ["builder"]
         
         for i in range(MIN_ITERATIONS):
             plan.add_iteration([f"Iteration {i+1}"])

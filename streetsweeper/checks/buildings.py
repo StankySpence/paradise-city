@@ -9,21 +9,28 @@ import time
 from ..sweeper import CheckResult, CheckStatus
 
 
-# All buildings in Paradise City
+# All buildings in Paradise City (v3 Annexes architecture)
+# Command Annex: controltower, academy
+# Factory Annex: factory, rnd
+# QA Annex: testtrack, repairshop
+# Commons Annex: memory, museum, locksmith, postal, infrastructure, streetsweeper
 BUILDINGS = [
-    ("factory", "factory"),
-    ("factory", "factory"),  # Alias (deprecated)
-    ("postal", "postal"),
+    # Command Annex
     ("controltower", "controltower"),
     ("academy", "academy"),
+    # Factory Annex
+    ("factory", "factory"),
+    ("rnd", "rnd"),  # Unified R&D (absorbed library + lab)
+    # QA Annex
     ("testtrack", "testtrack"),
     ("repairshop", "repairshop"),
-    ("library", "library"),
-    ("lab", "lab"),
+    # Commons Annex
     ("memory", "memory"),
     ("museum", "museum"),
-    ("port", "port"),
+    ("locksmith", "locksmith"),
+    ("postal", "postal"),
     ("infrastructure", "infrastructure"),
+    ("streetsweeper", "streetsweeper"),
 ]
 
 
@@ -45,11 +52,7 @@ def check_all_buildings() -> CheckResult:
             __import__(module_name)
             passed.append(name)
         except ImportError as e:
-            # Factory/library/lab are expected to work as aliases
-            if name in ("factory",):
-                warnings.append(f"{name}: {str(e)[:50]}")
-            else:
-                failed.append(f"{name}: {str(e)[:50]}")
+            failed.append(f"{name}: {str(e)[:50]}")
         except Exception as e:
             failed.append(f"{name}: {type(e).__name__}: {str(e)[:30]}")
 

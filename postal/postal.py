@@ -360,6 +360,21 @@ class PostalService:
 
         return handoffs
 
+    def receive(self, building: str) -> list[Handoff]:
+        """
+        Receive pending handoffs for a building.
+
+        Alias for pending(building) - checks the building's inbox
+        for handoffs waiting to be processed.
+
+        Args:
+            building: Building name to check inbox for
+
+        Returns:
+            List of pending Handoff objects for this building
+        """
+        return self.pending(building)
+
     def validate_route(self, source: str, destination: str) -> bool:
         """
         Check if a route between buildings is valid.

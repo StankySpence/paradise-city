@@ -109,15 +109,20 @@ class Governor:
     """
 
     # Default building quotas (percentage of total budget)
-    # Updated to include factory (alias for factory during transition)
+    # v3 Annexes architecture
     DEFAULT_QUOTAS = {
-        "factory": 40.0,
-        "factory": 40.0,  # Alias during transition
-        "library": 25.0,
-        "lab": 15.0,
+        # Factory Annex (primary work)
+        "factory": 35.0,
+        "rnd": 15.0,  # R&D (unified library + lab)
+        # QA Annex
         "repairshop": 10.0,
         "testtrack": 5.0,
-        "memory": 5.0,
+        # Command Annex (mostly internal, low cost)
+        "controltower": 5.0,
+        "academy": 10.0,
+        # Commons Annex
+        "memory": 10.0,
+        "infrastructure": 5.0,
         "other": 5.0,
     }
 
@@ -285,7 +290,7 @@ class Governor:
         if pressure == PressureLevel.HIGH and building not in ["factory", "factory", "repairshop"]:
             return False, f"HIGH pressure - only essential buildings can spawn"
 
-        if pressure == PressureLevel.MEDIUM and building in ["lab"]:
+        if pressure == PressureLevel.MEDIUM and building in ["rnd"]:
             gate.agents_queued += 1
             return False, f"MEDIUM pressure - {building} agents queued"
 
@@ -342,7 +347,7 @@ class Governor:
                 else:
                     gate.state = GateState.CLOSED
             elif pressure == PressureLevel.MEDIUM:
-                if building in ["lab"]:
+                if building in ["rnd"]:
                     gate.state = GateState.THROTTLE
                 else:
                     gate.state = GateState.OPEN

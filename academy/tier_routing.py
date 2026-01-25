@@ -219,6 +219,10 @@ def get_routing_result(
     return get_router().route(component, task_type, sensitivity)
 
 
+# Alias for backwards compatibility and intuitive naming
+route_to_tier = route_task
+
+
 if __name__ == "__main__":
     import argparse
 

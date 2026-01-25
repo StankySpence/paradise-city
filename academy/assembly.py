@@ -48,6 +48,8 @@ ACADEMY_ROOT = Path.home() / ".autonomous" / "paradise-city" / "academy"
 CATALOG_DIR = ACADEMY_ROOT / "catalog"
 PREAMBLES_DIR = ACADEMY_ROOT / "preambles"
 ROSTER_DIR = ACADEMY_ROOT / "roster"
+# Charters directory (symlinks to each building's PROTOCOL.md)
+CHARTERS_DIR = Path(__file__).parent / "charters"
 
 # Swarm profiles from ARCHITECTURE.md
 SWARM_PROFILES = {
@@ -316,6 +318,7 @@ class AgentConfig:
     model: str  # haiku, sonnet, opus
     context: dict
     briefing: str  # From infrastructure/briefing.py
+    building_charter: str = ""  # The building's PROTOCOL.md content
     created_at: datetime = field(default_factory=datetime.now)
 
     def to_dict(self) -> dict:
@@ -329,6 +332,7 @@ class AgentConfig:
             "model": self.model,
             "context": self.context,
             "briefing": self.briefing,
+            "building_charter": self.building_charter,
             "created_at": self.created_at.isoformat(),
         }
 
@@ -369,6 +373,30 @@ class AgentBuilder:
         if self._briefing_assembler is None and BriefingAssembler is not None:
             self._briefing_assembler = BriefingAssembler()
         return self._briefing_assembler
+
+    def _load_charter(self, building: str) -> str:
+        """
+        Load the charter (PROTOCOL.md) for a building.
+
+        Charters define the "way of life" for each building:
+        - Operating principles
+        - Quality standards
+        - Expert patterns
+        - Decision trees
+
+        Args:
+            building: Building name (e.g., "factory", "controltower")
+
+        Returns:
+            Charter content or empty string if not found
+        """
+        charter_path = CHARTERS_DIR / f"{building}_charter.md"
+        if charter_path.exists():
+            try:
+                return charter_path.read_text()
+            except Exception:
+                return ""
+        return ""
 
     def build(
         self,
@@ -435,7 +463,10 @@ class AgentBuilder:
         else:
             briefing = self._default_briefing(agent_type, building, task_context)
 
-        # 4. Build config
+        # 4. Load building charter (PROTOCOL.md)
+        building_charter = self._load_charter(building)
+
+        # 5. Build config
         return AgentConfig(
             agent_id=f"{agent_type[:3]}-{building[:3]}-{uuid.uuid4().hex[:8]}",
             agent_type=agent_type,
@@ -445,6 +476,7 @@ class AgentBuilder:
             model=model,
             context=task_context or {},
             briefing=briefing,
+            building_charter=building_charter,
         )
 
     def build_swarm(
@@ -593,6 +625,135 @@ class AgentBuilder:
             "debugger": "general-purpose",
         }
         return mapping.get(agent_type, "general-purpose")
+
+    def spawn_with_fallback(
+        self,
+        agent_type: str,
+        building: str,
+        task_context: Optional[dict] = None,
+        mode_id: Optional[int] = None,
+        model: Optional[str] = None,
+        max_retries: int = 3,
+    ) -> tuple[AgentConfig, str]:
+        """
+        Spawn an agent with retry and fallback logic.
+
+        Gap 1.1: Academy Spawn Failure Handling
+
+        Fallback chain:
+        1. Try primary persona/model
+        2. On failure, try generic building persona
+        3. On failure, try automation mode (Ollama)
+        4. On failure, return error with context
+
+        Args:
+            agent_type: Type of agent to spawn
+            building: Building assignment
+            task_context: Optional task context
+            mode_id: Optional reasoning mode ID
+            model: Optional model override
+            max_retries: Maximum retry attempts
+
+        Returns:
+            (AgentConfig, status_message) tuple
+        """
+        errors = []
+
+        # Attempt 1: Primary configuration
+        for attempt in range(max_retries):
+            try:
+                config = self.build(
+                    agent_type=agent_type,
+                    building=building,
+                    task_context=task_context,
+                    mode_id=mode_id,
+                    model=model,
+                )
+                return config, "success"
+            except Exception as e:
+                errors.append(f"Attempt {attempt + 1}: {str(e)}")
+                # Brief delay before retry
+                import time
+                time.sleep(0.5 * (attempt + 1))
+
+        # Attempt 2: Generic building persona (no specific mode)
+        try:
+            config = self.build(
+                agent_type=agent_type,
+                building=building,
+                task_context=task_context,
+                mode_id=None,  # Let system choose
+                model="haiku",  # Use cheapest model
+            )
+            return config, f"fallback_generic: {'; '.join(errors)}"
+        except Exception as e:
+            errors.append(f"Generic fallback: {str(e)}")
+
+        # Attempt 3: Automation mode (Ollama via haiku - free local model)
+        try:
+            # Create minimal config for Ollama automation
+            config = AgentConfig(
+                agent_id=f"auto-{building[:3]}-{uuid.uuid4().hex[:8]}",
+                agent_type="automation",
+                building=building,
+                mode_id=1,  # Basic mode
+                mode_preamble="You are in automation mode. Complete the task efficiently.",
+                model="haiku",  # Will route to Ollama if available
+                context=task_context or {},
+                briefing=self._default_briefing("automation", building, task_context),
+            )
+            return config, f"fallback_automation: {'; '.join(errors)}"
+        except Exception as e:
+            errors.append(f"Automation fallback: {str(e)}")
+
+        # All attempts failed
+        # Return a "null" config that signals failure to caller
+        error_config = AgentConfig(
+            agent_id=f"err-{building[:3]}-{uuid.uuid4().hex[:8]}",
+            agent_type="error",
+            building=building,
+            mode_id=0,
+            mode_preamble="",
+            model="none",
+            context={"errors": errors, "task_context": task_context},
+            briefing="",
+        )
+        return error_config, f"spawn_failed: {'; '.join(errors)}"
+
+    def notify_spawn_failure(
+        self,
+        building: str,
+        agent_type: str,
+        errors: list[str],
+        task_context: Optional[dict] = None,
+    ):
+        """
+        Notify Control Tower of spawn failure.
+
+        Creates an alert in the Control Tower decisions queue.
+        """
+        from pathlib import Path
+        import json
+        from datetime import datetime, timezone
+
+        decisions_dir = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
+        decisions_dir.mkdir(parents=True, exist_ok=True)
+
+        alert_id = f"spawn_fail_{building}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+        alert = {
+            "id": alert_id,
+            "type": "spawn_failure",
+            "severity": "high",
+            "building": building,
+            "agent_type": agent_type,
+            "errors": errors,
+            "task_context": task_context,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "pending",
+        }
+
+        alert_file = decisions_dir / f"{alert_id}.json"
+        alert_file.write_text(json.dumps(alert, indent=2))
 
 
 def main():
@@ -786,6 +947,61 @@ Examples:
             agent_types = [a["type"] for a in profile["agents"]]
             print(f"  Agents: {len(profile['agents'])} ({', '.join(set(agent_types))})")
             print()
+
+
+# =============================================================================
+# Convenience Functions
+# =============================================================================
+
+def assemble_agent(
+    task: str,
+    agent_type: str = "researcher",
+    building: str = "factory",
+    reasoning_mode: Optional[str] = None,
+    model: Optional[str] = None,
+) -> AgentConfig:
+    """
+    Convenience function to assemble an agent for a task.
+
+    This is the simple API for creating agents. For more control,
+    use AgentBuilder directly.
+
+    Args:
+        task: Description of what the agent should do
+        agent_type: Type of agent (researcher, implementer, reviewer, debugger)
+        building: Target building for the agent
+        reasoning_mode: Optional reasoning mode name (analytical, creative, etc.)
+        model: Optional model override (haiku, sonnet, opus)
+
+    Returns:
+        AgentConfig ready for spawning
+
+    Example:
+        config = assemble_agent(
+            task="Research best practices for caching",
+            agent_type="researcher",
+            building="rnd",
+        )
+    """
+    builder = AgentBuilder()
+
+    # Map reasoning mode name to mode ID if provided
+    mode_id = None
+    if reasoning_mode:
+        # Search for mode by name
+        for mid in range(1, 48):
+            mode = builder.skill_tree.get(mid)
+            if mode and mode.name.lower() == reasoning_mode.lower():
+                mode_id = mid
+                break
+
+    return builder.build(
+        agent_type=agent_type,
+        building=building,
+        task_context={"task": task, "description": task},
+        mode_id=mode_id,
+        model=model,
+    )
 
 
 if __name__ == "__main__":

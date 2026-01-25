@@ -3,10 +3,11 @@ Paradise City Core - Unified facade for all buildings.
 
 Provides a single entry point to access all Paradise City buildings.
 
-v0.2.0 Changes:
-- Port absorbed into Academy (use academy.router for model routing)
-- Added Memory building (Cognee-based knowledge persistence)
-- Added Governor building (dam-model resource allocation)
+v0.3.0 Changes:
+- Library and Lab merged into R&D building
+- Port deleted (use academy.router for model routing)
+- Governor is inside Control Tower
+- Removed deprecated building references
 """
 
 from pathlib import Path
@@ -24,11 +25,10 @@ class ParadiseCity:
         self._repairshop = None
         self._academy = None
         self._controltower = None
-        self._library = None
-        self._lab = None
+        self._rnd = None
         self._museum = None
         self._memory = None
-        self._governor = None
+        self._streetsweeper = None
 
     @property
     def factory(self):
@@ -85,27 +85,19 @@ class ParadiseCity:
 
     @property
     def controltower(self):
-        """Get the Control Tower (directives, planning)."""
+        """Get the Control Tower (directives, planning, governor)."""
         if self._controltower is None:
             from .controltower import DirectiveIssuer
             self._controltower = DirectiveIssuer()
         return self._controltower
 
     @property
-    def library(self):
-        """Get the Library (research workflows)."""
-        if self._library is None:
-            from .library import Library
-            self._library = Library()
-        return self._library
-
-    @property
-    def lab(self):
-        """Get the Lab (experiments, discovery)."""
-        if self._lab is None:
-            from .lab import Lab
-            self._lab = Lab()
-        return self._lab
+    def rnd(self):
+        """Get R&D (unified research + experiments)."""
+        if self._rnd is None:
+            from .rnd import RnD
+            self._rnd = RnD()
+        return self._rnd
 
     @property
     def museum(self):
@@ -124,43 +116,41 @@ class ParadiseCity:
         return self._memory
 
     @property
-    def governor(self):
-        """Get the Governor (dam-model resource allocation)."""
-        if self._governor is None:
-            from .governor import Governor
-            self._governor = Governor()
-        return self._governor
+    def streetsweeper(self):
+        """Get Street Sweeper (health monitoring)."""
+        if self._streetsweeper is None:
+            from .streetsweeper import StreetSweeper
+            self._streetsweeper = StreetSweeper()
+        return self._streetsweeper
 
-    # Backwards compatibility
     @property
-    def port(self):
-        """DEPRECATED: Use academy or router instead. Port absorbed into Academy."""
-        import warnings
-        warnings.warn(
-            "port is deprecated, use academy or router instead",
-            DeprecationWarning,
-            stacklevel=2
-        )
-        return self.academy
+    def governor(self):
+        """Get the Governor (inside Control Tower)."""
+        from .controltower import get_governor
+        return get_governor()
 
     def status(self) -> dict:
         """Get status of all buildings."""
         return {
-            "version": "0.2.0",
+            "version": "0.3.0",
+            "annexes": {
+                "command": ["controltower", "academy"],
+                "factory": ["factory", "rnd"],
+                "qa": ["testtrack", "repairshop"],
+                "commons": ["memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper"],
+            },
             "buildings": [
-                "academy",        # Includes former Port functionality
+                "academy",
                 "controltower",
-                "governor",       # NEW: Resource allocation
-                "infrastructure",
                 "factory",
-                "lab",
-                "library",
+                "infrastructure",
                 "locksmith",
-                "memory",         # NEW: Cognee-based knowledge
+                "memory",
                 "museum",
                 "postal",
                 "repairshop",
+                "rnd",
+                "streetsweeper",
                 "testtrack",
             ],
-            "deprecated": ["port"],  # Absorbed into Academy
         }

@@ -10,14 +10,22 @@ Usage:
     runner = TestRunner()
     runner.queue("pytest tests/")
     results = runner.run()
+
+    # Feedback for learning loop
+    from testtrack import FeedbackRecorder, TestFeedback
+    recorder = FeedbackRecorder()
+    recorder.record(TestFeedback("my_test", "academy", True, "ollama", 100.0))
 """
 
 from .testtrack import TestRunner, TestCase, TestCase as TestResult, TestStatus
+from .feedback import FeedbackRecorder, TestFeedback
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "TestRunner",
     "TestCase",
     "TestResult",  # Alias for TestCase (backwards compatibility)
     "TestStatus",
+    "FeedbackRecorder",
+    "TestFeedback",
 ]

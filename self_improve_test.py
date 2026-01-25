@@ -161,7 +161,7 @@ def test_factory_processing(directive_id: str, verbose: bool = False) -> tuple[b
             "phases": [
                 {
                     "name": "implementation",
-                    "station": "grill",
+                    "station": "builder",
                     "description": directive.description
                 }
             ],

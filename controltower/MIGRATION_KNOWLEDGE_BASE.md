@@ -931,7 +931,7 @@ def rollback_sprint(sprint_number: int):
     elif sprint_number == 2:
         # Rollback moved modules
         restore_module("controltower/planner.py", "factory/planning_loop.py")
-        restore_module("controltower/coordinator.py", "factory/head_chef.py")
+        restore_module("controltower/coordinator.py", "factory/supervisor.py")
         
     elif sprint_number == 3:
         # Rollback integration

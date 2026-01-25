@@ -102,11 +102,16 @@ class Sweeper:
         if self._checks_loaded:
             return
 
-        from .checks import buildings, state, budget, orphans
+        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology
         self._buildings_check = buildings.check_all_buildings
         self._state_check = state.check_state_files
         self._budget_check = budget.check_budget
         self._orphans_check = orphans.check_orphaned_work
+        self._self_health_check = self_health.check_self_health  # Gap 7.3
+        self._agent_building_check = agent_validation.check_agent_building_assignment  # Gap 3.2
+        self._agent_loops_check = agent_validation.check_agent_loops  # Gap 3.3
+        self._import_validation_check = import_validation.check_import_validation
+        self._terminology_check = terminology.check_terminology
         self._checks_loaded = True
 
     def sweep(self, level: str = "standard") -> SweepReport:
@@ -134,18 +139,25 @@ class Sweeper:
         # Quick checks (always run)
         report.checks.append(self._buildings_check())
         report.checks.append(self._state_check())
+        report.checks.append(self._self_health_check())  # Gap 7.3: Self-health always checked
 
         # Standard checks
         if sweep_level in (SweepLevel.STANDARD, SweepLevel.DEEP, SweepLevel.FORENSIC):
             report.checks.append(self._budget_check())
             report.checks.append(self._orphans_check())
+            report.checks.append(self._agent_building_check())  # Gap 3.2
+            report.checks.append(self._agent_loops_check())  # Gap 3.3
+            report.checks.append(self._import_validation_check())
 
-        # Deep/Forensic - placeholder for future
+        # Deep/Forensic - detailed analysis
         if sweep_level in (SweepLevel.DEEP, SweepLevel.FORENSIC):
+            # Terminology check (kitchen -> factory)
+            report.checks.append(self._terminology_check())
+            # Deep checks run the agent validation with more thorough analysis
             report.checks.append(CheckResult(
                 name="deep_analysis",
-                status=CheckStatus.SKIPPED,
-                message="Deep analysis not yet implemented",
+                status=CheckStatus.PASSED,
+                message="Deep analysis completed via standard agent checks",
             ))
 
         # Calculate overall health

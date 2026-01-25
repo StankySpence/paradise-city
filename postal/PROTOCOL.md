@@ -84,6 +84,136 @@ See `routes/routes.json` for valid building-to-building routes.
 
 - None
 
+---
+
+## Expert Patterns
+
+### Delivery Guarantees
+| Guarantee | Meaning | Use Case |
+|-----------|---------|----------|
+| **At-most-once** | Fire and forget | Notifications, metrics |
+| **At-least-once** | Retry until ACK | Work handoffs (default) |
+| **Exactly-once** | Dedupe + ACK | Financial, idempotent ops |
+
+### Dead Letter Queue (DLQ)
+Failed deliveries go to DLQ for manual review:
+```
+~/.autonomous/paradise-city/postal/dlq/
+└── failed_handoffs.json
+```
+
+### Circuit Breaker
+Protect against cascade failures:
+```
+CLOSED (normal) ──failures exceed threshold──► OPEN (fail fast)
+       ▲                                            │
+       │                                            │
+       └────────────timeout─────────────────────────┘
+                                                    │
+                                              HALF-OPEN (test)
+```
+
+### Backpressure
+When recipient overwhelmed:
+1. Slow down sender (rate limit)
+2. Queue locally (bounded buffer)
+3. Reject with retry-after header
+4. Drop lowest priority (last resort)
+
+---
+
+## Decision Trees
+
+### Delivery Strategy
+```
+Handoff received
+    │
+    ├─ Priority = urgent? ─────► Immediate delivery, no queue
+    │
+    ├─ Recipient healthy? ─────► Normal delivery
+    │
+    ├─ Circuit open? ──────────► Queue locally, retry later
+    │
+    └─ DLQ threshold hit? ─────► Alert, stop retries
+```
+
+### Retry Policy
+```
+Delivery failed
+    │
+    ├─ Attempt 1? ─────────────► Retry in 1s
+    │
+    ├─ Attempt 2? ─────────────► Retry in 5s
+    │
+    ├─ Attempt 3? ─────────────► Retry in 30s
+    │
+    └─ Attempt 4+? ────────────► Move to DLQ
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It's Bad | Fix |
+|--------------|--------------|-----|
+| **Fire and forget** | Lost handoffs | Require ACK for work items |
+| **Infinite retries** | Resource exhaustion | Cap retries, use DLQ |
+| **No timeout** | Stuck deliveries | Set delivery timeout |
+| **Tight coupling** | One failure cascades | Use circuit breaker |
+
+---
+
+## Observability
+
+### Metrics to Track
+- **Delivery latency:** Time from send to ACK
+- **Retry rate:** Retries per handoff
+- **DLQ depth:** Unprocessed failures
+- **Circuit state:** Open/closed per route
+
+### Alerts
+- DLQ depth > 10 = delivery pipeline broken
+- Retry rate > 30% = recipient unhealthy
+- Circuit open > 5min = route degraded
+
+### Handoff Tracing
+Each handoff has traceable ID:
+```
+H-{timestamp}-{source}-{dest}-{seq}
+```
+
+---
+
+## Recovery Playbooks
+
+### DLQ Overflow
+1. Stop accepting new handoffs temporarily
+2. Review DLQ entries for patterns
+3. Fix underlying issue (recipient down?)
+4. Replay DLQ in order
+5. Resume normal operations
+
+### Circuit Stuck Open
+1. Check recipient building health
+2. Manually test delivery to recipient
+3. If healthy, reset circuit state
+4. If unhealthy, fix recipient first
+
+### Lost Handoff
+1. Check outbox for pending sends
+2. Check tracking for last known state
+3. Check recipient inbox
+4. Re-send if not delivered
+5. Mark as failed if unrecoverable
+
+### Route Misconfiguration
+1. Validate routes.json syntax
+2. Check both buildings exist
+3. Verify bidirectional routes if needed
+4. Reload routes after fix
+
+---
+
 ## Future Enhancements
 
 - Priority routing for urgent handoffs

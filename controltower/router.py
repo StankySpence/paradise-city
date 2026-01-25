@@ -56,7 +56,7 @@ class Priority(Enum):
 class RoutingDecision:
     """Result of routing analysis."""
     primary_building: str           # "factory", "testtrack", "repairshop", etc.
-    primary_station: Optional[str]  # For factory: "grill", "saucier", etc.
+    primary_station: Optional[str]  # For factory: "builder", "researcher", etc.
     supporting_buildings: list[str] # Buildings that may be needed
     routing_reason: str             # Why this routing
     priority: Priority              # P0-P3
@@ -107,7 +107,7 @@ class WorkRouter:
         return {
             "factory": {
                 "capabilities": ["implement", "build", "create", "add", "modify"],
-                "stations": ["grill", "saucier", "garde-manger", "pastry"],
+                "stations": ["builder", "researcher", "verifier", "integrator"],
                 "max_concurrent_tickets": 10,
                 "cost_per_hour": 5.0,
                 "accepts_execution_plans": True
@@ -352,7 +352,7 @@ class WorkRouter:
             description: Work description
         
         Returns:
-            Station name (e.g., "grill", "saucier")
+            Station name (e.g., "builder", "researcher")
         """
         desc_lower = description.lower()
         
@@ -361,8 +361,8 @@ class WorkRouter:
             if re.search(rule["pattern"], desc_lower):
                 return rule["station"]
         
-        # Default to grill
-        return "grill"
+        # Default to builder station
+        return "builder"
 
     @profile_function("router.detect_priority")
     def detect_priority(self, description: str, priority_hint: Optional[str] = None) -> Priority:

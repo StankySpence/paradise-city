@@ -6,11 +6,11 @@ Routes tasks to appropriate AI models based on station "heat level" -
 how busy/complex a station is. Low heat = cheaper models, high heat = powerful models.
 
 Usage:
-    python heat.py status                    # Show all station heat
-    python heat.py status --station grill    # Show specific station
-    python heat.py model --station grill     # Get recommended model
-    python heat.py simulate --station grill --load 0.8
-    python heat.py record --station grill --activity "ticket_complete"
+    python heat.py status                      # Show all station heat
+    python heat.py status --station builder    # Show specific station
+    python heat.py model --station builder     # Get recommended model
+    python heat.py simulate --station builder --load 0.8
+    python heat.py record --station builder --activity "ticket_complete"
 """
 
 import json
@@ -151,11 +151,11 @@ class HeatManager:
             self.stations = data.get("stations", {})
         else:
             self.stations = {
-                "expeditor": {"workers": 0, "thinkers": 1},
-                "grill": {"workers": 5, "thinkers": 2},
-                "saucier": {"workers": 3, "thinkers": 2},
-                "garde-manger": {"workers": 3, "thinkers": 2},
-                "pastry": {"workers": 2, "thinkers": 1},
+                "dispatcher": {"workers": 0, "thinkers": 1},
+                "builder": {"workers": 5, "thinkers": 2},
+                "researcher": {"workers": 3, "thinkers": 2},
+                "verifier": {"workers": 3, "thinkers": 2},
+                "integrator": {"workers": 2, "thinkers": 1},
             }
 
     def _get_station_capacity(self, station: str) -> int:
@@ -388,9 +388,9 @@ class HeatManager:
             "cost_per_task": self.config.model_costs.get(model, 0.0),
         }
 
-        # If critical, add expeditor notification flag
+        # If critical, add dispatcher notification flag
         if heat == HeatLevel.CRITICAL:
-            result["expeditor_notification"] = True
+            result["dispatcher_notification"] = True
             result["reason"] = f"Station {station} at CRITICAL heat ({score:.0%})"
 
         return result
@@ -491,8 +491,8 @@ if __name__ == "__main__":
         print(f"{args.station}: {heat_display} -> recommended model: {result['model']}")
         print(f"  cost per task: ${result['cost_per_task']:.2f}")
 
-        if result.get("expeditor_notification"):
-            print(f"  EXPEDITOR ALERT: {result['reason']}")
+        if result.get("dispatcher_notification"):
+            print(f"  DISPATCHER ALERT: {result['reason']}")
 
     elif args.command == "record":
         hm.record_activity(args.station, args.activity, args.cost)

@@ -69,7 +69,7 @@ def test_config(temp_dirs):
                 "trigger": "turns_exceeded",
                 "threshold": 20,
                 "action": "reassign",
-                "params": {"prefer_station": "expeditor"}
+                "params": {"prefer_station": "dispatcher"}
             },
             {
                 "trigger": "retries_exceeded",
@@ -85,7 +85,7 @@ def test_config(temp_dirs):
                 "helper_timeout_minutes": 5
             },
             "reassign": {
-                "fallback_station": "expeditor",
+                "fallback_station": "dispatcher",
                 "preserve_progress": True
             },
             "escalate_human": {
@@ -124,7 +124,7 @@ def sample_ticket():
     return {
         "id": "TEST-001",
         "description": "Test ticket",
-        "station": "grill",
+        "station": "builder",
         "status": "active",
         "started_at": datetime.now().isoformat(),
         "turns": 5,
@@ -331,7 +331,7 @@ def test_execute_reassign_action(engine, sample_ticket, temp_dirs):
     escalation = engine.execute_action(
         sample_ticket,
         EscalationAction.REASSIGN,
-        {"prefer_station": "expeditor"}
+        {"prefer_station": "dispatcher"}
     )
     
     assert escalation.action == EscalationAction.REASSIGN
@@ -425,7 +425,7 @@ def test_check_factory_tickets(engine, temp_dirs):
         "cost": 0.10,
         "turns": 5,
         "retries": 0,
-        "station": "grill"
+        "station": "builder"
     }
     (tickets_dir / "FACTORY-001.json").write_text(json.dumps(ticket))
     
@@ -477,11 +477,11 @@ def test_check_stale_worker(engine):
 
 def test_check_pass_timeout(engine):
     """Test pass timeout escalation."""
-    escalation = engine.check_pass_timeout("PASS-001", "grill", "ingredient")
+    escalation = engine.check_pass_timeout("PASS-001", "builder", "ingredient")
     
     assert escalation.escalation_type == EscalationType.PASS_TIMEOUT
     assert "PASS-001" in escalation.violation_details
-    assert "grill" in escalation.violation_details
+    assert "builder" in escalation.violation_details
 
 
 # ─────────────────────────────────────────────────────────────────────────────

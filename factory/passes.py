@@ -7,8 +7,8 @@ When one station needs something from another, they create a "need" pass.
 When another station fulfills it, they create a "have" response.
 
 Usage:
-    python passes.py need grill api-docs --context '{"ticket": "TKT-001"}'
-    python passes.py have P-2026-001 saucier --payload '{"docs": "..."}'
+    python passes.py need builder api-docs --context '{"ticket": "TKT-001"}'
+    python passes.py have P-2026-001 researcher --payload '{"docs": "..."}'
     python passes.py status
     python passes.py status --pending
     python passes.py watch
@@ -169,7 +169,7 @@ class PassManager:
         Create a need pass - station requesting something from another.
 
         Args:
-            requesting_station: Station making the request (e.g., "grill")
+            requesting_station: Station making the request (e.g., "builder")
             what: What is being requested (e.g., "api-docs")
             context: Optional context dict (e.g., {"ticket_id": "TKT-001"})
             timeout_minutes: Minutes until pass expires (default 5)
@@ -205,7 +205,7 @@ class PassManager:
 
         Args:
             pass_id: The pass ID to fulfill
-            providing_station: Station providing the response (e.g., "saucier")
+            providing_station: Station providing the response (e.g., "researcher")
             payload: The payload being provided
 
         Returns:
@@ -357,11 +357,11 @@ class PassManager:
 
         return expired_ids
 
-    def escalate_to_expeditor(self, pass_id: str, reason: str = "timeout") -> bool:
+    def escalate_to_dispatcher(self, pass_id: str, reason: str = "timeout") -> bool:
         """
-        Escalate a pass to the expeditor station.
+        Escalate a pass to the dispatcher station.
 
-        Creates a new P0 need for expeditor attention.
+        Creates a new P0 need for dispatcher attention.
 
         Args:
             pass_id: Original pass that needs escalation
@@ -376,7 +376,7 @@ class PassManager:
 
         # Create escalation pass
         self.need(
-            requesting_station="expeditor",
+            requesting_station="dispatcher",
             what=f"escalation-{original.what}",
             context={
                 "original_pass_id": pass_id,
@@ -385,10 +385,13 @@ class PassManager:
                 "reason": reason,
                 "original_context": original.context,
             },
-            timeout_minutes=30,  # Expeditor gets more time
+            timeout_minutes=30,  # Dispatcher gets more time
         )
 
         return True
+
+    # Backwards compatibility alias
+    escalate_to_expeditor = escalate_to_dispatcher
 
     def watch(
         self,
@@ -426,9 +429,9 @@ class PassManager:
                     else:
                         print(f"EXPIRED: {pass_id}")
 
-                    # Escalate to expeditor
-                    self.escalate_to_expeditor(pass_id, "timeout")
-                    print(f"ESCALATED: {pass_id} -> expeditor")
+                    # Escalate to dispatcher
+                    self.escalate_to_dispatcher(pass_id, "timeout")
+                    print(f"ESCALATED: {pass_id} -> dispatcher")
 
                 # Check current state
                 current_passes = self.all_passes()
@@ -498,7 +501,7 @@ if __name__ == "__main__":
 
     # test command
     test_parser = subparsers.add_parser("test", help="Run test scenario")
-    test_parser.add_argument("--create", help="Create test pass (e.g., need-grill-api-docs)")
+    test_parser.add_argument("--create", help="Create test pass (e.g., need-builder-api-docs)")
     test_parser.add_argument("--fulfill", help="Fulfill test pass (e.g., have-api-docs)")
 
     args = parser.parse_args()

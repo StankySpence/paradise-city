@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Optional
 import uuid
 
-# Import underlying buildings
-from library import Library, ResearchProject, ResearchStatus
-from lab import Lab, Experiment, ExperimentStatus, Improvement
+# Import from local modules (formerly library and lab buildings)
+from .research import Library, ResearchProject, ResearchStatus
+from .experiments import Lab, Experiment, ExperimentStatus, Improvement
 
 
 class PipelineStage(Enum):

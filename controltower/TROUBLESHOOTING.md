@@ -77,7 +77,7 @@ from controltower.planner import ExecutionPlan, create_plan
 
 **Common Renames:**
 - `PlanningLoop` → `ExecutionPlan` (in `planner.py`)
-- `HeadChef` → `Coordinator` (in `coordinator.py`)
+- `FactorySupervisor` → `Coordinator` (in `coordinator.py`)
 - `FactoryPlan` → `ExecutionPlan` (in `planner.py`)
 
 ---
@@ -222,7 +222,7 @@ Ensure plan has all required fields:
 ```python
 plan.goal = "Clear, detailed goal"  # Required
 plan.phases = [...]  # At least one phase
-plan.stations_needed = ["grill"]  # At least one station
+plan.stations_needed = ["builder"]  # At least one station
 plan.add_iteration(["Initial draft"])  # Minimum 3 iterations
 plan.add_iteration(["Refinement"])
 plan.add_iteration(["Final polish"])
@@ -354,7 +354,7 @@ ticket = {
     "started_at": "2026-01-23T10:00:00",  # Required
     "turns": 25,
     "cost": 0.60,
-    "station": "grill"
+    "station": "builder"
 }
 
 escalations = engine.check_ticket(ticket)
@@ -597,7 +597,7 @@ cat > controltower/config/buildings.json << 'EOF'
 {
   "factory": {
     "capabilities": ["implement", "build", "create"],
-    "stations": ["grill", "saucier", "garde-manger", "pastry"],
+    "stations": ["builder", "researcher", "verifier", "integrator"],
     "max_concurrent_tickets": 10,
     "accepts_execution_plans": true
   }

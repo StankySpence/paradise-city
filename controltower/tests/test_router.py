@@ -35,7 +35,7 @@ def temp_config_dir(tmp_path):
     buildings = {
         "factory": {
             "capabilities": ["implement", "build", "create"],
-            "stations": ["grill", "saucier"],
+            "stations": ["builder", "researcher"],
             "accepts_execution_plans": True
         },
         "testtrack": {
@@ -77,17 +77,17 @@ def temp_config_dir(tmp_path):
     
     stations = {
         "stations": {
-            "grill": {"description": "Core implementation"},
-            "saucier": {"description": "Integration"}
+            "builder": {"description": "Core implementation"},
+            "researcher": {"description": "Integration"}
         },
         "routing_rules": [
             {
                 "pattern": "implement|build",
-                "station": "grill"
+                "station": "builder"
             },
             {
                 "pattern": "integrate|connect",
-                "station": "saucier"
+                "station": "researcher"
             }
         ]
     }
@@ -177,22 +177,22 @@ def test_route_default_building(router):
 # STATION ROUTING TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_route_to_grill_station(router):
-    """Test routing to grill station."""
+def test_route_to_builder_station(router):
+    """Test routing to builder station."""
     station = router.route_to_factory_station("implement new feature")
-    assert station == "grill"
+    assert station == "builder"
 
 
-def test_route_to_saucier_station(router):
-    """Test routing to saucier station."""
+def test_route_to_researcher_station(router):
+    """Test routing to researcher station."""
     station = router.route_to_factory_station("integrate with API")
-    assert station == "saucier"
+    assert station == "researcher"
 
 
 def test_route_to_default_station(router):
     """Test default station routing."""
     station = router.route_to_factory_station("do something")
-    assert station == "grill"  # default
+    assert station == "builder"  # default
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -278,7 +278,7 @@ def test_full_routing_decision(router):
     )
     
     assert decision.primary_building == "factory"
-    assert decision.primary_station == "grill"
+    assert decision.primary_station == "builder"
     assert decision.priority == Priority.P1
     assert decision.estimated_complexity in ["simple", "medium", "complex"]
     assert decision.confidence > 0.0

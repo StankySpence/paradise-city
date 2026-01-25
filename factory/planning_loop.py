@@ -304,7 +304,7 @@ if __name__ == "__main__":
         {"name": "Update UI", "description": "Add login/logout buttons"},
         {"name": "Test", "description": "Verify auth flow works"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     plan.add_iteration(["Initial draft created"])
 
     # Second iteration - refine

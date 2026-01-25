@@ -187,7 +187,7 @@ Generates detailed plans for Factory:
   "phases": [
     {
       "name": "Phase 1",
-      "station": "grill",
+      "station": "builder",
       "estimated_time_minutes": 5,
       "estimated_cost_dollars": 0.15,
       "success_criteria": [...]
@@ -417,7 +417,7 @@ Defines building capabilities and capacities:
 {
   "factory": {
     "capabilities": ["implement", "build", "create"],
-    "stations": ["grill", "saucier", "garde-manger", "pastry"],
+    "stations": ["builder", "researcher", "verifier", "integrator"],
     "max_concurrent_tickets": 10,
     "accepts_execution_plans": true
   }
@@ -458,6 +458,103 @@ Resource allocation limits:
   "default_time_budget_minutes": 20
 }
 ```
+
+---
+
+## Expert Patterns
+
+### ICS (Incident Command System)
+- **Unified Command:** Single point of control for complex multi-building operations
+- **Span of Control:** Max 5-7 buildings per directive (spawn sub-directives if more)
+- **Staging Areas:** Plans queue in `plans/` before dispatch to Factory
+
+### OODA Loop
+```
+OBSERVE → ORIENT → DECIDE → ACT → (repeat)
+   ↓         ↓        ↓       ↓
+ Intel    Swarms  Decision  Dispatch
+```
+Run OODA every 60s during active directives. Faster loops = faster adaptation.
+
+### SRE Error Budgets
+- **Budget:** 5% failure rate per directive type
+- **Burn Rate:** Track failures/attempts over 7-day window
+- **Freeze:** Auto-pause directive type when budget exhausted
+
+---
+
+## Decision Trees
+
+```
+                    ┌─────────────────────┐
+                    │ New Work Request    │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+              Yes ← │ Requires strategy?  │ → No
+               ↓    └─────────────────────┘    ↓
+        Launch Swarm                      Direct Route
+               ↓                               ↓
+        Record Decision              ┌─────────────────┐
+               ↓                     │ Complexity > 3? │
+        Create Directive       Yes ← └─────────────────┘ → No
+               ↓                ↓                          ↓
+        Planning Loop      Create Plan              Direct Dispatch
+               ↓                ↓
+        Route to Factory   Route to Factory
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why Bad | Fix |
+|--------------|---------|-----|
+| **Micromanaging Factory** | Bottleneck, defeats delegation | Trust thresholds, only escalate violations |
+| **Swarm Everything** | Expensive, slow | Swarms for strategy only, not execution |
+| **Skipping Plan Iterations** | Half-baked plans fail | Enforce 3-iteration minimum |
+| **Routing Without Confidence** | Misrouted work wastes time | Require 0.7+ confidence or escalate |
+
+---
+
+## Observability
+
+### Key Metrics
+- **Directive Throughput:** Completed/hour
+- **Planning Efficiency:** Iterations needed before approval
+- **Routing Accuracy:** % routed correctly (validated post-execution)
+- **Escalation Rate:** % of work requiring human intervention
+
+### Health Signals
+```bash
+# Check directive backlog
+ls ~/.autonomous/paradise-city/controltower/directives/ | wc -l
+
+# Check plan approval rate
+grep -c "approved" ~/.autonomous/paradise-city/controltower/plans/*.json
+```
+
+---
+
+## Recovery Playbooks
+
+### Directive Pile-Up
+1. Check Governor budget (may be paused)
+2. Review escalation queue for blockers
+3. Prioritize P0/P1, defer P3
+4. Spawn helper swarm for triage
+
+### Routing Failures
+1. Check `routing_rules.json` patterns
+2. Verify building capabilities in `buildings.json`
+3. Add missing patterns or update capabilities
+4. Re-route stuck work manually
+
+### Swarm Deadlock
+1. Kill stuck swarm session
+2. Record partial results
+3. Reduce swarm size and retry
+4. Escalate to human if persists
 
 ---
 

@@ -26,16 +26,14 @@ dependencies = [
 
 [project.optional-dependencies]
 # Individual buildings - install only what you need
-kitchen = []
+factory = []
 postal = []
 infrastructure = []
 testtrack = []
 repairshop = []
 academy = []
-cityhall = []
-port = []
-library = []
-lab = []
+controltower = []
+rnd = []
 museum = []
 memory = [
     "cognee[ollama]>=0.1.0",
@@ -43,21 +41,19 @@ memory = [
 
 # Bundles
 core = [
-    "paradise-city[kitchen]",
+    "paradise-city[factory]",
     "paradise-city[postal]",
     "paradise-city[infrastructure]",
 ]
 full = [
-    "paradise-city[kitchen]",
+    "paradise-city[factory]",
     "paradise-city[postal]",
     "paradise-city[infrastructure]",
     "paradise-city[testtrack]",
     "paradise-city[repairshop]",
     "paradise-city[academy]",
-    "paradise-city[cityhall]",
-    "paradise-city[port]",
-    "paradise-city[library]",
-    "paradise-city[lab]",
+    "paradise-city[controltower]",
+    "paradise-city[rnd]",
     "paradise-city[museum]",
 ]
 
@@ -76,10 +72,10 @@ Issues = "https://github.com/idirectships/paradise-city/issues"
 
 [project.scripts]
 paradise = "paradise_city.cli:main"
-paradise-kitchen = "paradise_city.kitchen.daemon:main"
+paradise-factory = "paradise_city.factory.daemon:main"
 paradise-dispatch = "paradise_city.infrastructure.dispatch:main"
-paradise-lab = "paradise_city.lab.lab:main"
-paradise-projects = "paradise_city.cityhall.projects:main"
+paradise-rnd = "paradise_city.rnd.rnd:main"
+paradise-projects = "paradise_city.controltower.projects:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -87,16 +83,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "kitchen",
+    "factory",
     "postal",
     "infrastructure",
     "testtrack",
     "repairshop",
     "academy",
-    "cityhall",
-    "port",
-    "library",
-    "lab",
+    "controltower",
+    "rnd",
     "museum",
     "memory",
     "core",
