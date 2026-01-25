@@ -22,7 +22,7 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @dataclass
-class TestResult:
+class FunctionalTestResult:
     """Result of a single functional test."""
     test_name: str
     building: str
@@ -37,11 +37,11 @@ class BuildingTestReport:
     """Complete test report for a building."""
     building: str
     timestamp: str
-    tests: list[TestResult] = field(default_factory=list)
+    tests: list[FunctionalTestResult] = field(default_factory=list)
     passed: int = 0
     failed: int = 0
 
-    def add(self, result: TestResult):
+    def add(self, result: FunctionalTestResult):
         self.tests.append(result)
         if result.passed:
             self.passed += 1
@@ -75,7 +75,7 @@ def run_test(name: str, building: str, test_fn: Callable) -> TestResult:
             passed, message = result
         else:
             passed, message = bool(result), str(result)
-        return TestResult(
+        return FunctionalTestResult(
             test_name=name,
             building=building,
             passed=passed,
@@ -84,7 +84,7 @@ def run_test(name: str, building: str, test_fn: Callable) -> TestResult:
         )
     except Exception as e:
         duration = (time.monotonic() - start) * 1000
-        return TestResult(
+        return FunctionalTestResult(
             test_name=name,
             building=building,
             passed=False,

@@ -155,8 +155,7 @@ class TestDispatchBoard:
         assert "factory" in board.buildings
         assert "testtrack" in board.buildings
         assert "repairshop" in board.buildings
-        assert "lab" in board.buildings
-        assert "library" in board.buildings
+        assert "rnd" in board.buildings  # rnd absorbed lab + library
 
     def test_status_returns_dict(self):
         """status() should return dict with expected keys."""
@@ -297,7 +296,7 @@ class TestBuildingScanners:
         with patch.object(board, '_scan_factory', return_value=[]):
             with patch.object(board, '_scan_postal', return_value=[]):
                 with patch.object(board, '_scan_testtrack', return_value=[]):
-                    with patch.object(board, '_scan_lab', return_value=[]):
+                    with patch.object(board, '_scan_rnd', return_value=[]):
                         for building in board.buildings:
                             result = board._scan_building(building)
                             assert isinstance(result, list)
@@ -351,23 +350,25 @@ class TestBuildingSummary:
         assert "queued" in result
         assert "running" in result
 
-    def test_calculate_lab_summary(self):
-        """_calculate_building_summary for lab should have expected keys."""
+    def test_calculate_rnd_summary(self):
+        """_calculate_building_summary for rnd should have expected keys."""
         board = DispatchBoard()
         items = []
-        
-        result = board._calculate_building_summary("lab", items)
-        
+
+        result = board._calculate_building_summary("rnd", items)
+
+        # rnd has experiments, research, active keys
         assert "experiments" in result
+        assert "research" in result
         assert "active" in result
 
     def test_calculate_generic_summary(self):
         """_calculate_building_summary for other buildings should have generic keys."""
         board = DispatchBoard()
         items = []
-        
-        result = board._calculate_building_summary("library", items)
-        
+
+        result = board._calculate_building_summary("memory", items)
+
         assert "total" in result
         assert "active" in result
 

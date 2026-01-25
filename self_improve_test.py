@@ -80,7 +80,7 @@ def test_directive_issue(verbose: bool = False) -> tuple[bool, str]:
         return False, f"Exception: {e}"
 
 
-def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 2: Verify execution plan was sent via Postal.
 
@@ -127,7 +127,7 @@ def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool
         return False, f"Exception: {e}"
 
 
-def test_factory_processing(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_factory_processing(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 3: Simulate Factory processing the directive via execution plan.
 
@@ -199,7 +199,7 @@ def test_factory_processing(directive_id: str, verbose: bool = False) -> tuple[b
         return False, f"Exception: {e}"
 
 
-def test_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 4: Queue validation in Test Track.
 
@@ -237,7 +237,7 @@ def test_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, s
         return False, f"Exception: {e}"
 
 
-def test_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 5: Run the validation test.
 
@@ -273,7 +273,7 @@ def test_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
         return False, f"Exception: {e}"
 
 
-def test_directive_complete(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_directive_complete(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 6: Mark directive as complete.
 
@@ -367,12 +367,12 @@ def run_tests(full: bool = False, verbose: bool = False) -> int:
 
     # Test 2: Postal delivery
     if directive_id:
-        success, result = test_postal_delivery(directive_id, verbose)
+        success, result = step_postal_delivery(directive_id, verbose)
         results.append(("Postal Delivery", success, result))
 
     # Test 3: Factory processing
     if directive_id:
-        success, result = test_factory_processing(directive_id, verbose)
+        success, result = step_factory_processing(directive_id, verbose)
         results.append(("Factory Processing", success, result))
         if success:
             ticket_id = result
@@ -380,19 +380,19 @@ def run_tests(full: bool = False, verbose: bool = False) -> int:
     if full:
         # Test 4: Queue validation
         if ticket_id:
-            success, result = test_testtrack_queue(ticket_id, verbose)
+            success, result = step_testtrack_queue(ticket_id, verbose)
             results.append(("Test Track Queue", success, result))
             if success:
                 test_id = result
 
         # Test 5: Run validation
         if test_id:
-            success, result = test_testtrack_run(test_id, verbose)
+            success, result = step_testtrack_run(test_id, verbose)
             results.append(("Test Track Run", success, result))
 
         # Test 6: Complete directive
         if directive_id:
-            success, result = test_directive_complete(directive_id, verbose)
+            success, result = step_directive_complete(directive_id, verbose)
             results.append(("Directive Complete", success, result))
 
     # Test self_improve function
