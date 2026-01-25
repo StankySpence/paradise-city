@@ -19,9 +19,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-PLATES_DIR = KITCHEN_ROOT / "plates"
-PATTERNS_DB = KITCHEN_ROOT / "patterns.db"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+PLATES_DIR = FACTORY_ROOT / "plates"
+PATTERNS_DB = FACTORY_ROOT / "patterns.db"
 
 
 class PatternStore:

@@ -3,7 +3,7 @@
 Paradise City Integration Test - Quality Flow
 
 Tests the full quality integration loop:
-Kitchen -> Test Track (fail) -> Repair Shop -> back to Kitchen
+Factory -> Test Track (fail) -> Repair Shop -> back to Factory
 
 USAGE:
     python integration_test.py
@@ -41,7 +41,7 @@ def main():
     """Run the integration test."""
     print("\n" + "="*60)
     print("  Paradise City Quality Integration Test")
-    print("  Kitchen -> Test Track -> Repair Shop -> Kitchen")
+    print("  Factory -> Test Track -> Repair Shop -> Factory")
     print("="*60)
 
     # Initialize services
@@ -56,12 +56,12 @@ def main():
     handoff_ids = []
 
     try:
-        # Step 1: Create a "Kitchen ticket" (simulated via postal handoff to testtrack)
-        print_step(1, "Creating Kitchen ticket with test requirement")
+        # Step 1: Create a "Factory ticket" (simulated via postal handoff to testtrack)
+        print_step(1, "Creating Factory ticket with test requirement")
 
-        # Simulate Kitchen sending work to Test Track
+        # Simulate Factory sending work to Test Track
         handoff_id = postal.send(
-            source="kitchen",
+            source="factory",
             destination="testtrack",
             work_item_id=ticket_id,
             payload={
@@ -69,7 +69,7 @@ def main():
                 "description": "Test the quality integration flow",
                 "validation_command": "python -c \"raise AssertionError('expected 5, got 4')\"",
             },
-            context={"source": "kitchen", "reason": "needs_testing"},
+            context={"source": "factory", "reason": "needs_testing"},
         )
         handoff_ids.append(handoff_id)
         print_status("Ticket ID", ticket_id)
@@ -142,7 +142,7 @@ def main():
         for line in recommendation.split('\n')[:3]:
             print(f"      {line}")
 
-        # Step 6: Verify fix (simulate success - this will trigger handoff to kitchen)
+        # Step 6: Verify fix (simulate success - this will trigger handoff to factory)
         print_step(6, "Repair Shop: Verify fix (simulating success)")
 
         new_status = engine.verify(case_id, test_result=True)
@@ -151,13 +151,13 @@ def main():
         if new_status == CaseStatus.RESOLVED:
             print_status("Result", "Fix verified successfully!")
 
-        # Check if handoff was created to kitchen
+        # Check if handoff was created to factory
         time.sleep(0.5)
-        kitchen_inbox = postal.pending(building="kitchen")
-        print_status("Kitchen inbox", f"{len(kitchen_inbox)} pending handoffs")
+        factory_inbox = postal.pending(building="factory")
+        print_status("Factory inbox", f"{len(factory_inbox)} pending handoffs")
 
-        if kitchen_inbox:
-            latest_handoff = kitchen_inbox[-1]
+        if factory_inbox:
+            latest_handoff = factory_inbox[-1]
             handoff_ids.append(latest_handoff.handoff_id)
             print_status("Latest handoff", latest_handoff.handoff_id)
             print_status("From", latest_handoff.source_building)
@@ -172,14 +172,14 @@ def main():
         print(f"    Total handoffs: {len(handoff_ids)}")
         print()
         print("    Flow completed:")
-        print("      [1] Kitchen -> created ticket")
+        print("      [1] Factory -> created ticket")
         print("      [2] Test Track -> queued test")
         print("      [3] Test Track -> ran test (FAILED)")
         print("      [4] Test Track -> auto-sent to Repair Shop")
         print("      [5] Repair Shop -> diagnosed issue")
         print("      [6] Repair Shop -> generated fix")
         print("      [7] Repair Shop -> verified fix (SUCCESS)")
-        print("      [8] Repair Shop -> auto-sent back to Kitchen")
+        print("      [8] Repair Shop -> auto-sent back to Factory")
         print()
         print("    " + "-"*40)
         print("    INTEGRATION TEST PASSED")

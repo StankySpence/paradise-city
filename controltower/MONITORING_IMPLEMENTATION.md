@@ -28,7 +28,7 @@ Implemented a comprehensive monitoring system for Control Tower operations, incl
 - `plan_generation_time_ms` - Timer
 - `routing_time_ms` - Timer
 - `escalations` - Counter
-- `kitchen_execution_time_minutes` - Timer
+- `factory_execution_time_minutes` - Timer
 - `active_directives` - Gauge
 
 **Alert Severities:**
@@ -259,9 +259,9 @@ monitor.record_routing_decision(work_id, building, duration_ms)
 monitor.record_escalation(ticket_id, reason)
 ```
 
-### With Kitchen
+### With Factory
 ```python
-monitor.record_kitchen_execution_time(ticket_id, duration_minutes)
+monitor.record_factory_execution_time(ticket_id, duration_minutes)
 ```
 
 ## Data Storage

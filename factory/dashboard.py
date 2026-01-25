@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Status Dashboard
+Factory Status Dashboard
 
 Live terminal UI showing:
 - Active/pending/blocked ticket counts
@@ -23,12 +23,12 @@ from pathlib import Path
 from typing import Optional
 
 # Paths
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-TICKETS_DIR = KITCHEN_ROOT / "tickets"
-PASSES_DIR = KITCHEN_ROOT / "passes"
-PLATES_DIR = KITCHEN_ROOT / "plates"
-HEALTH_DIR = KITCHEN_ROOT / "health"
-CONFIG_DIR = KITCHEN_ROOT / "config"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+TICKETS_DIR = FACTORY_ROOT / "tickets"
+PASSES_DIR = FACTORY_ROOT / "passes"
+PLATES_DIR = FACTORY_ROOT / "plates"
+HEALTH_DIR = FACTORY_ROOT / "health"
+CONFIG_DIR = FACTORY_ROOT / "config"
 
 
 def get_tickets_by_status() -> dict:
@@ -193,7 +193,7 @@ def get_worker_health() -> dict:
 
 
 def get_full_status() -> dict:
-    """Get complete kitchen status."""
+    """Get complete factory status."""
     return {
         "timestamp": datetime.now().isoformat(),
         "tickets": get_tickets_by_status(),
@@ -234,7 +234,7 @@ def draw_dashboard(stdscr, status: dict):
 
     # Header
     header = "═══════════════════════════════════════════════════════════"
-    title = " 🍳 KITCHEN STATUS DASHBOARD "
+    title = " 🍳 FACTORY STATUS DASHBOARD "
     stdscr.addstr(row, 0, header[:max_x-1], CYAN)
     row += 1
     stdscr.addstr(row, 0, title[:max_x-1], CYAN | curses.A_BOLD)
@@ -373,7 +373,7 @@ def print_snapshot():
     violations = status["violations"]
     stations = status["stations"]
 
-    print("\n🍳 KITCHEN STATUS")
+    print("\n🍳 FACTORY STATUS")
     print("=" * 50)
     print(f"📋 Tickets: {tickets['pending']} pending | {tickets['active']} active | {tickets['blocked']} blocked")
     print(f"🍽️  Plates: {plates['success']} success | {plates['failed']} failed")
@@ -398,7 +398,7 @@ def print_snapshot():
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Status Dashboard")
+    parser = argparse.ArgumentParser(description="Factory Status Dashboard")
     parser.add_argument("--once", action="store_true", help="Print single snapshot")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     args = parser.parse_args()

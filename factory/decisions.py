@@ -21,9 +21,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-DECISIONS_DIR = KITCHEN_ROOT / "decisions"
-DECISIONS_DB = KITCHEN_ROOT / "decisions.db"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+DECISIONS_DIR = FACTORY_ROOT / "decisions"
+DECISIONS_DB = FACTORY_ROOT / "decisions.db"
 
 
 class DecisionStore:
@@ -452,7 +452,7 @@ if __name__ == "__main__":
             station=args.station
         )
         print(f"Options presented for {args.ticket_id} (decision #{decision_id})")
-        print(f"Pending file: ~/.autonomous/kitchen/decisions/{args.ticket_id}/pending.md")
+        print(f"Pending file: ~/.autonomous/factory/decisions/{args.ticket_id}/pending.md")
 
     elif args.command == "record":
         rejected = {}

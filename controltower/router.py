@@ -8,7 +8,7 @@ Routes work to appropriate buildings and stations based on:
 - Dependency analysis
 - Station capabilities
 
-Extracted from Kitchen orchestrator to centralize routing decisions.
+Extracted from Factory orchestrator to centralize routing decisions.
 """
 
 import hashlib
@@ -37,7 +37,7 @@ except ImportError:
 
 CONTROLTOWER_ROOT = Path.home() / ".autonomous" / "controltower"
 CONFIG_DIR = CONTROLTOWER_ROOT / "config"
-KITCHEN_CONFIG_DIR = Path.home() / ".autonomous" / "kitchen" / "config"
+FACTORY_CONFIG_DIR = Path.home() / ".autonomous" / "factory" / "config"
 
 # Cache configuration
 CACHE_TTL_SECONDS = 300  # 5 minutes
@@ -55,8 +55,8 @@ class Priority(Enum):
 @dataclass
 class RoutingDecision:
     """Result of routing analysis."""
-    primary_building: str           # "kitchen", "testtrack", "repairshop", etc.
-    primary_station: Optional[str]  # For kitchen: "grill", "saucier", etc.
+    primary_building: str           # "factory", "testtrack", "repairshop", etc.
+    primary_station: Optional[str]  # For factory: "grill", "saucier", etc.
     supporting_buildings: list[str] # Buildings that may be needed
     routing_reason: str             # Why this routing
     priority: Priority              # P0-P3
@@ -105,7 +105,7 @@ class WorkRouter:
         
         # Default building configuration
         return {
-            "kitchen": {
+            "factory": {
                 "capabilities": ["implement", "build", "create", "add", "modify"],
                 "stations": ["grill", "saucier", "garde-manger", "pastry"],
                 "max_concurrent_tickets": 10,
@@ -137,7 +137,7 @@ class WorkRouter:
             "patterns": [
                 {
                     "pattern": "implement|add|create|build",
-                    "building": "kitchen",
+                    "building": "factory",
                     "confidence": 0.9,
                     "keywords": ["feature", "functionality", "component"]
                 },
@@ -160,16 +160,16 @@ class WorkRouter:
                     "keywords": ["research", "documentation", "learning"]
                 }
             ],
-            "default_building": "kitchen",
+            "default_building": "factory",
             "multi_building_keywords": ["integrate", "end-to-end", "full-stack"]
         }
 
     def _load_priorities(self) -> dict:
         """Load priority configuration."""
-        # Try Control Tower config first, fall back to Kitchen config
+        # Try Control Tower config first, fall back to Factory config
         path = CONFIG_DIR / "priorities.json"
         if not path.exists():
-            path = KITCHEN_CONFIG_DIR / "priorities.json"
+            path = FACTORY_CONFIG_DIR / "priorities.json"
         
         if path.exists():
             return json.loads(path.read_text())
@@ -191,8 +191,8 @@ class WorkRouter:
         }
 
     def _load_stations(self) -> dict:
-        """Load station configuration from Kitchen."""
-        path = KITCHEN_CONFIG_DIR / "stations.json"
+        """Load station configuration from Factory."""
+        path = FACTORY_CONFIG_DIR / "stations.json"
         if path.exists():
             return json.loads(path.read_text())
         
@@ -294,10 +294,10 @@ class WorkRouter:
         # Route to building
         building, confidence, reason = self._route_to_building(desc_lower)
         
-        # Route to station (if kitchen)
+        # Route to station (if factory)
         station = None
-        if building == "kitchen":
-            station = self.route_to_kitchen_station(description)
+        if building == "factory":
+            station = self.route_to_factory_station(description)
         
         # Analyze dependencies
         dependencies = self.analyze_dependencies(description, context)
@@ -340,13 +340,13 @@ class WorkRouter:
                 reason = f"Matched pattern: {pattern_rule['pattern']}"
                 return building, confidence, reason
         
-        # Default to kitchen
-        default = self.routing_rules.get("default_building", "kitchen")
+        # Default to factory
+        default = self.routing_rules.get("default_building", "factory")
         return default, 0.5, "Default routing (no pattern match)"
 
-    def route_to_kitchen_station(self, description: str) -> str:
+    def route_to_factory_station(self, description: str) -> str:
         """
-        Route work to appropriate Kitchen station.
+        Route work to appropriate Factory station.
         
         Args:
             description: Work description
@@ -436,8 +436,8 @@ class WorkRouter:
         multi_keywords = self.routing_rules.get("multi_building_keywords", [])
         if any(kw in description for kw in multi_keywords):
             # May need multiple buildings
-            if primary != "kitchen":
-                supporting.append("kitchen")
+            if primary != "factory":
+                supporting.append("factory")
             if primary != "testtrack" and any(kw in description for kw in ["test", "verify"]):
                 supporting.append("testtrack")
         

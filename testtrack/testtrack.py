@@ -147,7 +147,7 @@ class TestRunner:
     Automated test runner for Paradise City.
 
     Manages test queuing, execution, and reporting with
-    integration to Kitchen and Repair Shop via Postal.
+    integration to Factory and Repair Shop via Postal.
     """
 
     DEFAULT_TESTTRACK_DIR = Path.home() / ".autonomous" / "paradise-city" / "testtrack"

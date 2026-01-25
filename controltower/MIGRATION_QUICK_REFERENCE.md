@@ -59,7 +59,7 @@ grep -r "cityhall" . --exclude-dir=.backup*
 
 ```python
 # 1. Copy module
-cp kitchen/planning_loop.py controltower/planner.py
+cp factory/planning_loop.py controltower/planner.py
 
 # 2. Update module
 # - Rename classes
@@ -74,7 +74,7 @@ cp kitchen/planning_loop.py controltower/planner.py
 
 # 4. Test
 python -m pytest controltower/tests/test_planner.py
-python -m pytest kitchen/tests/
+python -m pytest factory/tests/
 ```
 
 **Checklist:**
@@ -105,10 +105,10 @@ class ExecutionPlan:
         return asdict(self)
 
 # 2. Create sender
-def send_to_kitchen(plan: ExecutionPlan):
+def send_to_factory(plan: ExecutionPlan):
     postal.send(
         source="controltower",
-        destination="kitchen",
+        destination="factory",
         payload={"type": "execution_plan", "plan": plan.to_dict()}
     )
 
@@ -118,8 +118,8 @@ def receive_from_controltower(payload: dict):
     return create_ticket_from_plan(plan)
 
 # 4. Update Postal routes
-ROUTES["controltower"]["sends_to"].append("kitchen")
-ROUTES["kitchen"]["accepts"].append("execution_plan")
+ROUTES["controltower"]["sends_to"].append("factory")
+ROUTES["factory"]["accepts"].append("execution_plan")
 ```
 
 **Checklist:**
@@ -212,7 +212,7 @@ sqlite3 ~/.autonomous/paradise-city/controltower/decisions.db ".tables"
 ROUTES = {
     "cityhall": {
         "accepts": ["directive"],
-        "sends_to": ["kitchen"]
+        "sends_to": ["factory"]
     }
 }
 
@@ -220,7 +220,7 @@ ROUTES = {
 ROUTES = {
     "controltower": {  # Renamed
         "accepts": ["directive", "status_update"],  # Added
-        "sends_to": ["kitchen", "testtrack"]  # Added
+        "sends_to": ["factory", "testtrack"]  # Added
     }
 }
 ```
@@ -230,7 +230,7 @@ ROUTES = {
 def test_postal_routing():
     postal.send(
         source="controltower",
-        destination="kitchen",
+        destination="factory",
         payload={"test": "data"}
     )
     # Verify delivery

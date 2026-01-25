@@ -41,7 +41,7 @@ SEND → ROUTE → TRACK → DELIVER
 ```json
 {
   "handoff_id": "H-2026-001",
-  "source_building": "kitchen",
+  "source_building": "factory",
   "destination_building": "repairshop",
   "work_item_id": "TKT-001",
   "payload": {},
@@ -76,7 +76,7 @@ See `routes/routes.json` for valid building-to-building routes.
 
 ## Integration Points
 
-- **From/To:** All buildings (Kitchen, Control Tower, Repair Shop, Test Track, Lab, Library, Museum, Academy, Port, Infrastructure)
+- **From/To:** All buildings (Factory, Control Tower, Repair Shop, Test Track, Lab, Library, Museum, Academy, Port, Infrastructure)
 - **Routes:** Defined in `routes/routes.json`
 - **Tracking:** Status updates via Postal tracking system
 

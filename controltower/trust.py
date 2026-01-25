@@ -2,7 +2,7 @@
 """
 Trust Management - Tracks and adjusts trust levels for agents and buildings.
 
-Implements the Kitchen Protocol trust ladder:
+Implements the Factory Protocol trust ladder:
 - L0: Review everything
 - L1: Review P1+ priority
 - L2: Review P0 only
@@ -19,7 +19,7 @@ from typing import Optional
 
 
 class TrustLevel(IntEnum):
-    """Trust levels from Kitchen Protocol."""
+    """Trust levels from Factory Protocol."""
     L0 = 0  # Review everything
     L1 = 1  # Review P1+
     L2 = 2  # Review P0 only

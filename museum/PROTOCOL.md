@@ -71,7 +71,7 @@ Building              Museum
 Shows internal structure of a single building.
 
 ```
-┌─────────────────── Kitchen ───────────────────┐
+┌─────────────────── Factory ───────────────────┐
 │                                               │
 │  ┌─────────┐  ┌─────────┐  ┌─────────┐       │
 │  │ Grill   │  │ Saucier │  │ Pastry  │       │
@@ -99,7 +99,7 @@ Shows all buildings and their connections.
         │                 │                 │
         ▼                 ▼                 ▼
   ┌──────────┐     ┌──────────┐     ┌──────────┐
-  │ Kitchen  │◄───►│  Postal  │◄───►│ Academy  │
+  │ Factory  │◄───►│  Postal  │◄───►│ Academy  │
   └────┬─────┘     └──────────┘     └──────────┘
        │
        ▼
@@ -115,7 +115,7 @@ Shows ticket/work flow through buildings.
 Ticket TKT-001 Flow:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Kitchen          Test Track       Repair Shop
+  Factory          Test Track       Repair Shop
   ┌──────┐         ┌──────┐         ┌──────┐
   │ IMPL │────────►│ TEST │────────►│ FIX  │
   └──────┘         └──────┘         └──────┘
@@ -159,7 +159,7 @@ museum/
 ├── notion_sync.py       # Optional Notion integration
 ├── archives/
 │   ├── maps/            # Building maps
-│   │   ├── kitchen/
+│   │   ├── factory/
 │   │   ├── postal/
 │   │   └── ...
 │   ├── diagrams/        # Flow diagrams
@@ -199,7 +199,7 @@ Museum can sync to Notion for human-friendly viewing:
 
 | Museum Archive | Notion Location |
 |----------------|-----------------|
-| `maps/kitchen` | Paradise City / Kitchen / Architecture |
+| `maps/factory` | Paradise City / Factory / Architecture |
 | `diagrams/flow-*` | Paradise City / Flows |
 | `architecture/` | Paradise City / Architecture |
 
@@ -211,7 +211,7 @@ Sync is one-way: Museum → Notion (Museum is source of truth).
 
 | Building | Sends To Museum | Receives From Museum |
 |----------|-----------------|----------------------|
-| Kitchen | Station maps, ticket flows | - |
+| Factory | Station maps, ticket flows | - |
 | Postal | Route maps | - |
 | Test Track | Test coverage maps | - |
 | Academy | Skill tree diagrams | - |
@@ -225,23 +225,23 @@ Sync is one-way: Museum → Notion (Museum is source of truth).
 
 ```bash
 # Curator
-python curator.py receive --from kitchen --type map
+python curator.py receive --from factory --type map
 python curator.py catalog --list
 python curator.py search "ticket flow"
 
 # Archivist
-python archivist.py store --file kitchen-map.txt --version
-python archivist.py history --building kitchen
-python archivist.py retrieve --building kitchen --version latest
+python archivist.py store --file factory-map.txt --version
+python archivist.py history --building factory
+python archivist.py retrieve --building factory --version latest
 
 # Guide
 python guide.py city-map
 python guide.py locate "orchestrator.py"
-python guide.py path --from kitchen --to repairshop
+python guide.py path --from factory --to repairshop
 
 # Notion sync
 python notion_sync.py push --all
-python notion_sync.py push --building kitchen
+python notion_sync.py push --building factory
 ```
 
 ---
@@ -260,7 +260,7 @@ python notion_sync.py push --building kitchen
 | Task | File | Change |
 |------|------|--------|
 | M.2.1 | `cartographer_base.py` | Base class for building cartographers |
-| M.2.2 | `kitchen/cartographer.py` | First implementation (Kitchen) |
+| M.2.2 | `factory/cartographer.py` | First implementation (Factory) |
 | M.2.3 | `postal/routes.py` | Add Museum routes |
 | M.2.4 | `templates/` | Map templates |
 

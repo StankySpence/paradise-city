@@ -8,7 +8,7 @@ Usage:
     from paradise_postal import PostalService, Handoff
 
     postal = PostalService()
-    handoff = postal.send("kitchen", "testtrack", item_id="TKT-001")
+    handoff = postal.send("factory", "testtrack", item_id="TKT-001")
     postal.track(handoff.id)
 """
 

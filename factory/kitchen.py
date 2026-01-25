@@ -1,7 +1,7 @@
 """
-Kitchen Protocol - Monitoring & Tracking
+Factory Protocol - Monitoring & Tracking
 
-Kitchen terminology for Claude orchestration:
+Factory terminology for Claude orchestration:
 - services (formerly sessions) - each "shift" or ticket set
 - cooks (formerly agents) - workers at stations
 - equipment_usage (formerly mcp_usage) - tool usage
@@ -23,7 +23,7 @@ from typing import Any
 DB_DIR = Path.home() / ".autonomous" / "db"
 DB_PATH = DB_DIR / "orchestrator.db"
 
-# Kitchen station mapping
+# Factory station mapping
 STATION_MAP = {
     # Agent type → Station name
     "research": "saucier",      # Integration, finding ingredients
@@ -471,7 +471,7 @@ get_session_stats = get_service_stats
 
 
 if __name__ == "__main__":
-    print("Kitchen Protocol ready")
+    print("Factory Protocol ready")
     print(f"Database: {DB_PATH}")
     services = get_active_services()
     print(f"Active services: {len(services)}")

@@ -3,11 +3,11 @@
 Infrastructure Briefing Room
 
 Assembles context packets for agents before they start work.
-Pulls from Kitchen state, decisions, patterns, and Memory (Cognee).
+Pulls from Factory state, decisions, patterns, and Memory (Cognee).
 
 Usage:
     python briefing.py assemble --agent researcher --building library --max-tokens 500
-    python briefing.py assemble --agent implementer --building kitchen --context '{"task": "add auth"}'
+    python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
 """
 
@@ -21,36 +21,36 @@ from pathlib import Path
 from typing import Optional
 
 # Paths
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 # Building to data source mapping
 BUILDING_SOURCES = {
-    "kitchen": {
-        "state_dir": KITCHEN_ROOT,
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+    "factory": {
+        "state_dir": FACTORY_ROOT,
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
     "library": {
         "state_dir": PARADISE_CITY_ROOT / "library",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",  # Shared for now
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",  # Shared for now
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
     "testtrack": {
         "state_dir": PARADISE_CITY_ROOT / "testtrack",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
     "lab": {
         "state_dir": PARADISE_CITY_ROOT / "lab",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
     "repairshop": {
         "state_dir": PARADISE_CITY_ROOT / "repairshop",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
 }
 
@@ -117,7 +117,7 @@ class BriefingAssembler:
 
         Args:
             agent_type: Type of agent (researcher, implementer, reviewer, debugger)
-            building: Building to get state from (kitchen, library, testtrack, etc.)
+            building: Building to get state from (factory, library, testtrack, etc.)
             task_context: Optional task-specific context
             max_tokens: Maximum token budget for the briefing
 
@@ -184,8 +184,8 @@ class BriefingAssembler:
         }
 
         # Check for common state files
-        if building == "kitchen":
-            # Kitchen-specific state
+        if building == "factory":
+            # Factory-specific state
             config_file = state_dir / "config.json"
             if config_file.exists():
                 try:
@@ -287,7 +287,7 @@ class BriefingAssembler:
             return []
 
         # Check patterns database
-        patterns_db = KITCHEN_ROOT / "patterns.db"
+        patterns_db = FACTORY_ROOT / "patterns.db"
         if not patterns_db.exists():
             return []
 
@@ -544,7 +544,7 @@ def main():
         epilog="""
 Examples:
     python briefing.py assemble --agent researcher --building library
-    python briefing.py assemble --agent implementer --building kitchen --context '{"task": "add auth"}'
+    python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
         """,
     )

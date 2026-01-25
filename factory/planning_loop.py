@@ -1,5 +1,5 @@
 """
-Kitchen Protocol - Planning Loop
+Factory Protocol - Planning Loop
 
 The Sous Chef's planning process:
 1. Analyze the ticket (understand requirements)
@@ -44,8 +44,8 @@ class PlanIteration:
 
 
 @dataclass
-class KitchenPlan:
-    """A plan in the Kitchen Protocol."""
+class FactoryPlan:
+    """A plan in the Factory Protocol."""
     id: str
     ticket: str  # Original request
     cuisine: str  # Tech stack
@@ -174,7 +174,7 @@ class KitchenPlan:
         return filepath
 
     @classmethod
-    def from_dict(cls, data: dict) -> "KitchenPlan":
+    def from_dict(cls, data: dict) -> "FactoryPlan":
         """Create plan from dict."""
         iterations = [
             PlanIteration(**it) for it in data.pop("iterations", [])
@@ -215,10 +215,10 @@ def create_plan(
     ticket: str,
     restaurant: str = "",
     cuisine: str = "",
-) -> KitchenPlan:
+) -> FactoryPlan:
     """Create a new plan."""
     plan_id = f"plan-{datetime.now().strftime('%H%M%S')}"
-    return KitchenPlan(
+    return FactoryPlan(
         id=plan_id,
         ticket=ticket,
         restaurant=restaurant,
@@ -226,7 +226,7 @@ def create_plan(
     )
 
 
-def review_plan(plan: KitchenPlan, notes: str = "") -> dict:
+def review_plan(plan: FactoryPlan, notes: str = "") -> dict:
     """
     Review a plan and provide feedback.
 
@@ -272,7 +272,7 @@ def review_plan(plan: KitchenPlan, notes: str = "") -> dict:
     return result
 
 
-def fire_plan(plan: KitchenPlan) -> bool:
+def fire_plan(plan: FactoryPlan) -> bool:
     """
     Fire the plan - start execution.
 

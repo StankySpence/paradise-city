@@ -6,7 +6,7 @@ Tests all dataclasses and their methods:
 - StationAssignment
 - ThresholdConfig
 - EscalationConfig
-- KitchenExecutionPlan
+- FactoryExecutionPlan
 """
 
 import unittest
@@ -18,7 +18,7 @@ from controltower.execution_plans import (
     StationAssignment,
     ThresholdConfig,
     EscalationConfig,
-    KitchenExecutionPlan,
+    FactoryExecutionPlan,
     create_execution_plan
 )
 
@@ -405,8 +405,8 @@ class TestEscalationConfig(unittest.TestCase):
         self.assertFalse(config.validate())
 
 
-class TestKitchenExecutionPlan(unittest.TestCase):
-    """Test KitchenExecutionPlan dataclass."""
+class TestFactoryExecutionPlan(unittest.TestCase):
+    """Test FactoryExecutionPlan dataclass."""
     
     def setUp(self):
         """Set up test fixtures."""
@@ -453,7 +453,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_create_valid_plan(self):
         """Test creating a valid execution plan."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -470,7 +470,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_to_dict(self):
         """Test converting plan to dictionary."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -489,7 +489,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_to_json(self):
         """Test converting plan to JSON."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -508,7 +508,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_valid(self):
         """Test validation of valid plan."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -523,7 +523,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_missing_plan_id(self):
         """Test validation fails with missing plan_id."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="",
             directive_id="DIR-001",
             goal="Test goal",
@@ -538,7 +538,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_no_phases(self):
         """Test validation fails without phases."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -570,7 +570,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             estimated_total_cost_dollars=0.5
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -585,7 +585,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_unassigned_phase(self):
         """Test validation fails when phase is not assigned to station."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -600,7 +600,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_missing_goal(self):
         """Test validation fails with missing goal."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="",
@@ -615,7 +615,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_missing_directive_id(self):
         """Test validation fails with missing directive_id."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="",
             goal="Test goal",
@@ -630,7 +630,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_no_success_criteria(self):
         """Test validation fails without success criteria."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -645,7 +645,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_plan_validate_no_station_assignments(self):
         """Test validation fails without station assignments."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -667,7 +667,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             estimated_total_cost_dollars=0.5
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -698,7 +698,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             estimated_total_cost_dollars=0.5
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -720,7 +720,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             estimated_total_cost_dollars=0.5
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -741,7 +741,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             max_turns=100
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -760,7 +760,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
             time_exceeded_action="invalid_action"
         )
         
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -775,7 +775,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_get_total_estimated_time(self):
         """Test calculating total estimated time."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -791,7 +791,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_get_total_estimated_cost(self):
         """Test calculating total estimated cost."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -807,7 +807,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_get_phase_by_name(self):
         """Test getting phase by name."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",
@@ -827,7 +827,7 @@ class TestKitchenExecutionPlan(unittest.TestCase):
     
     def test_get_phases_for_station(self):
         """Test getting phases for a specific station."""
-        plan = KitchenExecutionPlan(
+        plan = FactoryExecutionPlan(
             plan_id="PLAN-001",
             directive_id="DIR-001",
             goal="Test goal",

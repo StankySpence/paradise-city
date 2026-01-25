@@ -1,7 +1,7 @@
 """
-Kitchen Cartographer
+Factory Cartographer
 
-Generates maps and diagrams for the Kitchen building.
+Generates maps and diagrams for the Factory building.
 """
 
 import sys
@@ -28,17 +28,17 @@ except ImportError:
     )
 
 
-class KitchenCartographer(CartographerBase):
+class FactoryCartographer(CartographerBase):
     """
-    Cartographer for the Kitchen building.
+    Cartographer for the Factory building.
 
     Generates:
-    - Station map (showing all kitchen stations)
+    - Station map (showing all factory stations)
     - Ticket flow diagrams
     - Dependency tree
     """
 
-    # Kitchen stations
+    # Factory stations
     STATIONS = [
         "grill",      # Heavy computation
         "saucier",    # API/integration work
@@ -48,7 +48,7 @@ class KitchenCartographer(CartographerBase):
     ]
 
     def scan(self) -> BuildingStructure:
-        """Scan Kitchen structure"""
+        """Scan Factory structure"""
         files = self.scan_python_files()
         modules = self.scan_modules()
 
@@ -74,7 +74,7 @@ class KitchenCartographer(CartographerBase):
                     connections[Path(f).stem] = local_imports
 
         return BuildingStructure(
-            name="Kitchen",
+            name="Factory",
             modules=modules,
             files=files,
             workflows=workflows,
@@ -87,12 +87,12 @@ class KitchenCartographer(CartographerBase):
         )
 
     def map(self) -> str:
-        """Generate Kitchen station map"""
+        """Generate Factory station map"""
         struct = self.structure
 
         # Build station boxes
         lines = []
-        lines.append("┌" + "─" * 58 + " Kitchen " + "─" * 10 + "┐")
+        lines.append("┌" + "─" * 58 + " Factory " + "─" * 10 + "┐")
         lines.append("│" + " " * 77 + "│")
 
         # Station row
@@ -153,7 +153,7 @@ class KitchenCartographer(CartographerBase):
         if not struct.connections:
             return "No dependencies found"
 
-        lines = simple_tree("kitchen/", struct.connections)
+        lines = simple_tree("factory/", struct.connections)
         return "\n".join(lines)
 
     def _ticket_flow_diagram(self) -> str:
@@ -171,7 +171,7 @@ class KitchenCartographer(CartographerBase):
     def _file_tree(self) -> str:
         """Show file structure"""
         struct = self.structure
-        lines = ["kitchen/"]
+        lines = ["factory/"]
 
         for i, f in enumerate(sorted(struct.files)):
             is_last = i == len(struct.files) - 1
@@ -182,18 +182,18 @@ class KitchenCartographer(CartographerBase):
 
 
 def main():
-    """CLI for Kitchen Cartographer"""
+    """CLI for Factory Cartographer"""
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Cartographer")
+    parser = argparse.ArgumentParser(description="Factory Cartographer")
     parser.add_argument("command", choices=["map", "diagram", "scan", "send"])
     parser.add_argument("--type", help="Diagram type (for diagram command)")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     args = parser.parse_args()
 
-    kitchen_path = Path(__file__).parent
-    cart = KitchenCartographer("kitchen", kitchen_path)
+    factory_path = Path(__file__).parent
+    cart = FactoryCartographer("factory", factory_path)
 
     if args.command == "scan":
         struct = cart.scan()

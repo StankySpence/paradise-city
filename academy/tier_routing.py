@@ -122,7 +122,7 @@ class TierRouter:
     def _normalize_component(self, component: str) -> str:
         """Normalize component names (handle aliases)."""
         aliases = {
-            "kitchen": "factory",  # Kitchen is now Factory
+            "factory": "factory",  # Factory is now Factory
         }
         return aliases.get(component.lower(), component.lower())
 

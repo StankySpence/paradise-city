@@ -2,7 +2,7 @@
 """
 Unit tests for Control Tower Router
 
-Tests routing logic extracted from Kitchen orchestrator.
+Tests routing logic extracted from Factory orchestrator.
 """
 
 import json
@@ -28,12 +28,12 @@ def temp_config_dir(tmp_path):
     config_dir = tmp_path / "controltower" / "config"
     config_dir.mkdir(parents=True, exist_ok=True)
     
-    kitchen_config_dir = tmp_path / "kitchen" / "config"
-    kitchen_config_dir.mkdir(parents=True, exist_ok=True)
+    factory_config_dir = tmp_path / "factory" / "config"
+    factory_config_dir.mkdir(parents=True, exist_ok=True)
     
     # Create test configs
     buildings = {
-        "kitchen": {
+        "factory": {
             "capabilities": ["implement", "build", "create"],
             "stations": ["grill", "saucier"],
             "accepts_execution_plans": True
@@ -48,7 +48,7 @@ def temp_config_dir(tmp_path):
         "patterns": [
             {
                 "pattern": "implement|build|create",
-                "building": "kitchen",
+                "building": "factory",
                 "confidence": 0.9
             },
             {
@@ -57,7 +57,7 @@ def temp_config_dir(tmp_path):
                 "confidence": 0.9
             }
         ],
-        "default_building": "kitchen"
+        "default_building": "factory"
     }
     
     priorities = {
@@ -96,7 +96,7 @@ def temp_config_dir(tmp_path):
     (config_dir / "buildings.json").write_text(json.dumps(buildings))
     (config_dir / "routing_rules.json").write_text(json.dumps(routing_rules))
     (config_dir / "priorities.json").write_text(json.dumps(priorities))
-    (kitchen_config_dir / "stations.json").write_text(json.dumps(stations))
+    (factory_config_dir / "stations.json").write_text(json.dumps(stations))
     
     return tmp_path
 
@@ -105,7 +105,7 @@ def temp_config_dir(tmp_path):
 def router(temp_config_dir):
     """Create router with test configuration."""
     with patch('router.CONTROLTOWER_ROOT', temp_config_dir / "controltower"):
-        with patch('router.KITCHEN_CONFIG_DIR', temp_config_dir / "kitchen" / "config"):
+        with patch('router.FACTORY_CONFIG_DIR', temp_config_dir / "factory" / "config"):
             router_instance = WorkRouter()
             # Clear cache before each test
             router_instance.clear_cache()
@@ -152,10 +152,10 @@ def test_detect_priority_default(router):
 # BUILDING ROUTING TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_route_to_kitchen(router):
-    """Test routing to kitchen building."""
+def test_route_to_factory(router):
+    """Test routing to factory building."""
     decision = router.route_work("implement authentication feature")
-    assert decision.primary_building == "kitchen"
+    assert decision.primary_building == "factory"
     assert decision.confidence >= 0.8
 
 
@@ -169,7 +169,7 @@ def test_route_to_testtrack(router):
 def test_route_default_building(router):
     """Test default routing when no pattern matches."""
     decision = router.route_work("do something random")
-    assert decision.primary_building == "kitchen"  # default
+    assert decision.primary_building == "factory"  # default
     assert decision.confidence < 0.8
 
 
@@ -179,19 +179,19 @@ def test_route_default_building(router):
 
 def test_route_to_grill_station(router):
     """Test routing to grill station."""
-    station = router.route_to_kitchen_station("implement new feature")
+    station = router.route_to_factory_station("implement new feature")
     assert station == "grill"
 
 
 def test_route_to_saucier_station(router):
     """Test routing to saucier station."""
-    station = router.route_to_kitchen_station("integrate with API")
+    station = router.route_to_factory_station("integrate with API")
     assert station == "saucier"
 
 
 def test_route_to_default_station(router):
     """Test default station routing."""
-    station = router.route_to_kitchen_station("do something")
+    station = router.route_to_factory_station("do something")
     assert station == "grill"  # default
 
 
@@ -277,7 +277,7 @@ def test_full_routing_decision(router):
         {"priority": "P1"}
     )
     
-    assert decision.primary_building == "kitchen"
+    assert decision.primary_building == "factory"
     assert decision.primary_station == "grill"
     assert decision.priority == Priority.P1
     assert decision.estimated_complexity in ["simple", "medium", "complex"]
@@ -319,7 +319,7 @@ def test_routing_with_context(router):
 def test_empty_description(router):
     """Test routing with empty description."""
     decision = router.route_work("")
-    assert decision.primary_building == "kitchen"  # default
+    assert decision.primary_building == "factory"  # default
     assert decision.priority == Priority.P2  # default
 
 
@@ -350,7 +350,7 @@ def test_case_insensitive_routing(router):
 def test_router_loads_configs(temp_config_dir):
     """Test that router loads all configurations."""
     with patch('router.CONTROLTOWER_ROOT', temp_config_dir / "controltower"):
-        with patch('router.KITCHEN_CONFIG_DIR', temp_config_dir / "kitchen" / "config"):
+        with patch('router.FACTORY_CONFIG_DIR', temp_config_dir / "factory" / "config"):
             router = WorkRouter()
             
             assert router.buildings is not None
@@ -362,12 +362,12 @@ def test_router_loads_configs(temp_config_dir):
 def test_router_with_missing_configs(tmp_path):
     """Test router with missing config files (uses defaults)."""
     with patch('router.CONTROLTOWER_ROOT', tmp_path / "controltower"):
-        with patch('router.KITCHEN_CONFIG_DIR', tmp_path / "kitchen" / "config"):
+        with patch('router.FACTORY_CONFIG_DIR', tmp_path / "factory" / "config"):
             router = WorkRouter()
             
             # Should use default configs
             assert router.buildings is not None
-            assert "kitchen" in router.buildings
+            assert "factory" in router.buildings
             assert router.routing_rules is not None
             assert router.priorities_config is not None
 
@@ -381,7 +381,7 @@ def test_multiple_routing_decisions(router):
     decision1 = router.route_work("implement feature A")
     decision2 = router.route_work("test feature B")
     
-    assert decision1.primary_building == "kitchen"
+    assert decision1.primary_building == "factory"
     assert decision2.primary_building == "testtrack"
 
 

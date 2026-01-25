@@ -23,8 +23,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-HEALTH_DIR = KITCHEN_ROOT / "health"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+HEALTH_DIR = FACTORY_ROOT / "health"
 
 
 class HeartbeatManager:

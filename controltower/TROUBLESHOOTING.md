@@ -14,7 +14,7 @@ This guide helps you diagnose and fix common issues with Control Tower.
 4. [Planning Loop Issues](#planning-loop-issues)
 5. [Routing Issues](#routing-issues)
 6. [Escalation Issues](#escalation-issues)
-7. [Kitchen Integration Issues](#kitchen-integration-issues)
+7. [Factory Integration Issues](#factory-integration-issues)
 8. [Data Migration Issues](#data-migration-issues)
 9. [Performance Issues](#performance-issues)
 10. [Configuration Issues](#configuration-issues)
@@ -78,7 +78,7 @@ from controltower.planner import ExecutionPlan, create_plan
 **Common Renames:**
 - `PlanningLoop` → `ExecutionPlan` (in `planner.py`)
 - `HeadChef` → `Coordinator` (in `coordinator.py`)
-- `KitchenPlan` → `ExecutionPlan` (in `planner.py`)
+- `FactoryPlan` → `ExecutionPlan` (in `planner.py`)
 
 ---
 
@@ -192,10 +192,10 @@ Update Postal send calls:
 
 ```python
 # OLD (wrong)
-postal.send(source="cityhall", destination="kitchen", ...)
+postal.send(source="cityhall", destination="factory", ...)
 
 # NEW (correct)
-postal.send(source="controltower", destination="kitchen", ...)
+postal.send(source="controltower", destination="factory", ...)
 ```
 
 **Debug:**
@@ -266,7 +266,7 @@ plan.status = PlanStatus.APPROVED
 ### Issue: Work routed to wrong building
 
 **Symptom:**
-Work description clearly indicates Kitchen but routed to Test Track.
+Work description clearly indicates Factory but routed to Test Track.
 
 **Cause:**
 Routing patterns not matching correctly.
@@ -279,7 +279,7 @@ Check routing rules in `controltower/config/routing_rules.json`:
   "patterns": [
     {
       "pattern": "implement|add|create|build",
-      "building": "kitchen",
+      "building": "factory",
       "confidence": 0.9
     }
   ]
@@ -315,7 +315,7 @@ from controltower.router import WorkRouter
 router = WorkRouter()
 decision = router.route_work(
     "vague description",
-    context={"building_hint": "kitchen"}  # Explicit hint
+    context={"building_hint": "factory"}  # Explicit hint
 )
 ```
 
@@ -397,16 +397,16 @@ print(f"Escalation ID: {escalation.escalation_id}")
 
 ---
 
-## Kitchen Integration Issues
+## Factory Integration Issues
 
-### Issue: Kitchen not receiving execution plans
+### Issue: Factory not receiving execution plans
 
 **Symptom:**
-Plans sent but Kitchen doesn't create tickets.
+Plans sent but Factory doesn't create tickets.
 
 **Cause:**
 1. Postal routing issue
-2. Kitchen not listening for execution plans
+2. Factory not listening for execution plans
 3. Plan format incompatible
 
 **Solution:**
@@ -416,11 +416,11 @@ Check Postal integration:
 # Test plan sending
 plan = create_plan("test directive")
 # ... configure plan ...
-handoff_id = plan.send_to_kitchen()
+handoff_id = plan.send_to_factory()
 print(f"Handoff ID: {handoff_id}")
 
-# Check Kitchen received it
-# Look in ~/.autonomous/kitchen/tickets/pending/
+# Check Factory received it
+# Look in ~/.autonomous/factory/tickets/pending/
 ```
 
 **Debug:**
@@ -428,19 +428,19 @@ print(f"Handoff ID: {handoff_id}")
 # Check Postal logs
 cat ~/.autonomous/postal/logs/postal.log | grep execution_plan
 
-# Check Kitchen tickets
-ls ~/.autonomous/kitchen/tickets/pending/
+# Check Factory tickets
+ls ~/.autonomous/factory/tickets/pending/
 ```
 
 ---
 
-### Issue: Kitchen reports escalations but Control Tower doesn't respond
+### Issue: Factory reports escalations but Control Tower doesn't respond
 
 **Symptom:**
-Kitchen sends escalation requests but gets no response.
+Factory sends escalation requests but gets no response.
 
 **Cause:**
-Control Tower not listening for escalation requests from Kitchen.
+Control Tower not listening for escalation requests from Factory.
 
 **Solution:**
 Verify Postal routes accept escalation requests:
@@ -555,7 +555,7 @@ Optimize routing rules:
   "patterns": [
     {
       "pattern": "simple|pattern",  // Keep patterns simple
-      "building": "kitchen",
+      "building": "factory",
       "confidence": 0.9
     }
   ]
@@ -595,7 +595,7 @@ mkdir -p controltower/config
 # Create buildings.json
 cat > controltower/config/buildings.json << 'EOF'
 {
-  "kitchen": {
+  "factory": {
     "capabilities": ["implement", "build", "create"],
     "stations": ["grill", "saucier", "garde-manger", "pastry"],
     "max_concurrent_tickets": 10,
@@ -707,8 +707,8 @@ cat ~/.autonomous/paradise-city/controltower/escalation.jsonl
 # Postal logs
 cat ~/.autonomous/postal/logs/postal.log
 
-# Kitchen logs
-cat ~/.autonomous/kitchen/logs/kitchen.log
+# Factory logs
+cat ~/.autonomous/factory/logs/factory.log
 ```
 
 ### Debug Mode
@@ -757,7 +757,7 @@ If everything is broken:
 ```bash
 # 1. Stop all processes
 pkill -f "controltower"
-pkill -f "kitchen"
+pkill -f "factory"
 
 # 2. Backup current state
 cp -r ~/.autonomous/paradise-city/controltower \

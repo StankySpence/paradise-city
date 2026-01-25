@@ -21,7 +21,7 @@ class PressureLevel(Enum):
     """Budget pressure levels."""
     LOW = "low"           # >50% remaining - all gates open
     MEDIUM = "medium"     # 25-50% - throttle non-essential
-    HIGH = "high"         # 10-25% - kitchen only
+    HIGH = "high"         # 10-25% - factory only
     CRITICAL = "critical" # <10% - checkpoint + human-in-loop
 
 
@@ -109,9 +109,9 @@ class Governor:
     """
 
     # Default building quotas (percentage of total budget)
-    # Updated to include factory (alias for kitchen during transition)
+    # Updated to include factory (alias for factory during transition)
     DEFAULT_QUOTAS = {
-        "kitchen": 40.0,
+        "factory": 40.0,
         "factory": 40.0,  # Alias during transition
         "library": 25.0,
         "lab": 15.0,
@@ -181,7 +181,7 @@ class Governor:
         self,
         phase_name: str,
         estimated_cost: float,
-        building: str = "kitchen",
+        building: str = "factory",
     ) -> FeasibilityResult:
         """
         Check if a phase can be completed with current budget.
@@ -282,7 +282,7 @@ class Governor:
         if pressure == PressureLevel.CRITICAL:
             return False, "CRITICAL pressure - checkpoint required before proceeding"
 
-        if pressure == PressureLevel.HIGH and building not in ["kitchen", "factory", "repairshop"]:
+        if pressure == PressureLevel.HIGH and building not in ["factory", "factory", "repairshop"]:
             return False, f"HIGH pressure - only essential buildings can spawn"
 
         if pressure == PressureLevel.MEDIUM and building in ["lab"]:
@@ -337,7 +337,7 @@ class Governor:
             if pressure == PressureLevel.CRITICAL:
                 gate.state = GateState.CLOSED
             elif pressure == PressureLevel.HIGH:
-                if building in ["kitchen", "factory", "repairshop"]:
+                if building in ["factory", "factory", "repairshop"]:
                     gate.state = GateState.THROTTLE
                 else:
                     gate.state = GateState.CLOSED

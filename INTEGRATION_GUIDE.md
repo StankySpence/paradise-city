@@ -20,7 +20,7 @@ Control Tower (directive)
     ↓
 Control Tower (plan + route)
     ↓
-Kitchen (execute)
+Factory (execute)
     ↓
 Test Track (verify)
     ↓
@@ -33,7 +33,7 @@ Repair Shop (fix) → Test Track → Complete
 - `controltower/directives.py` - Issue directives
 - `controltower/planner.py` - Create execution plans
 - `controltower/router.py` - Route work to buildings
-- `kitchen/orchestrator.py` - Execute work
+- `factory/orchestrator.py` - Execute work
 - `testtrack/testtrack.py` - Validate results
 - `repairshop/repairshop.py` - Fix failures
 - `infrastructure/learning.py` - Record outcomes
@@ -51,7 +51,7 @@ Port (route to LLM provider)
     ↓
 Library (synthesis complete)
     ↓
-Kitchen (implement findings)
+Factory (implement findings)
 ```
 
 **Key Files:**
@@ -68,15 +68,15 @@ Lab (discover improvements)
     ↓
 Lab (scan for issues: TODOs, security, performance)
     ↓
-Kitchen (create tickets for improvements)
+Factory (create tickets for improvements)
     ↓
-Kitchen (execute fixes)
+Factory (execute fixes)
 ```
 
 **Key Files:**
 - `lab/lab.py` - Discovery system
 - `lab/discovery.py` - Issue scanning
-- `kitchen/orchestrator.py` - Ticket execution
+- `factory/orchestrator.py` - Ticket execution
 
 ---
 
@@ -107,14 +107,14 @@ Museum (archives for future reference)
 | Building | Sends To | Receives From | Communication Type |
 |----------|----------|---------------|---------------------|
 | **Control Tower** | All | All | Directives, plans, status queries |
-| **Kitchen** | Test Track, Repair Shop, Control Tower | Control Tower, Postal | Work items, status updates |
+| **Factory** | Test Track, Repair Shop, Control Tower | Control Tower, Postal | Work items, status updates |
 | **Postal** | All | All | Handoffs, messages |
-| **Test Track** | Kitchen, Repair Shop | Kitchen, Postal | Test results, failures |
-| **Repair Shop** | Kitchen, Test Track | Kitchen, Test Track | Fixes, diagnostics |
+| **Test Track** | Factory, Repair Shop | Factory, Postal | Test results, failures |
+| **Repair Shop** | Factory, Test Track | Factory, Test Track | Fixes, diagnostics |
 | **Academy** | Port | Control Tower | Mode selection, agent assembly |
 | **Port** | Library, Academy | Academy, Library | Model routing, LLM requests |
-| **Library** | Kitchen, Lab | Control Tower, Port | Research synthesis |
-| **Lab** | Kitchen | Library | Improvement discoveries |
+| **Library** | Factory, Lab | Control Tower, Port | Research synthesis |
+| **Lab** | Factory | Library | Improvement discoveries |
 | **Museum** | All (maps) | All (via Postal) | Map artifacts |
 | **Infrastructure** | All (briefings) | All (status) | Briefings, dispatch board |
 | **Locksmith** | All (credentials) | All (requests) | Credential access |
@@ -132,7 +132,7 @@ from postal.postal import PostalService
 
 postal = PostalService()
 postal.send(
-    source="kitchen",
+    source="factory",
     destination="testtrack",
     work_item_id="TKT-001",
     payload={"type": "test_request", "suite": "unit"},
@@ -172,7 +172,7 @@ from infrastructure.briefing import BriefingAssembler
 
 assembler = BriefingAssembler()
 briefing = assembler.assemble(
-    building="kitchen",
+    building="factory",
     work_item_id="TKT-001",
     context={"task": "implement feature"}
 )
@@ -194,7 +194,7 @@ from infrastructure.learning import LearningLoop, Outcome
 loop = LearningLoop()
 outcome = Outcome(
     id="OUT-001",
-    building="kitchen",
+    building="factory",
     work_item_id="TKT-001",
     success=True,
     context={},
@@ -272,7 +272,7 @@ agent = assembler.build(
 | Decisions | `~/.autonomous/paradise-city/controltower/decisions/` |
 | Directives | `~/.autonomous/paradise-city/controltower/directives/` |
 | Projects DB | `~/.autonomous/paradise-city/controltower/projects.db` |
-| Tickets | `~/.autonomous/kitchen/tickets/` |
+| Tickets | `~/.autonomous/factory/tickets/` |
 | Research | `~/.autonomous/paradise-city/library/` |
 | Outcomes | `~/.autonomous/paradise-city/infrastructure/outcomes.db` |
 | Maps | `~/.autonomous/paradise-city/museum/archives/` |
@@ -288,9 +288,9 @@ agent = assembler.build(
 # 1. Control Tower issues directive
 directive_id = directives.issue("add logging")
 
-# 2. Kitchen executes
-kitchen.create_ticket(directive_id)
-kitchen.route_ticket(ticket_id)
+# 2. Factory executes
+factory.create_ticket(directive_id)
+factory.route_ticket(ticket_id)
 
 # 3. Test Track validates
 testtrack.run_tests(ticket_id)
@@ -307,8 +307,8 @@ project_id = library.question("best practices for X")
 library.research(project_id)  # Uses MCP if available
 synthesis = library.synthesize(project_id)  # Uses Port LLM if available
 
-# 2. Kitchen implements
-kitchen.create_ticket_from_research(project_id, synthesis)
+# 2. Factory implements
+factory.create_ticket_from_research(project_id, synthesis)
 ```
 
 ### Pattern 3: Discovery → Fix
@@ -317,9 +317,9 @@ kitchen.create_ticket_from_research(project_id, synthesis)
 # 1. Lab discovers issues
 issues = lab.discover(project="my-project")
 
-# 2. Kitchen creates tickets
+# 2. Factory creates tickets
 for issue in issues:
-    kitchen.create_ticket(issue)
+    factory.create_ticket(issue)
 
 # 3. Repair Shop fixes if needed
 repairshop.intake(ticket_id)
@@ -356,13 +356,13 @@ Control Tower (replan or abort)
 ### Integration Test Pattern
 
 ```python
-def test_kitchen_to_testtrack():
-    # Kitchen creates work
-    ticket = kitchen.create_ticket("test task")
+def test_factory_to_testtrack():
+    # Factory creates work
+    ticket = factory.create_ticket("test task")
     
     # Postal routes to Test Track
     handoff = postal.send(
-        source="kitchen",
+        source="factory",
         destination="testtrack",
         work_item_id=ticket.id
     )

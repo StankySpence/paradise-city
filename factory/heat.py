@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Heat Management System
+Factory Heat Management System
 
 Routes tasks to appropriate AI models based on station "heat level" -
 how busy/complex a station is. Low heat = cheaper models, high heat = powerful models.
@@ -22,9 +22,9 @@ from typing import Optional
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 CONFIG_DIR = Path(__file__).parent / "config"
-ACTIVITY_LOG = KITCHEN_ROOT / "heat" / "activity.jsonl"
+ACTIVITY_LOG = FACTORY_ROOT / "heat" / "activity.jsonl"
 
 
 class HeatLevel(Enum):
@@ -128,7 +128,7 @@ class StationMetrics:
 
 
 class HeatManager:
-    """Manages heat levels for kitchen stations."""
+    """Manages heat levels for factory stations."""
 
     def __init__(self, config_path: Optional[Path] = None):
         self.config = HeatConfig.load(config_path)
@@ -137,11 +137,11 @@ class HeatManager:
 
     def _ensure_dirs(self):
         """Create required directories."""
-        (KITCHEN_ROOT / "heat").mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "tickets" / "active").mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "passes" / "pending").mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "plates" / "failed").mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "plates" / "success").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "heat").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "tickets" / "active").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "passes" / "pending").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "plates" / "failed").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "plates" / "success").mkdir(parents=True, exist_ok=True)
 
     def _load_stations(self):
         """Load station configurations."""
@@ -165,7 +165,7 @@ class HeatManager:
 
     def _count_active_tickets(self, station: str) -> int:
         """Count active tickets for a station."""
-        active_dir = KITCHEN_ROOT / "tickets" / "active"
+        active_dir = FACTORY_ROOT / "tickets" / "active"
         count = 0
         if active_dir.exists():
             for ticket_file in active_dir.glob("*.json"):
@@ -179,7 +179,7 @@ class HeatManager:
 
     def _count_pending_passes(self, station: str) -> int:
         """Count pending passes awaiting this station."""
-        pending_dir = KITCHEN_ROOT / "passes" / "pending"
+        pending_dir = FACTORY_ROOT / "passes" / "pending"
         count = 0
         if pending_dir.exists():
             for pass_file in pending_dir.glob("*.json"):
@@ -199,7 +199,7 @@ class HeatManager:
         completions = 0
 
         # Count failures
-        failed_dir = KITCHEN_ROOT / "plates" / "failed"
+        failed_dir = FACTORY_ROOT / "plates" / "failed"
         if failed_dir.exists():
             for plate_file in failed_dir.glob("*.json"):
                 try:
@@ -214,7 +214,7 @@ class HeatManager:
                     continue
 
         # Count successes
-        success_dir = KITCHEN_ROOT / "plates" / "success"
+        success_dir = FACTORY_ROOT / "plates" / "success"
         if success_dir.exists():
             for plate_file in success_dir.glob("*.json"):
                 try:
@@ -232,7 +232,7 @@ class HeatManager:
 
     def _get_avg_queue_time(self, station: str) -> float:
         """Get average queue time in seconds for recent tickets."""
-        active_dir = KITCHEN_ROOT / "tickets" / "active"
+        active_dir = FACTORY_ROOT / "tickets" / "active"
         queue_times = []
 
         if active_dir.exists():
@@ -400,7 +400,7 @@ class HeatManager:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Heat Management")
+    parser = argparse.ArgumentParser(description="Factory Heat Management")
     subparsers = parser.add_subparsers(dest="command")
 
     # status command

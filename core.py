@@ -17,7 +17,7 @@ class ParadiseCity:
 
     def __init__(self):
         """Initialize Paradise City with lazy loading of buildings."""
-        self._kitchen = None
+        self._factory = None
         self._postal = None
         self._infrastructure = None
         self._testtrack = None
@@ -31,12 +31,12 @@ class ParadiseCity:
         self._governor = None
 
     @property
-    def kitchen(self):
-        """Get the Kitchen (task orchestration)."""
-        if self._kitchen is None:
-            from .kitchen import Orchestrator
-            self._kitchen = Orchestrator()
-        return self._kitchen
+    def factory(self):
+        """Get the Factory (task orchestration)."""
+        if self._factory is None:
+            from .factory import Orchestrator
+            self._factory = Orchestrator()
+        return self._factory
 
     @property
     def postal(self):
@@ -152,7 +152,7 @@ class ParadiseCity:
                 "controltower",
                 "governor",       # NEW: Resource allocation
                 "infrastructure",
-                "kitchen",
+                "factory",
                 "lab",
                 "library",
                 "locksmith",

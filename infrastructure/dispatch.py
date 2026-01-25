@@ -6,7 +6,7 @@ City-wide visibility into all active work across all buildings.
 
 Usage:
     python dispatch.py status                    # Full status
-    python dispatch.py status --building kitchen # Specific building
+    python dispatch.py status --building factory # Specific building
     python dispatch.py status --json             # JSON output
     python dispatch.py status --verbose          # Detailed work item info
     python dispatch.py summary                   # Counts only
@@ -24,7 +24,7 @@ from typing import Optional
 
 # Paths
 PARADISE_RUNTIME = Path.home() / ".autonomous" / "paradise-city"
-KITCHEN_RUNTIME = Path.home() / ".autonomous" / "kitchen"
+FACTORY_RUNTIME = Path.home() / ".autonomous" / "factory"
 HANDOFFS_DIR = Path.home() / ".autonomous" / "thoughts" / "handoffs"
 OUTPUT_FILE = PARADISE_RUNTIME / "infrastructure" / "dispatch_status.json"
 
@@ -85,7 +85,7 @@ class DispatchBoard:
 
     def __init__(self):
         self.buildings = [
-            "kitchen",
+            "factory",
             "testtrack",
             "repairshop",
             "library",
@@ -129,7 +129,7 @@ class DispatchBoard:
 
     def _calculate_building_summary(self, building: str, items: list[WorkItem]) -> dict:
         """Calculate summary for a specific building."""
-        if building == "kitchen":
+        if building == "factory":
             return {
                 "active": len([i for i in items if i.status == "active"]),
                 "pending": len([i for i in items if i.status == "pending"]),
@@ -157,13 +157,13 @@ class DispatchBoard:
                 "active": len([i for i in items if i.status == "active"]),
             }
 
-    def _scan_kitchen(self) -> list[WorkItem]:
-        """Scan kitchen for tickets."""
+    def _scan_factory(self) -> list[WorkItem]:
+        """Scan factory for tickets."""
         items = []
         seen_ids = set()
 
         # Check both runtime locations (dedupe by ID)
-        for runtime in [KITCHEN_RUNTIME, PARADISE_RUNTIME / "kitchen"]:
+        for runtime in [FACTORY_RUNTIME, PARADISE_RUNTIME / "factory"]:
             tickets_dir = runtime / "tickets"
             if not tickets_dir.exists():
                 continue
@@ -185,7 +185,7 @@ class DispatchBoard:
 
                         item = WorkItem(
                             id=item_id,
-                            building="kitchen",
+                            building="factory",
                             type="ticket",
                             status=status_dir,
                             priority=data.get("priority", "P2"),
@@ -339,8 +339,8 @@ class DispatchBoard:
 
     def _scan_building(self, building: str) -> list[WorkItem]:
         """Generic building scanner."""
-        if building == "kitchen":
-            return self._scan_kitchen()
+        if building == "factory":
+            return self._scan_factory()
         elif building == "postal":
             return self._scan_postal()
         elif building == "testtrack":

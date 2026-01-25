@@ -15,10 +15,10 @@ Usage:
     gov = Governor(total_budget=25.0)
     feasibility = gov.check_feasibility("Phase 1", estimated_cost=5.0)
     if feasibility.can_complete:
-        approved, msg = gov.request_spawn("kitchen", 0.10, "worker")
+        approved, msg = gov.request_spawn("factory", 0.10, "worker")
         if approved:
             # do work
-            gov.record_spend("kitchen", 0.08, "completed task")
+            gov.record_spend("factory", 0.08, "completed task")
 """
 
 from .governor import (

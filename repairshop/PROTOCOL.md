@@ -46,9 +46,9 @@ Repair Shop primarily uses DIAGNOSTIC cluster modes:
 
 ## Integration
 
-- **From Kitchen:** Bug found during implementation
+- **From Factory:** Bug found during implementation
 - **From Test Track:** Test failure needs debugging
-- **To Kitchen:** Fix complete, ready to merge
+- **To Factory:** Fix complete, ready to merge
 - **To Test Track:** Fix needs verification
 
 ## Signals
@@ -71,9 +71,9 @@ Repair Shop primarily uses DIAGNOSTIC cluster modes:
 
 ## Integration Points
 
-- **From Kitchen:** Bug found during implementation
+- **From Factory:** Bug found during implementation
 - **From Test Track:** Test failure needs debugging
-- **To Kitchen:** Fix complete, ready to merge
+- **To Factory:** Fix complete, ready to merge
 - **To Test Track:** Fix needs verification
 
 ## Known Issues

@@ -38,7 +38,7 @@ QUESTION → RESEARCH → NOTES → SYNTHESIS
 ## Integration
 
 - **From City Hall:** Research directives
-- **To Kitchen:** Research complete, ready to implement
+- **To Factory:** Research complete, ready to implement
 - **To Lab:** Research complete, ready to prototype
 
 ## Signals
@@ -62,7 +62,7 @@ QUESTION → RESEARCH → NOTES → SYNTHESIS
 ## Integration Points
 
 - **From Control Tower:** Research directives
-- **To Kitchen:** Research complete, ready to implement
+- **To Factory:** Research complete, ready to implement
 - **To Lab:** Research complete, ready to prototype
 - **To Port:** LLM synthesis requests
 

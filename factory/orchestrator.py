@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Orchestrator v2
+Factory Orchestrator v2
 
 Manages ticket lifecycle with:
 - Threshold enforcement (time, cost, turns)
@@ -69,13 +69,13 @@ def get_escalation_engine():
 # CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────
 
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-CONFIG_DIR = KITCHEN_ROOT / "config"
-TICKETS_DIR = KITCHEN_ROOT / "tickets"
-PASSES_DIR = KITCHEN_ROOT / "passes"
-PLATES_DIR = KITCHEN_ROOT / "plates"
-HEALTH_DIR = KITCHEN_ROOT / "health"
-LOCKS_DB = KITCHEN_ROOT / "locks.db"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+CONFIG_DIR = FACTORY_ROOT / "config"
+TICKETS_DIR = FACTORY_ROOT / "tickets"
+PASSES_DIR = FACTORY_ROOT / "passes"
+PLATES_DIR = FACTORY_ROOT / "plates"
+HEALTH_DIR = FACTORY_ROOT / "health"
+LOCKS_DB = FACTORY_ROOT / "locks.db"
 
 
 class Priority(Enum):
@@ -335,7 +335,7 @@ class Orchestrator:
             
             # Send to Control Tower
             postal.send(
-                source="kitchen",
+                source="factory",
                 destination="controltower",
                 work_item_id=ticket_id,
                 payload=payload,
@@ -344,7 +344,7 @@ class Orchestrator:
             
         except ImportError:
             # Postal not available, log locally
-            report_dir = KITCHEN_ROOT / "reports"
+            report_dir = FACTORY_ROOT / "reports"
             report_dir.mkdir(parents=True, exist_ok=True)
             
             report_file = report_dir / f"{ticket_id}_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
@@ -373,7 +373,7 @@ class Orchestrator:
         gov = get_governor()
         if gov:
             estimated_cost = self.thresholds.ticket_max_dollars
-            approved, msg = gov.request_spawn("kitchen", estimated_cost, "ticket")
+            approved, msg = gov.request_spawn("factory", estimated_cost, "ticket")
             if not approved:
                 # Log but don't block - allow graceful degradation
                 print(f"WARN: Governor declined ticket creation: {msg}")
@@ -386,7 +386,7 @@ class Orchestrator:
             conflicts = registry.check_conflicts(topics)
             if conflicts:
                 print(f"WARN: Potential conflict with {conflicts[0].work_id}")
-            registry.register_work("kitchen", ticket_id, topics,
+            registry.register_work("factory", ticket_id, topics,
                                    estimated_cost=self.thresholds.ticket_max_dollars)
 
         ticket = Ticket(
@@ -445,7 +445,7 @@ class Orchestrator:
         Check ticket thresholds and report to Control Tower if violations found.
         
         Control Tower now handles escalation policy decisions.
-        Kitchen reports violations and waits for Control Tower's decision.
+        Factory reports violations and waits for Control Tower's decision.
         """
         violations = self.check_thresholds(ticket)
         escalations = []
@@ -497,7 +497,7 @@ class Orchestrator:
         # Record final cost with Governor
         gov = get_governor()
         if gov and ticket.cost > 0:
-            gov.record_spend("kitchen", ticket.cost, f"Aborted: {ticket.id}")
+            gov.record_spend("factory", ticket.cost, f"Aborted: {ticket.id}")
 
         # Complete work registration
         registry = get_work_registry()
@@ -524,7 +524,7 @@ class Orchestrator:
         # Record final cost with Governor
         gov = get_governor()
         if gov and ticket.cost > 0:
-            gov.record_spend("kitchen", ticket.cost, f"Completed: {ticket.id}")
+            gov.record_spend("factory", ticket.cost, f"Completed: {ticket.id}")
 
         # Complete work registration
         registry = get_work_registry()
@@ -562,7 +562,7 @@ class Orchestrator:
         return stale
 
     def get_status(self) -> dict:
-        """Get current kitchen status."""
+        """Get current factory status."""
         status = {
             "tickets": {
                 "pending": len(list((TICKETS_DIR / "pending").glob("*.json"))),
@@ -698,11 +698,11 @@ class FileLock:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Orchestrator")
+    parser = argparse.ArgumentParser(description="Factory Orchestrator")
     subparsers = parser.add_subparsers(dest="command")
 
     # Status command
-    subparsers.add_parser("status", help="Show kitchen status")
+    subparsers.add_parser("status", help="Show factory status")
 
     # Health inspector command
     subparsers.add_parser("health-inspector", help="Run threshold health inspector")

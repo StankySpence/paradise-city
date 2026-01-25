@@ -13,7 +13,7 @@ Usage:
     from memory import CogneeMemory
 
     memory = CogneeMemory()
-    memory.add("learned that X works better than Y", {"source": "kitchen"})
+    memory.add("learned that X works better than Y", {"source": "factory"})
     results = memory.search("optimization patterns")
 """
 

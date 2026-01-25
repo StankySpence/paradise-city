@@ -1,7 +1,7 @@
 """
-Kitchen Protocol - Head Chef
+Factory Protocol - Head Chef
 
-The Head Chef oversees the entire kitchen operation:
+The Head Chef oversees the entire factory operation:
 - Reviews all plans before execution (3-5 iterations)
 - Coordinates multiple stations
 - Makes final quality decisions

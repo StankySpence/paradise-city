@@ -5,7 +5,7 @@ Paradise City Swarm Launcher
 Launch multi-agent reasoning swarms with different perspectives.
 
 Usage:
-    python swarms.py launch AUDIT --input '{"target": "paradise-city/kitchen"}'
+    python swarms.py launch AUDIT --input '{"target": "paradise-city/factory"}'
     python swarms.py status --swarm SWARM-001
     python swarms.py list
     python swarms.py list --status running

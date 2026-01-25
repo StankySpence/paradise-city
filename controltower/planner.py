@@ -6,7 +6,7 @@ The Control Tower's planning process:
 2. Check context (existing code, resources)
 3. Draft the execution plan (initial plan)
 4. Review with Coordinator (iterate)
-5. Fire when ready (send to Kitchen)
+5. Fire when ready (send to Factory)
 
 Minimum 3 iterations, maximum 5 before execution.
 """
@@ -139,10 +139,10 @@ class ExecutionPlan:
             return True
         return False
 
-    @profile_function("planner.send_to_kitchen")
-    def send_to_kitchen(self) -> Optional[str]:
+    @profile_function("planner.send_to_factory")
+    def send_to_factory(self) -> Optional[str]:
         """
-        Send this execution plan to Kitchen via Postal service.
+        Send this execution plan to Factory via Postal service.
         
         Returns:
             handoff_id if successful, None if plan cannot be executed
@@ -163,15 +163,15 @@ class ExecutionPlan:
         
         postal = PostalService()
         
-        # Convert plan to kitchen format
-        kitchen_payload = self.to_kitchen_format()
+        # Convert plan to factory format
+        factory_payload = self.to_factory_format()
         
         # Send via postal
         handoff_id = postal.send(
             source="controltower",
-            destination="kitchen",
+            destination="factory",
             work_item_id=self.id,
-            payload=kitchen_payload,
+            payload=factory_payload,
             context={
                 "plan_type": "execution_plan",
                 "iterations": self.current_iteration,
@@ -186,12 +186,12 @@ class ExecutionPlan:
         
         return handoff_id
 
-    def to_kitchen_format(self) -> dict:
+    def to_factory_format(self) -> dict:
         """
-        Convert execution plan to Kitchen-compatible format.
+        Convert execution plan to Factory-compatible format.
         
         Returns:
-            Dictionary with plan data formatted for Kitchen consumption
+            Dictionary with plan data formatted for Factory consumption
         """
         return {
             "plan_id": self.id,

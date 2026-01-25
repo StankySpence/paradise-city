@@ -4,7 +4,7 @@ Paradise City Project Registry
 
 Manages all projects that Paradise City orchestrates work for.
 Each project gets tracked, can receive directives, and has its
-work items flow through Kitchen, Test Track, Repair Shop, etc.
+work items flow through Factory, Test Track, Repair Shop, etc.
 
 USAGE:
     python projects.py list                    # List all projects
@@ -247,7 +247,7 @@ class ProjectRegistry:
             return ProjectType.TOOL
         if "protocol" in name.lower():
             return ProjectType.PROTOCOL
-        if name in ("paradise-city", "kitchen-protocol", "dbnt"):
+        if name in ("paradise-city", "factory-protocol", "dbnt"):
             return ProjectType.INFRA
 
         return ProjectType.APP
@@ -376,7 +376,7 @@ class ProjectRegistry:
                         print(f"Skipping {pkg}: {e}")
 
         # Scan specific known projects at root level
-        for name in ["paradise-city", "kitchen-protocol", "dbnt", "art-museum"]:
+        for name in ["paradise-city", "factory-protocol", "dbnt", "art-museum"]:
             proj_dir = base / name
             if proj_dir.exists():
                 try:

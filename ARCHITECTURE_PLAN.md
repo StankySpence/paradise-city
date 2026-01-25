@@ -68,7 +68,7 @@
 | **R&D** | Research + Development | Library (research), Lab (experiments → code) |
 
 **Workshops inside Factory:**
-- **Assembly Line** - Standard task execution (was Kitchen)
+- **Assembly Line** - Standard task execution (was Factory)
 - **Foundry** - Heavy lifting, complex builds
 - **Studio** - Creative work, design (absorbs Art Studio)
 
@@ -176,7 +176,7 @@ These are blocking issues that prevent the system from working correctly:
 | **Governor is orphaned** | No budget enforcement | Wire all buildings to Governor |
 | **Duplicate cost trackers** | Inconsistent data | Consolidate to Governor |
 | **No conflict detection** | Wasted budget on parallel work | Create Registry |
-| **Kitchen name** | Confusion, outdated references | Rename to Factory |
+| **Factory name** | Confusion, outdated references | Rename to Factory |
 
 ### Phase 0: Wire Governor (CRITICAL)
 
@@ -198,7 +198,7 @@ class WorkRegistry:
     def get_active_by_building(building) -> list[ActiveWork]: ...
 ```
 
-**Step 0.3: Wire Factory/Kitchen (highest priority)**
+**Step 0.3: Wire Factory/Factory (highest priority)**
 ```python
 # factory/orchestrator.py
 from controltower import governor, registry
@@ -255,21 +255,21 @@ def request_budget_increase(
 - [ ] No token-burning operation happens without Governor approval
 - [ ] Street Sweeper can detect buildings that bypass Governor
 
-### Phase 1: Kitchen → Factory Rename (94 files affected)
+### Phase 1: Factory → Factory Rename (94 files affected)
 
 **Impact Assessment:**
-- 94 files reference "kitchen"
-- Core imports: `from kitchen import`, `kitchen.`
-- String literals: `"kitchen"`, `'kitchen'`
-- Postal routes: `kitchen` as source/destination
+- 94 files reference "factory"
+- Core imports: `from factory import`, `factory.`
+- String literals: `"factory"`, `'factory'`
+- Postal routes: `factory` as source/destination
 - Config files: `buildings.json`, `routing_rules.json`
 
 **Step 1.1: Create factory/ directory structure**
 ```
 factory/
-├── __init__.py          # Re-export from kitchen for backwards compat
-├── orchestrator.py      # Was kitchen/orchestrator.py
-├── daemon.py            # Was kitchen/daemon.py
+├── __init__.py          # Re-export from factory for backwards compat
+├── orchestrator.py      # Was factory/orchestrator.py
+├── daemon.py            # Was factory/daemon.py
 ├── workshops/
 │   ├── assembly.py      # Standard task execution
 │   ├── foundry.py       # Heavy/complex builds
@@ -293,9 +293,9 @@ factory/
 
 **Step 1.3: Backwards compatibility shim**
 ```python
-# kitchen/__init__.py (TEMPORARY - remove in Phase 4)
+# factory/__init__.py (TEMPORARY - remove in Phase 4)
 import warnings
-warnings.warn("kitchen is deprecated, use factory", DeprecationWarning)
+warnings.warn("factory is deprecated, use factory", DeprecationWarning)
 from factory import *
 ```
 
@@ -304,13 +304,13 @@ from factory import *
 # postal/routes.py
 VALID_ROUTES = {
     "factory": ["testtrack", "repairshop", "library", "lab", "controltower"],
-    # ... keep "kitchen" as alias during transition
+    # ... keep "factory" as alias during transition
 }
 ```
 
 **Step 1.5: Validation**
 - [ ] All tests pass with new imports
-- [ ] Street Sweeper can verify no "kitchen" references remain (after transition)
+- [ ] Street Sweeper can verify no "factory" references remain (after transition)
 - [ ] Postal routes work with "factory"
 
 ### Phase 1b: Other Structural Changes
@@ -352,7 +352,7 @@ Governor exists but **no building calls it**. Two separate cost trackers exist (
 
 | Building | Burns Tokens? | Has Cost Tracking? | Calls Governor? | Status |
 |----------|--------------|-------------------|-----------------|--------|
-| Kitchen/Factory | Yes | No | No | **CRITICAL** |
+| Factory/Factory | Yes | No | No | **CRITICAL** |
 | Library | Yes | No | No | **CRITICAL** |
 | Lab | Yes | No | No | **CRITICAL** |
 | Repair Shop | Yes | No | No | **CRITICAL** |
@@ -635,7 +635,7 @@ The Street Sweeper is a **maintenance overseer** that runs continuously in the b
 
 | Component | Scope | Trigger | Repairs? |
 |-----------|-------|---------|----------|
-| **Repair Shop** | Single bug/issue | Called by Kitchen | Yes (targeted) |
+| **Repair Shop** | Single bug/issue | Called by Factory | Yes (targeted) |
 | **Test Track** | Code validation | After builds | No (reports only) |
 | **Street Sweeper** | Entire platform | Scheduled + on-demand | Yes (system-level) |
 | **Lab** | Improvement discovery | Periodic analysis | No (proposes only) |
@@ -719,7 +719,7 @@ Memory (patterns) → Forge (synthesize) → QA (validate) → Academy (register
 **Current state:**
 - Memory stores facts (Cognee)
 - No automatic pattern detection
-- Manual learning extraction (Kitchen Protocol DB/DBN)
+- Manual learning extraction (Factory Protocol DB/DBN)
 
 **Needed: Pattern Recognizer (inside Memory or Forge)**
 - Scans completed sessions
@@ -759,7 +759,7 @@ Outcome Data → Analyze Success/Failure → Update Routing Rules
 ### 5. TRUST LADDER INTEGRATION
 
 **Current state:**
-- Kitchen Protocol defines L0-L3 trust
+- Factory Protocol defines L0-L3 trust
 - No automated trust level adjustment
 - Manual promotion/demotion
 
@@ -1286,25 +1286,25 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 ---
 
-### SPRINT 3: Wire Kitchen/Factory to Governor
-**Goal:** Kitchen calls Governor before/after every token-burning operation.
-**Demo:** Run a Kitchen task and see the cost recorded in Governor.
+### SPRINT 3: Wire Factory/Factory to Governor
+**Goal:** Factory calls Governor before/after every token-burning operation.
+**Demo:** Run a Factory task and see the cost recorded in Governor.
 
 #### Task 3.1: Create cost tracking wrapper
-- **File**: `kitchen/cost_wrapper.py` (new)
+- **File**: `factory/cost_wrapper.py` (new)
 - **Change**: Create decorator/context manager for Governor integration
 - **Validation**:
   ```bash
-  python -c "from kitchen.cost_wrapper import track_cost; print('Import OK')"
+  python -c "from factory.cost_wrapper import track_cost; print('Import OK')"
   ```
 
 #### Task 3.2: Add topic extraction for tickets
-- **File**: `kitchen/topics.py` (new)
+- **File**: `factory/topics.py` (new)
 - **Change**: Function to extract topic tags from ticket content for conflict detection
 - **Validation**:
   ```bash
   python -c "
-  from kitchen.topics import extract_topics
+  from factory.topics import extract_topics
   topics = extract_topics('Fix authentication bug in login flow')
   print(f'Topics: {topics}')
   assert 'auth' in topics or 'login' in topics
@@ -1312,24 +1312,24 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
   ```
 
 #### Task 3.3: Wire orchestrator entry point
-- **File**: `kitchen/orchestrator.py`
+- **File**: `factory/orchestrator.py`
 - **Change**: Add Governor/Registry calls at start and end of `execute_ticket()`
 - **Validation**:
   ```bash
   # Run integration test that checks Governor state before/after
-  pytest kitchen/tests/test_orchestrator_cost.py -v
+  pytest factory/tests/test_orchestrator_cost.py -v
   ```
 
 #### Task 3.4: Create orchestrator cost test
-- **File**: `kitchen/tests/test_orchestrator_cost.py` (new)
+- **File**: `factory/tests/test_orchestrator_cost.py` (new)
 - **Change**: Test that executing a ticket updates Governor spend
 - **Validation**:
   ```bash
-  pytest kitchen/tests/test_orchestrator_cost.py -v
+  pytest factory/tests/test_orchestrator_cost.py -v
   ```
 
 #### Task 3.5: Wire daemon to check budget before starting
-- **File**: `kitchen/daemon.py`
+- **File**: `factory/daemon.py`
 - **Change**: Daemon checks Governor feasibility before accepting work
 - **Validation**:
   ```bash
@@ -1337,17 +1337,17 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
   python -c "
   from controltower.governor import Governor
   g = Governor(total_budget=0.01)
-  g.record_spend('kitchen', 0.01, 'exhaust')
+  g.record_spend('factory', 0.01, 'exhaust')
   print(f'Remaining: {g.budget.remaining}')
   # Daemon should refuse work now
   "
   ```
 
 ### Sprint 3 Complete When:
-- [ ] Kitchen orchestrator calls `governor.request_spawn()` before work
-- [ ] Kitchen orchestrator calls `governor.record_spend()` after work
-- [ ] Kitchen orchestrator calls `registry.check_conflicts()` and blocks on conflict
-- [ ] `pytest kitchen/tests/test_orchestrator_cost.py` passes
+- [ ] Factory orchestrator calls `governor.request_spawn()` before work
+- [ ] Factory orchestrator calls `governor.record_spend()` after work
+- [ ] Factory orchestrator calls `registry.check_conflicts()` and blocks on conflict
+- [ ] `pytest factory/tests/test_orchestrator_cost.py` passes
 
 ---
 
@@ -1431,13 +1431,13 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 ---
 
-### SPRINT 5: Kitchen → Factory Rename (Phase 1)
-**Goal:** Create factory directory structure, Kitchen still works via shim.
-**Demo:** Both `from kitchen import` and `from factory import` work.
+### SPRINT 5: Factory → Factory Rename (Phase 1)
+**Goal:** Create factory directory structure, Factory still works via shim.
+**Demo:** Both `from factory import` and `from factory import` work.
 
 #### Task 5.1: Create factory directory structure
 - **File**: `factory/__init__.py`, `factory/orchestrator.py`, etc. (new)
-- **Change**: Create factory/ mirroring kitchen/ structure
+- **Change**: Create factory/ mirroring factory/ structure
 - **Validation**:
   ```bash
   ls factory/
@@ -1454,23 +1454,23 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 #### Task 5.3: Move orchestrator logic to factory
 - **File**: `factory/orchestrator.py`
-- **Change**: Copy and adapt kitchen/orchestrator.py to factory/orchestrator.py
+- **Change**: Copy and adapt factory/orchestrator.py to factory/orchestrator.py
 - **Validation**:
   ```bash
-  python -c "from factory.orchestrator import KitchenOrchestrator; print('OK')"
+  python -c "from factory.orchestrator import FactoryOrchestrator; print('OK')"
   ```
 
 #### Task 5.4: Create backwards compatibility shim
-- **File**: `kitchen/__init__.py`
+- **File**: `factory/__init__.py`
 - **Change**: Add deprecation warning, re-export from factory
 - **Validation**:
   ```bash
-  python -c "from kitchen import orchestrator" 2>&1 | grep -i deprecat
+  python -c "from factory import orchestrator" 2>&1 | grep -i deprecat
   ```
 
 #### Task 5.5: Update PROTOCOL.md for Factory
 - **File**: `factory/PROTOCOL.md` (new)
-- **Change**: Document Factory building (evolved from Kitchen)
+- **Change**: Document Factory building (evolved from Factory)
 - **Validation**:
   ```bash
   test -f factory/PROTOCOL.md && grep -q "Factory" factory/PROTOCOL.md && echo "OK"
@@ -1478,19 +1478,19 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 ### Sprint 5 Complete When:
 - [ ] `from factory import orchestrator` works
-- [ ] `from kitchen import orchestrator` works with deprecation warning
+- [ ] `from factory import orchestrator` works with deprecation warning
 - [ ] Factory directory has complete structure
 - [ ] Factory PROTOCOL.md exists
 
 ---
 
-### SPRINT 6: Kitchen → Factory Rename (Phase 2)
-**Goal:** All imports updated to use factory, kitchen shim still available.
-**Demo:** `grep -r "from kitchen" . | wc -l` returns 0 (excluding shim).
+### SPRINT 6: Factory → Factory Rename (Phase 2)
+**Goal:** All imports updated to use factory, factory shim still available.
+**Demo:** `grep -r "from factory" . | wc -l` returns 0 (excluding shim).
 
 #### Task 6.1: Update core.py imports
 - **File**: `core.py`
-- **Change**: Change `from kitchen` to `from factory`
+- **Change**: Change `from factory` to `from factory`
 - **Validation**:
   ```bash
   grep -q "from factory" core.py && echo "OK"
@@ -1498,15 +1498,15 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 #### Task 6.2: Update controltower imports
 - **Files**: `controltower/coordinator.py`, `controltower/router.py`, `controltower/planner.py`
-- **Change**: Update all kitchen imports to factory
+- **Change**: Update all factory imports to factory
 - **Validation**:
   ```bash
-  grep -r "from kitchen" controltower/ | grep -v test | wc -l  # Should be 0
+  grep -r "from factory" controltower/ | grep -v test | wc -l  # Should be 0
   ```
 
 #### Task 6.3: Update postal routes
 - **File**: `postal/routes.py`
-- **Change**: Add "factory" to VALID_ROUTES, keep "kitchen" as alias
+- **Change**: Add "factory" to VALID_ROUTES, keep "factory" as alias
 - **Validation**:
   ```bash
   python -c "from postal.routes import VALID_ROUTES; assert 'factory' in VALID_ROUTES; print('OK')"
@@ -1514,25 +1514,25 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 #### Task 6.4: Update infrastructure imports
 - **Files**: `infrastructure/dispatch.py`, `infrastructure/briefing.py`
-- **Change**: Update kitchen imports to factory
+- **Change**: Update factory imports to factory
 - **Validation**:
   ```bash
-  grep -r "from kitchen" infrastructure/ | wc -l  # Should be 0
+  grep -r "from factory" infrastructure/ | wc -l  # Should be 0
   ```
 
 #### Task 6.5: Update remaining building imports
 - **Files**: `lab/`, `library/`, `repairshop/`, `testtrack/`, `memory/`, `museum/`
-- **Change**: Update any kitchen imports to factory
+- **Change**: Update any factory imports to factory
 - **Validation**:
   ```bash
   for dir in lab library repairshop testtrack memory museum; do
-    count=$(grep -r "from kitchen" $dir/ 2>/dev/null | wc -l)
-    echo "$dir: $count kitchen imports"
+    count=$(grep -r "from factory" $dir/ 2>/dev/null | wc -l)
+    echo "$dir: $count factory imports"
   done
   ```
 
 #### Task 6.6: Update test files
-- **Files**: All test files referencing kitchen
+- **Files**: All test files referencing factory
 - **Change**: Update imports to factory
 - **Validation**:
   ```bash
@@ -1540,15 +1540,15 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
   ```
 
 #### Task 6.7: Update config files
-- **Files**: Any JSON/YAML config referencing "kitchen"
+- **Files**: Any JSON/YAML config referencing "factory"
 - **Change**: Update to "factory" (or add alias)
 - **Validation**:
   ```bash
-  grep -r '"kitchen"' . --include="*.json" | grep -v node_modules | wc -l  # Check each
+  grep -r '"factory"' . --include="*.json" | grep -v node_modules | wc -l  # Check each
   ```
 
 ### Sprint 6 Complete When:
-- [ ] `grep -r "from kitchen" . --include="*.py" | grep -v kitchen/__init__.py | wc -l` returns 0
+- [ ] `grep -r "from factory" . --include="*.py" | grep -v factory/__init__.py | wc -l` returns 0
 - [ ] All tests pass with factory imports
 - [ ] Postal routes include "factory"
 - [ ] Config files updated
@@ -2104,13 +2104,13 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 
 #### Task 13.1: Move trust tracking to Control Tower
 - **File**: `controltower/trust.py` (new)
-- **Change**: Centralize trust level management (was in Kitchen)
+- **Change**: Centralize trust level management (was in Factory)
 - **Validation**:
   ```bash
   python -c "
   from controltower.trust import TrustManager
   t = TrustManager()
-  print(t.get_level('kitchen'))  # Should return L0-L3
+  print(t.get_level('factory'))  # Should return L0-L3
   "
   ```
 
@@ -2172,13 +2172,13 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 **Goal:** Remove deprecated code, update all documentation.
 **Demo:** Clean codebase, all PROTOCOL.md files accurate, CLAUDE.md updated.
 
-#### Task 14.1: Remove kitchen directory (keep only shim)
-- **File**: `kitchen/` directory
+#### Task 14.1: Remove factory directory (keep only shim)
+- **File**: `factory/` directory
 - **Change**: Remove all files except `__init__.py` shim
 - **Validation**:
   ```bash
-  ls kitchen/  # Should only show __init__.py
-  python -c "from kitchen import orchestrator" 2>&1 | grep -i deprecat
+  ls factory/  # Should only show __init__.py
+  python -c "from factory import orchestrator" 2>&1 | grep -i deprecat
   ```
 
 #### Task 14.2: Remove library directory (keep only shim)
@@ -2252,10 +2252,10 @@ Each sprint produces a demoable, testable increment. Every task is atomic and co
 |--------|------|-----------------|
 | 1 | Governor Integration Foundation | Governor in Control Tower, CLI working |
 | 2 | Work Registry | Conflict detection prevents parallel waste |
-| 3 | Wire Kitchen/Factory to Governor | Cost tracking on main execution path |
+| 3 | Wire Factory/Factory to Governor | Cost tracking on main execution path |
 | 4 | Wire Remaining Buildings | All token-burning buildings tracked |
-| 5 | Kitchen → Factory (Phase 1) | Factory structure, Kitchen shim |
-| 6 | Kitchen → Factory (Phase 2) | All imports updated |
+| 5 | Factory → Factory (Phase 1) | Factory structure, Factory shim |
+| 6 | Factory → Factory (Phase 2) | All imports updated |
 | 7 | Street Sweeper Foundation | Quick/Standard sweeps working |
 | 8 | Street Sweeper Deep Analysis | Balanced-tier integration for analysis |
 | 9 | Street Sweeper Auto-Repair | Powerful-tier reviewed auto-fixes |

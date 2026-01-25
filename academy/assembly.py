@@ -7,7 +7,7 @@ Produces ready-to-spawn agent configurations for Claude Code Task tool.
 
 Usage:
     python assembly.py build --type researcher --building library
-    python assembly.py build --type implementer --building kitchen --mode 47
+    python assembly.py build --type implementer --building factory --mode 47
     python assembly.py build --type debugger --building repairshop --context '{"error": "..."}'
     python assembly.py swarm --profile AUDIT --context '{"target": "paradise-city"}'
     python assembly.py prompt --type researcher --building library
@@ -602,7 +602,7 @@ def main():
         epilog="""
 Examples:
     python assembly.py build --type researcher --building library
-    python assembly.py build --type implementer --building kitchen --mode 47
+    python assembly.py build --type implementer --building factory --mode 47
     python assembly.py build --type debugger --building repairshop --context '{"error": "..."}'
     python assembly.py swarm --profile AUDIT --context '{"target": "paradise-city"}'
     python assembly.py prompt --type researcher --building library
@@ -621,7 +621,7 @@ Examples:
     )
     build_parser.add_argument(
         "--building", "-b", required=True,
-        help="Building assignment (kitchen, library, testtrack, repairshop, etc.)"
+        help="Building assignment (factory, library, testtrack, repairshop, etc.)"
     )
     build_parser.add_argument(
         "--mode", "-m", type=int,

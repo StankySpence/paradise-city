@@ -12,20 +12,20 @@ USAGE:
     registry = CityRegistry()
     registry.register(WorkItem(
         id="TKT-001",
-        building="kitchen",
+        building="factory",
         type="ticket",
         status="active",
         priority="high",
         description="Fix auth bug"
     ))
     registry.update("TKT-001", "completed")
-    items = registry.query(building="kitchen", status="active")
+    items = registry.query(building="factory", status="active")
     summary = registry.summary()
 
     # CLI
-    python registry.py register --building kitchen --type ticket --id TKT-001 --status active
+    python registry.py register --building factory --type ticket --id TKT-001 --status active
     python registry.py update --id TKT-001 --status completed
-    python registry.py query --building kitchen
+    python registry.py query --building factory
     python registry.py query --status active
     python registry.py summary
     python registry.py get --id TKT-001
@@ -336,9 +336,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s register --building kitchen --type ticket --id TKT-001 --status active --priority high --desc "Fix auth bug"
+  %(prog)s register --building factory --type ticket --id TKT-001 --status active --priority high --desc "Fix auth bug"
   %(prog)s update --id TKT-001 --status completed
-  %(prog)s query --building kitchen
+  %(prog)s query --building factory
   %(prog)s query --status active
   %(prog)s query --building repairshop --status active
   %(prog)s summary
@@ -593,7 +593,7 @@ class WorkRegistry:
             print(f"BLOCKED: {conflicts[0].building} already working on auth")
 
         # Register work
-        registry.register_work("kitchen", "TKT-001", ["auth", "login"])
+        registry.register_work("factory", "TKT-001", ["auth", "login"])
 
         # When done
         registry.complete_work("TKT-001")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Escalation Engine
+Factory Escalation Engine
 
 Handles escalation logic for tickets that:
 - Exceed time thresholds
@@ -25,9 +25,9 @@ from typing import Optional, Callable
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 CONFIG_DIR = Path(__file__).parent / "config"
-ESCALATION_LOG = KITCHEN_ROOT / "escalation.jsonl"
+ESCALATION_LOG = FACTORY_ROOT / "escalation.jsonl"
 
 
 class EscalationType(Enum):
@@ -115,7 +115,7 @@ class Escalation:
         }
 
 
-ESCALATIONS_DIR = KITCHEN_ROOT / "escalations"
+ESCALATIONS_DIR = FACTORY_ROOT / "escalations"
 
 
 class EscalationEngine:
@@ -663,7 +663,7 @@ class EscalationEngine:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Escalation Engine")
+    parser = argparse.ArgumentParser(description="Factory Escalation Engine")
     subparsers = parser.add_subparsers(dest="command")
 
     # check command

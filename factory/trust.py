@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Trust Ladder Automation
+Factory Trust Ladder Automation
 
 Manages station trust levels (L0-L3) based on task success rates.
 Higher trust = fewer reviews required = more autonomy.
@@ -29,9 +29,9 @@ from typing import Optional
 
 
 # Configuration paths
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 CONFIG_DIR = Path(__file__).parent / "config"
-TRUST_DB = KITCHEN_ROOT / "trust.db"
+TRUST_DB = FACTORY_ROOT / "trust.db"
 
 
 class TrustLevel(IntEnum):
@@ -91,7 +91,7 @@ class TrustConfig:
 
 
 class TrustManager:
-    """Manages trust levels for kitchen stations."""
+    """Manages trust levels for factory stations."""
 
     def __init__(self, db_path: Optional[Path] = None, config_path: Optional[Path] = None):
         self.db_path = db_path or TRUST_DB
@@ -102,8 +102,8 @@ class TrustManager:
     def _ensure_dirs(self) -> None:
         """Create required directories."""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "plates" / "success").mkdir(parents=True, exist_ok=True)
-        (KITCHEN_ROOT / "plates" / "failed").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "plates" / "success").mkdir(parents=True, exist_ok=True)
+        (FACTORY_ROOT / "plates" / "failed").mkdir(parents=True, exist_ok=True)
 
     def _init_db(self) -> None:
         """Initialize SQLite database for trust tracking."""
@@ -443,7 +443,7 @@ class TrustManager:
         imported = {"success": 0, "failed": 0, "skipped": 0}
 
         # Process success plates
-        success_dir = KITCHEN_ROOT / "plates" / "success"
+        success_dir = FACTORY_ROOT / "plates" / "success"
         if success_dir.exists():
             for plate_file in success_dir.glob("*.json"):
                 try:
@@ -460,7 +460,7 @@ class TrustManager:
                     imported["skipped"] += 1
 
         # Process failed plates
-        failed_dir = KITCHEN_ROOT / "plates" / "failed"
+        failed_dir = FACTORY_ROOT / "plates" / "failed"
         if failed_dir.exists():
             for plate_file in failed_dir.glob("*.json"):
                 try:
@@ -506,7 +506,7 @@ class TrustManager:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Trust Ladder Management")
+    parser = argparse.ArgumentParser(description="Factory Trust Ladder Management")
     subparsers = parser.add_subparsers(dest="command")
 
     # status command

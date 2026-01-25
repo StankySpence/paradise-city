@@ -3,7 +3,7 @@
 Paradise City Lab - Experiments, Prototypes & Improvement Discovery
 
 The Lab handles experiments and prototypes: sketch -> experiment -> iterate -> artifact.
-Ideas are tested here before going to Kitchen for full implementation.
+Ideas are tested here before going to Factory for full implementation.
 
 NEW: The Lab also scans projects to find improvement opportunities automatically.
 
@@ -434,14 +434,14 @@ class Lab:
 
         self._save_experiment(exp)
 
-        # Optionally create handoff to Kitchen
+        # Optionally create handoff to Factory
         self._on_artifact_ready(exp)
 
         return experiment_id
 
     def _on_artifact_ready(self, exp: Experiment) -> Optional[str]:
         """
-        Handle artifact creation by creating a Postal handoff to Kitchen.
+        Handle artifact creation by creating a Postal handoff to Factory.
 
         Args:
             exp: The experiment with artifact
@@ -479,7 +479,7 @@ class Lab:
 
             handoff_id = postal.send(
                 source="lab",
-                destination="kitchen",
+                destination="factory",
                 work_item_id=exp.id,
                 payload=payload,
                 context=context,
@@ -493,7 +493,7 @@ class Lab:
             return None
         except Exception as e:
             # Log but don't fail the artifact creation
-            print(f"Warning: Failed to create handoff to kitchen: {e}", file=sys.stderr)
+            print(f"Warning: Failed to create handoff to factory: {e}", file=sys.stderr)
             return None
 
     def fail(self, experiment_id: str, reason: str) -> None:

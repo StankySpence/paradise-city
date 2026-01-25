@@ -25,7 +25,7 @@ This document provides a comprehensive architectural overview of Control Tower, 
 
 Before Control Tower, Paradise City had a distributed orchestration problem:
 
-**Original Architecture (City Hall + Kitchen):**
+**Original Architecture (City Hall + Factory):**
 ```
 ┌─────────────┐
 │  City Hall  │ Strategic decisions, swarms, directives
@@ -33,12 +33,12 @@ Before Control Tower, Paradise City had a distributed orchestration problem:
        │ Directive
        ↓
 ┌─────────────┐
-│   Kitchen   │ Planning + Routing + Escalation + Execution
+│   Factory   │ Planning + Routing + Escalation + Execution
 └─────────────┘
 ```
 
 **Problems:**
-1. Kitchen had both strategic (planning, routing) and tactical (execution) responsibilities
+1. Factory had both strategic (planning, routing) and tactical (execution) responsibilities
 2. Unclear separation of concerns
 3. Difficult to scale orchestration independently from execution
 4. Escalation policy buried in execution layer
@@ -63,13 +63,13 @@ Before Control Tower, Paradise City had a distributed orchestration problem:
                     │ Execution Plans
                     ↓
             ┌───────────────┐
-            │    Kitchen    │
+            │    Factory    │
             │  (Pure Exec)  │
             └───────────────┘
 ```
 
 **Benefits:**
-1. Clear separation: Command (Control Tower) vs Execution (Kitchen)
+1. Clear separation: Command (Control Tower) vs Execution (Factory)
 2. Centralized orchestration logic
 3. Better metaphor (air traffic control)
 4. Scalable architecture
@@ -85,7 +85,7 @@ Before Control Tower, Paradise City had a distributed orchestration problem:
 
 - **Strategic (Control Tower):** What should we do? Why?
 - **Tactical (Control Tower):** How should we coordinate? Who does what?
-- **Execution (Kitchen):** Do the work. Report status.
+- **Execution (Factory):** Do the work. Report status.
 
 This separation allows each layer to evolve independently.
 
@@ -199,7 +199,7 @@ class ExecutionPlan:
     
     def add_iteration(changes) -> PlanIteration
     def can_execute() -> bool
-    def send_to_kitchen() -> str
+    def send_to_factory() -> str
 ```
 
 **Key Decisions:**
@@ -264,7 +264,7 @@ class WorkRouter:
 **Key Decisions:**
 - Pattern-based (not ML) for predictability
 - Confidence scores for transparency
-- Fallback to default building (Kitchen)
+- Fallback to default building (Factory)
 - Supporting buildings identified
 
 **Configuration:**
@@ -314,7 +314,7 @@ class EscalationEngine:
 
 ```python
 @dataclass
-class KitchenExecutionPlan:
+class FactoryExecutionPlan:
     plan_id: str
     directive_id: str
     goal: str
@@ -339,7 +339,7 @@ class KitchenExecutionPlan:
 - Immutable once created
 - Self-validating
 - JSON serializable
-- Kitchen-agnostic format
+- Factory-agnostic format
 
 ---
 
@@ -362,19 +362,19 @@ User → directives.py
          ↓
     execution_plans.py generates detailed plan
          ↓
-    Postal sends to Kitchen
+    Postal sends to Factory
          ↓
-    Kitchen creates ticket
+    Factory creates ticket
          ↓
-    Kitchen executes
+    Factory executes
          ↓
-    Kitchen reports status → Control Tower
+    Factory reports status → Control Tower
 ```
 
 ### Pattern 2: Escalation Handling
 
 ```
-Kitchen detects threshold violation
+Factory detects threshold violation
          ↓
     Postal sends escalation request
          ↓
@@ -390,9 +390,9 @@ Kitchen detects threshold violation
          ↓
     Log escalation event
          ↓
-    Postal sends response to Kitchen
+    Postal sends response to Factory
          ↓
-    Kitchen applies decision
+    Factory applies decision
 ```
 
 ### Pattern 3: Status Monitoring
@@ -400,9 +400,9 @@ Kitchen detects threshold violation
 ```
 Control Tower (periodic check)
          ↓
-    escalation.py.check_kitchen_tickets()
+    escalation.py.check_factory_tickets()
          ↓
-    Read Kitchen ticket files
+    Read Factory ticket files
          ↓
     Check each against rules
          ↓
@@ -410,7 +410,7 @@ Control Tower (periodic check)
          ↓
     Execute actions
          ↓
-    Kitchen receives commands
+    Factory receives commands
 ```
 
 ---
@@ -435,7 +435,7 @@ All configuration is:
 
 ```json
 {
-  "kitchen": {
+  "factory": {
     "capabilities": ["implement", "build", "create", "add", "modify"],
     "stations": ["grill", "saucier", "garde-manger", "pastry"],
     "max_concurrent_tickets": 10,
@@ -465,7 +465,7 @@ All configuration is:
   "patterns": [
     {
       "pattern": "implement|add|create|build",
-      "building": "kitchen",
+      "building": "factory",
       "confidence": 0.9,
       "keywords": ["feature", "functionality", "component"]
     },
@@ -476,7 +476,7 @@ All configuration is:
       "keywords": ["test", "spec", "validation"]
     }
   ],
-  "default_building": "kitchen",
+  "default_building": "factory",
   "multi_building_keywords": ["integrate", "end-to-end", "full-stack"]
 }
 ```
@@ -545,10 +545,10 @@ All configuration is:
 **Design:** Async message passing via Postal service
 
 ```python
-# Control Tower → Kitchen
+# Control Tower → Factory
 postal.send(
     source="controltower",
-    destination="kitchen",
+    destination="factory",
     work_item_id=plan_id,
     payload={
         "type": "execution_plan",
@@ -557,9 +557,9 @@ postal.send(
     priority="normal"
 )
 
-# Kitchen → Control Tower
+# Factory → Control Tower
 postal.send(
-    source="kitchen",
+    source="factory",
     destination="controltower",
     work_item_id=ticket_id,
     payload={
@@ -601,12 +601,12 @@ escalations/
 
 ### Pattern 3: Polling for Proactive Monitoring
 
-**Design:** Control Tower periodically checks Kitchen tickets
+**Design:** Control Tower periodically checks Factory tickets
 
 ```python
-def check_kitchen_tickets() -> list[Escalation]:
+def check_factory_tickets() -> list[Escalation]:
     escalations = []
-    for ticket_file in kitchen_tickets_dir.glob("*.json"):
+    for ticket_file in factory_tickets_dir.glob("*.json"):
         ticket_data = load_ticket(ticket_file)
         violations = check_ticket(ticket_data)
         escalations.extend(violations)
@@ -615,7 +615,7 @@ def check_kitchen_tickets() -> list[Escalation]:
 
 **Benefits:**
 - Proactive (catches issues early)
-- Independent (doesn't rely on Kitchen reporting)
+- Independent (doesn't rely on Factory reporting)
 - Comprehensive (checks all tickets)
 
 ---
@@ -626,7 +626,7 @@ def check_kitchen_tickets() -> list[Escalation]:
 
 **Designed for:**
 - 1-10 concurrent directives
-- 10-50 concurrent Kitchen tickets
+- 10-50 concurrent Factory tickets
 - 1-5 concurrent swarms
 - Single Control Tower instance
 
@@ -703,18 +703,18 @@ def check_kitchen_tickets() -> list[Escalation]:
 
 ### Phase 2: Move Orchestration (Sprint 2)
 
-**Goal:** Move planning, routing, escalation from Kitchen
+**Goal:** Move planning, routing, escalation from Factory
 
 **Changes:**
-- `kitchen/planning_loop.py` → `controltower/planner.py`
-- `kitchen/head_chef.py` → `controltower/coordinator.py`
+- `factory/planning_loop.py` → `controltower/planner.py`
+- `factory/head_chef.py` → `controltower/coordinator.py`
 - Extract routing → `controltower/router.py`
-- `kitchen/escalation.py` → `controltower/escalation.py`
+- `factory/escalation.py` → `controltower/escalation.py`
 - Create `controltower/execution_plans.py`
 
 **Challenges:**
 - Maintaining backward compatibility
-- Updating Kitchen integration
+- Updating Factory integration
 - Testing new interfaces
 
 **Solutions:**
@@ -728,7 +728,7 @@ def check_kitchen_tickets() -> list[Escalation]:
 
 **Tasks:**
 - Update directives.py to use orchestration
-- Simplify Kitchen orchestrator
+- Simplify Factory orchestrator
 - Integration testing
 - Documentation completion
 - Performance validation
@@ -776,15 +776,15 @@ def predict_violations(ticket_data) -> list[PredictedViolation]:
 
 ```python
 def coordinate_multi_building(plan):
-    kitchen_plan = extract_kitchen_phases(plan)
+    factory_plan = extract_factory_phases(plan)
     testtrack_plan = extract_test_phases(plan)
     
     # Execute in parallel
-    kitchen_result = execute_async(kitchen_plan)
+    factory_result = execute_async(factory_plan)
     testtrack_result = execute_async(testtrack_plan)
     
     # Synchronize results
-    return merge_results([kitchen_result, testtrack_result])
+    return merge_results([factory_result, testtrack_result])
 ```
 
 ### Long-Term Vision

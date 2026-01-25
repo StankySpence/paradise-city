@@ -33,7 +33,7 @@ from planner import (
 from coordinator import Coordinator, ReviewDecision
 from router import WorkRouter, Priority
 from execution_plans import (
-    KitchenExecutionPlan,
+    FactoryExecutionPlan,
     PhaseDefinition,
     StationAssignment,
     ThresholdConfig,
@@ -59,15 +59,15 @@ def temp_dirs(tmp_path):
     config_dir = controltower_root / "config"
     config_dir.mkdir(parents=True, exist_ok=True)
     
-    kitchen_root = tmp_path / "kitchen"
-    kitchen_root.mkdir(parents=True, exist_ok=True)
+    factory_root = tmp_path / "factory"
+    factory_root.mkdir(parents=True, exist_ok=True)
     
-    kitchen_config_dir = kitchen_root / "config"
-    kitchen_config_dir.mkdir(parents=True, exist_ok=True)
+    factory_config_dir = factory_root / "config"
+    factory_config_dir.mkdir(parents=True, exist_ok=True)
     
     # Create test configs
     buildings = {
-        "kitchen": {
+        "factory": {
             "capabilities": ["implement", "build", "create"],
             "stations": ["grill", "saucier", "dishwasher"],
             "accepts_execution_plans": True
@@ -82,11 +82,11 @@ def temp_dirs(tmp_path):
         "patterns": [
             {
                 "pattern": "implement|build|create",
-                "building": "kitchen",
+                "building": "factory",
                 "confidence": 0.9
             }
         ],
-        "default_building": "kitchen"
+        "default_building": "factory"
     }
     
     priorities = {
@@ -135,15 +135,15 @@ def temp_dirs(tmp_path):
     (config_dir / "buildings.json").write_text(json.dumps(buildings))
     (config_dir / "routing_rules.json").write_text(json.dumps(routing_rules))
     (config_dir / "priorities.json").write_text(json.dumps(priorities))
-    (kitchen_config_dir / "stations.json").write_text(json.dumps(stations))
+    (factory_config_dir / "stations.json").write_text(json.dumps(stations))
     (config_dir / "escalation.json").write_text(json.dumps(escalation_config))
     
     return {
         "controltower_root": controltower_root,
         "plans_dir": plans_dir,
         "config_dir": config_dir,
-        "kitchen_root": kitchen_root,
-        "kitchen_config_dir": kitchen_config_dir,
+        "factory_root": factory_root,
+        "factory_config_dir": factory_config_dir,
     }
 
 
@@ -159,10 +159,10 @@ def integrated_system(temp_dirs):
     original_plans_dir = planner.PLANS_DIR
     original_controltower_root = router.CONTROLTOWER_ROOT
     original_config_dir = router.CONFIG_DIR
-    original_kitchen_config_dir = router.KITCHEN_CONFIG_DIR
+    original_factory_config_dir = router.FACTORY_CONFIG_DIR
     original_escalation_controltower_root = escalation.CONTROLTOWER_ROOT
     original_escalation_config_dir = escalation.CONFIG_DIR
-    original_escalation_kitchen_root = escalation.KITCHEN_ROOT
+    original_escalation_factory_root = escalation.FACTORY_ROOT
     original_escalation_log = escalation.ESCALATION_LOG
     original_escalations_dir = escalation.ESCALATIONS_DIR
     
@@ -170,10 +170,10 @@ def integrated_system(temp_dirs):
     planner.PLANS_DIR = temp_dirs["plans_dir"]
     router.CONTROLTOWER_ROOT = temp_dirs["controltower_root"]
     router.CONFIG_DIR = temp_dirs["config_dir"]
-    router.KITCHEN_CONFIG_DIR = temp_dirs["kitchen_config_dir"]
+    router.FACTORY_CONFIG_DIR = temp_dirs["factory_config_dir"]
     escalation.CONTROLTOWER_ROOT = temp_dirs["controltower_root"]
     escalation.CONFIG_DIR = temp_dirs["config_dir"]
-    escalation.KITCHEN_ROOT = temp_dirs["kitchen_root"]
+    escalation.FACTORY_ROOT = temp_dirs["factory_root"]
     escalation.ESCALATION_LOG = temp_dirs["controltower_root"] / "escalation.jsonl"
     escalation.ESCALATIONS_DIR = temp_dirs["controltower_root"] / "escalations"
     
@@ -189,10 +189,10 @@ def integrated_system(temp_dirs):
     planner.PLANS_DIR = original_plans_dir
     router.CONTROLTOWER_ROOT = original_controltower_root
     router.CONFIG_DIR = original_config_dir
-    router.KITCHEN_CONFIG_DIR = original_kitchen_config_dir
+    router.FACTORY_CONFIG_DIR = original_factory_config_dir
     escalation.CONTROLTOWER_ROOT = original_escalation_controltower_root
     escalation.CONFIG_DIR = original_escalation_config_dir
-    escalation.KITCHEN_ROOT = original_escalation_kitchen_root
+    escalation.FACTORY_ROOT = original_escalation_factory_root
     escalation.ESCALATION_LOG = original_escalation_log
     escalation.ESCALATIONS_DIR = original_escalations_dir
 
@@ -246,7 +246,7 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
     
     # Step 7: Route the work
     routing = router.route_work(plan.directive)
-    assert routing.primary_building == "kitchen"
+    assert routing.primary_building == "factory"
     assert routing.primary_station == "grill"
     
     # Step 8: Coordinate stations
@@ -260,7 +260,7 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
     assert resources["estimated_cost_dollars"] > 0
     
     # Step 10: Generate execution plan
-    kitchen_plan = create_execution_plan(
+    factory_plan = create_execution_plan(
         plan_id=plan.id,
         directive_id="DIR-001",
         goal=plan.goal,
@@ -284,8 +284,8 @@ def test_full_directive_workflow(temp_dirs, integrated_system):
         success_criteria=["All phases complete"]
     )
     
-    assert kitchen_plan.validate()
-    assert kitchen_plan.plan_id == plan.id
+    assert factory_plan.validate()
+    assert factory_plan.plan_id == plan.id
     
     # Step 11: Fire the plan
     fired = fire_plan(plan)
@@ -352,11 +352,11 @@ def test_routing_integration(temp_dirs, integrated_system):
     
     # Route work
     routing = router.route_work(plan.directive)
-    assert routing.primary_building == "kitchen"
+    assert routing.primary_building == "factory"
     
     # Coordinate buildings
     buildings = coordinator.coordinate_buildings(plan)
-    assert buildings["primary_building"] == "kitchen"
+    assert buildings["primary_building"] == "factory"
     assert "testtrack" in buildings["supporting_buildings"]
     
     # Coordinate stations
@@ -392,7 +392,7 @@ def test_execution_plan_generation(temp_dirs, integrated_system):
     resources = coordinator.allocate_resources(plan)
     
     # Generate execution plan
-    kitchen_plan = create_execution_plan(
+    factory_plan = create_execution_plan(
         plan_id=plan.id,
         directive_id="DIR-001",
         goal=plan.goal,
@@ -416,9 +416,9 @@ def test_execution_plan_generation(temp_dirs, integrated_system):
         success_criteria=["All phases complete"]
     )
     
-    assert kitchen_plan.validate()
-    assert len(kitchen_plan.phases) == 3
-    assert len(kitchen_plan.station_assignments) > 0
+    assert factory_plan.validate()
+    assert len(factory_plan.phases) == 3
+    assert len(factory_plan.station_assignments) > 0
 
 
 def test_escalation_monitoring(temp_dirs, integrated_system):
@@ -473,7 +473,7 @@ def test_multi_building_coordination(temp_dirs, integrated_system):
     # Coordinate buildings
     buildings = coordinator.coordinate_buildings(plan)
     
-    assert buildings["primary_building"] == "kitchen"
+    assert buildings["primary_building"] == "factory"
     assert "library" in buildings["supporting_buildings"]  # Research
     assert "testtrack" in buildings["supporting_buildings"]  # Test
     assert "repairshop" in buildings["supporting_buildings"]  # Debug
@@ -534,7 +534,7 @@ def test_plan_rejection_workflow(temp_dirs, integrated_system):
 def test_invalid_execution_plan(temp_dirs):
     """Test handling of invalid execution plans."""
     # Create plan with invalid dependencies
-    kitchen_plan = create_execution_plan(
+    factory_plan = create_execution_plan(
         plan_id="PLAN-001",
         directive_id="DIR-001",
         goal="Test",
@@ -559,7 +559,7 @@ def test_invalid_execution_plan(temp_dirs):
     )
     
     # Validation should fail due to invalid dependency
-    assert not kitchen_plan.validate()
+    assert not factory_plan.validate()
 
 
 def test_escalation_cooldown(temp_dirs, integrated_system):
@@ -701,7 +701,7 @@ def test_very_long_directive(temp_dirs, integrated_system):
     long_directive = "implement " + "feature " * 100
     routing = router.route_work(long_directive)
     
-    assert routing.primary_building == "kitchen"
+    assert routing.primary_building == "factory"
     assert routing.estimated_complexity == "complex"
 
 

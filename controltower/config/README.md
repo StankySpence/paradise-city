@@ -13,7 +13,7 @@ Defines the capabilities and resource limits for each building in Paradise City.
 {
     "building_name": {
         "capabilities": ["action1", "action2"],  // What the building can do
-        "stations": ["station1", "station2"],    // Available stations (Kitchen only)
+        "stations": ["station1", "station2"],    // Available stations (Factory only)
         "max_concurrent_tickets": 10,            // Max parallel work items
         "cost_per_hour": 5.0,                    // Cost in dollars per hour
         "accepts_execution_plans": true          // Whether building accepts detailed plans
@@ -22,7 +22,7 @@ Defines the capabilities and resource limits for each building in Paradise City.
 ```
 
 **Buildings:**
-- `kitchen`: Implementation and building work
+- `factory`: Implementation and building work
 - `testtrack`: Testing and validation
 - `repairshop`: Debugging and repairs
 
@@ -41,7 +41,7 @@ Defines patterns for routing work to appropriate buildings.
             "keywords": ["key1", "key2"]         // Additional keywords to check
         }
     ],
-    "default_building": "kitchen",               // Fallback if no pattern matches
+    "default_building": "factory",               // Fallback if no pattern matches
     "multi_building_keywords": ["integrate"]     // Keywords indicating multi-building work
 }
 ```
@@ -114,7 +114,7 @@ Defines resource allocation limits across the system.
 
 **Resource Categories:**
 - `global`: System-wide limits
-- `kitchen`: Kitchen-specific limits
+- `factory`: Factory-specific limits
 - `testtrack`: Test Track-specific limits
 - `repairshop`: Repair Shop-specific limits
 - `thresholds`: Warning thresholds (percentage of limit)

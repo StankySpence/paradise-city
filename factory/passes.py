@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Pass System
+Factory Pass System
 
 Manages inter-station coordination via file-based pass system.
 When one station needs something from another, they create a "need" pass.
@@ -25,8 +25,8 @@ from typing import Optional, Callable
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-PASSES_DIR = KITCHEN_ROOT / "passes"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+PASSES_DIR = FACTORY_ROOT / "passes"
 DEFAULT_TIMEOUT_MINUTES = 5
 
 
@@ -463,7 +463,7 @@ class PassManager:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Pass System")
+    parser = argparse.ArgumentParser(description="Factory Pass System")
     subparsers = parser.add_subparsers(dest="command")
 
     # need command

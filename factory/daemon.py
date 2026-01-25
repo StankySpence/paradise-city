@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kitchen Daemon
+Factory Daemon
 
 The continuously running daemon that orchestrates everything:
 - Polls for pending tickets
@@ -19,7 +19,7 @@ Usage:
     python daemon.py status                 # Check if daemon running
     python daemon.py --test-mode            # Run for 60 seconds then exit
 
-The daemon writes to ~/.autonomous/kitchen/daemon.log with timestamps.
+The daemon writes to ~/.autonomous/factory/daemon.log with timestamps.
 """
 
 import argparse
@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-# Kitchen modules - support both package and standalone usage
+# Factory modules - support both package and standalone usage
 try:
     from .orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
     from .passes import PassManager, PassStatus
@@ -53,14 +53,14 @@ except ImportError:
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
-POSTAL_INBOX = PARADISE_CITY_ROOT / "postal" / "inbox" / "kitchen"
+POSTAL_INBOX = PARADISE_CITY_ROOT / "postal" / "inbox" / "factory"
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-DAEMON_PID_FILE = KITCHEN_ROOT / "daemon.pid"
-DAEMON_LOG_FILE = KITCHEN_ROOT / "daemon.log"
-DAEMON_STATUS_FILE = KITCHEN_ROOT / "daemon_status.json"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
+DAEMON_PID_FILE = FACTORY_ROOT / "daemon.pid"
+DAEMON_LOG_FILE = FACTORY_ROOT / "daemon.log"
+DAEMON_STATUS_FILE = FACTORY_ROOT / "daemon_status.json"
 TICK_INTERVAL = 10  # seconds
 
 
@@ -68,7 +68,7 @@ def setup_logging() -> logging.Logger:
     """Set up daemon logging."""
     DAEMON_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    logger = logging.getLogger("kitchen_daemon")
+    logger = logging.getLogger("factory_daemon")
     logger.setLevel(logging.INFO)
 
     # File handler
@@ -93,8 +93,8 @@ def setup_logging() -> logging.Logger:
     return logger
 
 
-class KitchenDaemon:
-    """The main Kitchen orchestration daemon."""
+class FactoryDaemon:
+    """The main Factory orchestration daemon."""
 
     def __init__(self, logger: Optional[logging.Logger] = None):
         self.logger = logger or setup_logging()
@@ -128,7 +128,7 @@ class KitchenDaemon:
         self.start_time = datetime.now()
         self.ticks = 0
 
-        self.logger.info("Kitchen daemon starting...")
+        self.logger.info("Factory daemon starting...")
         self.logger.info(f"PID: {os.getpid()}")
         self.logger.info(f"Test mode: {test_mode}")
 
@@ -316,7 +316,7 @@ class KitchenDaemon:
 
             postal = PostalService()
             postal.send(
-                source="kitchen",
+                source="factory",
                 destination="controltower",
                 work_item_id=plan_id,
                 payload={
@@ -326,7 +326,7 @@ class KitchenDaemon:
                     "status": "accepted"
                 },
                 context={
-                    "source": "kitchen",
+                    "source": "factory",
                     "reason": "execution_plan_accepted"
                 },
                 priority="normal"
@@ -519,7 +519,7 @@ class KitchenDaemon:
 
         elif action in (EscalationAction.ESCALATE_HUMAN, EscalationAction.HUMAN):
             # Create a human review request
-            review_path = KITCHEN_ROOT / "escalations" / "human_review" / f"{ticket_id}.json"
+            review_path = FACTORY_ROOT / "escalations" / "human_review" / f"{ticket_id}.json"
             review_path.parent.mkdir(parents=True, exist_ok=True)
             review_data = {
                 "ticket_id": ticket_id,
@@ -545,7 +545,7 @@ class KitchenDaemon:
 
         elif action == EscalationAction.SPAWN_HELPER:
             # Request additional worker
-            helper_path = KITCHEN_ROOT / "escalations" / "helper_requests" / f"{ticket_id}.json"
+            helper_path = FACTORY_ROOT / "escalations" / "helper_requests" / f"{ticket_id}.json"
             helper_path.parent.mkdir(parents=True, exist_ok=True)
             helper_data = {
                 "ticket_id": ticket_id,
@@ -631,7 +631,7 @@ class KitchenDaemon:
 
     def stop(self):
         """Graceful shutdown."""
-        self.logger.info("Kitchen daemon stopping...")
+        self.logger.info("Factory daemon stopping...")
         self.running = False
 
     def _handle_shutdown(self, signum, frame):
@@ -648,7 +648,7 @@ class KitchenDaemon:
         # Final status update
         self.update_dashboard()
 
-        self.logger.info(f"Kitchen daemon stopped. Stats: {self.stats}")
+        self.logger.info(f"Factory daemon stopped. Stats: {self.stats}")
 
 
 def is_daemon_running() -> tuple[bool, Optional[int]]:
@@ -742,7 +742,7 @@ def daemonize():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Kitchen Daemon")
+    parser = argparse.ArgumentParser(description="Factory Daemon")
     subparsers = parser.add_subparsers(dest="command")
 
     # start command
@@ -776,7 +776,7 @@ def main():
             print("Starting daemon in background...")
             daemonize()
 
-        daemon = KitchenDaemon()
+        daemon = FactoryDaemon()
         test_mode = args.test_mode if hasattr(args, 'test_mode') else False
         daemon.start(test_mode=test_mode)
 

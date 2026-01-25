@@ -48,16 +48,16 @@ def example_directive_flow():
     time.sleep(0.05)  # Simulate work
     duration_ms = (time.perf_counter() - start) * 1000
     
-    building = "kitchen"
+    building = "factory"
     monitor.record_routing_decision(work_id, building, duration_ms)
     print(f"   Routed to {building} in {duration_ms:.0f}ms")
     
-    # Simulate kitchen execution
+    # Simulate factory execution
     ticket_id = "TICKET-EXAMPLE-001"
-    print(f"4. Kitchen executing {ticket_id}...")
+    print(f"4. Factory executing {ticket_id}...")
     
     execution_time = 2.5  # minutes
-    monitor.record_kitchen_execution_time(ticket_id, execution_time)
+    monitor.record_factory_execution_time(ticket_id, execution_time)
     print(f"   Execution completed in {execution_time} minutes")
     
     # Simulate directive completion
@@ -124,7 +124,7 @@ def example_alert_handling():
     print("Simulating slow operations...")
     
     # Slow routing (should trigger warning at 1000ms)
-    monitor.record_routing_decision("WORK-SLOW-001", "kitchen", 1500.0)
+    monitor.record_routing_decision("WORK-SLOW-001", "factory", 1500.0)
     
     # Excessive plan iterations (should trigger warning at 4)
     monitor.record_plan_created("PLAN-SLOW-001", iterations=5)
@@ -144,11 +144,11 @@ def example_anomaly_detection():
     # Create baseline data (normal routing times around 200ms)
     print("Creating baseline data...")
     for i in range(20):
-        monitor.record_routing_decision(f"WORK-{i}", "kitchen", 200.0 + i * 5)
+        monitor.record_routing_decision(f"WORK-{i}", "factory", 200.0 + i * 5)
     
     # Record an anomalous value
     print("Recording anomalous value...")
-    monitor.record_routing_decision("WORK-ANOMALY", "kitchen", 5000.0)
+    monitor.record_routing_decision("WORK-ANOMALY", "factory", 5000.0)
     
     # Check for anomalies
     print("Checking for anomalies...")

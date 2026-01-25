@@ -26,8 +26,8 @@ Usage:
 
     # Governor (budget management)
     gov = get_governor()
-    approved, msg = gov.request_spawn("kitchen", 0.10, "worker")
-    gov.record_spend("kitchen", 0.08, "task completed")
+    approved, msg = gov.request_spawn("factory", 0.10, "worker")
+    gov.record_spend("factory", 0.08, "task completed")
 
     # Work Registry (conflict detection)
     work_registry = get_registry()

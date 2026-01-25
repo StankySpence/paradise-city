@@ -19,7 +19,7 @@ MONITORED_METRICS = [
     "plan_iteration_count",
     "plan_generation_time_ms",
     "routing_time_ms",
-    "kitchen_execution_time_minutes",
+    "factory_execution_time_minutes",
     "escalation_rate",
     "directive_success_rate",
 ]

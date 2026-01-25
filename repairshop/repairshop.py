@@ -603,7 +603,7 @@ class DiagnosticEngine:
         if test_result:
             case.status = CaseStatus.RESOLVED
             case.resolved_at = datetime.now()
-            # Send fix verification back to kitchen
+            # Send fix verification back to factory
             self._on_fix_verified(case)
         else:
             # Fix didn't work - increment retry count
@@ -625,7 +625,7 @@ class DiagnosticEngine:
 
     def _on_fix_verified(self, case: DiagnosticCase) -> Optional[str]:
         """
-        Handle fix verification by creating a Postal handoff back to Kitchen.
+        Handle fix verification by creating a Postal handoff back to Factory.
 
         Args:
             case: The resolved diagnostic case
@@ -662,7 +662,7 @@ class DiagnosticEngine:
 
             handoff_id = postal.send(
                 source="repairshop",
-                destination="kitchen",
+                destination="factory",
                 work_item_id=case.ticket_id,
                 payload=payload,
                 context=context,
@@ -676,7 +676,7 @@ class DiagnosticEngine:
             return None
         except Exception as e:
             # Log but don't fail the verification
-            print(f"Warning: Failed to create handoff to kitchen: {e}", file=sys.stderr)
+            print(f"Warning: Failed to create handoff to factory: {e}", file=sys.stderr)
             return None
 
     def escalate(self, case_id: str, reason: str) -> None:

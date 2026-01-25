@@ -24,7 +24,7 @@ class Building:
 # Status reflects actual implementation as of 2026-01
 CITY_LAYOUT = {
     "controltower": Building("City Hall", "CITY", 30, 0, status="complete"),
-    "kitchen": Building("Kitchen", "KTCH", 10, 8, status="complete"),
+    "factory": Building("Factory", "KTCH", 10, 8, status="complete"),
     "postal": Building("Postal", "POST", 30, 8, status="complete"),
     "academy": Building("Academy", "ACAD", 50, 8, status="complete"),
     "testtrack": Building("Test Track", "TEST", 10, 16, status="complete"),
@@ -39,11 +39,11 @@ CITY_LAYOUT = {
 
 # Connections between buildings
 CONNECTIONS = [
-    ("controltower", "kitchen"),
+    ("controltower", "factory"),
     ("controltower", "postal"),
     ("controltower", "academy"),
-    ("kitchen", "postal"),
-    ("kitchen", "testtrack"),
+    ("factory", "postal"),
+    ("factory", "testtrack"),
     ("postal", "academy"),
     ("postal", "repairshop"),
     ("testtrack", "repairshop"),
@@ -58,18 +58,18 @@ CONNECTIONS = [
 
 # File locations for search
 FILE_LOCATIONS = {
-    "orchestrator": ("kitchen", "orchestrator.py"),
-    "passes": ("kitchen", "passes.py"),
-    "daemon": ("kitchen", "daemon.py"),
-    "head_chef": ("kitchen", "head_chef.py"),
-    "heat": ("kitchen", "heat.py"),
-    "trust": ("kitchen", "trust.py"),
-    "escalation": ("kitchen", "escalation.py"),
-    "decisions": ("kitchen", "decisions.py"),
-    "patterns": ("kitchen", "patterns.py"),
-    "planning_loop": ("kitchen", "planning_loop.py"),
-    "heartbeat": ("kitchen", "heartbeat.py"),
-    "dashboard": ("kitchen", "dashboard.py"),
+    "orchestrator": ("factory", "orchestrator.py"),
+    "passes": ("factory", "passes.py"),
+    "daemon": ("factory", "daemon.py"),
+    "head_chef": ("factory", "head_chef.py"),
+    "heat": ("factory", "heat.py"),
+    "trust": ("factory", "trust.py"),
+    "escalation": ("factory", "escalation.py"),
+    "decisions": ("factory", "decisions.py"),
+    "patterns": ("factory", "patterns.py"),
+    "planning_loop": ("factory", "planning_loop.py"),
+    "heartbeat": ("factory", "heartbeat.py"),
+    "dashboard": ("factory", "dashboard.py"),
     "postal": ("postal", "postal.py"),
     "routes": ("postal", "routes.py"),
     "briefing": ("infrastructure", "briefing.py"),
@@ -80,7 +80,7 @@ FILE_LOCATIONS = {
     "curator": ("museum", "curator.py"),
     "archivist": ("museum", "archivist.py"),
     "cartographer_base": ("museum", "cartographer_base.py"),
-    "cartographer": ("kitchen", "cartographer.py"),
+    "cartographer": ("factory", "cartographer.py"),
     "notion_sync": ("museum", "notion_sync.py"),
 }
 
@@ -235,10 +235,10 @@ def city_map(show_status: bool = True) -> str:
     lines.append("║" + " " * 15 + "┌──────────┼──────────┐" + " " * 24 + "║")
     lines.append("║" + " " * 15 + "│          │          │" + " " * 24 + "║")
 
-    # Second row: Kitchen, Postal, Academy
+    # Second row: Factory, Postal, Academy
     lines.append("║" + " " * 15 + "▼          ▼          ▼" + " " * 24 + "║")
     lines.append("║   ┌──────────┐   ┌──────────┐   ┌──────────┐" + " " * 26 + "║")
-    lines.append("║   │ KITCHEN  │●──│  POSTAL  │●──│ ACADEMY  │◐" + " " * 25 + "║")
+    lines.append("║   │ FACTORY  │●──│  POSTAL  │●──│ ACADEMY  │◐" + " " * 25 + "║")
     lines.append("║   └────┬─────┘   └────┬─────┘   └────┬─────┘" + " " * 26 + "║")
     lines.append("║        │              │              │" + " " * 30 + "║")
 

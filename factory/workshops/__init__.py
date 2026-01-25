@@ -6,7 +6,7 @@ Workshops are specialized execution units within the Factory:
 - Foundry: Core transformations and processing
 - Studio: Creative and design work
 
-These map to Kitchen stations during the transition.
+These map to Factory stations during the transition.
 """
 
 # Placeholder for workshop implementations

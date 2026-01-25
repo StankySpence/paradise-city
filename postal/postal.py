@@ -7,14 +7,14 @@ USAGE:
     from postal import PostalService, Handoff, HandoffStatus
 
     postal = PostalService()
-    handoff_id = postal.send("kitchen", "repairshop", "TKT-001", {"bug": "auth"})
+    handoff_id = postal.send("factory", "repairshop", "TKT-001", {"bug": "auth"})
     status = postal.track(handoff_id)
     postal.deliver(handoff_id)
 
     # CLI
-    python postal.py send kitchen repairshop --item TKT-001 --payload '{"bug": "auth"}'
+    python postal.py send factory repairshop --item TKT-001 --payload '{"bug": "auth"}'
     python postal.py track H-2026-001
-    python postal.py pending --building kitchen
+    python postal.py pending --building factory
     python postal.py deliver H-2026-001
     python postal.py fail H-2026-001 --error "Building offline"
     python postal.py routes
@@ -381,7 +381,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s send kitchen repairshop --item TKT-001 --payload '{"bug": "auth"}'
+  %(prog)s send factory repairshop --item TKT-001 --payload '{"bug": "auth"}'
   %(prog)s track H-20260123-abcd1234
   %(prog)s pending --building factory
   %(prog)s deliver H-20260123-abcd1234

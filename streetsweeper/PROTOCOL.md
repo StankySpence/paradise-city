@@ -49,7 +49,7 @@ python -m streetsweeper latest --json
 ### Buildings Check
 - Imports each building module
 - Reports which buildings passed/failed
-- Warns on deprecated aliases (kitchen → factory)
+- Warns on deprecated aliases (factory → factory)
 
 ### State Files Check
 - Validates JSON syntax

@@ -31,7 +31,7 @@
 
 ## Key Concepts
 
-### Trust Ladder (Kitchen Protocol)
+### Trust Ladder (Factory Protocol)
 - **L0** = Review everything (new agents)
 - **L1** = Review P1+ priority
 - **L2** = Review P0 only

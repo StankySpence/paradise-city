@@ -18,7 +18,7 @@ from ..sweeper import CheckResult, CheckStatus
 STATE_PATHS = [
     ("registry", "~/.autonomous/paradise-city/controltower/registry.json"),
     ("active_work", "~/.autonomous/paradise-city/controltower/active_work.json"),
-    ("tickets", "~/.autonomous/kitchen/tickets/"),
+    ("tickets", "~/.autonomous/factory/tickets/"),
     ("testtrack_queue", "~/.autonomous/paradise-city/testtrack/queue/"),
     ("repairshop_intake", "~/.autonomous/paradise-city/repairshop/intake/"),
 ]

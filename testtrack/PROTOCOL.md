@@ -55,9 +55,9 @@ Test Track uses modes for quality assessment:
 
 ## Integration
 
-- **From Kitchen:** Implementation ready for testing
+- **From Factory:** Implementation ready for testing
 - **From Repair Shop:** Fix needs verification
-- **To Kitchen:** Tests passed, ready for merge
+- **To Factory:** Tests passed, ready for merge
 - **To Repair Shop:** Tests failed, needs debugging
 
 ## Signals
@@ -80,9 +80,9 @@ Test Track uses modes for quality assessment:
 
 ## Integration Points
 
-- **From Kitchen:** Implementation ready for testing
+- **From Factory:** Implementation ready for testing
 - **From Repair Shop:** Fix needs verification
-- **To Kitchen:** Tests passed, ready for merge
+- **To Factory:** Tests passed, ready for merge
 - **To Repair Shop:** Tests failed, needs debugging
 
 ## Known Issues

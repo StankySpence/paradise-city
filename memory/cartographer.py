@@ -63,7 +63,7 @@ def generate_map() -> str:
 ├──────────────────────────────────────┤
 │  Integrations:                       │
 │  ← Infrastructure.Briefing           │
-│  ← Kitchen.Outcomes                  │
+│  ← Factory.Outcomes                  │
 │  → All Buildings (search)            │
 └──────────────────────────────────────┘
 

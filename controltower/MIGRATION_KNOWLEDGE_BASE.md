@@ -122,9 +122,9 @@ def rename_building(old_name: str, new_name: str, workspace: Path):
 
 **Example from Control Tower Migration:**
 ```
-kitchen/planning_loop.py → controltower/planner.py
-- Renamed: KitchenPlan → ExecutionPlan
-- Added: send_to_kitchen() method
+factory/planning_loop.py → controltower/planner.py
+- Renamed: FactoryPlan → ExecutionPlan
+- Added: send_to_factory() method
 - Updated: PLANS_DIR path
 ```
 
@@ -157,12 +157,12 @@ kitchen/planning_loop.py → controltower/planner.py
 def send_execution_plan(plan: ExecutionPlan):
     postal.send(
         source="controltower",
-        destination="kitchen",
+        destination="factory",
         work_item_id=plan.id,
         payload={"type": "execution_plan", "plan": plan.to_dict()}
     )
 
-# In Kitchen (receiver)
+# In Factory (receiver)
 def receive_execution_plan(payload: dict):
     plan = ExecutionPlan.from_dict(payload["plan"])
     ticket = create_ticket_from_plan(plan)
@@ -421,9 +421,9 @@ def test_planner_creates_plan():
     assert plan.is_valid()
 
 # Integration tests
-def test_controltower_to_kitchen():
+def test_controltower_to_factory():
     plan = controltower.create_plan(directive)
-    ticket = kitchen.receive_plan(plan)
+    ticket = factory.receive_plan(plan)
     assert ticket.status == "accepted"
 
 # End-to-end tests
@@ -529,7 +529,7 @@ for old_dir in data_dirs:
 ROUTES = {
     "controltower": {  # Changed from "cityhall"
         "accepts": ["directive", "status_update"],
-        "sends_to": ["kitchen", "testtrack"]
+        "sends_to": ["factory", "testtrack"]
     }
 }
 ```
@@ -554,12 +554,12 @@ ROUTES = {
 **Solution:**
 ```python
 # Create integration tests
-def test_controltower_kitchen_integration():
+def test_controltower_factory_integration():
     # Test full flow
     plan = controltower.create_plan(directive)
-    controltower.send_to_kitchen(plan)
-    ticket = kitchen.receive_plan(plan)
-    status = kitchen.execute(ticket)
+    controltower.send_to_factory(plan)
+    ticket = factory.receive_plan(plan)
+    status = factory.execute(ticket)
     controltower.receive_status(status)
     assert status.success
 ```
@@ -832,20 +832,20 @@ class TestPlanner:
 
 ```python
 # Test building interactions
-class TestControlTowerKitchenIntegration:
+class TestControlTowerFactoryIntegration:
     def test_send_execution_plan(self):
-        """Test sending plan to Kitchen."""
+        """Test sending plan to Factory."""
         plan = controltower.create_plan(directive)
-        controltower.send_to_kitchen(plan)
+        controltower.send_to_factory(plan)
         
-        # Verify Kitchen received it
-        ticket = kitchen.get_ticket(plan.id)
+        # Verify Factory received it
+        ticket = factory.get_ticket(plan.id)
         assert ticket is not None
     
     def test_status_reporting(self):
-        """Test Kitchen reports status."""
+        """Test Factory reports status."""
         plan = controltower.create_plan(directive)
-        ticket = kitchen.execute_plan(plan)
+        ticket = factory.execute_plan(plan)
         
         # Verify Control Tower received status
         status = controltower.get_status(plan.id)
@@ -866,12 +866,12 @@ class TestEndToEnd:
         plan = controltower.get_plan(directive.id)
         assert plan is not None
         
-        # Sent to Kitchen
-        ticket = kitchen.get_ticket(plan.id)
+        # Sent to Factory
+        ticket = factory.get_ticket(plan.id)
         assert ticket is not None
         
         # Executed
-        result = kitchen.execute(ticket)
+        result = factory.execute(ticket)
         assert result.success
         
         # Status reported
@@ -930,13 +930,13 @@ def rollback_sprint(sprint_number: int):
         
     elif sprint_number == 2:
         # Rollback moved modules
-        restore_module("controltower/planner.py", "kitchen/planning_loop.py")
-        restore_module("controltower/coordinator.py", "kitchen/head_chef.py")
+        restore_module("controltower/planner.py", "factory/planning_loop.py")
+        restore_module("controltower/coordinator.py", "factory/head_chef.py")
         
     elif sprint_number == 3:
         # Rollback integration
         restore_file("controltower/directives.py")
-        restore_file("kitchen/orchestrator.py")
+        restore_file("factory/orchestrator.py")
     
     # Verify
     run_tests()
@@ -1113,13 +1113,13 @@ Success Rate: 100%
 
 ### Glossary
 
-- **Building**: A major component in Paradise City (Kitchen, Control Tower, etc.)
+- **Building**: A major component in Paradise City (Factory, Control Tower, etc.)
 - **Directive**: A high-level command issued by Control Tower
-- **Execution Plan**: Detailed plan sent from Control Tower to Kitchen
+- **Execution Plan**: Detailed plan sent from Control Tower to Factory
 - **Migration**: Process of moving/renaming architectural components
 - **Postal**: Message routing system between buildings
 - **Sprint**: One-week development cycle
-- **Ticket**: Work item in Kitchen
+- **Ticket**: Work item in Factory
 
 ---
 

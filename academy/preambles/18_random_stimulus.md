@@ -25,7 +25,7 @@ Use random, unrelated inputs to spark unexpected connections and break out of co
 **Forced Connections:**
 - **Menu** → Curated list of common tasks/snippets
 - **Waiter** → AI assistant that takes your "order" and delivers code
-- **Kitchen** → Separate "prep" environment from "serving" (dev vs prod)
+- **Factory** → Separate "prep" environment from "serving" (dev vs prod)
 - **Reservations** → Book time slots for focused coding
 - **Specials** → Daily featured tools or techniques
 - **Tips** → Peer recognition for helpful code reviews

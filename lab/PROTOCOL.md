@@ -40,7 +40,7 @@ SKETCH → EXPERIMENT → ITERATE → ARTIFACT
 
 - **From Library:** Research complete, prototype needed
 - **From City Hall:** Design directive
-- **To Kitchen:** Prototype complete, ready to implement
+- **To Factory:** Prototype complete, ready to implement
 
 ## Signals
 
@@ -57,13 +57,13 @@ SKETCH → EXPERIMENT → ITERATE → ARTIFACT
 - Discovery system via `lab.py` and `discovery.py`
 - Issue scanning (DX issues, missing docs, code smells, performance, security)
 - Improvement tracking and prioritization
-- Integration with Kitchen for implementation
+- Integration with Factory for implementation
 
 ## Integration Points
 
 - **From Library:** Research complete, prototype needed
 - **From Control Tower:** Design directive
-- **To Kitchen:** Prototype complete, ready to implement
+- **To Factory:** Prototype complete, ready to implement
 
 ## Known Issues
 

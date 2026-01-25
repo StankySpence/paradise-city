@@ -487,7 +487,7 @@ class Library:
         if registry is not None:
             registry.complete_work(synthesis_work_id)
 
-        # Notify Kitchen that research is complete
+        # Notify Factory that research is complete
         self._on_synthesis_complete(project)
 
         return synthesis
@@ -561,7 +561,7 @@ class Library:
             }
 
             # Determine destination based on context
-            destination = project.context.get("destination", "kitchen")
+            destination = project.context.get("destination", "factory")
 
             handoff_id = postal.send(
                 source="library",

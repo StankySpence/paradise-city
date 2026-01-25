@@ -1,6 +1,6 @@
 //! Ecosystem integration
 //!
-//! Integrates Locksmith with Paradise City buildings (Control Tower, Kitchen, Port, Library).
+//! Integrates Locksmith with Paradise City buildings (Control Tower, Factory, Port, Library).
 
 use crate::Result;
 use serde::{Deserialize, Serialize};
@@ -99,7 +99,7 @@ impl BuildingAccess {
     /// Get default scopes for a building
     pub fn default_scopes(building: &str) -> Vec<String> {
         match building {
-            "kitchen" => vec!["read:all".to_string()],
+            "factory" => vec!["read:all".to_string()],
             "testtrack" => vec!["read:test_*".to_string()],
             "port" => vec!["read:external".to_string()],
             "controltower" => vec!["read:all".to_string(), "rotate".to_string()],
@@ -116,7 +116,7 @@ mod tests {
     fn test_authenticate_agent() {
         let mut integration = EcosystemIntegration::new();
         let token = integration
-            .authenticate_agent("agent1", "kitchen", vec!["read:all".to_string()])
+            .authenticate_agent("agent1", "factory", vec!["read:all".to_string()])
             .unwrap();
         assert!(!token.is_empty());
     }
@@ -125,18 +125,18 @@ mod tests {
     fn test_verify_token() {
         let mut integration = EcosystemIntegration::new();
         let token = integration
-            .authenticate_agent("agent1", "kitchen", vec!["read:all".to_string()])
+            .authenticate_agent("agent1", "factory", vec!["read:all".to_string()])
             .unwrap();
         let auth = integration.verify_token(&token).unwrap();
         assert_eq!(auth.agent_id, "agent1");
-        assert_eq!(auth.building, "kitchen");
+        assert_eq!(auth.building, "factory");
     }
 
     #[test]
     fn test_has_scope() {
         let mut integration = EcosystemIntegration::new();
         let token = integration
-            .authenticate_agent("agent1", "kitchen", vec!["read:all".to_string()])
+            .authenticate_agent("agent1", "factory", vec!["read:all".to_string()])
             .unwrap();
         assert!(integration.has_scope(&token, "read:all"));
         assert!(integration.has_scope(&token, "read:test"));
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn test_building_access_scopes() {
-        let scopes = BuildingAccess::default_scopes("kitchen");
+        let scopes = BuildingAccess::default_scopes("factory");
         assert!(scopes.contains(&"read:all".to_string()));
     }
 }

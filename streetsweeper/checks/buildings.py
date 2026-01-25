@@ -12,7 +12,7 @@ from ..sweeper import CheckResult, CheckStatus
 # All buildings in Paradise City
 BUILDINGS = [
     ("factory", "factory"),
-    ("kitchen", "kitchen"),  # Alias (deprecated)
+    ("factory", "factory"),  # Alias (deprecated)
     ("postal", "postal"),
     ("controltower", "controltower"),
     ("academy", "academy"),
@@ -45,8 +45,8 @@ def check_all_buildings() -> CheckResult:
             __import__(module_name)
             passed.append(name)
         except ImportError as e:
-            # Kitchen/library/lab are expected to work as aliases
-            if name in ("kitchen",):
+            # Factory/library/lab are expected to work as aliases
+            if name in ("factory",):
                 warnings.append(f"{name}: {str(e)[:50]}")
             else:
                 failed.append(f"{name}: {str(e)[:50]}")

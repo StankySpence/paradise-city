@@ -13,7 +13,7 @@ USAGE:
     issuer = DirectiveIssuer()
     directive_id = issuer.issue(
         DirectiveType.IMPLEMENT,
-        "kitchen",
+        "factory",
         "Add verbose logging to postal.py"
     )
     status = issuer.status(directive_id)
@@ -22,7 +22,7 @@ USAGE:
     directive_id = issuer.self_improve("Add verbose logging to postal.py")
 
     # CLI
-    python directives.py issue --type implement --target kitchen --desc "Add feature X"
+    python directives.py issue --type implement --target factory --desc "Add feature X"
     python directives.py self-improve "Add logging to postal.py"
     python directives.py status --directive DIR-001
     python directives.py active
@@ -79,7 +79,7 @@ class Directive:
     issued_at: datetime
     accepted_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
-    ticket_id: Optional[str] = None  # Kitchen ticket if created
+    ticket_id: Optional[str] = None  # Factory ticket if created
     swarm_id: Optional[str] = None  # Decision swarm if launched
     research_id: Optional[str] = None  # Library project if research needed
     experiment_id: Optional[str] = None  # Lab experiment if prototyping
@@ -354,7 +354,7 @@ class DirectiveIssuer:
 
         # Validate target is a known building
         valid_targets = {
-            "kitchen",
+            "factory",
             "testtrack",
             "repairshop",
             "library",
@@ -427,16 +427,16 @@ class DirectiveIssuer:
             
             # Override target if router suggests different building
             # (but respect explicit target parameter)
-            if target == "kitchen" and routing_decision.primary_building != "kitchen":
+            if target == "factory" and routing_decision.primary_building != "factory":
                 print(f"Note: Router suggests {routing_decision.primary_building}, "
                       f"but using explicit target: {target}", file=sys.stderr)
         except Exception as e:
             print(f"Warning: Router failed: {e}", file=sys.stderr)
             routing_decision = None
 
-        # For Kitchen directives, create execution plan via planner
+        # For Factory directives, create execution plan via planner
         plan_id = None
-        if target.lower() == "kitchen":
+        if target.lower() == "factory":
             try:
                 try:
                     from .planner import create_plan, review_plan
@@ -492,10 +492,10 @@ class DirectiveIssuer:
                 # Store plan ID in directive
                 self._update_directive(directive_id, plan_id=plan_id)
                 
-                # Send execution plan to Kitchen
-                handoff_id = plan.send_to_kitchen()
+                # Send execution plan to Factory
+                handoff_id = plan.send_to_factory()
                 if handoff_id:
-                    print(f"Execution plan {plan_id} sent to Kitchen via handoff {handoff_id}", file=sys.stderr)
+                    print(f"Execution plan {plan_id} sent to Factory via handoff {handoff_id}", file=sys.stderr)
                 
             except Exception as e:
                 print(f"Warning: Planning failed: {e}", file=sys.stderr)
@@ -540,7 +540,7 @@ class DirectiveIssuer:
         3. Have Lab prototype if needed
         4. Use planner to create execution plan (3-5 iterations)
         5. Use router to determine optimal routing
-        6. Issue IMPLEMENT directive to Kitchen with execution plan
+        6. Issue IMPLEMENT directive to Factory with execution plan
         7. Test Track verifies
         8. Repair Shop fixes if needed
 
@@ -555,7 +555,7 @@ class DirectiveIssuer:
         # which now includes planner and router integration
         directive_id = self.issue(
             directive_type=DirectiveType.IMPLEMENT,
-            target="kitchen",
+            target="factory",
             description=description,
             context={
                 "self_improvement": True,
@@ -598,7 +598,7 @@ class DirectiveIssuer:
                 context={
                     "directive_id": directive_id,
                     "domain": "paradise-city",
-                    "destination": "kitchen",
+                    "destination": "factory",
                 },
             )
             library.research(research_id)
@@ -622,7 +622,7 @@ class DirectiveIssuer:
             except Exception as e:
                 print(f"Warning: Lab prototype failed: {e}", file=sys.stderr)
 
-        # The Kitchen will handle the actual implementation via the execution plan
+        # The Factory will handle the actual implementation via the execution plan
         # that was already created in issue() method
         # Test Track will verify, Repair Shop will fix if needed
         # Updates flow back to directives via postal handoffs
@@ -924,7 +924,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s issue --type implement --target kitchen --desc "Add feature X"
+  %(prog)s issue --type implement --target factory --desc "Add feature X"
   %(prog)s self-improve "Add verbose logging to postal.py"
   %(prog)s self-improve "Add verbose logging" --prototype
   %(prog)s status --directive DIR-20260123-ABCD1234

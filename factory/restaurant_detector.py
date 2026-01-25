@@ -1,7 +1,7 @@
 """
-Kitchen Protocol - Restaurant Detector
+Factory Protocol - Restaurant Detector
 
-Detects project type ("cuisine") and maps to kitchen workflow.
+Detects project type ("cuisine") and maps to factory workflow.
 
 Cuisine Mapping:
 - nextjs/react → Asian Fusion (modern, full-stack)

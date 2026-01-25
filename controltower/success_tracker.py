@@ -81,7 +81,7 @@ def calculate_performance_metrics(window_hours: int = 24) -> dict:
         "plan_generation_time_ms",
         "routing_time_ms",
         "plan_iteration_count",
-        "kitchen_execution_time_minutes",
+        "factory_execution_time_minutes",
     ]
     
     performance = {}

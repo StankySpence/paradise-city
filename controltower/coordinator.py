@@ -229,11 +229,11 @@ class Coordinator:
         Coordinate which buildings are needed for an ExecutionPlan.
         
         Returns dict with:
-        - primary_building: Main building for execution (usually Kitchen)
+        - primary_building: Main building for execution (usually Factory)
         - supporting_buildings: Other buildings that may be needed
         - coordination_notes: Notes about cross-building coordination
         """
-        primary = "kitchen"
+        primary = "factory"
         supporting = []
         notes = []
         

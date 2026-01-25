@@ -415,7 +415,7 @@ From Control Tower migration:
 
 ### Internal Resources
 - Paradise City main README
-- Kitchen documentation
+- Factory documentation
 - Postal routing documentation
 - Test Track documentation
 

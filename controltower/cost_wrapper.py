@@ -10,7 +10,7 @@ Usage:
     from controltower.cost_wrapper import track_cost, with_governor
 
     # As decorator
-    @track_cost(building="kitchen", estimated_cost=0.10)
+    @track_cost(building="factory", estimated_cost=0.10)
     def execute_task(ticket):
         # do work
         return result
@@ -93,7 +93,7 @@ def track_cost(
         CostTracker instance
 
     Example:
-        with track_cost("kitchen", 0.10, topics=["auth"]) as tracker:
+        with track_cost("factory", 0.10, topics=["auth"]) as tracker:
             # do work
             tracker.record_actual(0.08)
     """
@@ -172,7 +172,7 @@ def with_governor(
         check_conflicts: Whether to check for conflicts
 
     Example:
-        @with_governor("kitchen", estimated_cost=0.15, topics=["auth"])
+        @with_governor("factory", estimated_cost=0.15, topics=["auth"])
         def process_ticket(ticket):
             # do work
             return result
@@ -203,7 +203,7 @@ def registry_status() -> dict:
     return get_registry().status()
 
 
-def check_budget(estimated_cost: float, building: str = "kitchen") -> bool:
+def check_budget(estimated_cost: float, building: str = "factory") -> bool:
     """Quick check if budget is available."""
     gov = get_governor()
     feasibility = gov.check_feasibility("quick_check", estimated_cost, building)

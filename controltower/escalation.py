@@ -10,7 +10,7 @@ Handles escalation logic for work items across all buildings:
 - Match priority escalation rules
 
 This module enforces escalation policy at the Control Tower level,
-receiving escalation requests from Kitchen and other buildings.
+receiving escalation requests from Factory and other buildings.
 
 Usage:
     python escalation.py check --ticket-id abc123
@@ -28,7 +28,7 @@ from typing import Optional, Callable
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"  # Keep for monitoring Kitchen tickets
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"  # Keep for monitoring Factory tickets
 CONTROLTOWER_ROOT = Path.home() / ".autonomous" / "paradise-city" / "controltower"
 CONFIG_DIR = Path(__file__).parent / "config"
 ESCALATION_LOG = CONTROLTOWER_ROOT / "escalation.jsonl"
@@ -649,13 +649,13 @@ class EscalationEngine:
         """
         Escalate an issue to the system level (Control Tower operator).
         
-        This is used when Kitchen or other buildings need to escalate
+        This is used when Factory or other buildings need to escalate
         issues that require system-level intervention.
         
         Args:
             issue: Dict with issue details:
                 - ticket_id: The ticket ID (if applicable)
-                - source: Source building (e.g., "kitchen", "testtrack")
+                - source: Source building (e.g., "factory", "testtrack")
                 - issue_type: Type of issue (e.g., "threshold_violation", "deadlock")
                 - severity: "low", "medium", "high", "critical"
                 - description: Human-readable description
@@ -713,15 +713,15 @@ class EscalationEngine:
         
         return esc
 
-    def handle_kitchen_escalation(self, ticket_data: dict, violation_type: str) -> Escalation:
+    def handle_factory_escalation(self, ticket_data: dict, violation_type: str) -> Escalation:
         """
-        Handle an escalation request from Kitchen.
+        Handle an escalation request from Factory.
         
-        This method is called when Kitchen detects a threshold violation
+        This method is called when Factory detects a threshold violation
         and needs Control Tower to make a decision.
         
         Args:
-            ticket_data: Ticket information from Kitchen
+            ticket_data: Ticket information from Factory
             violation_type: Type of violation (e.g., "time_exceeded", "cost_exceeded")
             
         Returns:
@@ -737,27 +737,27 @@ class EscalationEngine:
         # Otherwise, create a generic escalation
         return self.escalate_to_system({
             "ticket_id": ticket_data.get("id", "unknown"),
-            "source": "kitchen",
+            "source": "factory",
             "issue_type": violation_type,
             "severity": "medium",
-            "description": f"Kitchen reported {violation_type}",
+            "description": f"Factory reported {violation_type}",
             "context": ticket_data,
         })
 
-    def check_kitchen_tickets(self) -> list[Escalation]:
+    def check_factory_tickets(self) -> list[Escalation]:
         """
-        Check all active Kitchen tickets for escalation conditions.
+        Check all active Factory tickets for escalation conditions.
         
-        This allows Control Tower to proactively monitor Kitchen
-        and detect issues before Kitchen reports them.
+        This allows Control Tower to proactively monitor Factory
+        and detect issues before Factory reports them.
         
         Returns:
-            List of escalations found across all Kitchen tickets
+            List of escalations found across all Factory tickets
         """
         from pathlib import Path
         
         escalations = []
-        tickets_dir = KITCHEN_ROOT / "tickets"
+        tickets_dir = FACTORY_ROOT / "tickets"
         
         if not tickets_dir.exists():
             return escalations
@@ -802,7 +802,7 @@ class EscalationEngine:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Escalation Engine")
+    parser = argparse.ArgumentParser(description="Factory Escalation Engine")
     subparsers = parser.add_subparsers(dest="command")
 
     # check command

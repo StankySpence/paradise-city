@@ -1,5 +1,5 @@
 {
-    "kitchen": {
+    "factory": {
         "capabilities": ["implement", "build", "create", "add", "modify"],
         "stations": ["grill", "saucier", "garde_manger", "pastry", "dishwasher"],
         "max_concurrent_tickets": 10,

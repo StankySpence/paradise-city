@@ -10,7 +10,7 @@
 
 Control Tower is the city's command center - like an air traffic control tower coordinating all activity across Paradise City. All work is visible here, strategic decisions are made, multi-agent swarms are launched, and orchestration happens before work is dispatched to execution buildings.
 
-**Key Concept:** Control Tower provides both **strategic direction** (what to do) and **tactical orchestration** (how to coordinate it), then delegates pure execution to specialized buildings like Kitchen.
+**Key Concept:** Control Tower provides both **strategic direction** (what to do) and **tactical orchestration** (how to coordinate it), then delegates pure execution to specialized buildings like Factory.
 
 ## Workflow
 
@@ -56,7 +56,7 @@ INTEL → ANALYZE → DECIDE → DISPATCH
 - **Coordinator** (`coordinator.py`) - Plan review and approval
 - **Router** (`router.py`) - Work routing decisions
 - **Escalation** (`escalation.py`) - Policy enforcement
-- **Execution Plans** (`execution_plans.py`) - Detailed plan generation for Kitchen
+- **Execution Plans** (`execution_plans.py`) - Detailed plan generation for Factory
 
 ## Orchestration Layer Details
 
@@ -74,15 +74,15 @@ The Planner implements the 3-5 iteration planning loop:
 2. Iterate 3-5 times, refining with each pass
 3. Add phases, constraints, and station assignments
 4. Review and approve after minimum iterations
-5. Convert to Kitchen-compatible format
-6. Send to Kitchen via Postal
+5. Convert to Factory-compatible format
+6. Send to Factory via Postal
 
 **Key Methods:**
 - `create_plan()` - Initialize new execution plan
 - `add_iteration()` - Add planning iteration
 - `can_execute()` - Check if plan is ready
-- `send_to_kitchen()` - Dispatch plan to Kitchen
-- `to_kitchen_format()` - Convert to Kitchen payload
+- `send_to_factory()` - Dispatch plan to Factory
+- `to_factory_format()` - Convert to Factory payload
 
 ### Coordinator Module (`coordinator.py`)
 
@@ -129,7 +129,7 @@ The Router determines where work should go:
 
 **Key Methods:**
 - `route_work()` - Main routing decision
-- `route_to_kitchen_station()` - Kitchen station selection
+- `route_to_factory_station()` - Factory station selection
 - `detect_priority()` - Priority level detection
 - `analyze_dependencies()` - Dependency identification
 
@@ -165,14 +165,14 @@ The Escalation Engine enforces policy:
 - `check_ticket()` - Check for violations
 - `execute_action()` - Execute escalation action
 - `escalate_to_system()` - System-level escalation
-- `handle_kitchen_escalation()` - Handle Kitchen requests
+- `handle_factory_escalation()` - Handle Factory requests
 
 ### Execution Plans Module (`execution_plans.py`)
 
-Generates detailed plans for Kitchen:
+Generates detailed plans for Factory:
 
 **Key Classes:**
-- `KitchenExecutionPlan` - Complete execution plan
+- `FactoryExecutionPlan` - Complete execution plan
 - `PhaseDefinition` - Individual work phase
 - `StationAssignment` - Station allocation
 - `ThresholdConfig` - Execution limits
@@ -220,12 +220,12 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
 
 ## Integration
 
-### To Kitchen
+### To Factory
 - **Execution Plans:** Detailed plans with phases, stations, thresholds
 - **Directives:** Strategic orders for work execution
 - **Escalation Responses:** Decisions on threshold violations
 
-### From Kitchen
+### From Factory
 - **Status Updates:** Progress reports on execution
 - **Escalation Requests:** Threshold violations needing decisions
 - **Completion Reports:** Final results and metrics
@@ -277,11 +277,11 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
    - execution_plans.py creates detailed plan
    - Includes phases, stations, thresholds
    ↓
-8. Send to Kitchen
+8. Send to Factory
    - Via Postal service
-   - Kitchen receives plan
+   - Factory receives plan
    ↓
-9. Kitchen Execution
+9. Factory Execution
    - Creates ticket from plan
    - Executes phases
    - Reports status
@@ -290,9 +290,9 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
 ### Escalation Flow
 
 ```
-1. Kitchen detects threshold violation
+1. Factory detects threshold violation
    ↓
-2. Kitchen reports to Control Tower
+2. Factory reports to Control Tower
    ↓
 3. Control Tower evaluates
    - Checks escalation policy
@@ -305,7 +305,7 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
    - ESCALATE: Notify user
    ↓
 5. Control Tower executes decision
-   - Sends command to Kitchen
+   - Sends command to Factory
    - Updates directive status
    - Logs decision
 ```
@@ -377,7 +377,7 @@ python controltower/escalation.py test --trigger time_exceeded
 | Signal | Meaning |
 |--------|---------|
 | `DIRECTIVE` | Strategic order to a building |
-| `EXECUTION_PLAN` | Detailed plan sent to Kitchen (Sprint 2) |
+| `EXECUTION_PLAN` | Detailed plan sent to Factory (Sprint 2) |
 | `ESCALATION` | Issue requiring Control Tower attention |
 | `SWARM_LAUNCHED` | Multi-agent analysis started |
 | `DECISION_MADE` | Strategic choice recorded |
@@ -394,16 +394,16 @@ python controltower/escalation.py test --trigger time_exceeded
 - Data directories migrated
 
 **Sprint 2 (Complete):** ✅
-- Moved planning logic from Kitchen → `planner.py`
-- Moved coordination logic from Kitchen → `coordinator.py`
-- Extracted routing logic from Kitchen → `router.py`
-- Moved escalation policy from Kitchen → `escalation.py`
+- Moved planning logic from Factory → `planner.py`
+- Moved coordination logic from Factory → `coordinator.py`
+- Extracted routing logic from Factory → `router.py`
+- Moved escalation policy from Factory → `escalation.py`
 - Created execution plan generation → `execution_plans.py`
 - Created Control Tower configuration files
 
 **Sprint 3 (In Progress):** ⏳
 - Integration testing
-- Kitchen simplification
+- Factory simplification
 - Documentation completion
 - Performance validation
 
@@ -415,7 +415,7 @@ python controltower/escalation.py test --trigger time_exceeded
 Defines building capabilities and capacities:
 ```json
 {
-  "kitchen": {
+  "factory": {
     "capabilities": ["implement", "build", "create"],
     "stations": ["grill", "saucier", "garde-manger", "pastry"],
     "max_concurrent_tickets": 10,
@@ -431,7 +431,7 @@ Pattern-based routing rules:
   "patterns": [
     {
       "pattern": "implement|add|create",
-      "building": "kitchen",
+      "building": "factory",
       "confidence": 0.9
     }
   ]

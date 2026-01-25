@@ -12,7 +12,7 @@ Usage:
     from factory.orchestrator import Ticket, Priority, TicketStatus
 """
 
-# Re-export everything from factory modules (standalone, no kitchen dependency)
+# Re-export everything from factory modules (standalone, no factory dependency)
 from factory.orchestrator import (
     Orchestrator,
     Ticket,
@@ -20,7 +20,7 @@ from factory.orchestrator import (
     TicketStatus,
     Thresholds,
     FileLock,
-    KITCHEN_ROOT as FACTORY_ROOT,
+    FACTORY_ROOT as FACTORY_ROOT,
     TICKETS_DIR,
     PASSES_DIR,
     PLATES_DIR,
@@ -28,7 +28,7 @@ from factory.orchestrator import (
 )
 
 try:
-    from factory.daemon import KitchenDaemon as FactoryDaemon
+    from factory.daemon import FactoryDaemon as FactoryDaemon
 except ImportError:
     FactoryDaemon = None
 

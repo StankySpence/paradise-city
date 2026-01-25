@@ -49,7 +49,7 @@ memory = CogneeMemory()
 # Store a learning
 memory_id = memory.add(
     "FastAPI routes must be ordered static-before-dynamic",
-    metadata={"source": "kitchen", "building": "repairshop"}
+    metadata={"source": "factory", "building": "repairshop"}
 )
 
 # Search for relevant memories
@@ -68,7 +68,7 @@ stats = memory.stats()
 ### Data Flow
 
 ```
-Kitchen learns something
+Factory learns something
         │
         ▼
     memory.add()
@@ -93,7 +93,7 @@ Later, another session:
 
 | Building | Usage |
 |----------|-------|
-| **Kitchen** | Store execution patterns, recipe improvements |
+| **Factory** | Store execution patterns, recipe improvements |
 | **Repair Shop** | Store diagnostic patterns, fix recipes |
 | **Library** | Store research synthesis, best practices |
 | **Lab** | Store experiment results, discovery insights |
@@ -105,13 +105,13 @@ Later, another session:
 Buildings add memories when they learn something:
 
 ```python
-# From Kitchen after completing a ticket
+# From Factory after completing a ticket
 memory.add(
     "OAuth implementation requires 3 phases: setup, flow, test",
     metadata={
-        "source": "kitchen",
+        "source": "factory",
         "ticket_id": "TICKET-001",
-        "building": "kitchen"
+        "building": "factory"
     }
 )
 
@@ -175,7 +175,7 @@ Higher quality scores boost search ranking.
 
 ```bash
 # Add a memory
-python memory/cli.py add "learned that X" --source kitchen
+python memory/cli.py add "learned that X" --source factory
 
 # Search memories
 python memory/cli.py search "pattern matching"

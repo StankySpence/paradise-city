@@ -17,7 +17,7 @@ def test_city_map_mermaid():
     out = city_map_mermaid()
     assert "flowchart" in out
     assert "Control Tower" in out
-    assert "Kitchen" in out
+    assert "Factory" in out
     assert "STRATEGIC" in out
     assert "EXEC" in out
 
@@ -26,14 +26,14 @@ def test_city_map_ascii():
     out = city_map_ascii()
     assert "PARADISE CITY" in out
     assert "Control Tower" in out
-    assert "Kitchen" in out
+    assert "Factory" in out
     assert "┌" in out or "─" in out
 
 
 def test_self_improvement_mermaid():
     out = self_improvement_mermaid()
     assert "flowchart" in out
-    assert "Kitchen" in out
+    assert "Factory" in out
     assert "Test Track" in out
     assert "Repair Shop" in out
 
@@ -41,7 +41,7 @@ def test_self_improvement_mermaid():
 def test_self_improvement_ascii():
     out = self_improvement_ascii()
     assert "Control Tower" in out
-    assert "Kitchen" in out
+    assert "Factory" in out
     assert "Test Track" in out
     assert "Repair Shop" in out
 
@@ -56,7 +56,7 @@ def test_port_routing_mermaid():
 def test_building_connections_mermaid():
     out = building_connections_mermaid()
     assert "flowchart" in out
-    assert "Kitchen" in out
+    assert "Factory" in out
     assert "Postal" in out
 
 

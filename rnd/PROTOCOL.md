@@ -105,7 +105,7 @@ rd.artifact(pipe_id, "output")
 
 ## Integration Points
 
-- **Factory/Kitchen** - Receives artifacts for implementation
+- **Factory/Factory** - Receives artifacts for implementation
 - **Governor** - Research and synthesis track budget
 - **WorkRegistry** - Active work registered for conflict detection
 - **Postal** - Handoffs when synthesis/artifacts complete

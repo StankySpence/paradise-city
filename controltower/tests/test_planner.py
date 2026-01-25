@@ -386,30 +386,30 @@ def test_plan_to_markdown(complete_plan):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# KITCHEN FORMAT TESTS
+# FACTORY FORMAT TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_to_kitchen_format(complete_plan):
-    """Test conversion to kitchen format."""
+def test_to_factory_format(complete_plan):
+    """Test conversion to factory format."""
     complete_plan.add_iteration(["Test"])
     
-    kitchen_data = complete_plan.to_kitchen_format()
+    factory_data = complete_plan.to_factory_format()
     
-    assert kitchen_data["plan_id"] == complete_plan.id
-    assert kitchen_data["type"] == "execution_plan"
-    assert kitchen_data["directive"] == complete_plan.directive
-    assert kitchen_data["goal"] == complete_plan.goal
-    assert kitchen_data["constraints"] == complete_plan.constraints
-    assert kitchen_data["phases"] == complete_plan.phases
-    assert kitchen_data["stations_needed"] == complete_plan.stations_needed
-    assert "metadata" in kitchen_data
-    assert kitchen_data["metadata"]["iterations"] == 1
+    assert factory_data["plan_id"] == complete_plan.id
+    assert factory_data["type"] == "execution_plan"
+    assert factory_data["directive"] == complete_plan.directive
+    assert factory_data["goal"] == complete_plan.goal
+    assert factory_data["constraints"] == complete_plan.constraints
+    assert factory_data["phases"] == complete_plan.phases
+    assert factory_data["stations_needed"] == complete_plan.stations_needed
+    assert "metadata" in factory_data
+    assert factory_data["metadata"]["iterations"] == 1
 
 
-def test_kitchen_format_includes_metadata(complete_plan):
-    """Test that kitchen format includes all metadata."""
-    kitchen_data = complete_plan.to_kitchen_format()
-    metadata = kitchen_data["metadata"]
+def test_factory_format_includes_metadata(complete_plan):
+    """Test that factory format includes all metadata."""
+    factory_data = complete_plan.to_factory_format()
+    metadata = factory_data["metadata"]
     
     assert "restaurant" in metadata
     assert "cuisine" in metadata
@@ -420,11 +420,11 @@ def test_kitchen_format_includes_metadata(complete_plan):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# SEND TO KITCHEN TESTS
+# SEND TO FACTORY TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_send_to_kitchen_success(complete_plan, temp_plans_dir, monkeypatch):
-    """Test sending plan to kitchen via postal."""
+def test_send_to_factory_success(complete_plan, temp_plans_dir, monkeypatch):
+    """Test sending plan to factory via postal."""
     # Setup mock postal
     mock_postal = MagicMock()
     mock_postal.send.return_value = "H-20260123-abcd1234"
@@ -432,14 +432,14 @@ def test_send_to_kitchen_success(complete_plan, temp_plans_dir, monkeypatch):
     # Mock the PostalService import
     mock_postal_class = MagicMock(return_value=mock_postal)
     
-    # Patch at the point of use (inside send_to_kitchen)
+    # Patch at the point of use (inside send_to_factory)
     with patch.dict('sys.modules', {'postal': MagicMock(PostalService=mock_postal_class)}):
         # Approve the plan
         for i in range(MIN_ITERATIONS):
             complete_plan.add_iteration([f"Iteration {i+1}"])
         
-        # Send to kitchen
-        handoff_id = complete_plan.send_to_kitchen()
+        # Send to factory
+        handoff_id = complete_plan.send_to_factory()
         
         # Verify
         assert handoff_id == "H-20260123-abcd1234"
@@ -449,24 +449,24 @@ def test_send_to_kitchen_success(complete_plan, temp_plans_dir, monkeypatch):
         # Check call arguments
         call_args = mock_postal.send.call_args
         assert call_args[1]["source"] == "controltower"
-        assert call_args[1]["destination"] == "kitchen"
+        assert call_args[1]["destination"] == "factory"
         assert call_args[1]["work_item_id"] == complete_plan.id
 
 
-def test_send_to_kitchen_not_ready(basic_plan, monkeypatch):
-    """Test that unready plans cannot be sent to kitchen."""
+def test_send_to_factory_not_ready(basic_plan, monkeypatch):
+    """Test that unready plans cannot be sent to factory."""
     # Setup mock postal
     mock_postal = MagicMock()
     mock_postal_class = MagicMock(return_value=mock_postal)
     
     with patch.dict('sys.modules', {'postal': MagicMock(PostalService=mock_postal_class)}):
-        handoff_id = basic_plan.send_to_kitchen()
+        handoff_id = basic_plan.send_to_factory()
         
         assert handoff_id is None
         mock_postal.send.assert_not_called()
 
 
-def test_send_to_kitchen_includes_context(complete_plan, monkeypatch):
+def test_send_to_factory_includes_context(complete_plan, monkeypatch):
     """Test that postal context includes plan metadata."""
     # Setup mock postal
     mock_postal = MagicMock()
@@ -478,7 +478,7 @@ def test_send_to_kitchen_includes_context(complete_plan, monkeypatch):
         for i in range(MIN_ITERATIONS):
             complete_plan.add_iteration([f"Iteration {i+1}"])
         
-        complete_plan.send_to_kitchen()
+        complete_plan.send_to_factory()
         
         # Check context
         call_args = mock_postal.send.call_args
@@ -609,8 +609,8 @@ def test_full_planning_workflow(temp_plans_dir):
     assert plan.status == PlanStatus.EXECUTING
 
 
-def test_end_to_end_with_kitchen_send(temp_plans_dir, monkeypatch):
-    """Test end-to-end workflow including sending to kitchen."""
+def test_end_to_end_with_factory_send(temp_plans_dir, monkeypatch):
+    """Test end-to-end workflow including sending to factory."""
     # Setup mock postal
     mock_postal = MagicMock()
     mock_postal.send.return_value = "H-123"
@@ -626,8 +626,8 @@ def test_end_to_end_with_kitchen_send(temp_plans_dir, monkeypatch):
         for i in range(MIN_ITERATIONS):
             plan.add_iteration([f"Iteration {i+1}"])
         
-        # Send to kitchen
-        handoff_id = plan.send_to_kitchen()
+        # Send to factory
+        handoff_id = plan.send_to_factory()
         
         assert handoff_id is not None
         assert plan.status == PlanStatus.EXECUTING

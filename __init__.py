@@ -5,7 +5,7 @@ A modular framework for building self-improving AI agent systems.
 Each building can be used independently or as part of the full city.
 
 Buildings:
-- Kitchen: Task orchestration and ticket lifecycle
+- Factory: Task orchestration and ticket lifecycle
 - Postal: Cross-building message routing
 - Infrastructure: Dispatch boards and agent briefings
 - Test Track: Automated test execution
@@ -20,7 +20,7 @@ Buildings:
 
 Usage:
     # Use individual buildings
-    from paradise_city.kitchen import Kitchen, Ticket
+    from paradise_city.factory import Factory, Ticket
     from paradise_city.postal import PostalService
     from paradise_city.controltower import DirectiveIssuer
 

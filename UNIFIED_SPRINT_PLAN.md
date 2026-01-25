@@ -15,7 +15,7 @@ This plan unifies:
 
 ### Current State (What's DONE)
 - 13 buildings exist with functional code
-- Kitchen orchestration, Control Tower, Academy, Postal all working
+- Factory orchestration, Control Tower, Academy, Postal all working
 - 80 reasoning modes cataloged with preambles
 - Memory (Cognee) integrated
 - Port adapters for Ollama/Gemini/Claude/Kiro/Antigrav
@@ -35,7 +35,7 @@ This plan unifies:
 | **1** | Governor Integration | YES | 6 |
 | **2** | Work Registry + Conflict Detection | YES | 6 |
 | **3** | Wire All Buildings to Governor | YES | 8 |
-| **4** | Kitchen → Factory Rename | YES | 7 |
+| **4** | Factory → Factory Rename | YES | 7 |
 | **5** | Street Sweeper Foundation | NO | 8 |
 | **6** | R&D Unification (Library + Lab) | NO | 6 |
 | **7** | Model Tier Router | YES | 9 |
@@ -207,12 +207,12 @@ This plan unifies:
   python -c "from controltower.cost_wrapper import track_cost; print('OK')"
   ```
 
-### Task 3.2: Wire Kitchen to Governor
-- **File**: `kitchen/orchestrator.py`
+### Task 3.2: Wire Factory to Governor
+- **File**: `factory/orchestrator.py`
 - **Change**: Add Governor/Registry calls at execute_ticket entry/exit
 - **Validation**:
   ```bash
-  pytest kitchen/tests/test_orchestrator_cost.py -v
+  pytest factory/tests/test_orchestrator_cost.py -v
   ```
 
 ### Task 3.3: Wire Library to Governor
@@ -265,7 +265,7 @@ This plan unifies:
 
 ### Sprint 3 Complete When:
 - [x] All 6 token-burning buildings call Governor
-- [x] Kitchen checks Registry for conflicts before work
+- [x] Factory checks Registry for conflicts before work
 - [x] Full integration test passes
 - [x] `python -m controltower.governor status` shows all building spend
 
@@ -273,15 +273,15 @@ This plan unifies:
 
 ---
 
-## SPRINT 4: Kitchen → Factory Rename
+## SPRINT 4: Factory → Factory Rename
 
-**Goal:** Rename Kitchen to Factory (94 files affected).
-**Demo:** `from factory import orchestrator` works, Kitchen shim shows deprecation.
+**Goal:** Rename Factory to Factory (94 files affected).
+**Demo:** `from factory import orchestrator` works, Factory shim shows deprecation.
 **Priority:** CRITICAL (architecture alignment)
 
 ### Task 4.1: Create factory directory structure
 - **Files**: `factory/__init__.py`, `factory/orchestrator.py`, etc. (new)
-- **Change**: Create factory/ mirroring kitchen/ structure
+- **Change**: Create factory/ mirroring factory/ structure
 - **Validation**:
   ```bash
   ls factory/ && python -c "from factory import orchestrator; print('OK')"
@@ -297,32 +297,32 @@ This plan unifies:
 
 ### Task 4.3: Move orchestrator logic to factory
 - **File**: `factory/orchestrator.py`
-- **Change**: Copy and adapt kitchen/orchestrator.py
+- **Change**: Copy and adapt factory/orchestrator.py
 - **Validation**:
   ```bash
   python -c "from factory.orchestrator import FactoryOrchestrator; print('OK')"
   ```
 
 ### Task 4.4: Create backwards compatibility shim
-- **File**: `kitchen/__init__.py`
+- **File**: `factory/__init__.py`
 - **Change**: Deprecation warning, re-export from factory
 - **Validation**:
   ```bash
-  python -c "from kitchen import orchestrator" 2>&1 | grep -i deprecat
+  python -c "from factory import orchestrator" 2>&1 | grep -i deprecat
   ```
 
 ### Task 4.5: Update all imports (94 files)
-- **Files**: All files referencing kitchen
+- **Files**: All files referencing factory
 - **Change**: Update to factory imports
 - **Validation**:
   ```bash
-  grep -r "from kitchen" . --include="*.py" | grep -v kitchen/__init__.py | wc -l
+  grep -r "from factory" . --include="*.py" | grep -v factory/__init__.py | wc -l
   # Should be 0
   ```
 
 ### Task 4.6: Update Postal routes
 - **File**: `postal/routes.py`
-- **Change**: Add "factory" to VALID_ROUTES, keep "kitchen" as alias
+- **Change**: Add "factory" to VALID_ROUTES, keep "factory" as alias
 - **Validation**:
   ```bash
   python -c "from postal.routes import VALID_ROUTES; assert 'factory' in VALID_ROUTES"
@@ -338,8 +338,8 @@ This plan unifies:
 
 ### Sprint 4 Complete When:
 - [x] `from factory import orchestrator` works
-- [x] `from kitchen import` shows deprecation warning
-- [x] All imports updated (0 direct kitchen imports)
+- [x] `from factory import` shows deprecation warning
+- [x] All imports updated (0 direct factory imports)
 - [x] Postal routes include "factory"
 - [x] All tests pass
 
@@ -698,7 +698,7 @@ facade rather than deprecating the originals. This preserves backwards compat.
 - **Change**: Centralize trust level management
 - **Validation**:
   ```bash
-  python -c "from controltower.trust import TrustManager; t = TrustManager(); print(t.get_level('kitchen'))"
+  python -c "from controltower.trust import TrustManager; t = TrustManager(); print(t.get_level('factory'))"
   ```
 
 ### Task 9.5: Automatic trust adjustment
@@ -759,10 +759,10 @@ facade rather than deprecating the originals. This preserves backwards compat.
 **Priority:** REQUIRED (finalization)
 
 ### Task 10.1: Remove deprecated directories
-- **Files**: Keep only shims in `kitchen/`, `library/`, `lab/`
+- **Files**: Keep only shims in `factory/`, `library/`, `lab/`
 - **Validation**:
   ```bash
-  ls kitchen/  # Should only show __init__.py
+  ls factory/  # Should only show __init__.py
   ```
 
 ### Task 10.2: Update all PROTOCOL.md files
@@ -855,7 +855,7 @@ Sprint 1 ──► Sprint 2 ──► Sprint 3 ──► Sprint 4 ──► Spri
 After Sprint 10:
 - [ ] Governor shows accurate spend across all buildings
 - [ ] Registry prevents parallel work on same topics
-- [ ] Factory rename complete (0 kitchen imports)
+- [ ] Factory rename complete (0 factory imports)
 - [ ] Street Sweeper quick sweep runs successfully
 - [ ] R&D pipeline connects research → discovery
 - [ ] Model tier routing works (no hardcoded models)

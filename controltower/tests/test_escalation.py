@@ -2,7 +2,7 @@
 """
 Unit tests for Control Tower Escalation Engine
 
-Tests escalation logic moved from Kitchen to Control Tower.
+Tests escalation logic moved from Factory to Control Tower.
 """
 
 import json
@@ -38,13 +38,13 @@ def temp_dirs(tmp_path):
     config_dir = tmp_path / "config"
     config_dir.mkdir(parents=True, exist_ok=True)
     
-    kitchen_root = tmp_path / "kitchen"
-    kitchen_root.mkdir(parents=True, exist_ok=True)
+    factory_root = tmp_path / "factory"
+    factory_root.mkdir(parents=True, exist_ok=True)
     
     return {
         "controltower_root": controltower_root,
         "config_dir": config_dir,
-        "kitchen_root": kitchen_root,
+        "factory_root": factory_root,
     }
 
 
@@ -111,7 +111,7 @@ def engine(temp_dirs, test_config):
     import escalation
     escalation.CONTROLTOWER_ROOT = temp_dirs["controltower_root"]
     escalation.CONFIG_DIR = temp_dirs["config_dir"]
-    escalation.KITCHEN_ROOT = temp_dirs["kitchen_root"]
+    escalation.FACTORY_ROOT = temp_dirs["factory_root"]
     escalation.ESCALATION_LOG = temp_dirs["controltower_root"] / "escalation.jsonl"
     escalation.ESCALATIONS_DIR = temp_dirs["controltower_root"] / "escalations"
     
@@ -275,7 +275,7 @@ def test_blocked_too_long_detection(sample_ticket, temp_dirs):
     import escalation
     escalation.CONTROLTOWER_ROOT = temp_dirs["controltower_root"]
     escalation.CONFIG_DIR = temp_dirs["config_dir"]
-    escalation.KITCHEN_ROOT = temp_dirs["kitchen_root"]
+    escalation.FACTORY_ROOT = temp_dirs["factory_root"]
     escalation.ESCALATION_LOG = temp_dirs["controltower_root"] / "escalation.jsonl"
     escalation.ESCALATIONS_DIR = temp_dirs["controltower_root"] / "escalations"
     
@@ -382,17 +382,17 @@ def test_escalate_to_system(engine, temp_dirs):
     """Test escalating an issue to system level."""
     issue = {
         "ticket_id": "TEST-001",
-        "source": "kitchen",
+        "source": "factory",
         "issue_type": "threshold_violation",
         "severity": "high",
-        "description": "Kitchen ticket exceeded time threshold",
+        "description": "Factory ticket exceeded time threshold",
         "context": {"elapsed_minutes": 15}
     }
     
     escalation = engine.escalate_to_system(issue)
     
     assert escalation.ticket_id == "TEST-001"
-    assert escalation.station == "kitchen"
+    assert escalation.station == "factory"
     assert "HIGH" in escalation.violation_details
     
     # Check system escalation file was created
@@ -401,35 +401,35 @@ def test_escalate_to_system(engine, temp_dirs):
     assert len(list(system_dir.glob("*.json"))) > 0
 
 
-def test_handle_kitchen_escalation(engine, sample_ticket):
-    """Test handling escalation from Kitchen."""
+def test_handle_factory_escalation(engine, sample_ticket):
+    """Test handling escalation from Factory."""
     # Set up ticket to trigger escalation
     sample_ticket["cost"] = 0.75  # Exceeds threshold
     
-    escalation = engine.handle_kitchen_escalation(sample_ticket, "cost_exceeded")
+    escalation = engine.handle_factory_escalation(sample_ticket, "cost_exceeded")
     
     assert escalation is not None
     assert escalation.ticket_id == "TEST-001"
 
 
-def test_check_kitchen_tickets(engine, temp_dirs):
-    """Test checking Kitchen tickets for escalations."""
-    # Create mock Kitchen tickets directory
-    tickets_dir = temp_dirs["kitchen_root"] / "tickets" / "active"
+def test_check_factory_tickets(engine, temp_dirs):
+    """Test checking Factory tickets for escalations."""
+    # Create mock Factory tickets directory
+    tickets_dir = temp_dirs["factory_root"] / "tickets" / "active"
     tickets_dir.mkdir(parents=True, exist_ok=True)
     
     # Create a ticket that exceeds threshold
     ticket = {
-        "id": "KITCHEN-001",
+        "id": "FACTORY-001",
         "started_at": (datetime.now() - timedelta(minutes=15)).isoformat(),
         "cost": 0.10,
         "turns": 5,
         "retries": 0,
         "station": "grill"
     }
-    (tickets_dir / "KITCHEN-001.json").write_text(json.dumps(ticket))
+    (tickets_dir / "FACTORY-001.json").write_text(json.dumps(ticket))
     
-    escalations = engine.check_kitchen_tickets()
+    escalations = engine.check_factory_tickets()
     
     # Should find the time exceeded escalation
     assert len(escalations) > 0

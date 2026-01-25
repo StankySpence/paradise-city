@@ -6,7 +6,7 @@ description: "Maps components and task types to capability tiers"
 
 # Building → Default Tier Mapping
 buildings:
-  # Factory/Kitchen - Task execution
+  # Factory/Factory - Task execution
   factory:
     default_tier: balanced
     task_overrides:
@@ -136,7 +136,7 @@ human_facing:
   require_tier: powerful
   review_required: true
   components:
-    - kitchen.ticket_response
+    - factory.ticket_response
     - repairshop.fix_report
     - lab.artifact_output
     - library.synthesis_output

@@ -8,7 +8,7 @@ Usage:
     python memory/cli.py recent --limit 3
     python memory/cli.py search "pattern matching"
     python memory/cli.py stats
-    python memory/cli.py add "learned X" --source kitchen
+    python memory/cli.py add "learned X" --source factory
     python memory/cli.py sync  # Batch index to Cognee
 """
 
@@ -159,7 +159,7 @@ def main():
     # add
     add_parser = subparsers.add_parser("add", help="Add a memory")
     add_parser.add_argument("content", help="Memory content")
-    add_parser.add_argument("--source", "-s", help="Source (e.g., kitchen, academy)")
+    add_parser.add_argument("--source", "-s", help="Source (e.g., factory, academy)")
     add_parser.add_argument("--building", "-b", help="Building name")
     add_parser.set_defaults(func=cmd_add)
 

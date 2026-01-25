@@ -2,7 +2,7 @@
 """
 Unit tests for Control Tower Coordinator
 
-Tests coordinator logic moved from Kitchen head_chef.
+Tests coordinator logic moved from Factory head_chef.
 """
 
 import pytest
@@ -255,15 +255,15 @@ def test_coordinate_stations_default_grill(coordinator):
 # BUILDING COORDINATION TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_coordinate_buildings_kitchen_only(coordinator, basic_plan):
-    """Test coordination when only kitchen is needed."""
+def test_coordinate_buildings_factory_only(coordinator, basic_plan):
+    """Test coordination when only factory is needed."""
     basic_plan.phases = [
         {"name": "Implement", "description": "Build the feature"}
     ]
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert len(result["supporting_buildings"]) == 0
     assert result["total_buildings"] == 1
 
@@ -277,7 +277,7 @@ def test_coordinate_buildings_with_testtrack(coordinator, basic_plan):
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert "testtrack" in result["supporting_buildings"]
     assert "Test Track" in " ".join(result["coordination_notes"])
 
@@ -317,7 +317,7 @@ def test_coordinate_buildings_multiple_supporting(coordinator, basic_plan):
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert "testtrack" in result["supporting_buildings"]
     assert "library" in result["supporting_buildings"]
     assert "repairshop" in result["supporting_buildings"]
@@ -476,7 +476,7 @@ def test_coordinate_buildings_empty_phases(coordinator):
     
     result = coordinator.coordinate_buildings(plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert len(result["supporting_buildings"]) == 0
 
 
@@ -518,7 +518,7 @@ def test_full_coordination_workflow(coordinator, basic_plan):
     
     # Coordinate buildings
     buildings = coordinator.coordinate_buildings(basic_plan)
-    assert buildings["primary_building"] == "kitchen"
+    assert buildings["primary_building"] == "factory"
     
     # Allocate resources
     resources = coordinator.allocate_resources(basic_plan)
