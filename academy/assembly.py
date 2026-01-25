@@ -31,6 +31,18 @@ except ImportError:
     BriefingAssembler = None
     BriefingPacket = None
 
+# Import tier routing components
+try:
+    from academy.tier_routing import route_task, get_routing_result
+    from academy.models import get_model, ModelSpec
+    from academy.availability import is_model_available, check_availability
+    from academy.tier_escalation import get_escalator
+    from academy.quality import check_quality, should_escalate
+    from academy.human_review import is_human_facing, get_reviewer
+    TIER_ROUTING_AVAILABLE = True
+except ImportError:
+    TIER_ROUTING_AVAILABLE = False
+
 # Paths
 ACADEMY_ROOT = Path.home() / ".autonomous" / "paradise-city" / "academy"
 CATALOG_DIR = ACADEMY_ROOT / "catalog"
@@ -325,6 +337,7 @@ class AgentBuilder:
     """Builds complete agent configurations for spawning."""
 
     # Model selection matrix: agent_type -> (tier_1_2_model, tier_3_4_model)
+    # Used as fallback when tier routing is unavailable
     MODEL_MATRIX = {
         "researcher": ("haiku", "sonnet"),
         "implementer": ("sonnet", "sonnet"),
@@ -332,9 +345,23 @@ class AgentBuilder:
         "debugger": ("sonnet", "opus"),
     }
 
-    def __init__(self):
+    # Map tier names to Claude Code model names
+    TIER_TO_MODEL = {
+        "fast": "haiku",
+        "balanced": "sonnet",
+        "powerful": "opus",
+    }
+
+    def __init__(self, use_tier_routing: bool = True):
+        """
+        Initialize the agent builder.
+
+        Args:
+            use_tier_routing: Whether to use tier-based routing (default True)
+        """
         self.skill_tree = SkillTree()
         self._briefing_assembler = None
+        self.use_tier_routing = use_tier_routing and TIER_ROUTING_AVAILABLE
 
     @property
     def briefing_assembler(self):
@@ -374,9 +401,23 @@ class AgentBuilder:
                 tier=2,
             )
 
-        # 2. Select model based on agent type and mode tier
+        # 2. Select model based on tier routing or agent type/mode tier
         if model is None:
-            model = self._select_model(agent_type, mode.tier)
+            # Extract task_type from context if available
+            task_type = None
+            if task_context and "task_type" in task_context:
+                task_type = task_context["task_type"]
+
+            # Get sensitivity from context or default to public
+            sensitivity = task_context.get("sensitivity", "public") if task_context else "public"
+
+            model = self._select_model(
+                agent_type=agent_type,
+                mode_tier=mode.tier,
+                building=building,
+                task_type=task_type,
+                sensitivity=sensitivity,
+            )
 
         # 3. Get briefing from infrastructure
         briefing = ""
@@ -434,8 +475,49 @@ class AgentBuilder:
 
         return configs
 
-    def _select_model(self, agent_type: str, mode_tier: int) -> str:
-        """Select model based on agent type and mode complexity."""
+    def _select_model(
+        self,
+        agent_type: str,
+        mode_tier: int,
+        building: Optional[str] = None,
+        task_type: Optional[str] = None,
+        sensitivity: str = "public",
+    ) -> str:
+        """
+        Select model based on tier routing or fallback to legacy matrix.
+
+        Args:
+            agent_type: Agent type (researcher, implementer, etc.)
+            mode_tier: Reasoning mode complexity tier (1-4)
+            building: Building name for tier routing
+            task_type: Optional task type for routing
+            sensitivity: Data sensitivity level
+
+        Returns:
+            Model name (haiku, sonnet, opus)
+        """
+        # Use tier routing if available
+        if self.use_tier_routing and building:
+            try:
+                # Get tier from routing config
+                routing_result = get_routing_result(building, task_type, sensitivity)
+                tier = routing_result.tier
+
+                # Check human-facing requirement
+                if is_human_facing(building, task_type):
+                    tier = get_reviewer().get_required_tier()
+
+                # Resolve tier to model
+                model_spec = get_model(tier, check_availability=True, sensitivity=sensitivity)
+
+                # Map tier to Claude Code model name
+                return self.TIER_TO_MODEL.get(tier, "sonnet")
+
+            except (ValueError, FileNotFoundError):
+                # Fall through to legacy selection
+                pass
+
+        # Legacy fallback: use MODEL_MATRIX
         matrix = self.MODEL_MATRIX.get(agent_type, ("haiku", "sonnet"))
 
         if mode_tier <= 2:

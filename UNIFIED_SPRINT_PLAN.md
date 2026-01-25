@@ -568,11 +568,24 @@ facade rather than deprecating the originals. This preserves backwards compat.
   ```
 
 ### Sprint 7 Complete When:
-- [ ] Model tiers config exists
-- [ ] Component routing config maps to tiers
-- [ ] `get_model(tier)` resolves correctly
-- [ ] Escalation follows fast → balanced → powerful
-- [ ] assembly.py uses tier routing
+- [x] Model tiers config exists
+- [x] Component routing config maps to tiers
+- [x] `get_model(tier)` resolves correctly
+- [x] Escalation follows fast → balanced → powerful
+- [x] assembly.py uses tier routing
+
+**COMPLETED:** 2026-01-24
+
+**Implementation Details:**
+- Created `academy/config/model_tiers.yaml` - 4 tiers (fast/balanced/powerful/embedding) with fallback chains
+- Created `academy/config/component_routing.yaml` - Building→tier mappings + sensitivity overrides
+- Created `academy/models.py` - ModelResolver with get_model(), privacy constraints
+- Created `academy/tier_routing.py` - TierRouter with route_task(), sensitivity handling
+- Created `academy/tier_escalation.py` - Escalator with quality-based tier promotion
+- Created `academy/quality.py` - QualityChecker with heuristic checks (completeness, format, clarity)
+- Created `academy/human_review.py` - HumanReviewer for POWERFUL tier human-facing output
+- Created `academy/availability.py` - AvailabilityChecker for Ollama/cloud providers
+- Updated `academy/assembly.py` - AgentBuilder now uses tier routing with fallback to legacy matrix
 
 ---
 
