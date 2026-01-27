@@ -34,62 +34,66 @@ USAGE:
 
 import json
 import logging
-import os
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
-import threading
-
+from typing import Callable, Optional
 
 # Configuration
 ESCALATION_DIR = Path.home() / ".autonomous" / "paradise-city" / "postal" / "escalations"
 DEFAULT_TIMEOUT_SECONDS = 300  # 5 minutes for initial response
-URGENT_TIMEOUT_SECONDS = 60   # 1 minute for urgent
+URGENT_TIMEOUT_SECONDS = 60  # 1 minute for urgent
 ESCALATION_LADDER_DELAYS = [60, 300, 900]  # 1min, 5min, 15min between escalations
 
 
 class EscalationChannel(Enum):
     """Available channels for human notification."""
-    TERMINAL_BELL = "terminal_bell"      # Ring terminal bell
+
+    TERMINAL_BELL = "terminal_bell"  # Ring terminal bell
     DESKTOP_NOTIFICATION = "desktop_notification"  # macOS notification
-    LOG_FILE = "log_file"                # Write to escalation log
-    STDOUT = "stdout"                    # Print to console
-    WEBHOOK = "webhook"                  # Call external webhook
-    EMAIL = "email"                      # Send email (if configured)
+    LOG_FILE = "log_file"  # Write to escalation log
+    STDOUT = "stdout"  # Print to console
+    WEBHOOK = "webhook"  # Call external webhook
+    EMAIL = "email"  # Send email (if configured)
+    SLACK = "slack"  # Slack notification with approvals
 
 
 class EscalationUrgency(Enum):
     """Urgency levels for escalation."""
-    LOW = "low"           # Can wait, informational
-    NORMAL = "normal"     # Standard escalation
-    HIGH = "high"         # Needs attention soon
-    CRITICAL = "critical" # Needs immediate attention
+
+    LOW = "low"  # Can wait, informational
+    NORMAL = "normal"  # Standard escalation
+    HIGH = "high"  # Needs attention soon
+    CRITICAL = "critical"  # Needs immediate attention
 
 
 class EscalationStatus(Enum):
     """Status of an escalation."""
-    PENDING = "pending"           # Awaiting human response
-    ACKNOWLEDGED = "acknowledged" # Human acknowledged but not resolved
-    RESOLVED = "resolved"         # Human provided resolution
-    TIMED_OUT = "timed_out"       # No response within timeout
+
+    PENDING = "pending"  # Awaiting human response
+    ACKNOWLEDGED = "acknowledged"  # Human acknowledged but not resolved
+    RESOLVED = "resolved"  # Human provided resolution
+    TIMED_OUT = "timed_out"  # No response within timeout
     AUTO_DELEGATED = "auto_delegated"  # Auto-handled due to timeout
 
 
 class AutoDelegationPolicy(Enum):
     """What to do when human doesn't respond."""
-    WAIT = "wait"             # Keep waiting indefinitely
+
+    WAIT = "wait"  # Keep waiting indefinitely
     RETRY_ESCALATION = "retry"  # Re-escalate with higher urgency
     AUTO_APPROVE = "auto_approve"  # Auto-approve the request
-    AUTO_DENY = "auto_deny"   # Auto-deny the request
-    FALLBACK = "fallback"     # Use fallback action
+    AUTO_DENY = "auto_deny"  # Auto-deny the request
+    FALLBACK = "fallback"  # Use fallback action
 
 
 @dataclass
 class ChannelConfig:
     """Configuration for a notification channel."""
+
     channel: EscalationChannel
     enabled: bool = True
     priority: int = 1  # Lower = higher priority
@@ -99,6 +103,7 @@ class ChannelConfig:
 @dataclass
 class EscalationRequest:
     """A request for human attention."""
+
     escalation_id: str
     reason: str
     urgency: EscalationUrgency
@@ -142,7 +147,9 @@ class EscalationRequest:
             "status": self.status.value,
             "channels_attempted": self.channels_attempted,
             "escalation_count": self.escalation_count,
-            "last_escalation_at": self.last_escalation_at.isoformat() if self.last_escalation_at else None,
+            "last_escalation_at": self.last_escalation_at.isoformat()
+            if self.last_escalation_at
+            else None,
             "response": self.response,
             "responded_at": self.responded_at.isoformat() if self.responded_at else None,
             "responder": self.responder,
@@ -165,11 +172,17 @@ class EscalationRequest:
             status=EscalationStatus(data.get("status", "pending")),
             channels_attempted=data.get("channels_attempted", []),
             escalation_count=data.get("escalation_count", 0),
-            last_escalation_at=datetime.fromisoformat(data["last_escalation_at"]) if data.get("last_escalation_at") else None,
+            last_escalation_at=datetime.fromisoformat(data["last_escalation_at"])
+            if data.get("last_escalation_at")
+            else None,
             response=data.get("response"),
-            responded_at=datetime.fromisoformat(data["responded_at"]) if data.get("responded_at") else None,
+            responded_at=datetime.fromisoformat(data["responded_at"])
+            if data.get("responded_at")
+            else None,
             responder=data.get("responder"),
-            auto_delegation_policy=AutoDelegationPolicy(data.get("auto_delegation_policy", "retry")),
+            auto_delegation_policy=AutoDelegationPolicy(
+                data.get("auto_delegation_policy", "retry")
+            ),
             auto_delegation_result=data.get("auto_delegation_result"),
         )
 
@@ -200,6 +213,8 @@ class ChannelNotifier:
                 return self._notify_webhook(request, config)
             elif channel == EscalationChannel.EMAIL:
                 return self._notify_email(request, config)
+            elif channel == EscalationChannel.SLACK:
+                return self._notify_slack(request, config)
             else:
                 self.logger.warning(f"Unknown channel: {channel}")
                 return False
@@ -272,17 +287,19 @@ class ChannelNotifier:
             self.logger.warning("No webhook URL configured")
             return False
 
-        import urllib.request
         import urllib.error
+        import urllib.request
 
-        payload = json.dumps({
-            "escalation_id": request.escalation_id,
-            "urgency": request.urgency.value,
-            "reason": request.reason,
-            "context": request.context,
-            "source": request.source_building,
-            "timeout_at": request.timeout_at.isoformat(),
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "escalation_id": request.escalation_id,
+                "urgency": request.urgency.value,
+                "reason": request.reason,
+                "context": request.context,
+                "source": request.source_building,
+                "timeout_at": request.timeout_at.isoformat(),
+            }
+        ).encode("utf-8")
 
         req = urllib.request.Request(
             url,
@@ -304,6 +321,40 @@ class ChannelNotifier:
         # For now, log that email would be sent
         self.logger.info(f"EMAIL would be sent: {request.reason}")
         return False  # Not implemented
+
+    def _notify_slack(self, request: EscalationRequest, config: dict) -> bool:
+        """Send Slack notification with approval buttons."""
+        try:
+            from .slack_channel import SlackChannel
+
+            slack = SlackChannel()
+            if not slack.enabled:
+                self.logger.warning("Slack not enabled (no token)")
+                return False
+
+            channel = config.get("channel", "#paradise-alerts")
+
+            ts = slack.send_approval_request(
+                channel=channel,
+                title=f"Escalation from {request.source_building}",
+                description=request.reason,
+                escalation_id=request.escalation_id,
+                urgency=request.urgency.value,
+                context=request.context,
+                timeout_at=request.timeout_at,
+            )
+
+            if ts:
+                self.logger.info(f"Slack notification sent: {ts}")
+                return True
+            return False
+
+        except ImportError:
+            self.logger.error("slack_channel module not available")
+            return False
+        except Exception as e:
+            self.logger.error(f"Slack notification failed: {e}")
+            return False
 
 
 class EscalationManager:
@@ -340,15 +391,16 @@ class EscalationManager:
     def _generate_id(self) -> str:
         """Generate unique escalation ID."""
         import secrets
+
         now = datetime.now(timezone.utc)
         return f"ESC-{now.strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(4)}"
 
     def _get_timeout(self, urgency: EscalationUrgency) -> int:
         """Get timeout based on urgency."""
         timeouts = {
-            EscalationUrgency.LOW: 900,      # 15 minutes
-            EscalationUrgency.NORMAL: 300,   # 5 minutes
-            EscalationUrgency.HIGH: 120,     # 2 minutes
+            EscalationUrgency.LOW: 900,  # 15 minutes
+            EscalationUrgency.NORMAL: 300,  # 5 minutes
+            EscalationUrgency.HIGH: 120,  # 2 minutes
             EscalationUrgency.CRITICAL: 60,  # 1 minute
         }
         return timeouts.get(urgency, DEFAULT_TIMEOUT_SECONDS)
@@ -389,12 +441,14 @@ class EscalationManager:
                 )
                 return
 
-        self._channels.append(ChannelConfig(
-            channel=channel,
-            enabled=enabled,
-            priority=priority,
-            config=config or {},
-        ))
+        self._channels.append(
+            ChannelConfig(
+                channel=channel,
+                enabled=enabled,
+                priority=priority,
+                config=config or {},
+            )
+        )
         self._channels.sort(key=lambda c: c.priority)
 
     def register_auto_handler(
@@ -750,8 +804,9 @@ def main():
     # escalate command
     esc_parser = subparsers.add_parser("escalate", help="Create new escalation")
     esc_parser.add_argument("reason", help="Reason for escalation")
-    esc_parser.add_argument("--urgency", "-u", default="normal",
-                           choices=["low", "normal", "high", "critical"])
+    esc_parser.add_argument(
+        "--urgency", "-u", default="normal", choices=["low", "normal", "high", "critical"]
+    )
     esc_parser.add_argument("--source", "-s", default="cli", help="Source building")
 
     # respond command

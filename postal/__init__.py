@@ -27,8 +27,19 @@ from .escalation import (
     EscalationStatus,
     AutoDelegationPolicy,
 )
+from .slack_channel import SlackChannel, AlertSeverity, get_slack_channel
+from .slack_bots import (
+    BotRegistry,
+    BuildingBot,
+    get_building_bot,
+    get_registry,
+    ANNEX_CHANNELS,
+    SYSTEM_CHANNEL,
+    CONTROL_CHANNEL,
+    BUILDING_CONFIGS,
+)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "PostalService",
     "Handoff",
@@ -43,4 +54,16 @@ __all__ = [
     "EscalationUrgency",
     "EscalationStatus",
     "AutoDelegationPolicy",
+    "SlackChannel",
+    "AlertSeverity",
+    "get_slack_channel",
+    "BotRegistry",
+    "BuildingBot",
+    "get_building_bot",
+    "get_registry",
+    # Channel configuration
+    "ANNEX_CHANNELS",
+    "SYSTEM_CHANNEL",
+    "CONTROL_CHANNEL",
+    "BUILDING_CONFIGS",
 ]
