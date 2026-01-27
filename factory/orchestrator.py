@@ -15,8 +15,8 @@ Usage:
     python orchestrator.py watchdog  # Run as daemon
 """
 
+import hashlib
 import json
-import os
 import sqlite3
 import time
 from dataclasses import dataclass, field
@@ -24,8 +24,6 @@ from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import hashlib
-import re
 
 # Lazy imports
 _escalation_engine = None
@@ -155,9 +153,10 @@ class Ticket:
     retries: int = 0
     dependencies: list[str] = field(default_factory=list)
     parent_ticket: Optional[str] = None
+    metadata: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "id": self.id,
             "description": self.description,
             "priority": self.priority.name,
@@ -173,10 +172,13 @@ class Ticket:
             "dependencies": self.dependencies,
             "parent_ticket": self.parent_ticket,
         }
+        if self.metadata:
+            result["metadata"] = self.metadata
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> "Ticket":
-        return cls(
+        ticket = cls(
             id=data["id"],
             description=data["description"],
             priority=Priority[data.get("priority", "P2")],
@@ -192,6 +194,17 @@ class Ticket:
             dependencies=data.get("dependencies", []),
             parent_ticket=data.get("parent_ticket"),
         )
+        # Preserve metadata if present
+        if "metadata" in data:
+            ticket.metadata = data["metadata"]
+        return ticket
+
+    @classmethod
+    def from_file(cls, path: Path) -> "Ticket":
+        """Load a ticket from a JSON file."""
+        import json
+        data = json.loads(path.read_text())
+        return cls.from_dict(data)
 
     def save(self) -> Path:
         """Save ticket to appropriate directory based on status."""
@@ -256,13 +269,13 @@ class Orchestrator:
     def receive_execution_plan(self, plan_data: dict) -> Ticket:
         """
         Receive an execution plan from Control Tower and create a ticket.
-        
+
         Args:
             plan_data: Execution plan dictionary from Control Tower
-            
+
         Returns:
             Created ticket
-            
+
         The execution plan contains:
         - plan_id: Unique plan identifier
         - directive_id: Associated directive
@@ -277,16 +290,16 @@ class Orchestrator:
         plan_id = plan_data.get("plan_id")
         goal = plan_data.get("goal", "Execute plan")
         phases = plan_data.get("phases", [])
-        thresholds = plan_data.get("thresholds", {})
-        
+        plan_data.get("thresholds", {})
+
         # Determine primary station from first phase
         primary_station = "builder"  # Default
         if phases:
             primary_station = phases[0].get("station", "builder")
-        
+
         # Determine priority from plan metadata or default to P2
         priority = plan_data.get("priority", "P2")
-        
+
         # Create ticket from execution plan
         ticket = Ticket(
             id=plan_id,  # Use plan_id as ticket_id for traceability
@@ -295,35 +308,35 @@ class Orchestrator:
             status=TicketStatus.ROUTED,
             station=primary_station,
         )
-        
+
         # Store the full execution plan with the ticket for reference
         ticket_data = ticket.to_dict()
         ticket_data["execution_plan"] = plan_data
-        
+
         # Save ticket with execution plan
         dir_path = TICKETS_DIR / "active"
         dir_path.mkdir(parents=True, exist_ok=True)
         path = dir_path / f"{ticket.id}.json"
         path.write_text(json.dumps(ticket_data, indent=2))
-        
+
         # Report acceptance to Control Tower
         self._report_to_tower(ticket.id, "plan_accepted", {
             "plan_id": plan_id,
             "ticket_id": ticket.id,
             "station": primary_station
         })
-        
+
         return ticket
 
     def _report_to_tower(self, ticket_id: str, report_type: str, data: dict) -> None:
         """
         Report status back to Control Tower.
-        
+
         Args:
             ticket_id: Ticket identifier
             report_type: Type of report (plan_accepted, status_update, escalation, completed, failed)
             data: Report data
-            
+
         Reports are sent via Postal service to Control Tower.
         """
         try:
@@ -331,16 +344,16 @@ class Orchestrator:
             # This is a lazy import to avoid circular dependencies
             import sys
             from pathlib import Path
-            
+
             # Add postal to path if needed
             postal_path = Path.home() / ".autonomous" / "paradise-city" / "postal"
             if postal_path.exists() and str(postal_path.parent) not in sys.path:
                 sys.path.insert(0, str(postal_path.parent))
-            
+
             from postal.postal import PostalService
-            
+
             postal = PostalService()
-            
+
             # Prepare message payload
             payload = {
                 "type": report_type,
@@ -348,7 +361,7 @@ class Orchestrator:
                 "timestamp": datetime.now().isoformat(),
                 **data
             }
-            
+
             # Send to Control Tower
             postal.send(
                 source="factory",
@@ -357,12 +370,12 @@ class Orchestrator:
                 payload=payload,
                 priority="normal"
             )
-            
+
         except ImportError:
             # Postal not available, log locally
             report_dir = FACTORY_ROOT / "reports"
             report_dir.mkdir(parents=True, exist_ok=True)
-            
+
             report_file = report_dir / f"{ticket_id}_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
             report_file.write_text(json.dumps({
                 "ticket_id": ticket_id,
@@ -370,7 +383,7 @@ class Orchestrator:
                 "timestamp": datetime.now().isoformat(),
                 "data": data
             }, indent=2))
-            
+
         except Exception as e:
             # Log error but don't fail the operation
             print(f"Warning: Could not report to Control Tower: {e}")
@@ -526,7 +539,7 @@ class Orchestrator:
     def check_and_escalate(self, ticket: Ticket) -> list:
         """
         Check ticket thresholds and report to Control Tower if violations found.
-        
+
         Control Tower now handles escalation policy decisions.
         Factory reports violations and waits for Control Tower's decision.
         """
@@ -539,7 +552,7 @@ class Orchestrator:
                 "violations": violations,
                 "ticket_data": ticket.to_dict()
             })
-            
+
             # Also try local escalation engine for immediate action if available
             try:
                 engine = get_escalation_engine()
@@ -556,7 +569,7 @@ class Orchestrator:
                     if rule:
                         engine.execute_action(ticket_data, rule.action, rule.params)
 
-            except ImportError as e:
+            except ImportError:
                 # Escalation engine not available, log warnings only
                 for v in violations:
                     print(f"WARN {ticket.id}: {v}")

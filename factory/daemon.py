@@ -35,25 +35,78 @@ from typing import Optional
 
 # Factory modules - support both package and standalone usage
 try:
-    from .orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
-    from .passes import PassManager, PassStatus
-    from .heat import HeatManager
-    from .escalation import EscalationEngine, EscalationAction
-    from .trust import TrustManager
-    from .heartbeat import HeartbeatManager
     from .dashboard import get_full_status
+    from .escalation import EscalationAction, EscalationEngine
+    from .heartbeat import HeartbeatManager
+    from .heat import HeatManager
+    from .orchestrator import PLATES_DIR, TICKETS_DIR, Orchestrator, Ticket, TicketStatus
+    from .passes import PassManager, PassStatus
+    from .trust import TrustManager
 except ImportError:
-    from orchestrator import Orchestrator, Ticket, TicketStatus, TICKETS_DIR, PLATES_DIR
-    from passes import PassManager, PassStatus
-    from heat import HeatManager
-    from escalation import EscalationEngine, EscalationAction
-    from trust import TrustManager
-    from heartbeat import HeartbeatManager
     from dashboard import get_full_status
+    from escalation import EscalationAction, EscalationEngine
+    from heartbeat import HeartbeatManager
+    from heat import HeatManager
+    from orchestrator import TICKETS_DIR, Orchestrator, Ticket, TicketStatus
+    from passes import PassManager
+    from trust import TrustManager
+
+# Control Tower integration (lazy load)
+_ct_trust_manager = None
+_work_registry = None
+
+
+def get_ct_trust_manager():
+    """Get Control Tower's TrustManager for trust level enforcement."""
+    global _ct_trust_manager
+    if _ct_trust_manager is None:
+        try:
+            from controltower.trust import get_trust_manager
+            _ct_trust_manager = get_trust_manager()
+        except ImportError:
+            _ct_trust_manager = None
+    return _ct_trust_manager
+
+
+def get_work_registry():
+    """Get WorkRegistry for conflict detection."""
+    global _work_registry
+    if _work_registry is None:
+        try:
+            from controltower.registry import get_registry
+            _work_registry = get_registry()
+        except ImportError:
+            _work_registry = None
+    return _work_registry
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
 POSTAL_INBOX = PARADISE_CITY_ROOT / "postal" / "inbox" / "factory"
+
+# Grid integration (lazy load)
+_grid = None
+
+
+def get_grid():
+    """Lazily load Grid for pub/sub (graceful if unavailable)."""
+    global _grid
+    if _grid is None:
+        try:
+            from controltower.grid import get_grid as _get_grid
+            _grid = _get_grid(persist=True)
+        except ImportError:
+            _grid = None
+    return _grid
+
+
+def publish_event(topic: str, data: dict, source: str = "factory"):
+    """Publish event to Grid (fire-and-forget)."""
+    grid = get_grid()
+    if grid:
+        try:
+            grid.publish_sync(topic, data, source)
+        except Exception:
+            pass  # Graceful degradation
 
 
 # Configuration
@@ -224,10 +277,49 @@ class FactoryDaemon:
                     directive_type = payload.get("type")
                     description = payload.get("description")
                     priority = payload.get("priority", "P2")
+                    topics = payload.get("topics", [])  # For conflict detection
 
                     self.logger.info(
                         f"Received directive {directive_id}: {directive_type} - {description[:50]}..."
                     )
+
+                    # Check for conflicts before creating ticket (WorkRegistry)
+                    registry = get_work_registry()
+                    if registry and topics:
+                        conflicts = registry.check_conflicts(topics)
+                        if conflicts:
+                            conflict = conflicts[0]
+                            self.logger.warning(
+                                f"CONFLICT: Directive {directive_id} blocked - "
+                                f"{conflict.building} already working on {conflict.topics}"
+                            )
+                            # Skip this directive - don't create duplicate work
+                            try:
+                                handoff_file.unlink()
+                            except FileNotFoundError:
+                                pass
+                            continue
+
+                    # Check agent trust level for P0 tasks (Trust Ladder enforcement)
+                    agent_id = context.get("agent_id")
+                    if priority == "P0" and agent_id:
+                        trust_mgr = get_ct_trust_manager()
+                        if trust_mgr and trust_mgr.requires_review(agent_id, priority=0):
+                            self.logger.info(
+                                f"Trust check: P0 directive {directive_id} from {agent_id} requires review"
+                            )
+                            # Create human review request
+                            review_path = FACTORY_ROOT / "escalations" / "trust_review" / f"{directive_id}.json"
+                            review_path.parent.mkdir(parents=True, exist_ok=True)
+                            review_path.write_text(json.dumps({
+                                "directive_id": directive_id,
+                                "agent_id": agent_id,
+                                "priority": priority,
+                                "description": description,
+                                "reason": "Trust level requires P0 review",
+                                "created_at": datetime.now().isoformat(),
+                            }, indent=2))
+                            # Still proceed but flagged for review
 
                     # Create a ticket from the directive
                     ticket = self.orchestrator.create_ticket(
@@ -242,14 +334,34 @@ class FactoryDaemon:
                         f"Created ticket {ticket.id} from directive {directive_id}, routed to {station}"
                     )
 
+                    # Register work in WorkRegistry for conflict detection
+                    if registry and topics:
+                        registry.register_work(
+                            building="factory",
+                            work_id=ticket.id,
+                            topics=topics,
+                            description=description[:100],
+                        )
+
+                    # Publish Grid event
+                    publish_event("factory.ticket.created", {
+                        "ticket_id": ticket.id,
+                        "directive_id": directive_id,
+                        "station": station,
+                        "priority": priority,
+                    })
+
                     # Notify Control Tower that directive was accepted
                     self._accept_directive(directive_id, ticket.id)
 
                     # Mark the handoff as delivered
                     self._deliver_handoff(data.get("handoff_id"))
 
-                    # Remove the inbox file
-                    handoff_file.unlink()
+                    # Remove the inbox file (handle race condition)
+                    try:
+                        handoff_file.unlink()
+                    except FileNotFoundError:
+                        pass  # Already deleted
                     count += 1
 
                 # Handle execution_plan from Control Tower
@@ -276,14 +388,60 @@ class FactoryDaemon:
                         f"Created ticket {ticket.id} from execution plan {plan_id}, routed to {station}"
                     )
 
+                    # Publish Grid event
+                    publish_event("factory.ticket.created", {
+                        "ticket_id": ticket.id,
+                        "plan_id": plan_id,
+                        "directive_id": directive_id,
+                        "station": station,
+                        "priority": priority,
+                    })
+
                     # Send acceptance back to Control Tower
                     self._accept_execution_plan(plan_id, ticket.id)
 
                     # Mark the handoff as delivered
                     self._deliver_handoff(data.get("handoff_id"))
 
-                    # Remove the inbox file
-                    handoff_file.unlink()
+                    # Remove the inbox file (handle race condition)
+                    try:
+                        handoff_file.unlink()
+                    except FileNotFoundError:
+                        pass  # Already deleted
+                    count += 1
+
+                # Handle fix_verified from Repair Shop - CLOSED LOOP INTEGRATION
+                elif context.get("source") == "repairshop" and context.get("reason") == "fix_verified":
+                    case_id = payload.get("case_id")
+                    ticket_id = payload.get("ticket_id")
+                    status = context.get("status")
+
+                    self.logger.info(
+                        f"Received fix verification from RepairShop: case={case_id}, ticket={ticket_id}, status={status}"
+                    )
+
+                    if status == "resolved":
+                        # Fix was successful - mark ticket as completed
+                        self._complete_ticket_from_fix(ticket_id, case_id, payload)
+                    else:
+                        # Fix failed or was escalated - may need re-queuing
+                        self.logger.warning(
+                            f"Fix for ticket {ticket_id} was not resolved (status={status})"
+                        )
+
+                    # Publish Grid event
+                    publish_event("factory.ticket.fix_verified", {
+                        "ticket_id": ticket_id,
+                        "case_id": case_id,
+                        "status": status,
+                    })
+
+                    # Mark the handoff as delivered and remove file
+                    self._deliver_handoff(data.get("handoff_id"))
+                    try:
+                        handoff_file.unlink()
+                    except FileNotFoundError:
+                        pass
                     count += 1
 
             except (json.JSONDecodeError, KeyError) as e:
@@ -363,6 +521,73 @@ class FactoryDaemon:
             pass
         except Exception as e:
             self.logger.warning(f"Failed to deliver handoff {handoff_id}: {e}")
+
+    def _complete_ticket_from_fix(self, ticket_id: str, case_id: str, fix_data: dict) -> None:
+        """
+        Complete a ticket after RepairShop verified the fix.
+
+        This closes the Test→Repair→Factory loop:
+        1. TestTrack runs test → fails → sends to RepairShop
+        2. RepairShop diagnoses → recommends fix → fix applied → sends back to TestTrack
+        3. TestTrack verifies → passes → RepairShop sends fix_verified to Factory
+        4. Factory marks ticket as completed (THIS METHOD)
+        """
+        try:
+            # Find the ticket in active directory
+            ticket_file = TICKETS_DIR / "active" / f"{ticket_id}.json"
+            if not ticket_file.exists():
+                # Try other locations
+                for subdir in ["pending", "blocked"]:
+                    alt_file = TICKETS_DIR / subdir / f"{ticket_id}.json"
+                    if alt_file.exists():
+                        ticket_file = alt_file
+                        break
+
+            if not ticket_file.exists():
+                self.logger.warning(f"Ticket {ticket_id} not found for fix completion")
+                return
+
+            # Load and update ticket
+            ticket = Ticket.from_file(ticket_file)
+            ticket.status = TicketStatus.COMPLETED
+            ticket.completed_at = datetime.now()
+            ticket.metadata["repair_case_id"] = case_id
+            ticket.metadata["fix_verified_at"] = datetime.now().isoformat()
+
+            # Save to completed directory
+            completed_dir = TICKETS_DIR / "completed"
+            completed_dir.mkdir(parents=True, exist_ok=True)
+            completed_file = completed_dir / f"{ticket_id}.json"
+            completed_file.write_text(json.dumps(ticket.to_dict(), indent=2))
+
+            # Remove from previous location
+            if ticket_file.exists():
+                ticket_file.unlink()
+
+            self.logger.info(f"Ticket {ticket_id} completed after fix verification (case={case_id})")
+
+            # Complete work in WorkRegistry (removes from active tracking)
+            registry = get_work_registry()
+            if registry:
+                registry.complete_work(ticket_id)
+
+            # Record success for trust tracking
+            agent_id = ticket.metadata.get("agent_id")
+            if agent_id:
+                trust_mgr = get_ct_trust_manager()
+                if trust_mgr:
+                    trust_mgr.record_outcome(agent_id, "success")
+                    self.logger.debug(f"Recorded success for agent {agent_id}")
+
+            # Publish completion event
+            publish_event("factory.ticket.completed", {
+                "ticket_id": ticket_id,
+                "case_id": case_id,
+                "via": "repair_shop_fix",
+            })
+
+        except Exception as e:
+            self.logger.error(f"Failed to complete ticket {ticket_id} from fix: {e}")
 
     def process_tickets(self) -> int:
         """Route pending tickets, check active ones."""
@@ -523,6 +748,19 @@ class FactoryDaemon:
             ticket = Ticket.from_dict(ticket_data)
             self.orchestrator.abort_ticket(ticket, escalation.violation_details)
             self.logger.info(f"Aborted ticket {ticket_id[:8]} due to escalation")
+
+            # Complete work in registry (removes from active tracking)
+            registry = get_work_registry()
+            if registry:
+                registry.complete_work(ticket_id)
+
+            # Record failure for trust tracking
+            agent_id = ticket_data.get("metadata", {}).get("agent_id")
+            if agent_id:
+                trust_mgr = get_ct_trust_manager()
+                if trust_mgr:
+                    new_level = trust_mgr.record_outcome(agent_id, "failure")
+                    self.logger.info(f"Recorded failure for agent {agent_id}, now at L{new_level.value}")
 
         elif action in (EscalationAction.ESCALATE_HUMAN, EscalationAction.HUMAN):
             # Create a human review request
