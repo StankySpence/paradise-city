@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 """
-Memory Resilience Layer (Gaps 2.1, 2.2, 2.3)
+DEPRECATED: Memory v2 has built-in resilience via SQLite + FTS5.
+
+Use memory.v2.Memory instead, which provides:
+- SQLite durability (no write-ahead log needed)
+- FTS5 fallback (keyword search when Ollama unavailable)
+- Graceful degradation automatically
+
+Migration: python -m memory.cli migrate
+
+---
+
+Memory Resilience Layer (Gaps 2.1, 2.2, 2.3) - LEGACY v1
 
 Gap 2.1: Memory Fails to Retrieve (Cognee down/returns garbage)
 Gap 2.2: Memory Retrieval Too Slow (blocking agents)
@@ -11,7 +22,7 @@ This module provides:
 2. AsyncMemoryWithTimeout: Non-blocking retrieval with configurable timeout
 3. WriteConfirmation: Retry logic with write-ahead log for durability
 
-USAGE:
+USAGE (DEPRECATED):
     from memory.resilience import ResilientMemory
 
     # Use instead of CogneeMemory for production
@@ -25,7 +36,23 @@ USAGE:
 
     # Check health
     health = memory.health_check()
+
+USAGE (RECOMMENDED - v2):
+    from memory import Memory
+
+    m = Memory()
+    m.add("content", metadata={"source": "factory"})
+    results = m.search("query")  # Hybrid search with automatic fallback
+    health = m.health()
 """
+
+import warnings
+warnings.warn(
+    "ResilientMemory is deprecated. Memory v2 has built-in resilience. "
+    "Use memory.v2.Memory instead. Run 'python -m memory.cli migrate' to migrate.",
+    DeprecationWarning,
+    stacklevel=2
+)
 
 import asyncio
 import json

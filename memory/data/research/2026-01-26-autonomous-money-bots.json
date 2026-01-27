@@ -1,0 +1,165 @@
+{
+  "id": "research-2026-01-26-autonomous-money-bots",
+  "title": "Autonomous Money-Making Bots Research",
+  "date": "2026-01-26",
+  "topic": "prediction_markets_trading_bots",
+  "sources": [
+    "https://github.com/Polymarket/agents",
+    "https://finbold.com/trading-bot-turns-313-into-438000-on-polymarket-in-a-month/",
+    "https://defiprime.com/definitive-guide-to-the-polymarket-ecosystem",
+    "https://www.quantvps.com/blog/polymarket-hft-traders-use-ai-arbitrage-mispricing",
+    "https://x.com/itspaulai",
+    "https://x.com/tom_doerr"
+  ],
+  "findings": {
+    "best_opportunity": {
+      "platform": "Polymarket",
+      "type": "prediction_markets",
+      "why": "Decentralized, bot-friendly, proven track record of bot profits"
+    },
+    "success_stories": [
+      {
+        "profile": "0x8dxd",
+        "start_capital": 313,
+        "end_capital": 438000,
+        "timeframe": "1 month",
+        "win_rate": "98%",
+        "strategy": "latency_arbitrage",
+        "trades": 6615,
+        "bet_size": "$4000-$5000 per trade"
+      },
+      {
+        "profile": "AlphaRaccoon",
+        "profits": "over $1 million"
+      },
+      {
+        "profile": "lmtfalone",
+        "profits": "over $100K"
+      }
+    ],
+    "strategies": {
+      "latency_arbitrage": {
+        "description": "Exploit price lag between Polymarket and exchanges like Binance/Coinbase",
+        "edge": "When actual probability is ~85% but market shows 50/50, buy the mispriced certainty",
+        "markets": "BTC, ETH, SOL 15-minute up/down markets",
+        "status": "PATCHED - Polymarket added dynamic fees (3.15% at 50% odds) to eliminate this edge",
+        "viable": false
+      },
+      "market_rebalancing": {
+        "description": "Buy when YES + NO prices sum to less than $1.00",
+        "edge": "Guaranteed profit regardless of outcome",
+        "example": "YES=$0.48, NO=$0.50 = $0.98 total. Buy both, get $1.00 payout = $0.02 profit per share",
+        "profitability": "$40 million extracted Apr 2024 - Apr 2025",
+        "viable": true
+      },
+      "combinatorial_arbitrage": {
+        "description": "Find mispricings across logically related markets",
+        "viable": true
+      },
+      "cross_platform_arbitrage": {
+        "description": "Price discrepancies between Polymarket and Kalshi",
+        "example": "Polymarket 0.55, Kalshi 0.52 - buy Kalshi, sell Polymarket",
+        "viable": true,
+        "note": "Not atomic - requires fast execution"
+      },
+      "tail_end_trading": {
+        "description": "Exploit near-certain outcomes in markets close to resolution",
+        "viable": true
+      }
+    },
+    "infrastructure_requirements": {
+      "vps": {
+        "location": "Amsterdam (best) or New York",
+        "latency_target": "sub-1ms for HFT, sub-10ms for market making",
+        "home_internet": "150ms+ = unviable for time-sensitive strategies"
+      },
+      "hardware": {
+        "cpu": "AMD Ryzen/EPYC 3.5GHz+ (high clock > more cores)",
+        "ram": "16GB minimum, 64GB for ML",
+        "storage": "NVMe SSD",
+        "network": "1Gbps+ fiber"
+      },
+      "costs": {
+        "vps_lite": "$60/month (basic arbitrage)",
+        "vps_pro": "$100/month (multiple markets)",
+        "vps_ultra": "$190/month (HFT/ML)"
+      }
+    },
+    "existing_bots": {
+      "polymarket_agents": {
+        "repo": "https://github.com/Polymarket/agents",
+        "description": "Official framework for building AI agents",
+        "requirements": ["Python 3.9", "OPENAI_API_KEY", "POLYGON_WALLET_PRIVATE_KEY", "USDC balance"],
+        "features": ["RAG support", "News/betting data integration", "Trade execution"]
+      },
+      "polybro": {
+        "description": "Research-based prediction and trading signals"
+      },
+      "billy_bets": {
+        "description": "24/7 autonomous sports betting on blockchain"
+      },
+      "astron_raven": {
+        "description": "98% short-term forecasting accuracy for sports"
+      },
+      "arbbets": {
+        "description": "Cross-platform arbitrage between Polymarket and Kalshi"
+      }
+    },
+    "ai_models_for_trading": {
+      "grok": {
+        "performance": "500% portfolio gain in 1 day (Alpha Arena competition)",
+        "use_case": "Can generate trading bot code, analyze data, spot patterns",
+        "limitation": "Cannot execute trades directly"
+      },
+      "deepseek": {
+        "performance": "9.1% positive return (best in some competitions)",
+        "note": "Chinese AI, outperforming western models in some tests"
+      },
+      "local_options": {
+        "paul_ai_suggestion": "Gemma 3 + Smolagents + LM Studio = 100% local agent",
+        "cost": "FREE"
+      }
+    },
+    "key_insights": {
+      "bot_vs_human": "Bots: $206K profit, 85%+ win rate. Humans: ~$100K with similar strategies",
+      "ecosystem_size": "170+ third-party tools in 19 categories",
+      "total_arbitrage_profits": "$40 million (Apr 2024 - Apr 2025)",
+      "critical_factors": [
+        "Speed (millisecond execution)",
+        "Consistency (no emotional decisions)",
+        "24/7 operation",
+        "Multiple market monitoring"
+      ]
+    },
+    "legal_considerations": {
+      "us_residents": "Polymarket Terms of Service PROHIBIT US persons from trading",
+      "workaround": "VPN + non-US jurisdiction VPS (legal risk)",
+      "kalshi": "US-regulated alternative"
+    },
+    "recommended_path": {
+      "phase_1": {
+        "description": "Low-risk market rebalancing arbitrage",
+        "capital": "$1000-5000",
+        "expected_return": "0.5-3% per opportunity",
+        "requirements": "Basic bot + VPS"
+      },
+      "phase_2": {
+        "description": "Cross-platform arbitrage (Polymarket <-> Kalshi)",
+        "capital": "$5000-20000",
+        "requirements": "Multi-platform bot + low latency"
+      },
+      "phase_3": {
+        "description": "AI-powered prediction + trading",
+        "capital": "$20000+",
+        "requirements": "ML models + extensive backtesting"
+      }
+    }
+  },
+  "next_steps": [
+    "Set up Polymarket agents repo locally",
+    "Create VPS in Amsterdam for low latency",
+    "Build simple market rebalancing detector",
+    "Backtest cross-platform arbitrage opportunities",
+    "Research Kalshi API for US-legal trading"
+  ]
+}

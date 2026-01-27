@@ -1,90 +1,301 @@
-# Memory Protocol
+# Memory Protocol v2
 
-Cross-Session Knowledge Management via Cognee.
+Cross-Session Knowledge Management with FSRS-6 Spaced Repetition.
 
 ## Concept
 
-Memory is Paradise City's **knowledge persistence building**. It stores learnings, patterns, and decisions across sessions using Cognee's graph+vector hybrid architecture. Memory enables buildings to recall past experiences and improve over time.
+Memory is Paradise City's **knowledge persistence building**. It stores learnings, patterns, and decisions across sessions with biologically-inspired memory dynamics. Memories fade over time unless reinforced through retrieval, mimicking human memory.
+
+## What's New in v2
+
+| Feature | v1 | v2 |
+|---------|----|----|
+| Storage | JSON cache | SQLite + FTS5 |
+| Decay | Simple time-based | FSRS-6 spaced repetition |
+| Deduplication | None | Prediction Error Gating |
+| Search | Keyword only | Hybrid (BM25 + semantic + RRF) |
+| Intentions | None | Prospective memory triggers |
+| Context | None | Encoding specificity boosting |
+| Scale | ~100 entries | 1000+ entries |
 
 ## Terminology
 
 | Term | Description |
 |------|-------------|
-| **memory** | A stored piece of knowledge |
-| **entry** | A single memory record with content and metadata |
-| **feedback** | Quality signal to improve retrieval |
-| **sync** | Batch indexing to Cognee for enhanced search |
+| **memory** | A stored piece of knowledge with decay parameters |
+| **retrievability** | Probability of recall (0.0-1.0), decays over time |
+| **stability** | How long a memory resists forgetting (days) |
+| **review** | Reinforcement that boosts stability |
+| **intention** | Prospective memory: something to remember to do |
+| **trigger** | Time, context, or event that activates an intention |
+
+## Memory States
+
+```
+                     ┌─────────────────────────────────────────────┐
+                     │              MEMORY LIFECYCLE               │
+                     ├─────────────────────────────────────────────┤
+                     │                                             │
+                     │   ACTIVE (R > 0.5)                          │
+                     │   ↓ time passes, no review                  │
+                     │   DORMANT (R 0.1-0.5)                       │
+                     │   ↓ continues to decay                      │
+                     │   SILENT (R < 0.1)                          │
+                     │   ↓ never accessed                          │
+                     │   UNAVAILABLE (archived)                    │
+                     │                                             │
+                     │   Review at any state → boost R, return     │
+                     │   to ACTIVE with higher stability           │
+                     │                                             │
+                     └─────────────────────────────────────────────┘
+```
 
 ## Architecture
 
 ```
-                    ┌─────────────────────────────────────────┐
-                    │              MEMORY (Cognee)            │
-                    ├─────────────────────────────────────────┤
-                    │                                         │
-                    │  ┌─────────────┐    ┌─────────────┐    │
-                    │  │ Local Cache │◄──►│   Cognee    │    │
-                    │  │  (fast)     │    │ (graph+vec) │    │
-                    │  └─────────────┘    └─────────────┘    │
-                    │                                         │
-                    │  Features:                              │
-                    │  ├── Semantic search                    │
-                    │  ├── Entity relationships               │
-                    │  ├── Feedback loops                     │
-                    │  └── 0.93 HotPotQA benchmark           │
-                    │                                         │
-                    │  Ollama-native (LOCAL · FREE)           │
-                    └─────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                         MEMORY v2                                   │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │
+│  │   Storage    │  │  FSRS-6      │  │   Hybrid     │              │
+│  │ SQLite+FTS5  │  │   Decay      │  │   Search     │              │
+│  └──────────────┘  └──────────────┘  └──────────────┘              │
+│                                                                     │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │
+│  │    Smart     │  │  Prospective │  │   Context    │              │
+│  │  Ingestion   │  │   Memory     │  │  Matching    │              │
+│  └──────────────┘  └──────────────┘  └──────────────┘              │
+│                                                                     │
+│  Ollama-native (LOCAL - FREE) · nomic-embed-text (768d)            │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Interface
 
+### Quick Start
+
+```python
+from memory import Memory
+
+m = Memory()
+
+# Add memories (smart deduplication handles duplicates)
+m.add("FastAPI routes need static before dynamic", metadata={"source": "session"})
+
+# Search (hybrid by default: BM25 + semantic + RRF fusion)
+results = m.search("route ordering", limit=5)
+
+# Spaced repetition
+due = m.get_due()  # Memories needing review
+m.review(memory_id, rating=3)  # 1=Again, 2=Hard, 3=Good, 4=Easy
+
+# Prospective memory (intentions)
+m.intend("Review auth module", due="tomorrow")
+triggered = m.check_intentions()
+```
+
 ### Core Operations
 
 ```python
-from memory import CogneeMemory
+from memory import Memory
 
-memory = CogneeMemory()
+m = Memory()
 
-# Store a learning
-memory_id = memory.add(
-    "FastAPI routes must be ordered static-before-dynamic",
-    metadata={"source": "factory", "building": "repairshop"}
+# Add with automatic deduplication
+# >0.92 similarity → reinforce existing
+# 0.75-0.92 similarity → merge content
+# <0.75 similarity → create new
+memory_id = m.add(
+    "OAuth implementation requires 3 phases",
+    metadata={"source": "factory", "building": "factory"},
+    context={"project": "weed-app"}  # For encoding specificity
 )
 
-# Search for relevant memories
-results = memory.search("route ordering", limit=5)
+# Get a specific memory
+memory = m.get(memory_id)
 
-# Provide feedback to improve retrieval
-memory.feedback(memory_id, quality=0.9)
+# Delete a memory
+m.delete(memory_id)
 
-# Get recent memories
-recent = memory.recent(limit=3)
-
-# Get statistics
-stats = memory.stats()
+# Recent memories
+recent = m.recent(limit=10)
 ```
 
-### Data Flow
+### Search Operations
+
+```python
+# Hybrid search (default) - BM25 + semantic + RRF fusion
+results = m.search("authentication patterns", limit=5)
+
+# Keyword-only search (faster)
+results = m.search("OAuth", mode="keyword")
+
+# Semantic-only search (conceptual matching)
+results = m.search("login flow", mode="semantic")
+
+# Context-boosted search (encoding specificity)
+results = m.search(
+    "route ordering",
+    context={"project": "weed-app"}  # Boosts matches with same context
+)
+
+# Include dormant memories
+results = m.search("old patterns", include_dormant=True)
+```
+
+### Spaced Repetition (FSRS-6)
+
+```python
+# Get memories due for review
+due_memories = m.get_due(limit=10)
+
+# Review a memory (reinforces it)
+# Ratings: 1=Again, 2=Hard, 3=Good, 4=Easy
+result = m.review(memory_id, rating=3)
+print(f"Next review in {result['interval_days']} days")
+
+# Update decay for all memories (call periodically)
+updated_count = m.update_decay()
+
+# Forecast upcoming reviews
+forecast = m.review_forecast(days=7)
+# Returns: {"2026-01-26": 3, "2026-01-27": 5, ...}
+```
+
+### Prospective Memory (Intentions)
+
+```python
+# Set intention with time trigger
+m.intend("Refactor auth module", due="tomorrow")
+m.intend("Update tests", due="2026-02-01")
+m.intend("Review PR", due="in 2 hours")
+
+# Set intention with context trigger
+m.intend(
+    "Check error handling",
+    context={"project": "weed-app"}  # Triggers when this context is active
+)
+
+# Set intention with event trigger
+m.intend("Celebrate!", event="build_success")
+
+# Check for triggered intentions
+triggered = m.check_intentions()
+triggered = m.check_intentions(context={"project": "weed-app"})
+triggered = m.check_intentions(event="build_success")
+
+# Manage intentions
+m.complete_intention(intention_id)
+m.snooze_intention(intention_id, until="tomorrow")
+pending = m.list_intentions(status="pending")
+```
+
+### Statistics and Health
+
+```python
+# Get comprehensive stats
+stats = m.stats()
+# Returns: total_memories, state_counts, due_for_review, avg_retrievability, etc.
+
+# Check system health
+health = m.health()
+# Returns: status, issues, storage health, search health
+
+# Maintenance
+m.rebuild_fts()  # Rebuild full-text search index
+m.vacuum()       # Compact database
+```
+
+## CLI Commands
+
+```bash
+# Core operations
+python -m memory.cli add "learned that X" --source factory
+python -m memory.cli search "pattern matching"
+python -m memory.cli recent
+python -m memory.cli stats
+
+# Spaced repetition
+python -m memory.cli due                    # Show memories needing review
+python -m memory.cli review <id> --rating 3 # Review a memory
+python -m memory.cli forecast               # Show upcoming reviews
+
+# Intentions
+python -m memory.cli intend "Review auth" --due tomorrow
+python -m memory.cli intend "Check tests" --context '{"project": "weed-app"}'
+python -m memory.cli intentions             # List pending
+python -m memory.cli check-intentions       # Check for triggered
+python -m memory.cli complete <id>          # Mark completed
+
+# Maintenance
+python -m memory.cli health                 # System health check
+python -m memory.cli migrate                # Migrate v1 → v2
+python -m memory.cli vacuum                 # Compact database
+```
+
+## Migration from v1
+
+```bash
+# Preview migration
+python -m memory.cli migrate --dry-run
+
+# Full migration
+python -m memory.cli migrate
+
+# Fast migration (skip embedding generation)
+python -m memory.cli migrate --skip-embeddings
+```
+
+Migration converts:
+- `recent_cache.json` → SQLite memories table
+- Quality scores → FSRS initial stability
+- Preserves all metadata
+
+## Data Storage
 
 ```
-Factory learns something
-        │
-        ▼
-    memory.add()
-        │
-        ├──► Local cache (instant)
-        │
-        └──► Cognee index (periodic sync)
+~/.autonomous/paradise-city/memory/
+├── memory.db          # SQLite database (memories + intentions)
+├── memory.db-journal  # WAL journal
+└── embeddings_cache.json  # Cached Ollama embeddings
+```
 
-Later, another session:
-        │
-        ▼
-    memory.search()
-        │
-        ├──► Cache search (fast, keyword)
-        │
-        └──► Cognee search (semantic, relationships)
+### Database Schema
+
+```sql
+-- Memories table
+CREATE TABLE memories (
+    id TEXT PRIMARY KEY,
+    content TEXT NOT NULL,
+    metadata TEXT,  -- JSON
+    embedding BLOB,  -- 768-dim float array
+    created_at TEXT,
+    updated_at TEXT,
+    due_date TEXT,
+    stability REAL DEFAULT 1.0,
+    difficulty REAL DEFAULT 0.3,
+    retrievability REAL DEFAULT 1.0,
+    state TEXT DEFAULT 'active',
+    review_count INTEGER DEFAULT 0,
+    last_review TEXT
+);
+
+-- FTS5 for keyword search
+CREATE VIRTUAL TABLE memories_fts USING fts5(content, content=memories);
+
+-- Intentions table
+CREATE TABLE intentions (
+    id TEXT PRIMARY KEY,
+    content TEXT NOT NULL,
+    created_at TEXT,
+    due_date TEXT,
+    due_context TEXT,  -- JSON
+    due_event TEXT,
+    status TEXT DEFAULT 'pending',
+    snooze_until TEXT,
+    related_memory_id TEXT
+);
 ```
 
 ## Integration with Buildings
@@ -96,133 +307,127 @@ Later, another session:
 | **Factory** | Store execution patterns, recipe improvements |
 | **Repair Shop** | Store diagnostic patterns, fix recipes |
 | **Library** | Store research synthesis, best practices |
-| **Lab** | Store experiment results, discovery insights |
+| **R&D** | Store experiment results, discovery insights |
 | **Control Tower** | Store decision rationale, routing patterns |
 | **Infrastructure** | Learning loop captures outcomes here |
 
-### Adding Memories
-
-Buildings add memories when they learn something:
+### Example: Factory Learning Loop
 
 ```python
-# From Factory after completing a ticket
-memory.add(
-    "OAuth implementation requires 3 phases: setup, flow, test",
-    metadata={
-        "source": "factory",
-        "ticket_id": "TICKET-001",
-        "building": "factory"
-    }
+from memory import Memory
+
+m = Memory()
+
+# After completing a ticket
+m.add(
+    "OAuth requires: 1) setup OIDC provider 2) implement flow 3) test tokens",
+    metadata={"source": "factory", "ticket_id": "TICKET-001"},
+    context={"project": "weed-app", "domain": "auth"}
 )
 
-# From Repair Shop after fixing a bug
-memory.add(
-    "Route ordering bug: static paths must precede dynamic",
-    metadata={
-        "source": "repairshop",
-        "case_id": "CASE-042",
-        "building": "repairshop"
-    }
+# Set reminder for follow-up
+m.intend(
+    "Verify OAuth tokens expire correctly",
+    due="next week",
+    context={"project": "weed-app"}
 )
-```
 
-### Searching Memories
-
-Buildings search for relevant past knowledge:
-
-```python
-# Before starting a new ticket
-relevant = memory.search("OAuth implementation")
+# Later, before starting similar work
+relevant = m.search("OAuth implementation", context={"project": "weed-app"})
 for r in relevant:
-    print(f"Past learning: {r['content']}")
-
-# For briefing assembly
-patterns = memory.search("authentication patterns", limit=3)
+    print(f"Past learning (R={r['retrievability']:.2f}): {r['content']}")
 ```
 
-## Data Storage
+## FSRS-6 Algorithm
 
-### Local Cache
-- Path: `~/.autonomous/paradise-city/memory/recent_cache.json`
-- Content: Last 100 memories (fast access)
-- Format: JSON array of entries
+The Free Spaced Repetition Scheduler (FSRS-6) models memory decay:
 
-### Cognee Store
-- Path: `~/.autonomous/paradise-city/memory/cognee/`
-- Content: Graph + vector embeddings
-- Sync: Periodic batch indexing via `sync_to_cognee()`
+```
+Retrievability: R(t) = (1 + t/(9*S))^(-1)
 
-## Quality Improvement
+Where:
+  t = time since last review (days)
+  S = stability (days until R drops to 0.9)
 
-Memory uses feedback loops to improve retrieval:
+Rating effects on stability:
+  1 (Again) → S *= 0.5   # Forgot, reset
+  2 (Hard)  → S *= 0.8   # Struggled
+  3 (Good)  → S *= 2.5   # Normal recall
+  4 (Easy)  → S *= 4.0   # Effortless recall
+```
+
+## Smart Ingestion (Prediction Error Gating)
+
+New content is compared to existing memories:
+
+```
+Similarity ≥ 0.92 → REINFORCE (boost FSRS, same content)
+Similarity 0.75-0.92 → UPDATE (merge content, refresh)
+Similarity < 0.75 → CREATE (new memory)
+```
+
+This prevents duplicate memories while reinforcing important patterns.
+
+## Hybrid Search (RRF)
+
+Reciprocal Rank Fusion combines multiple search strategies:
 
 ```python
-# User found result helpful
-memory.feedback(result_id, quality=1.0)  # Perfect
-
-# User found result somewhat relevant
-memory.feedback(result_id, quality=0.7)
-
-# User found result irrelevant
-memory.feedback(result_id, quality=0.0)
+# BM25 keyword search → ranks
+# Semantic embedding search → ranks
+# Combined score = Σ 1/(k + rank_i) where k=60
 ```
 
-Higher quality scores boost search ranking.
-
-## Commands
-
-### CLI Operations
-
-```bash
-# Add a memory
-python memory/cli.py add "learned that X" --source factory
-
-# Search memories
-python memory/cli.py search "pattern matching"
-
-# View recent memories
-python memory/cli.py recent
-
-# Get statistics
-python memory/cli.py stats
-
-# Sync to Cognee (run periodically)
-python memory/cli.py sync
-```
+Result: Best of both exact matching and conceptual similarity.
 
 ## Files
 
 ```
 memory/
-├── PROTOCOL.md          # This file
-├── memory.py            # CogneeMemory wrapper
-├── config.py            # Cognee configuration (Ollama)
-├── cli.py               # Command-line interface
-└── cartographer.py      # Memory structure visualization
-
-~/.autonomous/paradise-city/memory/
-├── recent_cache.json    # Fast-access cache
-└── cognee/              # Cognee graph+vector store
+├── PROTOCOL.md              # This file
+├── __init__.py              # v2 exports + v1 compatibility
+├── v2.py                    # Unified Memory class
+├── cli.py                   # Command-line interface
+├── migration.py             # v1 → v2 migration script
+├── config.py                # Legacy v1 config
+├── memory.py                # Legacy CogneeMemory (v1)
+├── resilience.py            # Legacy ResilientMemory (v1)
+│
+├── core/
+│   ├── __init__.py
+│   ├── config.py            # Ollama configuration
+│   ├── entry.py             # MemoryEntry dataclass
+│   └── storage.py           # SQLite + FTS5 backend
+│
+├── decay/
+│   ├── __init__.py
+│   ├── fsrs.py              # FSRS-6 algorithm
+│   └── scheduler.py         # Review scheduling
+│
+├── ingestion/
+│   ├── __init__.py
+│   ├── embeddings.py        # Ollama embeddings + cache
+│   └── smart_ingest.py      # Prediction Error Gating
+│
+├── retrieval/
+│   ├── __init__.py
+│   ├── hybrid.py            # BM25 + semantic + RRF
+│   └── context.py           # Encoding specificity
+│
+└── prospective/
+    ├── __init__.py
+    ├── intentions.py        # Intentions CRUD
+    └── triggers.py          # Time/context/event triggers
 ```
 
 ## Principles
 
-1. **Local-first** - Ollama embeddings, no cloud dependency
-2. **Fast access** - Local cache for immediate retrieval
-3. **Continuous improvement** - Feedback loops enhance quality
-4. **Cross-building** - All buildings share one memory
-5. **Privacy-safe** - Sensitive data stays local
-
-## Cognee vs Tesseract
-
-Memory uses **Cognee**, not Tesseract:
-
-| Feature | Cognee | Tesseract (deprecated) |
-|---------|--------|------------------------|
-| Architecture | Graph + Vector | Vector only |
-| Relationships | Entity discovery | None |
-| Benchmark | 0.93 HotPotQA | N/A |
-| Status | **ACTIVE** | Deprecated |
+1. **Memories decay** - Unused knowledge fades, just like human memory
+2. **Reinforcement strengthens** - Retrieval and review boost stability
+3. **Smart deduplication** - Similar content reinforces, doesn't duplicate
+4. **Context matters** - Retrieval is boosted in matching contexts
+5. **Prospective memory** - Set intentions for future actions
+6. **Local-first** - Ollama embeddings, SQLite storage, no cloud dependency
 
 ---
 
@@ -239,60 +444,34 @@ Memory Ontology
 └── Context (background info)
 ```
 
-### RAG Patterns
-Retrieval-Augmented Generation best practices:
-1. **Query expansion:** Expand "auth" to "authentication, login, OAuth, session"
-2. **Hybrid search:** Combine keyword (fast) + semantic (relevant)
-3. **Reranking:** Score top-N results with cross-encoder
-4. **Context windowing:** Include surrounding memories for coherence
+### Spaced Repetition Best Practices
+1. **Review when due** - Don't let memories drop below R=0.5
+2. **Rate honestly** - Accurate ratings improve scheduling
+3. **Batch reviews** - Review 5-10 memories per session
+4. **Focus on high-value** - Prioritize patterns you use often
 
-### Feedback Loops
-```
-Search Query → Results → User Feedback
-      │                       │
-      │                       ▼
-      │               Adjust Rankings
-      │                       │
-      └───────────────────────┘
-```
-
-### Knowledge Decay
-Not all memories are equally fresh:
+### Context Design
 ```python
-effective_score = base_score * decay_factor(age) * feedback_boost
-decay_factor = 0.95 ** (days_since_creation)
+# Good: specific, reusable context
+context={"project": "weed-app", "domain": "auth", "layer": "api"}
+
+# Bad: too generic
+context={"type": "code"}
+
+# Bad: too specific (won't match)
+context={"file": "auth.py", "line": 42, "timestamp": "..."}
 ```
 
----
+### Intention Patterns
+```python
+# Time-based: scheduled reminders
+m.intend("Weekly code review", due="next monday")
 
-## Decision Trees
+# Context-based: when entering a domain
+m.intend("Check test coverage", context={"project": "weed-app"})
 
-### Memory Type Classification
-```
-New content received
-    │
-    ├─ Is it a how-to? ────────► Pattern
-    │
-    ├─ Is it a choice rationale? ► Decision
-    │
-    ├─ Is it a failure report? ─► Error
-    │
-    ├─ Is it a discovery? ─────► Insight
-    │
-    └─ Default ────────────────► Context
-```
-
-### Search Strategy Selection
-```
-Query received
-    │
-    ├─ Exact match needed? ────► Keyword search only
-    │
-    ├─ Conceptual match? ──────► Semantic search only
-    │
-    ├─ Exploratory? ───────────► Hybrid (keyword + semantic)
-    │
-    └─ High precision needed? ─► Hybrid + reranking
+# Event-based: after specific events
+m.intend("Update changelog", event="release")
 ```
 
 ---
@@ -301,56 +480,58 @@ Query received
 
 | Anti-Pattern | Why It's Bad | Fix |
 |--------------|--------------|-----|
-| **Memory bloat** | Too many low-quality entries | Prune low-feedback memories |
-| **Stale knowledge** | Outdated info misleads | Apply decay, allow updates |
-| **Over-retrieval** | Too many results = noise | Limit to top-5, rerank |
-| **No feedback** | Can't improve retrieval | Always capture quality signals |
+| **Never reviewing** | Memories decay to useless | Review due memories weekly |
+| **Over-adding** | Noise drowns signal | Let deduplication merge similar |
+| **Generic context** | No retrieval boost | Use specific, reusable context keys |
+| **Ignoring intentions** | Prospective memory wastes | Check intentions at session start |
 
 ---
 
 ## Observability
 
 ### Metrics to Track
-- **Search latency:** p50, p95, p99
-- **Cache hit rate:** Local cache effectiveness
-- **Feedback distribution:** Quality scores over time
-- **Memory growth rate:** Entries added per day
+- **Retrievability distribution** - How many memories in each state
+- **Review velocity** - Reviews per day/week
+- **Due queue depth** - How many overdue memories
+- **Search latency** - p50, p95 for hybrid search
+- **Embedding cache hit rate** - Ollama efficiency
 
 ### Quality Indicators
-| Metric | Good | Concerning |
-|--------|------|------------|
-| Avg feedback | > 0.7 | < 0.5 |
-| Cache hit rate | > 60% | < 30% |
+| Metric | Healthy | Concerning |
+|--------|---------|------------|
+| Avg retrievability | > 0.6 | < 0.4 |
+| Overdue count | < 20 | > 50 |
 | Search latency p95 | < 500ms | > 2s |
+| Active memories % | > 60% | < 30% |
 
 ---
 
 ## Recovery Playbooks
 
-### Cognee Unavailable
-1. Continue with local cache only
-2. Log degraded mode
-3. Queue adds for later sync
-4. Alert if cache is stale (> 24h)
+### Ollama Unavailable
+1. Search falls back to keyword-only (FTS5)
+2. New memories stored without embeddings
+3. Log degraded mode
+4. When Ollama returns, regenerate missing embeddings
 
-### Search Returns Garbage
-1. Check embedding model health
-2. Verify Cognee index not corrupted
-3. Fall back to keyword-only search
-4. Rebuild index if persistent
+### High Overdue Count
+1. Run `m.update_decay()` to refresh retrievability
+2. Review most critical memories first (by metadata)
+3. Consider batch archiving very old, low-R memories
+4. Schedule regular review sessions
 
-### Memory Corruption
-1. Identify corrupted entries via validation
-2. Remove invalid entries from cache
-3. Trigger Cognee re-sync
-4. Restore from backup if needed
+### Database Corruption
+1. Run `m.health()` to identify issues
+2. Try `m.rebuild_fts()` for FTS problems
+3. Run `m.vacuum()` to compact
+4. Restore from backup if persistent
 
-### Feedback Loop Broken
-1. Check feedback endpoint health
-2. Review recent feedback (all zeros? all ones?)
-3. Reset ranking weights if corrupted
-4. Re-enable feedback collection
+### Intention Storm
+1. Check `m.list_intentions()` for excessive pending
+2. Batch complete or cancel stale intentions
+3. Review intention creation patterns
+4. Add more specific triggers to reduce false positives
 
 ---
 
-*"Those who cannot remember the past are condemned to repeat it."*
+*"Memories are not just stored—they live, decay, and strengthen through use."*

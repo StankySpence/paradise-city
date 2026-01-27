@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Cognee Memory Wrapper for Paradise City
+DEPRECATED: Use memory.v2.Memory instead.
+
+This module is kept for backward compatibility only.
+Migration: python -m memory.cli migrate
+
+Cognee Memory Wrapper for Paradise City (v1 - LEGACY)
 
 Provides a simple interface for knowledge management:
 - add(): Store new learnings
@@ -9,13 +14,28 @@ Provides a simple interface for knowledge management:
 - recent(): Get latest memories
 - stats(): Memory statistics
 
-Usage:
+Usage (DEPRECATED):
     from memory import CogneeMemory
 
     memory = CogneeMemory()
     memory.add("learned that X works better than Y", {"source": "factory"})
     results = memory.search("optimization patterns")
+
+Usage (RECOMMENDED - v2):
+    from memory import Memory
+
+    m = Memory()
+    m.add("learned that X", metadata={"source": "factory"})
+    results = m.search("optimization patterns")
 """
+
+import warnings
+warnings.warn(
+    "CogneeMemory is deprecated. Use memory.v2.Memory instead. "
+    "Run 'python -m memory.cli migrate' to migrate your data.",
+    DeprecationWarning,
+    stacklevel=2
+)
 
 import asyncio
 import json
