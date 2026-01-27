@@ -1,0 +1,255 @@
+# Building Staffing Configuration
+# Defines agent positions and requirements for each building
+#
+# Academy uses this to provision agents when buildings request staff.
+# Each position maps to an agent_type + reasoning_mode + tier requirements.
+
+version: "1.0"
+description: "Agent staffing requirements for Paradise City buildings"
+
+# Agent Position Templates
+# These define the core agent types that can be assigned to buildings
+positions:
+  # Worker agents - execute specific tasks
+  worker:
+    description: "Executes discrete tasks within a building"
+    base_tier: balanced
+    reasoning_cluster: DIAGNOSTIC
+    default_modes: [41, 47]  # Diagnostic, Planning
+
+  supervisor:
+    description: "Oversees workers, handles escalations"
+    base_tier: powerful
+    reasoning_cluster: STRATEGIC
+    default_modes: [43, 45]  # Systems, Decision-theoretic
+
+  researcher:
+    description: "Investigates, explores, gathers information"
+    base_tier: balanced
+    reasoning_cluster: DIAGNOSTIC
+    default_modes: [13, 14, 41]  # Abductive, Analogical, Diagnostic
+
+  implementer:
+    description: "Builds, codes, creates artifacts"
+    base_tier: balanced
+    reasoning_cluster: STRATEGIC
+    default_modes: [47, 43]  # Planning, Systems
+
+  reviewer:
+    description: "Validates, critiques, quality checks"
+    base_tier: balanced
+    reasoning_cluster: CRITICAL
+    default_modes: [35, 79, 80]  # Argumentation, Adversarial, Debiasing
+
+  debugger:
+    description: "Diagnoses failures, traces root causes"
+    base_tier: balanced
+    reasoning_cluster: DIAGNOSTIC
+    default_modes: [37, 39, 40]  # Causal, Counterfactual, Mechanistic
+
+  curator:
+    description: "Organizes, archives, maintains knowledge"
+    base_tier: fast
+    reasoning_cluster: SYSTEMIC
+    default_modes: [42, 63]  # Model-based, Sensemaking
+
+  courier:
+    description: "Routes messages, handles handoffs"
+    base_tier: fast
+    reasoning_cluster: META
+    default_modes: [63]  # Sensemaking
+
+  monitor:
+    description: "Observes health, reports anomalies"
+    base_tier: fast
+    reasoning_cluster: DIAGNOSTIC
+    default_modes: [41, 10]  # Diagnostic, Statistical
+
+# Building Staffing Requirements
+# Each building declares which positions it needs
+buildings:
+  factory:
+    description: "Task orchestration engine"
+    positions:
+      worker:
+        count: 3
+        wip_limit: true
+        modes: [47, 41]  # Planning, Diagnostic
+      supervisor:
+        count: 1
+        modes: [43, 45]  # Systems, Decision-theoretic
+    integration:
+      requires: [controltower.directives, testtrack.results, repairshop.fixes]
+      publishes: [tickets.created, tickets.completed]
+
+  controltower:
+    description: "Strategic command center"
+    positions:
+      supervisor:
+        count: 1
+        modes: [55, 57]  # Game-theoretic, Strategic
+        tier_override: powerful
+      worker:
+        count: 2
+        modes: [45, 47]  # Decision-theoretic, Planning
+    integration:
+      requires: [factory.status, testtrack.health, memory.context]
+      publishes: [directives, decisions, plans]
+
+  rnd:
+    description: "Research & discovery"
+    positions:
+      researcher:
+        count: 2
+        modes: [13, 14, 41]  # Abductive, Analogical, Diagnostic
+      implementer:
+        count: 1
+        modes: [47, 15]  # Planning, Case-based
+    integration:
+      requires: [memory.knowledge, museum.docs]
+      publishes: [discoveries, experiments]
+
+  testtrack:
+    description: "Quality verification"
+    positions:
+      worker:
+        count: 2
+        modes: [41, 10]  # Diagnostic, Statistical
+        tier_override: fast
+      reviewer:
+        count: 1
+        modes: [35, 79]  # Argumentation, Adversarial
+    integration:
+      requires: [factory.artifacts]
+      publishes: [results.passed, results.failed]
+
+  repairshop:
+    description: "Debugging and repair"
+    positions:
+      debugger:
+        count: 2
+        modes: [37, 39, 40]  # Causal, Counterfactual, Mechanistic
+      implementer:
+        count: 1
+        modes: [47, 41]  # Planning, Diagnostic
+    integration:
+      requires: [testtrack.failures, factory.tickets]
+      publishes: [fixes, diagnoses]
+
+  memory:
+    description: "Knowledge persistence"
+    positions:
+      curator:
+        count: 1
+        modes: [63, 75]  # Sensemaking, Meta-reasoning
+        tier_override: embedding
+    integration:
+      requires: [all.learnings]
+      publishes: [knowledge, context]
+
+  museum:
+    description: "Documentation and archives"
+    positions:
+      curator:
+        count: 1
+        modes: [63, 42]  # Sensemaking, Model-based
+        tier_override: fast
+      worker:
+        count: 1
+        modes: [47]  # Planning
+    integration:
+      requires: [all.protocols]
+      publishes: [docs, maps]
+
+  postal:
+    description: "Inter-building messaging"
+    positions:
+      courier:
+        count: 1
+        modes: [63]  # Sensemaking
+        tier_override: fast
+    integration:
+      requires: [all.handoffs]
+      publishes: [deliveries]
+
+  infrastructure:
+    description: "Agent briefings and dispatch"
+    positions:
+      worker:
+        count: 1
+        modes: [47, 63]  # Planning, Sensemaking
+        tier_override: fast
+    integration:
+      requires: [academy.agents, controltower.assignments]
+      publishes: [briefings, dispatches]
+
+  streetsweeper:
+    description: "Health monitoring"
+    positions:
+      monitor:
+        count: 1
+        modes: [41, 10]  # Diagnostic, Statistical
+        tier_override: fast
+    integration:
+      requires: [all.health]
+      publishes: [reports, alerts]
+
+  port:
+    description: "LLM routing and execution"
+    positions:
+      worker:
+        count: 1
+        modes: [45, 46]  # Decision-theoretic, Utility
+        tier_override: fast
+    integration:
+      requires: [academy.routing]
+      publishes: [completions]
+
+  artstudio:
+    description: "Diagram generation"
+    positions:
+      worker:
+        count: 1
+        modes: [42]  # Model-based
+        tier_override: fast
+    integration:
+      requires: [museum.requests]
+      publishes: [diagrams]
+
+  locksmith:
+    description: "Credential management"
+    positions:
+      worker:
+        count: 1
+        modes: [50, 65]  # Prudential, Deontic
+        tier_override: balanced
+    integration:
+      requires: [all.credential_requests]
+      publishes: [credentials]
+
+  academy:
+    description: "Agent training and assembly"
+    positions:
+      supervisor:
+        count: 1
+        modes: [75, 76]  # Meta-reasoning, Calibration
+        tier_override: powerful
+      worker:
+        count: 2
+        modes: [47, 14]  # Planning, Analogical
+    integration:
+      requires: [controltower.requests]
+      publishes: [agents, assignments]
+
+# Trust Level Requirements
+# Maps positions to minimum trust levels
+trust_requirements:
+  worker: L0      # New agents start here
+  researcher: L0
+  implementer: L1 # Need some track record
+  reviewer: L1
+  debugger: L1
+  curator: L1
+  courier: L0
+  monitor: L0
+  supervisor: L2  # Need proven reliability

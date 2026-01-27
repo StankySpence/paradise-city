@@ -8,7 +8,23 @@ Uses component_routing.yaml to determine which tier a building/task should use.
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
 import yaml
+
+# Lazy Governor import for budget-aware routing
+_governor = None
+
+
+def get_governor():
+    """Lazily load Governor (graceful if unavailable)."""
+    global _governor
+    if _governor is None:
+        try:
+            from controltower.governor import get_governor as _get_gov
+            _governor = _get_gov()
+        except ImportError:
+            _governor = None
+    return _governor
 
 
 @dataclass
@@ -18,6 +34,7 @@ class RoutingResult:
     component: str
     task_type: Optional[str]
     reason: str
+    budget_adjusted: bool = False  # True if tier was lowered due to budget
 
 
 class TierRouter:
@@ -51,6 +68,7 @@ class TierRouter:
         component: str,
         task_type: Optional[str] = None,
         sensitivity: str = "public",
+        respect_budget: bool = True,
     ) -> RoutingResult:
         """
         Route a component/task to appropriate tier.
@@ -59,6 +77,7 @@ class TierRouter:
             component: Building or component name
             task_type: Optional specific task type
             sensitivity: Data sensitivity level
+            respect_budget: If True, may downgrade tier based on Governor budget
 
         Returns:
             RoutingResult with tier and reasoning
@@ -112,12 +131,18 @@ class TierRouter:
 
         # Fallback to balanced
         tier = self._apply_max_tier("balanced", max_tier)
-        return RoutingResult(
+        result = RoutingResult(
             tier=tier,
             component=component,
             task_type=task_type,
             reason="Default fallback",
         )
+
+        # Apply budget-based tier adjustment if enabled
+        if respect_budget:
+            result = self._apply_budget_constraint(result)
+
+        return result
 
     def _normalize_component(self, component: str) -> str:
         """Normalize component names (handle aliases)."""
@@ -145,6 +170,60 @@ class TierRouter:
             pass
 
         return tier
+
+    def _apply_budget_constraint(self, result: RoutingResult) -> RoutingResult:
+        """
+        Apply Governor budget constraints to tier selection.
+
+        Under budget pressure, may downgrade expensive tiers to preserve budget.
+        """
+        gov = get_governor()
+        if gov is None:
+            return result  # Governor not available, no constraint
+
+        try:
+            status = gov.status()
+            pressure = status.get("pressure", "low")
+
+            # Under pressure, downgrade tiers
+            if pressure == "critical":
+                # Critical: everything goes to fast (Ollama)
+                if result.tier != "fast":
+                    return RoutingResult(
+                        tier="fast",
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (downgraded: CRITICAL budget pressure)",
+                        budget_adjusted=True,
+                    )
+
+            elif pressure == "high":
+                # High: powerful -> balanced
+                if result.tier == "powerful":
+                    return RoutingResult(
+                        tier="balanced",
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (downgraded: HIGH budget pressure)",
+                        budget_adjusted=True,
+                    )
+
+            elif pressure == "medium":
+                # Medium: powerful -> balanced for non-essential
+                non_essential = ["rnd", "memory", "museum"]
+                if result.tier == "powerful" and result.component in non_essential:
+                    return RoutingResult(
+                        tier="balanced",
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (downgraded: MEDIUM pressure, non-essential)",
+                        budget_adjusted=True,
+                    )
+
+        except Exception:
+            pass  # Graceful degradation
+
+        return result
 
     def is_human_facing(self, component: str, task_type: Optional[str] = None) -> bool:
         """Check if output is human-facing and requires review."""
