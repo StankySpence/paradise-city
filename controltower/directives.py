@@ -209,6 +209,92 @@ class DirectiveIssuer:
         self.db_path = Path(db_path) if db_path else self.DEFAULT_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+        self._slack_channel = None
+
+    @property
+    def postal_enabled(self) -> bool:
+        """Check if Postal/Slack integration is available for notifications."""
+        try:
+            if self._slack_channel is None:
+                from postal import SlackChannel
+                self._slack_channel = SlackChannel()
+            return self._slack_channel.enabled
+        except Exception:
+            return False
+
+    def _notify_directive_created(self, directive_id: str, title: str, target: str, priority: str) -> None:
+        """Send notification when a directive is created."""
+        if not self.postal_enabled:
+            return
+
+        try:
+            from postal import CONTROL_CHANNEL
+
+            message = f"New directive: *{title[:100]}*"
+            blocks = [
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f":control_knobs: *New Directive Created*\n\n*{title[:100]}*",
+                    },
+                },
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": f"*ID:* `{directive_id}` | *Target:* {target} | *Priority:* {priority}",
+                        }
+                    ],
+                },
+            ]
+
+            self._slack_channel.send_message(
+                channel=CONTROL_CHANNEL,
+                text=message,
+                blocks=blocks,
+            )
+        except Exception as e:
+            # Log but don't fail directive creation
+            print(f"Warning: Could not send creation notification: {e}", file=sys.stderr)
+
+    def _notify_directive_completed(self, directive_id: str, title: str) -> None:
+        """Send notification when a directive is completed."""
+        if not self.postal_enabled:
+            return
+
+        try:
+            from postal import CONTROL_CHANNEL
+
+            message = f"Directive completed: *{title[:100]}*"
+            blocks = [
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f":white_check_mark: *Directive Completed*\n\n*{title[:100]}*",
+                    },
+                },
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": f"*ID:* `{directive_id}`",
+                        }
+                    ],
+                },
+            ]
+
+            self._slack_channel.send_message(
+                channel=CONTROL_CHANNEL,
+                text=message,
+                blocks=blocks,
+            )
+        except Exception as e:
+            # Log but don't fail directive completion
+            print(f"Warning: Could not send completion notification: {e}", file=sys.stderr)
 
     def _init_db(self) -> None:
         """Initialize the SQLite database."""
@@ -551,6 +637,9 @@ class DirectiveIssuer:
                 # Log but don't fail - directive is recorded
                 print(f"Warning: Could not send postal notification: {e}", file=sys.stderr)
 
+        # Send notification about new directive via Slack
+        self._notify_directive_created(directive_id, description, target, priority)
+
         return directive_id
 
     def self_improve(self, description: str, prototype: bool = False) -> str:
@@ -788,7 +877,15 @@ class DirectiveIssuer:
         Returns:
             Updated Directive object
         """
+        # Get directive info before updating for notification
+        directive = self.status(directive_id)
+        description = directive.description if directive else directive_id
+
         self._update_directive(directive_id, status=DirectiveStatus.COMPLETE)
+
+        # Send notification about completed directive via Slack
+        self._notify_directive_completed(directive_id, description)
+
         return self.status(directive_id)
 
     def fail(self, directive_id: str, error: str) -> Directive:

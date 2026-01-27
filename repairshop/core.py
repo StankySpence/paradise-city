@@ -79,6 +79,22 @@ def get_grid():
     return _grid
 
 
+# Memory integration (lazy load)
+_memory = None
+
+
+def get_memory():
+    """Lazily load Memory for fix pattern storage (graceful if unavailable)."""
+    global _memory
+    if _memory is None:
+        try:
+            from memory import Memory
+            _memory = Memory()
+        except (ImportError, Exception):
+            _memory = None
+    return _memory
+
+
 def publish_event(topic: str, data: dict, source: str = "repairshop"):
     """Publish event to Grid (fire-and-forget)."""
     grid = get_grid()
@@ -216,6 +232,113 @@ class DiagnosticEngine:
         # Cache for active_cases()
         self._active_cases_cache: list[DiagnosticCase] = []
         self._cache_timestamp: float = 0.0
+
+        # Memory integration (lazy initialized)
+        self._memory_checked = False
+        self._memory_available = False
+
+    @property
+    def memory_enabled(self) -> bool:
+        """Check if memory integration is available."""
+        if not self._memory_checked:
+            self._memory_available = get_memory() is not None
+            self._memory_checked = True
+        return self._memory_available
+
+    def _store_fix_pattern(self, case: DiagnosticCase) -> Optional[str]:
+        """
+        Store a successful fix pattern in Memory for future recall.
+
+        Args:
+            case: The resolved diagnostic case
+
+        Returns:
+            Memory ID if stored, None if memory unavailable
+        """
+        memory = get_memory()
+        if memory is None:
+            return None
+
+        try:
+            # Build content summarizing the fix pattern
+            content_parts = [
+                f"Error: {case.error_type}",
+                f"Pattern: {case.error_message[:200]}",
+            ]
+            if case.diagnosis:
+                # Extract key diagnosis points (first 2 lines)
+                diag_lines = case.diagnosis.split("\n")[:2]
+                content_parts.append(f"Diagnosis: {' '.join(diag_lines)}")
+            if case.fix_recommendation:
+                content_parts.append(f"Fix: {case.fix_recommendation[:300]}")
+
+            content = "\n".join(content_parts)
+
+            # Build metadata for retrieval
+            metadata = {
+                "source": "repairshop",
+                "type": "fix_pattern",
+                "error_type": case.error_type,
+                "severity": case.severity,
+                "ticket_id": case.ticket_id,
+                "case_id": case.id,
+                "retry_count": case.retry_count,
+                "matched_patterns": case.matched_patterns,
+                "applied_modes": case.applied_modes,
+            }
+
+            # Store in Memory with context for easy recall
+            memory_id = memory.add(
+                content=content,
+                metadata=metadata,
+                context={
+                    "building": "repairshop",
+                    "error_type": case.error_type.lower(),
+                },
+            )
+
+            return memory_id
+
+        except Exception as e:
+            # Log but don't fail - graceful degradation
+            print(f"Warning: Failed to store fix pattern in Memory: {e}", file=sys.stderr)
+            return None
+
+    def recall_similar_fixes(self, error_type: str, error_message: str, limit: int = 3) -> list[dict]:
+        """
+        Recall similar fix patterns from Memory.
+
+        Args:
+            error_type: The type of error
+            error_message: The error message
+            limit: Maximum results
+
+        Returns:
+            List of similar fix patterns
+        """
+        memory = get_memory()
+        if memory is None:
+            return []
+
+        try:
+            # Search for similar patterns
+            query = f"{error_type} {error_message[:100]}"
+            results = memory.search(
+                query=query,
+                limit=limit,
+                context={"building": "repairshop"},
+            )
+
+            # Filter to only fix patterns
+            fix_patterns = [
+                r for r in results
+                if r.get("metadata", {}).get("type") == "fix_pattern"
+            ]
+
+            return fix_patterns
+
+        except Exception:
+            return []
 
     def _load_diagnostic_modes(self) -> None:
         """Load diagnostic modes from config file and pre-compile patterns."""
@@ -638,6 +761,8 @@ class DiagnosticEngine:
         if test_result:
             case.status = CaseStatus.RESOLVED
             case.resolved_at = datetime.now()
+            # Store fix pattern in Memory for future recall
+            self._store_fix_pattern(case)
             # Send fix verification back to factory
             self._on_fix_verified(case)
         else:
@@ -1088,6 +1213,10 @@ Examples:
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
+
+
+# Alias for convenience
+RepairShop = DiagnosticEngine
 
 
 if __name__ == "__main__":

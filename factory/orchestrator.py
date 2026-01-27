@@ -30,6 +30,7 @@ _escalation_engine = None
 _governor = None
 _work_registry = None
 _feedback = None
+_memory_integration = None
 
 
 def get_governor():
@@ -65,6 +66,18 @@ def get_feedback():
         except ImportError:
             _feedback = None
     return _feedback
+
+
+def get_memory_integration():
+    """Lazily load the Memory integration module."""
+    global _memory_integration
+    if _memory_integration is None:
+        try:
+            from factory import memory_integration
+            _memory_integration = memory_integration
+        except ImportError:
+            _memory_integration = None
+    return _memory_integration
 
 
 def get_escalation_engine():
@@ -603,6 +616,11 @@ class Orchestrator:
         # Record failure outcome for feedback
         self._record_outcome(ticket, success=False, error=reason)
 
+        # Persist outcome to Memory for future learning
+        mem_integration = get_memory_integration()
+        if mem_integration:
+            mem_integration.persist_outcome(ticket, success=False, error=reason)
+
         # Save to failed plates with reason
         ticket_data = ticket.to_dict()
         ticket_data["abort_reason"] = reason
@@ -632,6 +650,11 @@ class Orchestrator:
 
         # Record success outcome for feedback
         self._record_outcome(ticket, success=True)
+
+        # Persist outcome to Memory for future learning
+        mem_integration = get_memory_integration()
+        if mem_integration:
+            mem_integration.persist_outcome(ticket, success=True)
 
         # Save to success plates
         path = PLATES_DIR / "success" / f"{ticket.id}.json"

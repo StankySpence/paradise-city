@@ -1,13 +1,26 @@
 #!/usr/bin/env python3
 """
-Academy Integration - Wire reasoning modes to Port router.
+Academy Integration - Wire reasoning modes to Port router + Memory feedback.
 
 USAGE:
-    from academy.integration import ModeSelector
+    from academy.integration import ModeSelector, store_routing_outcome, query_routing_history
 
+    # Mode selection (existing)
     selector = ModeSelector()
     mode = selector.select_mode(task="debug auth failure", complexity="high")
     preamble = selector.get_preamble(mode.id)
+
+    # Store routing outcomes (NEW)
+    store_routing_outcome(
+        task_type="debug",
+        tier_used="balanced",
+        model_used="ollama:nemotron-3-nano",
+        success=True,
+        feedback="completed in 2 iterations"
+    )
+
+    # Query past outcomes (NEW)
+    history = query_routing_history(task_type="debug", limit=5)
 
 This module bridges Academy's 80 reasoning modes with Port router,
 enabling task-appropriate reasoning selection based on:
@@ -15,18 +28,37 @@ enabling task-appropriate reasoning selection based on:
 - Complexity level (from Port router)
 - Sensitivity level (restricts certain modes)
 - Success history (prefers high-performing modes)
+- Memory feedback (learns from past routing outcomes)
 """
 
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import sys
 
 # Add parent for imports
 sys.path.insert(0, str(Path(__file__).parent))
 
-from catalog import SkillTree, ReasoningMode, ModeTier
+from catalog import ModeTier, ReasoningMode, SkillTree
+
+# Lazy Memory import for feedback learning (graceful if unavailable)
+_memory = None
+
+
+def get_memory():
+    """Lazily load Memory v2 (graceful if unavailable)."""
+    global _memory
+    if _memory is None:
+        try:
+            from memory import Memory
+            _memory = Memory()
+        except ImportError:
+            _memory = False  # Mark as unavailable
+        except Exception:
+            _memory = False  # Initialization failed
+    return _memory if _memory else None
 
 
 class ComplexityLevel(Enum):
@@ -232,6 +264,264 @@ def select_for_port(task: str, complexity: str, sensitivity: str) -> dict:
         "preamble": selection.preamble,
         "confidence": selection.confidence,
         "fallback_mode_id": selection.fallback_mode_id,
+    }
+
+
+# =============================================================================
+# Memory Integration - Routing Feedback Learning
+# =============================================================================
+
+
+@dataclass
+class RoutingOutcome:
+    """Represents a routing outcome for learning."""
+    task_type: str
+    tier_used: str
+    model_used: str
+    success: bool
+    feedback: Optional[str] = None
+    timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
+    duration_seconds: Optional[float] = None
+    iterations: Optional[int] = None
+
+    def to_memory_content(self) -> str:
+        """Convert to searchable memory content."""
+        status = "succeeded" if self.success else "failed"
+        content = f"Routing outcome: {self.task_type} task {status} with tier={self.tier_used} model={self.model_used}"
+        if self.feedback:
+            content += f". Feedback: {self.feedback}"
+        if self.iterations:
+            content += f". Iterations: {self.iterations}"
+        return content
+
+    def to_metadata(self) -> dict:
+        """Convert to memory metadata."""
+        return {
+            "source": "academy_routing",
+            "type": "routing_outcome",
+            "task_type": self.task_type,
+            "tier": self.tier_used,
+            "model": self.model_used,
+            "success": self.success,
+            "timestamp": self.timestamp,
+            "duration_seconds": self.duration_seconds,
+            "iterations": self.iterations,
+        }
+
+
+def store_routing_outcome(
+    task_type: str,
+    tier_used: str,
+    model_used: str,
+    success: bool,
+    feedback: Optional[str] = None,
+    duration_seconds: Optional[float] = None,
+    iterations: Optional[int] = None,
+) -> Optional[str]:
+    """
+    Store a routing outcome in Memory for future learning.
+
+    Academy uses this to learn which tier/model combinations work best
+    for different task types. Memory stores these as searchable entries.
+
+    Args:
+        task_type: Type of task (e.g., "debug", "implement", "review")
+        tier_used: Tier used (e.g., "fast", "balanced", "powerful")
+        model_used: Model identifier (e.g., "ollama:nemotron-3-nano")
+        success: Whether the task completed successfully
+        feedback: Optional feedback text about the outcome
+        duration_seconds: Optional task duration
+        iterations: Optional number of iterations/attempts
+
+    Returns:
+        Memory ID if stored, None if Memory unavailable
+
+    Example:
+        store_routing_outcome(
+            task_type="debug",
+            tier_used="balanced",
+            model_used="ollama:nemotron-3-nano",
+            success=True,
+            feedback="Found bug in 2 iterations"
+        )
+    """
+    memory = get_memory()
+    if not memory:
+        return None
+
+    outcome = RoutingOutcome(
+        task_type=task_type,
+        tier_used=tier_used,
+        model_used=model_used,
+        success=success,
+        feedback=feedback,
+        duration_seconds=duration_seconds,
+        iterations=iterations,
+    )
+
+    try:
+        memory_id = memory.add(
+            content=outcome.to_memory_content(),
+            metadata=outcome.to_metadata(),
+        )
+        return memory_id
+    except Exception:
+        return None
+
+
+def query_routing_history(
+    task_type: Optional[str] = None,
+    tier: Optional[str] = None,
+    success_only: bool = False,
+    limit: int = 10,
+) -> list[dict]:
+    """
+    Query past routing outcomes from Memory.
+
+    Use this to inform routing decisions based on historical performance.
+
+    Args:
+        task_type: Filter by task type (e.g., "debug", "implement")
+        tier: Filter by tier (e.g., "fast", "balanced", "powerful")
+        success_only: Only return successful outcomes
+        limit: Maximum results to return
+
+    Returns:
+        List of routing outcome dicts
+
+    Example:
+        # Find what worked for debug tasks
+        history = query_routing_history(task_type="debug", success_only=True)
+        for outcome in history:
+            print(f"{outcome['tier']} / {outcome['model']}: {outcome['content']}")
+    """
+    memory = get_memory()
+    if not memory:
+        return []
+
+    # Build search query
+    query_parts = ["routing outcome"]
+    if task_type:
+        query_parts.append(task_type)
+    if tier:
+        query_parts.append(f"tier={tier}")
+    if success_only:
+        query_parts.append("succeeded")
+
+    query = " ".join(query_parts)
+
+    try:
+        results = memory.search(query, limit=limit * 2)  # Get extra for filtering
+
+        # Filter by metadata
+        filtered = []
+        for r in results:
+            meta = r.get("metadata", {})
+            if meta.get("source") != "academy_routing":
+                continue
+            if task_type and meta.get("task_type") != task_type:
+                continue
+            if tier and meta.get("tier") != tier:
+                continue
+            if success_only and not meta.get("success"):
+                continue
+            filtered.append({
+                "id": r.get("id"),
+                "content": r.get("content"),
+                "task_type": meta.get("task_type"),
+                "tier": meta.get("tier"),
+                "model": meta.get("model"),
+                "success": meta.get("success"),
+                "timestamp": meta.get("timestamp"),
+                "score": r.get("score", 0),
+            })
+
+        return filtered[:limit]
+    except Exception:
+        return []
+
+
+def get_routing_stats(task_type: Optional[str] = None) -> dict:
+    """
+    Get aggregate statistics on routing outcomes.
+
+    Args:
+        task_type: Optional filter by task type
+
+    Returns:
+        Dict with success rates by tier, model, etc.
+
+    Example:
+        stats = get_routing_stats(task_type="debug")
+        print(f"Debug success rate: {stats['overall_success_rate']:.0%}")
+        print(f"Best tier: {stats['best_tier']}")
+    """
+    history = query_routing_history(task_type=task_type, limit=100)
+
+    if not history:
+        return {
+            "total_outcomes": 0,
+            "overall_success_rate": 0.0,
+            "by_tier": {},
+            "by_model": {},
+            "best_tier": None,
+            "best_model": None,
+        }
+
+    total = len(history)
+    successes = sum(1 for h in history if h.get("success"))
+
+    # Aggregate by tier
+    by_tier: dict[str, dict] = {}
+    for h in history:
+        tier = h.get("tier", "unknown")
+        if tier not in by_tier:
+            by_tier[tier] = {"total": 0, "success": 0}
+        by_tier[tier]["total"] += 1
+        if h.get("success"):
+            by_tier[tier]["success"] += 1
+
+    # Calculate tier success rates
+    for tier in by_tier:
+        t = by_tier[tier]["total"]
+        by_tier[tier]["rate"] = by_tier[tier]["success"] / t if t > 0 else 0.0
+
+    # Aggregate by model
+    by_model: dict[str, dict] = {}
+    for h in history:
+        model = h.get("model", "unknown")
+        if model not in by_model:
+            by_model[model] = {"total": 0, "success": 0}
+        by_model[model]["total"] += 1
+        if h.get("success"):
+            by_model[model]["success"] += 1
+
+    for model in by_model:
+        m = by_model[model]["total"]
+        by_model[model]["rate"] = by_model[model]["success"] / m if m > 0 else 0.0
+
+    # Find best performers (minimum 3 samples)
+    best_tier = None
+    best_tier_rate = 0.0
+    for tier, stats in by_tier.items():
+        if stats["total"] >= 3 and stats["rate"] > best_tier_rate:
+            best_tier = tier
+            best_tier_rate = stats["rate"]
+
+    best_model = None
+    best_model_rate = 0.0
+    for model, stats in by_model.items():
+        if stats["total"] >= 3 and stats["rate"] > best_model_rate:
+            best_model = model
+            best_model_rate = stats["rate"]
+
+    return {
+        "total_outcomes": total,
+        "overall_success_rate": successes / total if total > 0 else 0.0,
+        "by_tier": by_tier,
+        "by_model": by_model,
+        "best_tier": best_tier,
+        "best_model": best_model,
     }
 
 
