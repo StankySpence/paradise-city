@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Academy Agent Assembly
+Immigration Agent Assembly
 
 Assembles agents by combining: context + reasoning mode + model + building assignment.
 Produces ready-to-spawn agent configurations for Claude Code Task tool.
 
+Moved from Academy to Immigration as part of the building reorganization.
+
 Usage:
-    python assembly.py build --type researcher --building library
-    python assembly.py build --type implementer --building factory --mode 47
-    python assembly.py build --type debugger --building repairshop --context '{"error": "..."}'
-    python assembly.py swarm --profile AUDIT --context '{"target": "paradise-city"}'
-    python assembly.py prompt --type researcher --building library
+    python -m immigration.assembly build --type researcher --building library
+    python -m immigration.assembly build --type implementer --building factory --mode 47
+    python -m immigration.assembly build --type debugger --building repairshop --context '{"error": "..."}'
+    python -m immigration.assembly swarm --profile AUDIT --context '{"target": "paradise-city"}'
+    python -m immigration.assembly prompt --type researcher --building library
 """
 
 import argparse
@@ -31,23 +33,33 @@ except ImportError:
     BriefingAssembler = None
     BriefingPacket = None
 
-# Import tier routing components
+# Import tier routing components from customs (Phase 2 location)
 try:
-    from academy.tier_routing import route_task, get_routing_result
-    from academy.models import get_model, ModelSpec
-    from academy.availability import is_model_available, check_availability
-    from academy.tier_escalation import get_escalator
-    from academy.quality import check_quality, should_escalate
-    from academy.human_review import is_human_facing, get_reviewer
+    from customs.availability import check_availability, is_model_available
+    from customs.human_review import get_reviewer, is_human_facing
+    from customs.models import ModelSpec, get_model
+    from customs.quality import check_quality, should_escalate
+    from customs.routing import get_routing_result, route_task
+    from customs.tier_escalation import get_escalator
     TIER_ROUTING_AVAILABLE = True
 except ImportError:
-    TIER_ROUTING_AVAILABLE = False
+    # Try legacy academy location
+    try:
+        from academy.availability import check_availability, is_model_available
+        from academy.human_review import get_reviewer, is_human_facing
+        from academy.models import ModelSpec, get_model
+        from academy.quality import check_quality, should_escalate
+        from academy.tier_escalation import get_escalator
+        from academy.tier_routing import get_routing_result, route_task
+        TIER_ROUTING_AVAILABLE = True
+    except ImportError:
+        TIER_ROUTING_AVAILABLE = False
 
 # Paths
-ACADEMY_ROOT = Path.home() / ".autonomous" / "paradise-city" / "academy"
-CATALOG_DIR = ACADEMY_ROOT / "catalog"
-PREAMBLES_DIR = ACADEMY_ROOT / "preambles"
-ROSTER_DIR = ACADEMY_ROOT / "roster"
+IMMIGRATION_ROOT = Path.home() / ".autonomous" / "paradise-city" / "immigration"
+CATALOG_DIR = IMMIGRATION_ROOT / "catalog"
+PREAMBLES_DIR = IMMIGRATION_ROOT / "preambles"
+ROSTER_DIR = IMMIGRATION_ROOT / "roster"
 # Charters directory (symlinks to each building's PROTOCOL.md)
 CHARTERS_DIR = Path(__file__).parent / "charters"
 
@@ -574,7 +586,7 @@ class AgentBuilder:
 ```
 
 ---
-*Briefing assembled by Paradise City Academy*
+*Briefing assembled by Paradise City Immigration*
 """
 
     def _generate_prompt(self, config: AgentConfig) -> str:
@@ -592,7 +604,7 @@ class AgentBuilder:
                 "",
                 "## Additional Context",
                 "",
-                f"```json",
+                "```json",
                 json.dumps(config.context, indent=2),
                 "```",
             ])
@@ -732,9 +744,9 @@ class AgentBuilder:
 
         Creates an alert in the Control Tower decisions queue.
         """
-        from pathlib import Path
         import json
         from datetime import datetime, timezone
+        from pathlib import Path
 
         decisions_dir = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
         decisions_dir.mkdir(parents=True, exist_ok=True)
@@ -758,17 +770,17 @@ class AgentBuilder:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Academy Agent Assembly",
+        description="Immigration Agent Assembly",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    python assembly.py build --type researcher --building library
-    python assembly.py build --type implementer --building factory --mode 47
-    python assembly.py build --type debugger --building repairshop --context '{"error": "..."}'
-    python assembly.py swarm --profile AUDIT --context '{"target": "paradise-city"}'
-    python assembly.py prompt --type researcher --building library
-    python assembly.py modes                    # List available modes
-    python assembly.py profiles                 # List swarm profiles
+    python -m immigration.assembly build --type researcher --building library
+    python -m immigration.assembly build --type implementer --building factory --mode 47
+    python -m immigration.assembly build --type debugger --building repairshop --context '{"error": "..."}'
+    python -m immigration.assembly swarm --profile AUDIT --context '{"target": "paradise-city"}'
+    python -m immigration.assembly prompt --type researcher --building library
+    python -m immigration.assembly modes                    # List available modes
+    python -m immigration.assembly profiles                 # List swarm profiles
         """,
     )
     subparsers = parser.add_subparsers(dest="command")

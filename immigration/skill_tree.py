@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
 """
-Academy Mode Catalog - Skill Tree System
+Immigration Skill Tree - Mode Catalog System
 
 Manages 80 reasoning modes organized as an RPG-style skill tree.
 Modes unlock through usage and success tracking.
 
+Moved from Academy to Immigration as part of the building reorganization.
+
 Usage:
-    python catalog.py tree --show              # ASCII skill tree
-    python catalog.py tree --cluster DIAGNOSTIC
-    python catalog.py suggest --task "debug auth failure"
-    python catalog.py mode --id 41             # Show mode details
-    python catalog.py unlock --mode 41 --reason "manual"
-    python catalog.py record --mode 13 --success
-    python catalog.py progress                 # X/80 unlocked
+    python -m immigration.skill_tree tree --show
+    python -m immigration.skill_tree tree --cluster DIAGNOSTIC
+    python -m immigration.skill_tree suggest --task "debug auth failure"
+    python -m immigration.skill_tree mode --id 41
+    python -m immigration.skill_tree unlock --mode 41 --reason "manual"
+    python -m immigration.skill_tree record --mode 13 --success
+    python -m immigration.skill_tree progress
 """
 
 import argparse
 import json
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -72,11 +73,11 @@ class ReasoningMode:
 
 
 # Default paths
-ACADEMY_ROOT = Path(__file__).parent
-CATALOG_DIR = ACADEMY_ROOT / "catalog"
+IMMIGRATION_ROOT = Path(__file__).parent
+CATALOG_DIR = IMMIGRATION_ROOT / "catalog"
 MODES_FILE = CATALOG_DIR / "modes.json"
 TREE_FILE = CATALOG_DIR / "skill_tree.json"
-AUTONOMOUS_ROOT = Path.home() / ".autonomous" / "paradise-city" / "academy"
+AUTONOMOUS_ROOT = Path.home() / ".autonomous" / "paradise-city" / "immigration"
 DB_PATH = AUTONOMOUS_ROOT / "catalog.db"
 
 
@@ -456,6 +457,10 @@ class SkillTree:
         }
 
 
+# Backwards compatibility alias
+ModeCatalog = SkillTree
+
+
 def print_ascii_tree(tree_data: dict, cluster: str = None):
     """Print ASCII visualization of skill tree."""
     tier_labels = {1: "BASIC", 2: "INTERMEDIATE", 3: "ADVANCED", 4: "EXPERT"}
@@ -494,7 +499,7 @@ def print_ascii_tree(tree_data: dict, cluster: str = None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Academy Mode Catalog - Skill Tree System")
+    parser = argparse.ArgumentParser(description="Immigration Skill Tree - Mode Catalog System")
     subparsers = parser.add_subparsers(dest="command")
 
     # tree command
@@ -600,7 +605,7 @@ def main():
 
     elif args.command == "progress":
         progress = skill_tree.progress()
-        print(f"\nAcademy Progress: {progress['unlocked']}/{progress['total_modes']} ({progress['percentage']}%)")
+        print(f"\nImmigration Skill Tree Progress: {progress['unlocked']}/{progress['total_modes']} ({progress['percentage']}%)")
         print("=" * 50)
         print(f"Total uses: {progress['total_uses']}")
         print(f"Overall success rate: {progress['overall_success_rate']}%")

@@ -223,18 +223,24 @@ def test_academy() -> BuildingTestReport:
         timestamp=datetime.now().isoformat(),
     )
 
-    # 1. SwarmEngine (known working)
+    # 1. SwarmEngine (known working) - now in Immigration
     def test_swarm():
-        from academy.swarm_engine import SwarmEngine
+        try:
+            from immigration.swarm_engine import SwarmEngine
+        except ImportError:
+            from academy.swarm_engine import SwarmEngine  # backwards compat
         se = SwarmEngine()
         profiles = se.list_profiles()
         return True, f"Profiles: {profiles}"
 
     report.add(run_test("SwarmEngine.list_profiles()", "academy", test_swarm))
 
-    # 2. Router
+    # 2. Router - still in academy.router
     def test_router():
-        from academy.router import AcademyRouter
+        try:
+            from academy.router import AcademyRouter
+        except ImportError:
+            from academy import AcademyRouter  # backwards compat
         router = AcademyRouter()
         # Check what methods exist
         methods = [m for m in dir(router) if not m.startswith('_') and callable(getattr(router, m))]
@@ -246,9 +252,12 @@ def test_academy() -> BuildingTestReport:
 
     report.add(run_test("AcademyRouter.route()", "academy", test_router))
 
-    # 3. Assembly
+    # 3. Assembly - now in Immigration
     def test_assembly():
-        import academy.assembly as asm
+        try:
+            import immigration.assembly as asm
+        except ImportError:
+            import academy.assembly as asm  # backwards compat
         exports = [x for x in dir(asm) if not x.startswith('_')]
         if 'assemble_agent' in exports:
             return True, f"assemble_agent available"
@@ -256,13 +265,16 @@ def test_academy() -> BuildingTestReport:
 
     report.add(run_test("assembly module", "academy", test_assembly))
 
-    # 4. Tier Routing
+    # 4. Tier Routing - now in Customs
     def test_tier_routing():
-        import academy.tier_routing as tr
+        try:
+            import customs.routing as tr
+        except ImportError:
+            import academy.tier_routing as tr  # backwards compat
         exports = [x for x in dir(tr) if not x.startswith('_')]
-        if 'route_to_tier' in exports:
-            return True, f"route_to_tier available"
-        return False, f"No route_to_tier. Exports: {exports[:10]}"
+        if 'route_to_tier' in exports or 'route_task' in exports:
+            return True, f"route_to_tier/route_task available"
+        return False, f"No route_to_tier/route_task. Exports: {exports[:10]}"
 
     report.add(run_test("tier_routing module", "academy", test_tier_routing))
 

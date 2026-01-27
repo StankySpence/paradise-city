@@ -3,6 +3,8 @@
 Swarm Display - Progress visualization for swarm execution.
 
 Shows provider indicators and real-time status updates.
+
+Moved from Academy to Immigration as part of the building reorganization.
 """
 
 from dataclasses import dataclass
@@ -11,7 +13,7 @@ from typing import Optional
 
 # Import swarm types
 try:
-    from academy.swarm_engine import SwarmAgent, SwarmResult, AgentStatus
+    from immigration.swarm_engine import AgentStatus, SwarmAgent, SwarmResult
 except ImportError:
     # Fallback types for standalone usage
     from enum import Enum
@@ -40,32 +42,32 @@ except ImportError:
         agents: list
 
 
-# Provider icons
+# Provider icons (text-based for compatibility)
 PROVIDER_ICONS = {
-    "claude": "🟣",
-    "gemini": "🔵",
-    "ollama": "🟢",
-    "antigrav": "🔵",
+    "claude": "[C]",
+    "gemini": "[G]",
+    "ollama": "[O]",
+    "antigrav": "[A]",
 }
 
-# Status icons
+# Status icons (text-based for compatibility)
 STATUS_ICONS = {
-    AgentStatus.PENDING: "⏳",
-    AgentStatus.RUNNING: "🔄",
-    AgentStatus.COMPLETED: "✅",
-    AgentStatus.FAILED: "❌",
-    AgentStatus.TIMEOUT: "⏰",
+    AgentStatus.PENDING: "[.]",
+    AgentStatus.RUNNING: "[~]",
+    AgentStatus.COMPLETED: "[+]",
+    AgentStatus.FAILED: "[X]",
+    AgentStatus.TIMEOUT: "[T]",
 }
 
 
 def get_provider_icon(provider: str) -> str:
     """Get icon for a provider."""
-    return PROVIDER_ICONS.get(provider.lower(), "⚪")
+    return PROVIDER_ICONS.get(provider.lower(), "[?]")
 
 
 def get_status_icon(status: AgentStatus) -> str:
     """Get icon for a status."""
-    return STATUS_ICONS.get(status, "❓")
+    return STATUS_ICONS.get(status, "[?]")
 
 
 def render_agent_line(agent: SwarmAgent, show_focus: bool = False) -> str:
@@ -85,7 +87,7 @@ def render_agent_line(agent: SwarmAgent, show_focus: bool = False) -> str:
     line = f"{status_icon} {provider_icon} {agent.role} ({agent.provider}/{agent.model})"
 
     if show_focus and agent.focus:
-        line += f"\n     └─ {agent.focus}"
+        line += f"\n     -- {agent.focus}"
 
     return line
 
@@ -126,10 +128,10 @@ def render_progress(
     pending = sum(1 for a in agents if a.status == AgentStatus.PENDING)
 
     lines.append("\n### Summary\n")
-    lines.append(f"✅ Completed: {completed}")
-    lines.append(f"🔄 Running: {running}")
-    lines.append(f"⏳ Pending: {pending}")
-    lines.append(f"❌ Failed/Timeout: {failed}")
+    lines.append(f"[+] Completed: {completed}")
+    lines.append(f"[~] Running: {running}")
+    lines.append(f"[.] Pending: {pending}")
+    lines.append(f"[X] Failed/Timeout: {failed}")
 
     return "\n".join(lines)
 
@@ -209,7 +211,7 @@ def render_progress_bar(
     filled = int(width * completed / total)
     empty = width - filled
 
-    bar = "█" * filled + "░" * empty
+    bar = "#" * filled + "-" * empty
     percent = int(100 * completed / total)
 
     return f"[{bar}] {percent}%"
@@ -264,7 +266,7 @@ class SwarmProgressTracker:
 
 if __name__ == "__main__":
     # Demo
-    from academy.swarm_engine import SwarmEngine, AgentStatus
+    from immigration.swarm_engine import AgentStatus, SwarmEngine
 
     engine = SwarmEngine()
 

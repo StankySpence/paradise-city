@@ -10,8 +10,10 @@ This watchdog:
 3. Escalates orphans to Street Sweeper
 4. Re-spawns with fresh context or aborts
 
+Moved from Academy to Immigration as part of the building reorganization.
+
 USAGE:
-    from academy.watchdog import AgentWatchdog
+    from immigration.watchdog import AgentWatchdog
 
     watchdog = AgentWatchdog()
 
@@ -25,22 +27,21 @@ USAGE:
     orphans = watchdog.check_orphans()
 
     # CLI
-    python -m academy.watchdog check
-    python -m academy.watchdog stats
-    python -m academy.watchdog cleanup
+    python -m immigration.watchdog check
+    python -m immigration.watchdog stats
+    python -m immigration.watchdog cleanup
 """
 
+import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import json
-import logging
-
 
 # Configuration
-WATCHDOG_DIR = Path.home() / ".autonomous" / "paradise-city" / "academy" / "watchdog"
+WATCHDOG_DIR = Path.home() / ".autonomous" / "paradise-city" / "immigration" / "watchdog"
 INITIAL_HEARTBEAT_SECONDS = 30  # Agent must heartbeat within this time
 DEFAULT_TTL_SECONDS = 300  # Default expected agent lifetime
 
@@ -377,7 +378,7 @@ def main():
     """CLI entry point."""
     import argparse
 
-    parser = argparse.ArgumentParser(description="Academy Agent Watchdog")
+    parser = argparse.ArgumentParser(description="Immigration Agent Watchdog")
     parser.add_argument("command", choices=["check", "stats", "cleanup"],
                         help="Watchdog command")
     parser.add_argument("--escalate", action="store_true",

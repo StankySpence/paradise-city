@@ -3,6 +3,8 @@
 Swarm Engine - Multi-agent orchestration with cross-provider synthesis.
 
 Spawns mixed Claude + Gemini agents, collects results, and synthesizes consensus.
+
+Moved from Academy to Immigration as part of the building reorganization.
 """
 
 import asyncio
@@ -12,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 
 class AgentStatus(Enum):
@@ -331,7 +333,14 @@ class SwarmEngine:
         timeout: int,
     ) -> str:
         """Spawn an Ollama agent locally using OllamaAdapter."""
-        from academy.embassies.ollama.adapter import OllamaAdapter
+        # Try embassy location first (Phase 4 destination), then academy location
+        try:
+            from embassy.ollama.adapter import OllamaAdapter
+        except ImportError:
+            try:
+                from academy.embassies.ollama.adapter import OllamaAdapter
+            except ImportError:
+                return f"[Ollama unavailable for {agent.role}]"
 
         adapter = OllamaAdapter()
 
@@ -553,7 +562,7 @@ Provide your analysis (be concise, 2-3 paragraphs max):"""
 
         # Note if partial
         if partial:
-            parts.append("\n> ⚠️ **Partial Completion**: Some agents failed or timed out.\n")
+            parts.append("\n> **Partial Completion**: Some agents failed or timed out.\n")
 
         # Group by provider
         by_provider: dict[str, list[SwarmAgent]] = {}
@@ -733,9 +742,9 @@ if __name__ == "__main__":
 
         print(f"\nSwarm ID: {result.swarm_id}")
         print(f"Success Rate: {result.success_rate:.0%}")
-        print(f"\nAgents:")
+        print("\nAgents:")
         for agent in result.agents:
-            status_icon = "✓" if agent.status == AgentStatus.COMPLETED else "✗"
+            status_icon = "+" if agent.status == AgentStatus.COMPLETED else "-"
             print(f"  {status_icon} {agent.role} ({agent.provider}): {agent.status.value}")
 
         if result.synthesis:

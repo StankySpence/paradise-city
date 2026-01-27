@@ -1,7 +1,7 @@
 # Building Staffing Configuration
 # Defines agent positions and requirements for each building
 #
-# Academy uses this to provision agents when buildings request staff.
+# Immigration uses this to provision agents when buildings request staff.
 # Each position maps to an agent_type + reasoning_mode + tier requirements.
 
 version: "1.0"
@@ -180,7 +180,7 @@ buildings:
         modes: [47, 63]  # Planning, Sensemaking
         tier_override: fast
     integration:
-      requires: [academy.agents, controltower.assignments]
+      requires: [immigration.agents, controltower.assignments]
       publishes: [briefings, dispatches]
 
   streetsweeper:
@@ -202,7 +202,7 @@ buildings:
         modes: [45, 46]  # Decision-theoretic, Utility
         tier_override: fast
     integration:
-      requires: [academy.routing]
+      requires: [customs.routing]
       publishes: [completions]
 
   artstudio:
@@ -227,8 +227,8 @@ buildings:
       requires: [all.credential_requests]
       publishes: [credentials]
 
-  academy:
-    description: "Agent training and assembly"
+  immigration:
+    description: "Agent assembly and skills management"
     positions:
       supervisor:
         count: 1

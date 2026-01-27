@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Academy Staffing - Provision agents for buildings based on staffing requirements.
+Immigration Staffing - Provision agents for buildings based on staffing requirements.
 
 Reads staffing.yaml to understand what positions each building needs,
 then uses AgentBuilder to create properly configured agents.
 
+Moved from Academy to Immigration as part of the building reorganization.
+
 Usage:
-    python staffing.py status                    # Show staffing status
-    python staffing.py provision factory         # Staff the factory
-    python staffing.py provision --all           # Staff all buildings
-    python staffing.py requirements factory      # Show factory requirements
-    python staffing.py gaps                      # Show staffing gaps
+    python -m immigration.staffing status                    # Show staffing status
+    python -m immigration.staffing provision factory         # Staff the factory
+    python -m immigration.staffing provision --all           # Staff all buildings
+    python -m immigration.staffing requirements factory      # Show factory requirements
+    python -m immigration.staffing gaps                      # Show staffing gaps
 """
 
 import argparse
@@ -27,7 +29,7 @@ from .assembly import AgentBuilder, AgentConfig
 # Paths
 CONFIG_DIR = Path(__file__).parent / "config"
 STAFFING_CONFIG = CONFIG_DIR / "staffing.yaml"
-ROSTER_DIR = Path.home() / ".autonomous" / "paradise-city" / "academy" / "roster"
+ROSTER_DIR = Path.home() / ".autonomous" / "paradise-city" / "immigration" / "roster"
 
 
 @dataclass
@@ -346,15 +348,15 @@ def get_staffing_status() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Academy Staffing Manager",
+        description="Immigration Staffing Manager",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    python staffing.py status                    # Show staffing status
-    python staffing.py provision factory         # Staff the factory
-    python staffing.py provision --all           # Staff all buildings
-    python staffing.py requirements factory      # Show factory requirements
-    python staffing.py gaps                      # Show staffing gaps
+    python -m immigration.staffing status                    # Show staffing status
+    python -m immigration.staffing provision factory         # Staff the factory
+    python -m immigration.staffing provision --all           # Staff all buildings
+    python -m immigration.staffing requirements factory      # Show factory requirements
+    python -m immigration.staffing gaps                      # Show staffing gaps
         """,
     )
     subparsers = parser.add_subparsers(dest="command")
@@ -387,8 +389,8 @@ Examples:
 
     if args.command == "status":
         status = manager.status()
-        print(f"Staffing Status")
-        print(f"===============")
+        print("Staffing Status")
+        print("===============")
         print(f"Total Buildings: {status['total_buildings']}")
         print(f"Staffed: {status['staffed']}")
         print(f"Unstaffed: {status['unstaffed']}")
@@ -396,7 +398,7 @@ Examples:
         print()
         print("By Building:")
         for building, info in status["by_building"].items():
-            indicator = "✓" if info["staffed"] else "✗"
+            indicator = "+" if info["staffed"] else "-"
             print(f"  {indicator} {building}: {info['actual']}/{info['required']} agents")
 
     elif args.command == "provision":

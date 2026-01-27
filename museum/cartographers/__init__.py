@@ -29,6 +29,11 @@ from museum.cartographers.infrastructure_cartographer import InfrastructureCarto
 from museum.cartographers.streetsweeper_cartographer import StreetSweeperCartographer
 from museum.cartographers.port_cartographer import PortCartographer
 
+# Port Annex buildings
+from museum.cartographers.customs_cartographer import CustomsCartographer
+from museum.cartographers.immigration_cartographer import ImmigrationCartographer
+from museum.cartographers.embassy_cartographer import EmbassyCartographer
+
 # Deprecated cartographers (kept for backwards compatibility)
 from museum.cartographers.library_cartographer import LibraryCartographer
 from museum.cartographers.lab_cartographer import LabCartographer
@@ -59,6 +64,10 @@ __all__ = [
     "InfrastructureCartographer",
     "StreetSweeperCartographer",
     "PortCartographer",
+    # Port Annex buildings
+    "CustomsCartographer",
+    "ImmigrationCartographer",
+    "EmbassyCartographer",
     # Deprecated
     "LibraryCartographer",
     "LabCartographer",

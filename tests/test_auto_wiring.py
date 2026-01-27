@@ -285,8 +285,11 @@ class TestAcademyMemoryIntegration:
     """Test Academy's integration with Memory for routing feedback."""
 
     def test_academy_integration_module_imports(self):
-        """Verify academy.integration module can be imported."""
-        from academy import integration
+        """Verify customs.integration module can be imported (or academy.integration fallback)."""
+        try:
+            from customs import integration
+        except ImportError:
+            from academy import integration  # backwards compat
 
         assert hasattr(integration, "store_routing_outcome")
         assert hasattr(integration, "query_routing_history")
@@ -296,7 +299,10 @@ class TestAcademyMemoryIntegration:
 
     def test_routing_outcome_dataclass(self):
         """Verify RoutingOutcome dataclass is properly defined."""
-        from academy.integration import RoutingOutcome
+        try:
+            from customs.integration import RoutingOutcome
+        except ImportError:
+            from academy.integration import RoutingOutcome  # backwards compat
 
         outcome = RoutingOutcome(
             task_type="debug",
@@ -311,7 +317,10 @@ class TestAcademyMemoryIntegration:
 
     def test_routing_outcome_to_memory_content(self):
         """Verify RoutingOutcome formats content for memory."""
-        from academy.integration import RoutingOutcome
+        try:
+            from customs.integration import RoutingOutcome
+        except ImportError:
+            from academy.integration import RoutingOutcome  # backwards compat
 
         outcome = RoutingOutcome(
             task_type="debug",
@@ -331,7 +340,10 @@ class TestAcademyMemoryIntegration:
 
     def test_routing_outcome_to_metadata(self):
         """Verify RoutingOutcome builds metadata correctly."""
-        from academy.integration import RoutingOutcome
+        try:
+            from customs.integration import RoutingOutcome
+        except ImportError:
+            from academy.integration import RoutingOutcome  # backwards compat
 
         outcome = RoutingOutcome(
             task_type="debug",
@@ -342,7 +354,7 @@ class TestAcademyMemoryIntegration:
 
         metadata = outcome.to_metadata()
 
-        assert metadata["source"] == "academy_routing"
+        assert metadata["source"] == "customs_routing"
         assert metadata["type"] == "routing_outcome"
         assert metadata["task_type"] == "debug"
         assert metadata["tier"] == "balanced"
@@ -350,9 +362,12 @@ class TestAcademyMemoryIntegration:
 
     def test_store_routing_outcome_graceful_without_memory(self):
         """Verify store_routing_outcome returns None when Memory unavailable."""
-        from academy.integration import store_routing_outcome
+        try:
+            from customs.integration import store_routing_outcome
+        except ImportError:
+            from academy.integration import store_routing_outcome  # backwards compat
 
-        with patch("academy.integration.get_memory", return_value=None):
+        with patch("customs.integration.get_memory", return_value=None):
             result = store_routing_outcome(
                 task_type="debug",
                 tier_used="balanced",
@@ -364,12 +379,15 @@ class TestAcademyMemoryIntegration:
 
     def test_store_routing_outcome_with_mock_memory(self):
         """Verify store_routing_outcome calls Memory.add when available."""
-        from academy.integration import store_routing_outcome
+        try:
+            from customs.integration import store_routing_outcome
+        except ImportError:
+            from academy.integration import store_routing_outcome  # backwards compat
 
         mock_memory = MagicMock()
         mock_memory.add.return_value = "MEM-002"
 
-        with patch("academy.integration.get_memory", return_value=mock_memory):
+        with patch("customs.integration.get_memory", return_value=mock_memory):
             result = store_routing_outcome(
                 task_type="debug",
                 tier_used="balanced",
@@ -382,18 +400,24 @@ class TestAcademyMemoryIntegration:
 
     def test_query_routing_history_returns_list_without_memory(self):
         """Verify query_routing_history returns empty list when Memory unavailable."""
-        from academy.integration import query_routing_history
+        try:
+            from customs.integration import query_routing_history
+        except ImportError:
+            from academy.integration import query_routing_history  # backwards compat
 
-        with patch("academy.integration.get_memory", return_value=None):
+        with patch("customs.integration.get_memory", return_value=None):
             result = query_routing_history(task_type="debug")
 
         assert result == []
 
     def test_get_routing_stats_returns_empty_stats_without_history(self):
         """Verify get_routing_stats returns empty stats when no history."""
-        from academy.integration import get_routing_stats
+        try:
+            from customs.integration import get_routing_stats
+        except ImportError:
+            from academy.integration import get_routing_stats  # backwards compat
 
-        with patch("academy.integration.query_routing_history", return_value=[]):
+        with patch("customs.integration.query_routing_history", return_value=[]):
             result = get_routing_stats()
 
         assert result["total_outcomes"] == 0
@@ -424,8 +448,11 @@ class TestAutoWiringSummary:
         assert hasattr(engine, "memory_enabled")
         assert hasattr(engine, "recall_similar_fixes")
 
-        # Academy
-        from academy.integration import query_routing_history, store_routing_outcome
+        # Academy/Customs
+        try:
+            from customs.integration import query_routing_history, store_routing_outcome
+        except ImportError:
+            from academy.integration import query_routing_history, store_routing_outcome  # backwards compat
 
         assert callable(store_routing_outcome)
         assert callable(query_routing_history)
@@ -441,7 +468,10 @@ class TestAutoWiringSummary:
 
     def test_all_integrations_graceful_degradation(self):
         """Verify all integrations handle missing services gracefully."""
-        from academy.integration import query_routing_history, store_routing_outcome
+        try:
+            from customs.integration import query_routing_history, store_routing_outcome
+        except ImportError:
+            from academy.integration import query_routing_history, store_routing_outcome  # backwards compat
         from factory.memory_integration import persist_outcome
         from repairshop import RepairShop
 
@@ -460,7 +490,7 @@ class TestAutoWiringSummary:
 
             assert persist_outcome(MockTicket()) is None
 
-        with patch("academy.integration.get_memory", return_value=None):
+        with patch("customs.integration.get_memory", return_value=None):
             assert store_routing_outcome("test", "fast", "local", True) is None
             assert query_routing_history() == []
 

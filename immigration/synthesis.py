@@ -3,12 +3,13 @@
 Synthesis Module - Cross-provider consensus detection and result merging.
 
 Finds claims agreed upon by multiple providers and synthesizes coherent output.
+
+Moved from Academy to Immigration as part of the building reorganization.
 """
 
 import re
-from dataclasses import dataclass, field
-from typing import Optional
 from collections import Counter
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -389,7 +390,7 @@ if __name__ == "__main__":
         print(f"    Cross-provider: {item.is_cross_provider}")
 
     if result.disagreements:
-        print(f"\nDisagreements:")
+        print("\nDisagreements:")
         for d in result.disagreements:
             print(f"  - {d}")
 

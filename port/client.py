@@ -180,10 +180,13 @@ class PortClient:
         """
         Resolve tier to provider/model.
 
-        Tries Academy's ModelResolver first, falls back to defaults.
+        Tries Customs' ModelResolver first, falls back to defaults.
         """
         try:
-            from academy.models import get_model
+            try:
+                from customs.models import get_model
+            except ImportError:
+                from academy.models import get_model  # backwards compat
 
             spec = get_model(tier, check_availability=False)
             return spec.provider, spec.model

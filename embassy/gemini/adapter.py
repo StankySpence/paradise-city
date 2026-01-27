@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Generator
 
 # Add parent paths for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "core"))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:

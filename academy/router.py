@@ -31,44 +31,62 @@ from typing import Optional, Dict, Any, List
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Import adapters with graceful fallback
+# Import adapters with graceful fallback (from embassy building)
 try:
-    from embassies.ollama.adapter import OllamaAdapter
+    from embassy.ollama import OllamaAdapter
 except ImportError:
-    OllamaAdapter = None
+    try:
+        from embassies.ollama.adapter import OllamaAdapter  # Legacy path
+    except ImportError:
+        OllamaAdapter = None
 
 try:
-    from embassies.gemini.adapter import GeminiAdapter
+    from embassy.gemini import GeminiAdapter
 except ImportError:
-    GeminiAdapter = None
+    try:
+        from embassies.gemini.adapter import GeminiAdapter  # Legacy path
+    except ImportError:
+        GeminiAdapter = None
 
 try:
-    from embassies.claude.adapter import ClaudeAdapter
+    from embassy.claude import ClaudeAdapter
 except ImportError:
-    ClaudeAdapter = None
+    try:
+        from embassies.claude.adapter import ClaudeAdapter  # Legacy path
+    except ImportError:
+        ClaudeAdapter = None
 
 try:
-    from embassies.antigrav.adapter import AntigravAdapter
+    from embassy.antigrav import AntigravAdapter
 except ImportError:
-    AntigravAdapter = None
+    try:
+        from embassies.antigrav.adapter import AntigravAdapter  # Legacy path
+    except ImportError:
+        AntigravAdapter = None
 
 try:
-    from embassies.kiro.adapter import KiroAdapter
+    from embassy.kiro import KiroAdapter
 except ImportError:
-    KiroAdapter = None
+    try:
+        from embassies.kiro.adapter import KiroAdapter  # Legacy path
+    except ImportError:
+        KiroAdapter = None
 
 try:
     from cost_tracker import CostTracker
 except ImportError:
     CostTracker = None
 
-# Import Academy components
+# Import from immigration building (was assembly in Academy)
 try:
-    from assembly import SkillTree, AgentBuilder, SWARM_PROFILES
+    from immigration import SkillTree, AgentBuilder, SWARM_PROFILES
 except ImportError:
-    SkillTree = None
-    AgentBuilder = None
-    SWARM_PROFILES = {}
+    try:
+        from assembly import SkillTree, AgentBuilder, SWARM_PROFILES  # Legacy path
+    except ImportError:
+        SkillTree = None
+        AgentBuilder = None
+        SWARM_PROFILES = {}
 
 
 def audit_log(event: str, details: dict, level: str = "INFO"):

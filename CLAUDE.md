@@ -7,13 +7,22 @@
 
 ## Architecture (v3 - Annexes)
 
-Paradise City is organized into **4 Annexes**, each containing related buildings:
+Paradise City is organized into **5 Annexes**, each containing related buildings:
 
 ### Command Annex (Thinking)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
 | **Control Tower** | Command center: decisions, directives, planner, feedback, trust, Governor, Grid, Radar, TimeKeeper | `directives.py`, `planner.py`, `feedback.py`, `trust.py`, `radar.py`, `timekeeper.py` |
-| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine, staffing | `assembly.py`, `tier_routing.py`, `swarm_engine.py`, `staffing.py` |
+
+### Port Annex (AI Interface)
+| Building | Purpose | Key Files |
+|----------|---------|-----------|
+| **Port** | LLM transport (Ollama + cloud) | `client.py`, `router.py` |
+| **Customs** | Tier routing, policy, validation | `routing.py`, `models.py`, `integration.py` |
+| **Immigration** | Agent assembly, skill tree, swarm | `assembly.py`, `skill_tree.py`, `swarm_engine.py` |
+| **Embassy** | Provider adapters (Claude, Gemini, etc) | `base.py`, `*/adapter.py` |
+
+> **Note:** The `academy/` module is deprecated. Use `customs/`, `immigration/`, and `embassy/` directly.
 
 ### Factory Annex (Building)
 | Building | Purpose | Key Files |
@@ -66,7 +75,7 @@ Actually spawns Claude Code subprocess agents to execute tickets (not just hando
 - **DB/DBN** = "Fix it yourself" - self-correct and learn
 - **DBYC** = "I had to become the supervisor" - critical failure
 
-### Model Tier Routing (Academy)
+### Model Tier Routing (Customs)
 | Tier | Purpose | Primary Model |
 |------|---------|---------------|
 | **fast** | Quick tasks | Ollama (FREE) |
@@ -131,18 +140,25 @@ python -m streetsweeper sweep deep        # Deep analysis
 
 **Note:** Street Sweeper runs automatically on SessionStart via `.claude/hooks/session-start-sweeper.sh`
 
-### Swarm Engine
+### Swarm Engine (Immigration)
 ```bash
-python -m academy.swarm_engine list       # List profiles
-python -m academy.swarm_engine info audit # Show profile details
-python -m academy.swarm_engine run audit  # Run swarm
+python -m immigration.swarm_engine list       # List profiles
+python -m immigration.swarm_engine info audit # Show profile details
+python -m immigration.swarm_engine run audit  # Run swarm
 ```
 
-### Port Router
+### Port Client
 ```bash
-python port/router.py route --task "analyze code" --sensitivity internal
-python port/router.py execute --task "what is python"
-python port/router.py status
+python -m port.client route --task "analyze code" --sensitivity internal
+python -m port.client execute --task "what is python"
+python -m port.client status
+```
+
+### Customs (Tier Routing)
+```bash
+python -m customs.routing route --task "analyze this" --tier fast
+python -m customs.routing status
+python -m customs.integration test              # Test Customs integration
 ```
 
 ### Radar Daemon
