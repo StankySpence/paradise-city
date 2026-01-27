@@ -12,28 +12,28 @@ Paradise City is organized into **4 Annexes**, each containing related buildings
 ### Command Annex (Thinking)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Control Tower** | Command center: decisions, directives, planner, feedback, trust, Governor, Grid | `directives.py`, `planner.py`, `feedback.py`, `trust.py` |
-| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine | `assembly.py`, `tier_routing.py`, `swarm_engine.py` |
+| **Control Tower** | Command center: decisions, directives, planner, feedback, trust, Governor, Grid, Radar, TimeKeeper | `directives.py`, `planner.py`, `feedback.py`, `trust.py`, `radar.py`, `timekeeper.py` |
+| **Academy** | Reasoning modes, agent assembly, tier routing, swarm engine, staffing | `assembly.py`, `tier_routing.py`, `swarm_engine.py`, `staffing.py` |
 
 ### Factory Annex (Building)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Factory** | Task orchestration, ticket lifecycle | `orchestrator.py`, `daemon.py` |
+| **Factory** | Task orchestration, ticket lifecycle, agent spawning | `orchestrator.py`, `daemon.py`, `spawner.py` |
 | **R&D** | Unified research + discovery (absorbs Library + Lab) | `rnd.py`, `discovery.py` |
 
 ### QA Annex (Testing)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Test Track** | Automated test execution | `testtrack.py` |
-| **Repair Shop** | Debugging workflows | `repairshop.py` |
+| **Test Track** | Automated test execution | `core.py` |
+| **Repair Shop** | Debugging workflows | `core.py` |
 
 ### Commons Annex (Shared Services)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Memory** | Cognee-powered knowledge management | `memory.py`, `config.py` |
+| **Memory** | v2: FSRS-6 decay, smart ingestion, hybrid retrieval, prospective memory | `v2.py`, `core/`, `decay/`, `retrieval/` |
 | **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py` |
 | **Locksmith** | Credential vault (Rust) | `src/vault/` |
-| **Postal** | Human-in-the-loop output ONLY (reports, approvals) | `postal.py` |
+| **Postal** | Human-in-the-loop output, Slack bots per building | `escalation.py`, `slack_bots.py`, `approval_watcher.py` |
 | **Infrastructure** | Agent briefings, dispatch board | `dispatch.py`, `briefing.py` |
 | **Street Sweeper** | Health monitoring, system checks (Paradise City ONLY) | `sweeper.py`, `checks/*.py` |
 
@@ -48,6 +48,15 @@ Fast pub/sub machine-to-machine communication layer inside Control Tower.
 
 ### Governor (Inside Control Tower)
 Budget management: tracks API costs, sets limits, pauses work when exhausted.
+
+### Radar (Inside Control Tower)
+Continuous monitoring daemon that scans for stuck directives, stale tickets, and orphaned work.
+
+### TimeKeeper (Inside Control Tower)
+Tracks how long agents spend on tasks for metrics and billing.
+
+### Spawner (Inside Factory)
+Actually spawns Claude Code subprocess agents to execute tickets (not just handoffs).
 
 ### Trust Ladder (Factory Protocol)
 - **L0** = Review everything (new agents)
@@ -136,6 +145,24 @@ python port/router.py execute --task "what is python"
 python port/router.py status
 ```
 
+### Radar Daemon
+```bash
+python controltower/radar.py start              # Run radar (foreground)
+python controltower/radar.py start --background # Run radar (background)
+python controltower/radar.py stop               # Stop background radar
+python controltower/radar.py status             # Check radar status
+python controltower/radar.py scan               # Run one scan cycle
+```
+
+### Memory v2
+```bash
+python -m memory.cli add "learning content"     # Add memory
+python -m memory.cli search "query"             # Search memories
+python -m memory.cli due                        # Get memories due for review
+python -m memory.cli review <id> --rating 3     # Review memory (1-4)
+python -m memory.cli intend "task" --due tomorrow  # Add intention
+```
+
 ---
 
 ## Testing
@@ -168,4 +195,4 @@ pytest streetsweeper/tests/    # Street Sweeper tests
 
 ---
 
-**Last Updated:** 2026-01-24
+**Last Updated:** 2026-01-27

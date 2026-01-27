@@ -376,9 +376,9 @@ class BriefingAssembler:
         context = {}
 
         try:
-            from memory import CogneeMemory
+            from memory import Memory
 
-            memory = CogneeMemory()
+            memory = Memory()
 
             # Get recent learnings
             recent = memory.recent(limit=3)
@@ -395,7 +395,7 @@ class BriefingAssembler:
             stats = memory.stats()
             context["stats"] = {
                 "total_memories": stats.get("total_memories", 0),
-                "avg_quality": stats.get("avg_quality", 0),
+                "avg_retrievability": stats.get("avg_retrievability", 0),
             }
 
         except ImportError:

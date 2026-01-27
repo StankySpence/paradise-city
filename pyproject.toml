@@ -22,6 +22,7 @@ classifiers = [
 dependencies = [
     "aiohttp>=3.13.3",
     "cognee[ollama]>=0.5.1",
+    "slack_sdk>=3.27.0",
 ]
 
 [project.optional-dependencies]
