@@ -17,7 +17,7 @@ Usage:
     recorder.record(TestFeedback("my_test", "academy", True, "ollama", 100.0))
 """
 
-from .testtrack import TestRunner, TestCase, TestCase as TestResult, TestStatus
+from .core import TestRunner, TestCase, TestCase as TestResult, TestStatus
 from .feedback import FeedbackRecorder, TestFeedback
 
 __version__ = "0.2.0"

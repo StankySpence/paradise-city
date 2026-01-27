@@ -191,6 +191,24 @@ def test_controltower() -> BuildingTestReport:
 
     report.add(run_test("Governor.status()", "controltower", test_governor))
 
+    # 7. Radar
+    def test_radar():
+        from controltower.radar import Radar
+        radar = Radar()
+        result = radar.scan()
+        return True, f"Pending: {result.pending_directives} directives, {result.pending_tickets} tickets"
+
+    report.add(run_test("Radar.scan()", "controltower", test_radar))
+
+    # 8. TimeKeeper
+    def test_timekeeper():
+        from controltower.timekeeper import TimeKeeper
+        tk = TimeKeeper()
+        anchor = tk.get_anchor()
+        return True, f"Time: {anchor.timestamp.strftime('%H:%M')} {anchor.timezone_name}"
+
+    report.add(run_test("TimeKeeper.get_anchor()", "controltower", test_timekeeper))
+
     return report
 
 
@@ -305,6 +323,15 @@ def test_factory() -> BuildingTestReport:
 
     report.add(run_test("FactoryDaemon.tick()", "factory", test_daemon))
 
+    # 5. Spawner
+    def test_spawner():
+        from factory.spawner import Spawner
+        spawner = Spawner()
+        status = spawner.status()
+        return status["claude_available"], f"Claude available: {status['claude_available']}, Workers: {status['active_workers']}"
+
+    report.add(run_test("Spawner.status()", "factory", test_spawner))
+
     return report
 
 
@@ -366,7 +393,7 @@ def test_testtrack() -> BuildingTestReport:
 
     # 1. TestRunner
     def test_runner():
-        from testtrack.testtrack import TestRunner
+        from testtrack import TestRunner
         tr = TestRunner()
         methods = [m for m in dir(tr) if not m.startswith('_') and callable(getattr(tr, m))]
         return True, f"Methods: {methods}"
@@ -396,23 +423,23 @@ def test_memory() -> BuildingTestReport:
         timestamp=datetime.now().isoformat(),
     )
 
-    # 1. CogneeMemory
-    def test_cognee():
-        from memory.memory import CogneeMemory
-        mem = CogneeMemory()
+    # 1. Memory v2 search
+    def test_memory_search():
+        from memory import Memory
+        mem = Memory()
         results = mem.search('test query')
         return True, f"Search returned {len(results)} results"
 
-    report.add(run_test("CogneeMemory.search()", "memory", test_cognee))
+    report.add(run_test("Memory.search()", "memory", test_memory_search))
 
     # 2. Add memory
     def test_add():
-        from memory.memory import CogneeMemory
-        mem = CogneeMemory()
+        from memory import Memory
+        mem = Memory()
         mem.add('Functional test memory entry', metadata={'type': 'test'})
         return True, "Added memory entry"
 
-    report.add(run_test("CogneeMemory.add()", "memory", test_add))
+    report.add(run_test("Memory.add()", "memory", test_add))
 
     return report
 
@@ -492,6 +519,155 @@ def test_infrastructure() -> BuildingTestReport:
 
 
 # =============================================================================
+# REPAIRSHOP TESTS
+# =============================================================================
+
+def test_repairshop() -> BuildingTestReport:
+    """Test Repair Shop functionality."""
+    report = BuildingTestReport(
+        building="repairshop",
+        timestamp=datetime.now().isoformat(),
+    )
+
+    # 1. DiagnosticEngine
+    def test_engine():
+        from repairshop import DiagnosticEngine
+        engine = DiagnosticEngine()
+        methods = [m for m in dir(engine) if not m.startswith('_') and callable(getattr(engine, m))]
+        return True, f"Methods: {methods}"
+
+    report.add(run_test("DiagnosticEngine methods", "repairshop", test_engine))
+
+    # 2. Intake a test case
+    def test_intake():
+        from repairshop import DiagnosticEngine
+        engine = DiagnosticEngine()
+        case_id = engine.intake(
+            ticket_id="TEST-FUNC-001",
+            error_message="AssertionError: test == test",
+            error_type="AssertionError",
+        )
+        return bool(case_id), f"Created case: {case_id}"
+
+    report.add(run_test("DiagnosticEngine.intake()", "repairshop", test_intake))
+
+    # 3. Diagnose
+    def test_diagnose():
+        from repairshop import DiagnosticEngine
+        engine = DiagnosticEngine()
+        case_id = engine.intake(
+            ticket_id="TEST-FUNC-002",
+            error_message="TypeError: NoneType has no attribute 'foo'",
+            error_type="TypeError",
+        )
+        case = engine.diagnose(case_id)
+        return case.diagnosis is not None, f"Diagnosis: {case.diagnosis[:50] if case.diagnosis else 'None'}..."
+
+    report.add(run_test("DiagnosticEngine.diagnose()", "repairshop", test_diagnose))
+
+    return report
+
+
+# =============================================================================
+# MUSEUM TESTS
+# =============================================================================
+
+def test_museum() -> BuildingTestReport:
+    """Test Museum functionality."""
+    report = BuildingTestReport(
+        building="museum",
+        timestamp=datetime.now().isoformat(),
+    )
+
+    # 1. Guide
+    def test_guide():
+        try:
+            from museum.guide import Guide
+            guide = Guide()
+            city_map = guide.city_map()
+            return True, f"City map: {len(city_map)} characters"
+        except ImportError as e:
+            return False, f"Import error: {e}"
+
+    report.add(run_test("Guide", "museum", test_guide))
+
+    # 2. Curator
+    def test_curator():
+        try:
+            from museum.curator import Curator
+            curator = Curator()
+            return True, "Curator available"
+        except ImportError as e:
+            return False, f"Import error: {e}"
+
+    report.add(run_test("Curator", "museum", test_curator))
+
+    return report
+
+
+# =============================================================================
+# PORT TESTS
+# =============================================================================
+
+def test_port() -> BuildingTestReport:
+    """Test Port (LLM routing) functionality."""
+    report = BuildingTestReport(
+        building="port",
+        timestamp=datetime.now().isoformat(),
+    )
+
+    # 1. PortClient
+    def test_client():
+        from port.client import PortClient, get_client
+        client = get_client()
+        return True, f"Client created, Ollama URL: {client.OLLAMA_URL}"
+
+    report.add(run_test("PortClient", "port", test_client))
+
+    # 2. Tier resolution
+    def test_tier_resolution():
+        from port.client import PortClient
+        client = PortClient()
+        provider, model = client._resolve_model("fast")
+        return True, f"fast tier -> {provider}/{model}"
+
+    report.add(run_test("Tier resolution", "port", test_tier_resolution))
+
+    return report
+
+
+# =============================================================================
+# STREETSWEEPER TESTS
+# =============================================================================
+
+def test_streetsweeper() -> BuildingTestReport:
+    """Test Street Sweeper functionality."""
+    report = BuildingTestReport(
+        building="streetsweeper",
+        timestamp=datetime.now().isoformat(),
+    )
+
+    # 1. Sweeper
+    def test_sweeper():
+        from streetsweeper.sweeper import Sweeper
+        sweeper = Sweeper()
+        return True, "Sweeper instantiated"
+
+    report.add(run_test("Sweeper", "streetsweeper", test_sweeper))
+
+    # 2. Quick sweep
+    def test_quick_sweep():
+        from streetsweeper.sweeper import Sweeper
+        sweeper = Sweeper()
+        sweep_report = sweeper.sweep(level="quick")
+        return sweep_report.overall_health is not None, f"Health: {sweep_report.overall_health}"
+
+    report.add(run_test("Quick sweep", "streetsweeper", test_quick_sweep))
+
+    return report
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 
@@ -504,6 +680,10 @@ BUILDING_TESTS = {
     "memory": test_memory,
     "postal": test_postal,
     "infrastructure": test_infrastructure,
+    "repairshop": test_repairshop,
+    "museum": test_museum,
+    "port": test_port,
+    "streetsweeper": test_streetsweeper,
 }
 
 

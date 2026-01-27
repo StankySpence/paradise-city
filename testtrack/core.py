@@ -34,8 +34,6 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import os
-
 
 # =============================================================================
 # Lazy Governor/Registry Integration
@@ -67,6 +65,32 @@ def get_work_registry():
         except ImportError:
             _work_registry = None
     return _work_registry
+
+
+# Grid integration (lazy load)
+_grid = None
+
+
+def get_grid():
+    """Lazily load Grid for pub/sub (graceful if unavailable)."""
+    global _grid
+    if _grid is None:
+        try:
+            from controltower.grid import get_grid as _get_grid
+            _grid = _get_grid(persist=True)
+        except ImportError:
+            _grid = None
+    return _grid
+
+
+def publish_event(topic: str, data: dict, source: str = "testtrack"):
+    """Publish event to Grid (fire-and-forget)."""
+    grid = get_grid()
+    if grid:
+        try:
+            grid.publish_sync(topic, data, source)
+        except Exception:
+            pass  # Graceful degradation
 
 
 class TestStatus(Enum):
@@ -304,6 +328,13 @@ class TestRunner:
         test.status = TestStatus.RUNNING
         self._save_test(test, "running")
 
+        # Publish Grid event
+        publish_event("testtrack.test.started", {
+            "test_id": test.id,
+            "ticket_id": test.ticket_id,
+            "test_type": test.test_type.value,
+        })
+
         # Governor: Request spawn before work
         # Estimated cost is minimal for test execution (local subprocess)
         estimated_cost = 0.001  # ~$0.001 for CPU time
@@ -384,6 +415,21 @@ class TestRunner:
         # Move from running to results
         self._remove_test(test.id, "running")
         self._save_test(test, "results")
+
+        # Publish Grid event for test completion
+        if test.status == TestStatus.PASSED:
+            publish_event("testtrack.test.passed", {
+                "test_id": test.id,
+                "ticket_id": test.ticket_id,
+                "duration_seconds": test.duration_seconds,
+            })
+        else:
+            publish_event("testtrack.test.failed", {
+                "test_id": test.id,
+                "ticket_id": test.ticket_id,
+                "status": test.status.value,
+                "exit_code": test.exit_code,
+            })
 
         # Auto-send failures to Repair Shop
         if test.status in (TestStatus.FAILED, TestStatus.ERROR):

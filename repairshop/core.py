@@ -24,12 +24,12 @@ import json
 import re
 import sys
 import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import uuid
 
 # =============================================================================
 # Governor Integration (Lazy Imports for Graceful Degradation)
@@ -61,6 +61,32 @@ def get_work_registry():
         except ImportError:
             _work_registry = None
     return _work_registry
+
+
+# Grid integration (lazy load)
+_grid = None
+
+
+def get_grid():
+    """Lazily load Grid for pub/sub (graceful if unavailable)."""
+    global _grid
+    if _grid is None:
+        try:
+            from controltower.grid import get_grid as _get_grid
+            _grid = _get_grid(persist=True)
+        except ImportError:
+            _grid = None
+    return _grid
+
+
+def publish_event(topic: str, data: dict, source: str = "repairshop"):
+    """Publish event to Grid (fire-and-forget)."""
+    grid = get_grid()
+    if grid:
+        try:
+            grid.publish_sync(topic, data, source)
+        except Exception:
+            pass  # Graceful degradation
 
 
 class CaseStatus(Enum):
@@ -370,6 +396,15 @@ class DiagnosticEngine:
         )
 
         self._save_case(case)
+
+        # Publish Grid event
+        publish_event("repairshop.case.created", {
+            "case_id": case_id,
+            "ticket_id": ticket_id,
+            "error_type": error_type,
+            "severity": severity,
+        })
+
         return case_id
 
     def diagnose(self, case_id: str) -> DiagnosticCase:
@@ -621,6 +656,21 @@ class DiagnosticEngine:
                 case.fix_recommendation = None  # Clear old recommendation
 
         self._save_case(case, previous_status=previous_status)
+
+        # Publish Grid event for status change
+        if case.status == CaseStatus.RESOLVED:
+            publish_event("repairshop.case.resolved", {
+                "case_id": case.id,
+                "ticket_id": case.ticket_id,
+                "retry_count": case.retry_count,
+            })
+        elif case.status == CaseStatus.ESCALATED:
+            publish_event("repairshop.case.escalated", {
+                "case_id": case.id,
+                "ticket_id": case.ticket_id,
+                "reason": case.escalation_reason,
+            })
+
         return case.status
 
     def _on_fix_verified(self, case: DiagnosticCase) -> Optional[str]:
@@ -1020,18 +1070,18 @@ Examples:
             m = engine.metrics()
             print("Repair Shop Metrics")
             print("=" * 40)
-            print(f"\nActive Cases:")
+            print("\nActive Cases:")
             print(f"  Intake:     {m['active']['intake']}")
             print(f"  Diagnosing: {m['active']['diagnosing']}")
             print(f"  Fix Ready:  {m['active']['fix_ready']}")
-            print(f"\nCompleted:")
+            print("\nCompleted:")
             print(f"  Resolved:   {m['completed']['resolved']}")
             print(f"  Escalated:  {m['completed']['escalated']}")
             print(f"\nResolution Rate: {m['resolution_rate']:.0%}")
             if m['avg_time_to_resolve']:
                 print(f"Avg Time to Resolve: {m['avg_time_to_resolve']}")
             if m['patterns']:
-                print(f"\nPattern Effectiveness:")
+                print("\nPattern Effectiveness:")
                 for pattern, stats in sorted(m['patterns'].items(), key=lambda x: -x[1]['total']):
                     print(f"  {pattern}: {stats['effectiveness']} ({stats['resolved']}/{stats['total']})")
 
