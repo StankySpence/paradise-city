@@ -26,6 +26,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Cloud LLM providers (optional - Port works with Ollama alone)
+cloud-anthropic = ["anthropic>=0.40.0"]
+cloud-google = ["google-generativeai>=0.8.0"]
+cloud-all = [
+    "anthropic>=0.40.0",
+    "google-generativeai>=0.8.0",
+]
+
 # Individual buildings - install only what you need
 factory = []
 postal = []

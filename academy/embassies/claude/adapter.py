@@ -10,6 +10,16 @@ USAGE:
 
 Routes to Anthropic's Claude models for advanced reasoning tasks.
 
+Architecture (v3.0 - Port Integration):
+    Embassy -> Port -> Anthropic API
+
+    By default, delegates to Port for:
+    - Governor cost tracking
+    - Tier routing (powerful tier for Claude)
+    - Unified fallback handling
+
+    Set use_port=False for direct API access.
+
 Model Selection:
     - claude-3-5-haiku: Fast, cost-effective for simple tasks
     - claude-3-5-sonnet: Balanced performance and cost
@@ -17,19 +27,21 @@ Model Selection:
 """
 
 import argparse
+import asyncio
 import json
 import os
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Generator
+from typing import Generator
 
 # Add parent paths for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
@@ -37,6 +49,7 @@ except ImportError:
 @dataclass
 class ModelConfig:
     """Configuration for a Claude model."""
+
     name: str
     display_name: str
     cost_per_1k_input: float
@@ -103,45 +116,178 @@ class ClaudeAdapter:
     """
     Adapter for Anthropic Claude AI models.
 
+    Port Integration (v3.0):
+        By default, delegates LLM calls to Port client which provides:
+        - Governor cost tracking (cloud usage budgeting)
+        - Tier routing (uses "powerful" tier for Claude)
+        - Unified fallback handling
+
+        Set use_port=False to bypass Port and call Anthropic API directly.
+
     Provides:
-    - execute(): Run prompts through Claude
-    - execute_streaming(): Stream responses
+    - execute(): Run prompts through Claude (via Port or direct)
+    - execute_streaming(): Stream responses (direct only)
     - get_models(): List available models
     - estimate_cost(): Estimate task cost
     - health_check(): Check API availability
     """
 
-    def __init__(self, api_key: str = None):
+    def __init__(self, api_key: str = None, use_port: bool = True):
         """
         Initialize the Claude adapter.
 
         Args:
             api_key: Anthropic API key (uses ANTHROPIC_API_KEY env var if None)
+            use_port: If True, delegate calls to Port for Governor tracking.
+                     Defaults to True for cloud cost management.
         """
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
         self._client = None
+        self._use_port = use_port
+        self._port_client = None
+
+    def _get_port_client(self):
+        """Get or create the Port client."""
+        if self._port_client is None:
+            from port.client import get_client
+
+            self._port_client = get_client()
+        return self._port_client
 
     def _get_client(self):
         """Lazy initialization of the Anthropic client."""
         if self._client is None:
             if not self.api_key:
                 raise RuntimeError(
-                    "Anthropic API key not configured. "
-                    "Set ANTHROPIC_API_KEY environment variable."
+                    "Anthropic API key not configured. Set ANTHROPIC_API_KEY environment variable."
                 )
             try:
                 import anthropic
+
                 self._client = anthropic.Anthropic(api_key=self.api_key)
             except ImportError:
                 raise RuntimeError(
-                    "anthropic package not installed. "
-                    "Install with: pip install anthropic"
+                    "anthropic package not installed. Install with: pip install anthropic"
                 )
         return self._client
 
+    def _execute_via_port(self, task: dict) -> dict:
+        """
+        Execute via Port client for Governor tracking.
+
+        Port handles:
+        - Cost tracking via Governor
+        - Tier-based routing
+        - Automatic fallbacks
+
+        Args:
+            task: Task dict with prompt, model, etc.
+
+        Returns:
+            Result dict compatible with execute() format
+        """
+        prompt = task.get("prompt", "")
+        model_name = task.get("model", "claude-3-5-sonnet-latest")
+        max_tokens = task.get("max_tokens", 4096)
+        temperature = task.get("temperature", 0.7)
+        system = task.get("system")
+
+        # Resolve model config for cost calculation
+        model_config = CLAUDE_MODELS.get(model_name)
+        if not model_config:
+            model_config = CLAUDE_MODELS["claude-3-5-sonnet-latest"]
+
+        start_time = time.time()
+
+        try:
+            # Use Port client for the LLM call
+            client = self._get_port_client()
+
+            # Run async in sync context
+            async def _call():
+                return await client.complete(
+                    prompt=prompt,
+                    tier="powerful",  # Claude = powerful tier
+                    system=system,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+
+            # Get or create event loop
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+
+            if loop and loop.is_running():
+                # Already in async context - create a new thread
+                import concurrent.futures
+
+                with concurrent.futures.ThreadPoolExecutor() as pool:
+                    future = pool.submit(asyncio.run, _call())
+                    port_response = future.result()
+            else:
+                port_response = asyncio.run(_call())
+
+            elapsed_ms = int((time.time() - start_time) * 1000)
+
+            # Calculate cost using Claude pricing
+            cost = self._calculate_cost(
+                model_config,
+                port_response.tokens_in,
+                port_response.tokens_out,
+            )
+
+            audit_log(
+                "claude_execute_via_port",
+                {
+                    "model": port_response.model,
+                    "input_tokens": port_response.tokens_in,
+                    "output_tokens": port_response.tokens_out,
+                    "cost": cost,
+                    "elapsed_ms": elapsed_ms,
+                    "provider": port_response.provider,
+                },
+            )
+
+            return {
+                "output": port_response.content,
+                "model": port_response.model,
+                "input_tokens": port_response.tokens_in,
+                "output_tokens": port_response.tokens_out,
+                "cost": cost,
+                "duration_ms": elapsed_ms,
+                "stop_reason": "end_turn",
+                "via_port": True,
+            }
+
+        except Exception as e:
+            elapsed_ms = int((time.time() - start_time) * 1000)
+            audit_log(
+                "claude_port_error",
+                {
+                    "error": str(e),
+                    "elapsed_ms": elapsed_ms,
+                },
+                level="ERROR",
+            )
+
+            # Fall back to direct API if Port fails
+            if self.api_key:
+                audit_log(
+                    "claude_fallback_to_direct",
+                    {
+                        "reason": str(e),
+                    },
+                )
+                self._use_port = False
+                return self.execute(task)
+
+            raise RuntimeError(f"Claude execution via Port failed: {e}")
+
     def execute(self, task: dict) -> dict:
         """
-        Execute a task via Claude API.
+        Execute a task via Claude API (or Port if use_port=True).
 
         Args:
             task: Task dict with keys:
@@ -150,7 +296,7 @@ class ClaudeAdapter:
                 - max_tokens: Maximum output tokens (default: 4096)
                 - temperature: Sampling temperature (optional)
                 - system: System prompt (optional)
-                - stream: Whether to stream response (optional)
+                - stream: Whether to stream response (optional, direct only)
 
         Returns:
             Result dict with keys:
@@ -160,16 +306,21 @@ class ClaudeAdapter:
                 - output_tokens: Output token count
                 - cost: Estimated cost
                 - duration_ms: Execution time in milliseconds
-                - stop_reason: Why generation stopped
+                - stop_reason: Why generation stopped (direct only)
         """
-        client = self._get_client()
-        
         prompt = task.get("prompt")
         if not prompt:
             raise ValueError("Task must include 'prompt' field")
 
+        # Use Port for LLM calls when enabled (recommended for Governor tracking)
+        if self._use_port and not task.get("stream"):
+            return self._execute_via_port(task)
+
+        # Fall back to direct API for streaming or when Port is disabled
+        client = self._get_client()
+
         model_name = task.get("model", "claude-3-5-sonnet-latest")
-        
+
         # Resolve aliases
         model_config = CLAUDE_MODELS.get(model_name)
         if model_config:
@@ -179,17 +330,17 @@ class ClaudeAdapter:
             model_config = CLAUDE_MODELS.get("claude-3-5-sonnet-latest")
 
         max_tokens = task.get("max_tokens", 4096)
-        
+
         # Build message
         messages = [{"role": "user", "content": prompt}]
-        
+
         # Build kwargs
         kwargs = {
             "model": actual_model,
             "max_tokens": max_tokens,
             "messages": messages,
         }
-        
+
         if "temperature" in task:
             kwargs["temperature"] = task["temperature"]
         if "system" in task:
@@ -204,30 +355,30 @@ class ClaudeAdapter:
                 input_tokens = 0
                 output_tokens = 0
                 stop_reason = None
-                
+
                 with client.messages.stream(**kwargs) as stream:
                     for event in stream:
-                        if hasattr(event, 'type'):
-                            if event.type == 'content_block_delta':
-                                if hasattr(event.delta, 'text'):
+                        if hasattr(event, "type"):
+                            if event.type == "content_block_delta":
+                                if hasattr(event.delta, "text"):
                                     output_text += event.delta.text
-                            elif event.type == 'message_delta':
-                                if hasattr(event, 'usage'):
+                            elif event.type == "message_delta":
+                                if hasattr(event, "usage"):
                                     output_tokens = event.usage.output_tokens
-                                if hasattr(event.delta, 'stop_reason'):
+                                if hasattr(event.delta, "stop_reason"):
                                     stop_reason = event.delta.stop_reason
-                            elif event.type == 'message_start':
-                                if hasattr(event.message, 'usage'):
+                            elif event.type == "message_start":
+                                if hasattr(event.message, "usage"):
                                     input_tokens = event.message.usage.input_tokens
             else:
                 # Non-streaming response
                 response = client.messages.create(**kwargs)
-                
+
                 output_text = ""
                 for block in response.content:
-                    if hasattr(block, 'text'):
+                    if hasattr(block, "text"):
                         output_text += block.text
-                
+
                 input_tokens = response.usage.input_tokens
                 output_tokens = response.usage.output_tokens
                 stop_reason = response.stop_reason
@@ -237,13 +388,16 @@ class ClaudeAdapter:
             # Calculate cost
             cost = self._calculate_cost(model_config, input_tokens, output_tokens)
 
-            audit_log("claude_execute", {
-                "model": actual_model,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "cost": cost,
-                "elapsed_ms": elapsed_ms,
-            })
+            audit_log(
+                "claude_execute",
+                {
+                    "model": actual_model,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "cost": cost,
+                    "elapsed_ms": elapsed_ms,
+                },
+            )
 
             return {
                 "output": output_text,
@@ -257,11 +411,15 @@ class ClaudeAdapter:
 
         except Exception as e:
             elapsed_ms = int((time.time() - start_time) * 1000)
-            audit_log("claude_error", {
-                "model": actual_model,
-                "error": str(e),
-                "elapsed_ms": elapsed_ms,
-            }, level="ERROR")
+            audit_log(
+                "claude_error",
+                {
+                    "model": actual_model,
+                    "error": str(e),
+                    "elapsed_ms": elapsed_ms,
+                },
+                level="ERROR",
+            )
             raise RuntimeError(f"Claude execution failed: {e}")
 
     def execute_streaming(self, task: dict) -> Generator[str, None, dict]:
@@ -278,7 +436,7 @@ class ClaudeAdapter:
             Final result dict (same as execute())
         """
         client = self._get_client()
-        
+
         prompt = task.get("prompt")
         if not prompt:
             raise ValueError("Task must include 'prompt' field")
@@ -293,13 +451,13 @@ class ClaudeAdapter:
 
         max_tokens = task.get("max_tokens", 4096)
         messages = [{"role": "user", "content": prompt}]
-        
+
         kwargs = {
             "model": actual_model,
             "max_tokens": max_tokens,
             "messages": messages,
         }
-        
+
         if "temperature" in task:
             kwargs["temperature"] = task["temperature"]
         if "system" in task:
@@ -314,19 +472,19 @@ class ClaudeAdapter:
         try:
             with client.messages.stream(**kwargs) as stream:
                 for event in stream:
-                    if hasattr(event, 'type'):
-                        if event.type == 'content_block_delta':
-                            if hasattr(event.delta, 'text'):
+                    if hasattr(event, "type"):
+                        if event.type == "content_block_delta":
+                            if hasattr(event.delta, "text"):
                                 chunk = event.delta.text
                                 output_text += chunk
                                 yield chunk
-                        elif event.type == 'message_delta':
-                            if hasattr(event, 'usage'):
+                        elif event.type == "message_delta":
+                            if hasattr(event, "usage"):
                                 output_tokens = event.usage.output_tokens
-                            if hasattr(event.delta, 'stop_reason'):
+                            if hasattr(event.delta, "stop_reason"):
                                 stop_reason = event.delta.stop_reason
-                        elif event.type == 'message_start':
-                            if hasattr(event.message, 'usage'):
+                        elif event.type == "message_start":
+                            if hasattr(event.message, "usage"):
                                 input_tokens = event.message.usage.input_tokens
 
             elapsed_ms = int((time.time() - start_time) * 1000)
@@ -354,7 +512,8 @@ class ClaudeAdapter:
         """
         # Return primary models (not aliases)
         return [
-            name for name, config in CLAUDE_MODELS.items()
+            name
+            for name, config in CLAUDE_MODELS.items()
             if name == config.name  # Filter out aliases
         ]
 
@@ -377,7 +536,7 @@ class ClaudeAdapter:
         """
         prompt = task.get("prompt", "")
         model_name = task.get("model", "claude-3-5-sonnet-latest")
-        
+
         model_config = CLAUDE_MODELS.get(model_name)
         if not model_config:
             model_config = CLAUDE_MODELS["claude-3-5-sonnet-latest"]
@@ -425,15 +584,15 @@ class ClaudeAdapter:
 
         try:
             client = self._get_client()
-            
+
             # Make a minimal API call to verify connectivity
             # Using a very short prompt to minimize cost
-            response = client.messages.create(
+            client.messages.create(
                 model="claude-3-5-haiku-latest",
                 max_tokens=1,
                 messages=[{"role": "user", "content": "hi"}],
             )
-            
+
             latency_ms = int((time.time() - start_time) * 1000)
 
             return {
@@ -447,7 +606,7 @@ class ClaudeAdapter:
         except Exception as e:
             latency_ms = int((time.time() - start_time) * 1000)
             error_msg = str(e)
-            
+
             # Check for specific error types
             if "authentication" in error_msg.lower() or "api key" in error_msg.lower():
                 return {
@@ -457,7 +616,7 @@ class ClaudeAdapter:
                     "latency_ms": latency_ms,
                     "error": "Invalid API key",
                 }
-            
+
             return {
                 "available": False,
                 "api_key_configured": True,
@@ -489,11 +648,13 @@ class ClaudeAdapter:
         Returns:
             Model response text
         """
-        result = self.execute({
-            "prompt": prompt,
-            "model": model or "claude-3-5-sonnet-latest",
-            "stream": stream,
-        })
+        result = self.execute(
+            {
+                "prompt": prompt,
+                "model": model or "claude-3-5-sonnet-latest",
+                "stream": stream,
+            }
+        )
         return result["output"]
 
     def health(self) -> dict:
@@ -521,7 +682,9 @@ Examples:
     # Query command
     query_parser = subparsers.add_parser("query", help="Query Claude")
     query_parser.add_argument("prompt", help="Prompt to send")
-    query_parser.add_argument("--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use")
+    query_parser.add_argument(
+        "--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use"
+    )
     query_parser.add_argument("--stream", action="store_true", help="Stream response")
     query_parser.add_argument("--json", action="store_true", help="Output as JSON")
     query_parser.add_argument("--system", "-s", help="System prompt")
@@ -535,7 +698,9 @@ Examples:
     # Estimate command
     estimate_parser = subparsers.add_parser("estimate", help="Estimate task cost")
     estimate_parser.add_argument("--task", "-t", required=True, help="Task description")
-    estimate_parser.add_argument("--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use")
+    estimate_parser.add_argument(
+        "--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use"
+    )
 
     args = parser.parse_args()
 
@@ -554,7 +719,7 @@ Examples:
             }
             if args.system:
                 task["system"] = args.system
-                
+
             result = adapter.execute(task)
             if args.json:
                 print(json.dumps(result, indent=2))
@@ -579,10 +744,12 @@ Examples:
                 print(model_name)
 
     elif args.command == "estimate":
-        estimate = adapter.estimate_cost({
-            "prompt": args.task,
-            "model": args.model,
-        })
+        estimate = adapter.estimate_cost(
+            {
+                "prompt": args.task,
+                "model": args.model,
+            }
+        )
         print(json.dumps(estimate, indent=2))
 
 

@@ -2,7 +2,16 @@
 """
 Antigrav Embassy Adapter - Antigrav AI model interface.
 
-USAGE:
+STATUS: EXPERIMENTAL
+    Antigrav integration is experimental and not enabled by default.
+    Set ANTIGRAV_ENABLED=1 environment variable to test.
+
+    Why experimental:
+    - Antigrav is a specialized internal deployment
+    - API compatibility varies by installation
+    - Not available on standard setups
+
+USAGE (when enabled):
     python adapter.py query "what is 2+2" [--model MODEL]
     python adapter.py health
     python adapter.py models
@@ -33,12 +42,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
 
 class TaskType(Enum):
     """Types of tasks for model selection."""
+
     REASONING = "reasoning"
     QUICK = "quick"
     CODE = "code"
@@ -47,6 +58,7 @@ class TaskType(Enum):
 
 class Complexity(Enum):
     """Task complexity levels."""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -55,6 +67,7 @@ class Complexity(Enum):
 @dataclass
 class ModelConfig:
     """Configuration for an Antigrav model."""
+
     name: str
     task_types: list[TaskType]
     complexity_range: tuple[Complexity, Complexity]
@@ -93,15 +106,52 @@ MODEL_CATALOG = {
 
 # Task type detection keywords
 TASK_KEYWORDS = {
-    TaskType.REASONING: ["why", "how would", "architect", "design", "strategy", "complex", "analyze"],
+    TaskType.REASONING: [
+        "why",
+        "how would",
+        "architect",
+        "design",
+        "strategy",
+        "complex",
+        "analyze",
+    ],
     TaskType.QUICK: ["what is", "define", "simple", "quick", "brief"],
-    TaskType.CODE: ["code", "function", "implement", "refactor", "debug", "python", "javascript", "typescript"],
+    TaskType.CODE: [
+        "code",
+        "function",
+        "implement",
+        "refactor",
+        "debug",
+        "python",
+        "javascript",
+        "typescript",
+    ],
 }
+
+
+def _check_antigrav_enabled():
+    """Check if Antigrav integration is enabled."""
+    if not os.getenv("ANTIGRAV_ENABLED"):
+        raise NotImplementedError(
+            "Antigrav integration is experimental. "
+            "Set ANTIGRAV_ENABLED=1 environment variable to enable.\n"
+            "\n"
+            "Why experimental:\n"
+            "  - Antigrav is a specialized internal deployment\n"
+            "  - API compatibility varies by installation\n"
+            "  - Not available on standard setups\n"
+            "\n"
+            "To enable: export ANTIGRAV_ENABLED=1"
+        )
 
 
 class AntigravAdapter:
     """
     Adapter for Antigrav AI inference server.
+
+    STATUS: EXPERIMENTAL
+        This adapter is experimental and disabled by default.
+        Set ANTIGRAV_ENABLED=1 to use.
 
     Routes requests to optimal model based on task type and complexity.
     Provides health checks and model management.
@@ -113,7 +163,12 @@ class AntigravAdapter:
 
         Args:
             host: Antigrav API endpoint (defaults to ANTIGRAV_HOST env or localhost:8080)
+
+        Raises:
+            NotImplementedError: If ANTIGRAV_ENABLED is not set
         """
+        _check_antigrav_enabled()
+
         self.host = host or os.getenv("ANTIGRAV_HOST", "http://localhost:8080")
         self.host = self.host.rstrip("/")
         self.client = httpx.Client(timeout=120.0)
@@ -150,7 +205,7 @@ class AntigravAdapter:
             model = self.select_model(prompt)
 
         response_text = self.query(prompt, model=model, stream=stream)
-        
+
         # Estimate tokens (rough approximation: 4 chars per token)
         tokens_used = (len(prompt) + len(response_text)) // 4
 
@@ -219,12 +274,15 @@ class AntigravAdapter:
                 result = data.get("response", "")
 
             elapsed = time.time() - start_time
-            audit_log("antigrav_query", {
-                "model": model,
-                "prompt_length": len(prompt),
-                "response_length": len(result),
-                "elapsed_ms": int(elapsed * 1000),
-            })
+            audit_log(
+                "antigrav_query",
+                {
+                    "model": model,
+                    "prompt_length": len(prompt),
+                    "response_length": len(result),
+                    "elapsed_ms": int(elapsed * 1000),
+                },
+            )
 
             return result
 
@@ -324,14 +382,14 @@ class AntigravAdapter:
         # Antigrav is a local inference server, so cost is 0
         model = task.get("model", "antigrav-base")
         config = MODEL_CATALOG.get(model)
-        
+
         if config is None:
             return 0.0
-        
+
         # Estimate tokens (rough approximation: 4 chars per token)
         prompt = task.get("prompt", "")
         estimated_tokens = len(prompt) // 4 + 500  # Add buffer for response
-        
+
         return (estimated_tokens / 1000) * config.cost_per_1k_tokens
 
     def select_model(self, task: str, complexity: str = None) -> str:
@@ -390,10 +448,7 @@ class AntigravAdapter:
         return "antigrav-base"
 
     def _complexity_in_range(
-        self,
-        level: Complexity,
-        min_level: Complexity,
-        max_level: Complexity
+        self, level: Complexity, min_level: Complexity, max_level: Complexity
     ) -> bool:
         """Check if complexity level is within range."""
         order = [Complexity.LOW, Complexity.MEDIUM, Complexity.HIGH]
@@ -447,10 +502,14 @@ Examples:
         try:
             result = adapter.query(args.prompt, model=args.model, stream=args.stream)
             if args.json:
-                print(json.dumps({
-                    "response": result,
-                    "model": args.model or adapter.select_model(args.prompt),
-                }))
+                print(
+                    json.dumps(
+                        {
+                            "response": result,
+                            "model": args.model or adapter.select_model(args.prompt),
+                        }
+                    )
+                )
             else:
                 print(result)
         except RuntimeError as e:

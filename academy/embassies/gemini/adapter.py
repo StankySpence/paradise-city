@@ -10,6 +10,16 @@ USAGE:
 
 Routes to Google's Gemini models for fast, cost-effective AI tasks.
 
+Architecture (v3.0 - Port Integration):
+    Embassy -> Port -> Google AI API
+
+    By default, delegates to Port for:
+    - Governor cost tracking
+    - Tier routing (balanced tier for Gemini)
+    - Unified fallback handling
+
+    Set use_port=False for direct API access.
+
 Model Selection:
     - gemini-2.0-flash: Fast, cost-effective for most tasks
     - gemini-1.5-pro: Advanced reasoning, larger context
@@ -17,19 +27,21 @@ Model Selection:
 """
 
 import argparse
+import asyncio
 import json
 import os
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Generator
+from typing import Generator
 
 # Add parent paths for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
@@ -37,6 +49,7 @@ except ImportError:
 @dataclass
 class ModelConfig:
     """Configuration for a Gemini model."""
+
     name: str
     display_name: str
     cost_per_1k_input: float
@@ -95,34 +108,55 @@ class GeminiAdapter:
     """
     Adapter for Google Gemini AI models.
 
+    Port Integration (v3.0):
+        By default, delegates LLM calls to Port client which provides:
+        - Governor cost tracking (cloud usage budgeting)
+        - Tier routing (uses "balanced" tier for Gemini)
+        - Unified fallback handling
+
+        Set use_port=False to bypass Port and call Google AI API directly.
+
     Provides:
-    - execute(): Run prompts through Gemini
+    - execute(): Run prompts through Gemini (via Port or direct)
+    - execute_streaming(): Stream responses (direct only)
     - get_models(): List available models
     - estimate_cost(): Estimate task cost
     - health_check(): Check API availability
     """
 
-    def __init__(self, api_key: str = None):
+    def __init__(self, api_key: str = None, use_port: bool = True):
         """
         Initialize the Gemini adapter.
 
         Args:
             api_key: Google AI API key (uses GEMINI_API_KEY env var if None)
+            use_port: If True, delegate calls to Port for Governor tracking.
+                     Defaults to True for cloud cost management.
         """
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
         self._client = None
         self._genai = None
+        self._use_port = use_port
+        self._port_client = None
+
+    def _get_port_client(self):
+        """Get or create the Port client."""
+        if self._port_client is None:
+            from port.client import get_client
+
+            self._port_client = get_client()
+        return self._port_client
 
     def _get_client(self):
         """Lazy initialization of the Gemini client."""
         if self._client is None:
             if not self.api_key:
                 raise RuntimeError(
-                    "Gemini API key not configured. "
-                    "Set GEMINI_API_KEY environment variable."
+                    "Gemini API key not configured. Set GEMINI_API_KEY environment variable."
                 )
             try:
                 import google.generativeai as genai
+
                 genai.configure(api_key=self.api_key)
                 self._genai = genai
                 self._client = True  # Mark as initialized
@@ -133,9 +167,120 @@ class GeminiAdapter:
                 )
         return self._genai
 
+    def _execute_via_port(self, task: dict) -> dict:
+        """
+        Execute via Port client for Governor tracking.
+
+        Port handles:
+        - Cost tracking via Governor
+        - Tier-based routing
+        - Automatic fallbacks
+
+        Args:
+            task: Task dict with prompt, model, etc.
+
+        Returns:
+            Result dict compatible with execute() format
+        """
+        prompt = task.get("prompt", "")
+        model_name = task.get("model", "gemini-2.0-flash")
+        max_tokens = task.get("max_tokens", 4096)
+        temperature = task.get("temperature", 0.7)
+
+        # Resolve model config for cost calculation
+        model_config = GEMINI_MODELS.get(model_name)
+        if not model_config:
+            model_config = GEMINI_MODELS["gemini-2.0-flash"]
+
+        start_time = time.time()
+
+        try:
+            # Use Port client for the LLM call
+            client = self._get_port_client()
+
+            # Run async in sync context
+            async def _call():
+                return await client.complete(
+                    prompt=prompt,
+                    tier="balanced",  # Gemini = balanced tier
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+
+            # Get or create event loop
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+
+            if loop and loop.is_running():
+                # Already in async context - create a new thread
+                import concurrent.futures
+
+                with concurrent.futures.ThreadPoolExecutor() as pool:
+                    future = pool.submit(asyncio.run, _call())
+                    port_response = future.result()
+            else:
+                port_response = asyncio.run(_call())
+
+            elapsed_ms = int((time.time() - start_time) * 1000)
+
+            # Calculate cost using Gemini pricing
+            cost = self._calculate_cost(
+                model_config,
+                port_response.tokens_in,
+                port_response.tokens_out,
+            )
+
+            audit_log(
+                "gemini_execute_via_port",
+                {
+                    "model": port_response.model,
+                    "input_tokens": port_response.tokens_in,
+                    "output_tokens": port_response.tokens_out,
+                    "cost": cost,
+                    "elapsed_ms": elapsed_ms,
+                    "provider": port_response.provider,
+                },
+            )
+
+            return {
+                "output": port_response.content,
+                "model": port_response.model,
+                "input_tokens": port_response.tokens_in,
+                "output_tokens": port_response.tokens_out,
+                "cost": cost,
+                "duration_ms": elapsed_ms,
+                "via_port": True,
+            }
+
+        except Exception as e:
+            elapsed_ms = int((time.time() - start_time) * 1000)
+            audit_log(
+                "gemini_port_error",
+                {
+                    "error": str(e),
+                    "elapsed_ms": elapsed_ms,
+                },
+                level="ERROR",
+            )
+
+            # Fall back to direct API if Port fails
+            if self.api_key:
+                audit_log(
+                    "gemini_fallback_to_direct",
+                    {
+                        "reason": str(e),
+                    },
+                )
+                self._use_port = False
+                return self.execute(task)
+
+            raise RuntimeError(f"Gemini execution via Port failed: {e}")
+
     def execute(self, task: dict) -> dict:
         """
-        Execute a task via Gemini API.
+        Execute a task via Gemini API (or Port if use_port=True).
 
         Args:
             task: Task dict with keys:
@@ -143,7 +288,7 @@ class GeminiAdapter:
                 - model: Model name (default: gemini-2.0-flash)
                 - max_tokens: Maximum output tokens (optional)
                 - temperature: Sampling temperature (optional)
-                - stream: Whether to stream response (optional)
+                - stream: Whether to stream response (optional, direct only)
 
         Returns:
             Result dict with keys:
@@ -154,14 +299,19 @@ class GeminiAdapter:
                 - cost: Estimated cost
                 - duration_ms: Execution time in milliseconds
         """
-        genai = self._get_client()
-        
         prompt = task.get("prompt")
         if not prompt:
             raise ValueError("Task must include 'prompt' field")
 
+        # Use Port for LLM calls when enabled (recommended for Governor tracking)
+        if self._use_port and not task.get("stream"):
+            return self._execute_via_port(task)
+
+        # Fall back to direct API for streaming or when Port is disabled
+        genai = self._get_client()
+
         model_name = task.get("model", "gemini-2.0-flash")
-        
+
         # Resolve aliases
         model_config = GEMINI_MODELS.get(model_name)
         if model_config:
@@ -181,7 +331,7 @@ class GeminiAdapter:
 
         try:
             model = genai.GenerativeModel(actual_model)
-            
+
             if task.get("stream"):
                 # Streaming response
                 response = model.generate_content(
@@ -210,13 +360,16 @@ class GeminiAdapter:
             # Calculate cost
             cost = self._calculate_cost(model_config, input_tokens, output_tokens)
 
-            audit_log("gemini_execute", {
-                "model": actual_model,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "cost": cost,
-                "elapsed_ms": elapsed_ms,
-            })
+            audit_log(
+                "gemini_execute",
+                {
+                    "model": actual_model,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "cost": cost,
+                    "elapsed_ms": elapsed_ms,
+                },
+            )
 
             return {
                 "output": output_text,
@@ -229,11 +382,15 @@ class GeminiAdapter:
 
         except Exception as e:
             elapsed_ms = int((time.time() - start_time) * 1000)
-            audit_log("gemini_error", {
-                "model": actual_model,
-                "error": str(e),
-                "elapsed_ms": elapsed_ms,
-            }, level="ERROR")
+            audit_log(
+                "gemini_error",
+                {
+                    "model": actual_model,
+                    "error": str(e),
+                    "elapsed_ms": elapsed_ms,
+                },
+                level="ERROR",
+            )
             raise RuntimeError(f"Gemini execution failed: {e}")
 
     def execute_streaming(self, task: dict) -> Generator[str, None, dict]:
@@ -250,7 +407,7 @@ class GeminiAdapter:
             Final result dict (same as execute())
         """
         genai = self._get_client()
-        
+
         prompt = task.get("prompt")
         if not prompt:
             raise ValueError("Task must include 'prompt' field")
@@ -311,7 +468,8 @@ class GeminiAdapter:
         """
         # Return primary models (not aliases)
         return [
-            name for name, config in GEMINI_MODELS.items()
+            name
+            for name, config in GEMINI_MODELS.items()
             if name == config.name  # Filter out aliases
         ]
 
@@ -334,7 +492,7 @@ class GeminiAdapter:
         """
         prompt = task.get("prompt", "")
         model_name = task.get("model", "gemini-2.0-flash")
-        
+
         model_config = GEMINI_MODELS.get(model_name)
         if not model_config:
             model_config = GEMINI_MODELS["gemini-2.0-flash"]
@@ -382,16 +540,16 @@ class GeminiAdapter:
 
         try:
             genai = self._get_client()
-            
+
             # Try to list models as a health check
             models = list(genai.list_models())
-            
+
             latency_ms = int((time.time() - start_time) * 1000)
 
             # Filter to generative models
             available_models = [
-                m.name.replace("models/", "") 
-                for m in models 
+                m.name.replace("models/", "")
+                for m in models
                 if "generateContent" in [method.name for method in m.supported_generation_methods]
             ]
 
@@ -436,11 +594,13 @@ class GeminiAdapter:
         Returns:
             Model response text
         """
-        result = self.execute({
-            "prompt": prompt,
-            "model": model or "gemini-2.0-flash",
-            "stream": stream,
-        })
+        result = self.execute(
+            {
+                "prompt": prompt,
+                "model": model or "gemini-2.0-flash",
+                "stream": stream,
+            }
+        )
         return result["output"]
 
     def health(self) -> dict:
@@ -493,11 +653,13 @@ Examples:
 
     if args.command == "query":
         try:
-            result = adapter.execute({
-                "prompt": args.prompt,
-                "model": args.model,
-                "stream": args.stream,
-            })
+            result = adapter.execute(
+                {
+                    "prompt": args.prompt,
+                    "model": args.model,
+                    "stream": args.stream,
+                }
+            )
             if args.json:
                 print(json.dumps(result, indent=2))
             else:
@@ -521,10 +683,12 @@ Examples:
                 print(model_name)
 
     elif args.command == "estimate":
-        estimate = adapter.estimate_cost({
-            "prompt": args.task,
-            "model": args.model,
-        })
+        estimate = adapter.estimate_cost(
+            {
+                "prompt": args.task,
+                "model": args.model,
+            }
+        )
         print(json.dumps(estimate, indent=2))
 
 
