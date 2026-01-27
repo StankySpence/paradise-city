@@ -375,7 +375,7 @@ class EscalationEngine:
         escalation.violation_details = f"Reassign: {reassign_request['current_station']} -> {reassign_request['target_station']}"
 
     def _execute_escalate_human(self, ticket: dict, params: dict, escalation: Escalation) -> None:
-        """Create a human review request."""
+        """Create a human review request and notify via Slack."""
         action_config = self.config.get("action_configs", {}).get("escalate_human", {})
 
         review_request = {
@@ -396,7 +396,72 @@ class EscalationEngine:
 
         request_path = ESCALATIONS_DIR / "human_review" / f"{escalation.escalation_id}.json"
         request_path.write_text(json.dumps(review_request, indent=2))
+
+        # Send Slack approval request and track for response
+        slack_ts = self._send_slack_approval(review_request, escalation)
+        if slack_ts:
+            review_request["slack_ts"] = slack_ts
+            request_path.write_text(json.dumps(review_request, indent=2))
+
         escalation.violation_details = f"Human review requested (severity: {review_request['severity']})"
+
+    def _send_slack_approval(self, review_request: dict, escalation: Escalation) -> Optional[str]:
+        """Send approval request to Slack and track for response."""
+        try:
+            from postal.slack_channel import SlackChannel
+            from postal.approval_watcher import get_watcher
+
+            slack = SlackChannel()
+            if not slack.enabled:
+                return None
+
+            # Map severity to urgency
+            urgency_map = {"low": "low", "medium": "normal", "high": "high", "critical": "urgent"}
+            urgency = urgency_map.get(review_request.get("severity", "medium"), "normal")
+
+            # Build description
+            reason = review_request.get("reason", "threshold_violation")
+            ticket_id = review_request.get("ticket_id", "unknown")
+            description = review_request.get("ticket_description", "No description")
+
+            metrics = review_request.get("metrics", {})
+            context = {
+                "Ticket": ticket_id,
+                "Station": review_request.get("station", "unknown"),
+                "Turns": metrics.get("turns", 0),
+                "Cost": f"${metrics.get('cost', 0):.2f}",
+                "Retries": metrics.get("retries", 0),
+            }
+
+            # Send approval request
+            ts = slack.send_approval_request(
+                channel="#paradise-city",
+                title=f"Human Review: {reason}",
+                description=f"*{ticket_id}*: {description[:200]}",
+                escalation_id=escalation.escalation_id,
+                urgency=urgency,
+                context=context,
+                timeout_at=datetime.now() + timedelta(hours=1),
+            )
+
+            if ts:
+                # Track for reaction-based response
+                watcher = get_watcher()
+                watcher.track_approval(
+                    message_ts=ts,
+                    channel="#paradise-city",
+                    escalation_id=escalation.escalation_id,
+                    timeout_minutes=60,
+                    context=review_request,
+                )
+
+            return ts
+
+        except Exception as e:
+            # Don't fail escalation if Slack fails
+            import logging
+            logging.getLogger("controltower.escalation").warning(f"Slack notification failed: {e}")
+            return None
 
     def _execute_abort(self, ticket: dict, params: dict, escalation: Escalation) -> None:
         """Create an abort request for the orchestrator."""
@@ -445,6 +510,59 @@ class EscalationEngine:
                     continue
 
         return events[-limit:]
+
+    def check_approvals(self) -> list[dict]:
+        """
+        Check for human approval responses via Slack reactions.
+
+        Returns:
+            List of resolved approvals with decision and escalation_id
+        """
+        try:
+            from postal.approval_watcher import get_watcher, ApprovalDecision
+
+            watcher = get_watcher()
+            responses = watcher.check_pending()
+
+            results = []
+            for resp in responses:
+                # Load the original review request
+                request_path = ESCALATIONS_DIR / "human_review" / f"{resp.escalation_id}.json"
+
+                result = {
+                    "escalation_id": resp.escalation_id,
+                    "decision": resp.decision.value,
+                    "responder": resp.responder,
+                    "comment": resp.comment,
+                    "resolved_at": resp.resolved_at.isoformat(),
+                }
+
+                if request_path.exists():
+                    review_request = json.loads(request_path.read_text())
+                    result["ticket_id"] = review_request.get("ticket_id")
+
+                    # Update the request with the decision
+                    review_request["decision"] = resp.decision.value
+                    review_request["decided_by"] = resp.responder
+                    review_request["decided_at"] = resp.resolved_at.isoformat()
+                    if resp.comment:
+                        review_request["comment"] = resp.comment
+
+                    # Move to resolved directory
+                    resolved_dir = ESCALATIONS_DIR / "human_review" / "resolved"
+                    resolved_dir.mkdir(exist_ok=True)
+                    resolved_path = resolved_dir / f"{resp.escalation_id}.json"
+                    resolved_path.write_text(json.dumps(review_request, indent=2))
+                    request_path.unlink()
+
+                results.append(result)
+
+            return results
+
+        except Exception as e:
+            import logging
+            logging.getLogger("controltower.escalation").error(f"Failed to check approvals: {e}")
+            return []
 
     def check_ticket(self, ticket_data: dict) -> list[Escalation]:
         """

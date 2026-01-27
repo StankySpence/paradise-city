@@ -138,9 +138,9 @@
       "severities": ["error", "critical"]
     },
     "slack": {
-      "enabled": false,
-      "webhook_url": "",
-      "severities": ["critical"]
+      "enabled": true,
+      "channel": "#command-center",
+      "severities": ["warning", "error", "critical"]
     }
   }
 }

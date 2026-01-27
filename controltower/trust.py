@@ -322,16 +322,25 @@ class TrustManager:
         """
         # Immediate downgrade for consecutive failures
         if consecutive_failures >= self.CONSECUTIVE_FAILURES_DOWNGRADE:
-            return max(TrustLevel.L0, TrustLevel(current.value - 1))
+            # Check if already at min level before trying to decrement
+            if current == TrustLevel.L0:
+                return TrustLevel.L0
+            return TrustLevel(current.value - 1)
 
         # Downgrade for low success rate
         if success_rate < self.DOWNGRADE_THRESHOLD and total_tasks >= 5:
-            return max(TrustLevel.L0, TrustLevel(current.value - 1))
+            # Check if already at min level before trying to decrement
+            if current == TrustLevel.L0:
+                return TrustLevel.L0
+            return TrustLevel(current.value - 1)
 
         # Upgrade for high success rate with enough samples
         if (success_rate >= self.UPGRADE_THRESHOLD and
                 total_tasks >= self.MIN_TASKS_FOR_UPGRADE):
-            return min(TrustLevel.L3, TrustLevel(current.value + 1))
+            # Check if already at max level before trying to increment
+            if current == TrustLevel.L3:
+                return TrustLevel.L3
+            return TrustLevel(current.value + 1)
 
         return current
 
