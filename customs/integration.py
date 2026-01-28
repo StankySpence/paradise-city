@@ -37,11 +37,7 @@ from enum import Enum
 from typing import Optional
 
 # Import from Immigration (reasoning modes moved there)
-try:
-    from immigration.skill_tree import ModeTier, ReasoningMode, SkillTree
-except ImportError:
-    # Fallback for backwards compat during transition
-    from academy.catalog import ModeTier, ReasoningMode, SkillTree
+from immigration.skill_tree import ModeTier, ReasoningMode, SkillTree
 
 # Lazy Memory import for feedback learning (graceful if unavailable)
 _memory = None

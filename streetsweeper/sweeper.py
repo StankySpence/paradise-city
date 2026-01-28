@@ -3,13 +3,14 @@
 Street Sweeper - Core Sweeper Class for Paradise City.
 
 The Sweeper orchestrates health checks across the city.
+Now with remediation capabilities for detected issues.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 import json
 
 
@@ -230,3 +231,179 @@ class Sweeper:
             "latest_health": latest.overall_health if latest else "unknown",
             "reports_dir": str(self.reports_dir),
         }
+
+    def get_remediation_plan(self, check_names: Optional[list[str]] = None) -> "RemediationReport":
+        """
+        Get a remediation plan for failed checks.
+
+        Args:
+            check_names: Specific checks to get plans for. If None, gets all.
+
+        Returns:
+            RemediationReport with plans for all fixable issues
+        """
+        from .remediation import RemediationReport, RemediationPlan
+        from .checks import buildings, state, budget, orphans
+
+        report = RemediationReport(
+            started_at=datetime.now(),
+            dry_run=True,
+        )
+
+        # Map of check modules with remediation support
+        remediation_modules = {
+            "buildings": buildings,
+            "state_files": state,
+            "budget": budget,
+            "orphans": orphans,
+        }
+
+        for name, module in remediation_modules.items():
+            if check_names and name not in check_names:
+                continue
+
+            if hasattr(module, "get_remediation_plan") and hasattr(module, "CAN_REMEDIATE"):
+                if module.CAN_REMEDIATE:
+                    plan = module.get_remediation_plan()
+                    if plan.actions:
+                        # Convert plan to a result for the report
+                        from .remediation import RemediationResult, RemediationStatus
+                        report.results.append(RemediationResult(
+                            check_name=name,
+                            status=RemediationStatus.SKIPPED,
+                            message=f"Plan: {len(plan.actions)} action(s) available",
+                            details={"plan": plan.to_dict()},
+                        ))
+
+        report.completed_at = datetime.now()
+        return report
+
+    def remediate(
+        self,
+        check_names: Optional[list[str]] = None,
+        dry_run: bool = False,
+        confirm_callback: Optional[Callable[[str], bool]] = None,
+    ) -> "RemediationReport":
+        """
+        Attempt to fix detected issues.
+
+        Args:
+            check_names: Specific checks to remediate. If None, remediates all.
+            dry_run: If True, only report what would be done without making changes.
+            confirm_callback: Optional callback for confirmation prompts.
+                              Takes a description string, returns True to proceed.
+
+        Returns:
+            RemediationReport with results of all remediation attempts
+        """
+        from .remediation import RemediationReport, RemediationResult, RemediationStatus
+        from .checks import buildings, state, budget, orphans
+
+        report = RemediationReport(
+            started_at=datetime.now(),
+            dry_run=dry_run,
+        )
+
+        # Map of check modules with remediation support
+        remediation_modules = {
+            "buildings": buildings,
+            "state_files": state,
+            "budget": budget,
+            "orphans": orphans,
+        }
+
+        for name, module in remediation_modules.items():
+            if check_names and name not in check_names:
+                continue
+
+            if not (hasattr(module, "remediate") and hasattr(module, "CAN_REMEDIATE")):
+                continue
+
+            if not module.CAN_REMEDIATE:
+                continue
+
+            # Get the plan first to check if confirmation is needed
+            if hasattr(module, "get_remediation_plan"):
+                plan = module.get_remediation_plan()
+
+                if not plan.actions:
+                    continue  # Nothing to fix
+
+                # Check for destructive actions and confirm if needed
+                if plan.requires_confirmation and plan.has_destructive_actions:
+                    if confirm_callback:
+                        description = plan.describe()
+                        if not confirm_callback(description):
+                            report.results.append(RemediationResult(
+                                check_name=name,
+                                status=RemediationStatus.SKIPPED,
+                                message="Skipped: User declined confirmation",
+                                details={"plan": plan.to_dict()},
+                            ))
+                            continue
+                    elif not dry_run:
+                        # No callback provided and destructive - skip in non-dry-run
+                        report.results.append(RemediationResult(
+                            check_name=name,
+                            status=RemediationStatus.SKIPPED,
+                            message="Skipped: Destructive actions require confirmation",
+                            details={"plan": plan.to_dict()},
+                        ))
+                        continue
+
+            # Execute remediation
+            try:
+                result = module.remediate(dry_run=dry_run)
+                report.results.append(result)
+            except Exception as e:
+                report.results.append(RemediationResult(
+                    check_name=name,
+                    status=RemediationStatus.FAILED,
+                    message=f"Remediation error: {type(e).__name__}: {str(e)[:50]}",
+                ))
+
+        report.completed_at = datetime.now()
+
+        # Save remediation report
+        if not dry_run:
+            self._save_remediation_report(report)
+
+        return report
+
+    def _save_remediation_report(self, report: "RemediationReport") -> Path:
+        """Save remediation report to disk."""
+        timestamp = report.started_at.strftime("%Y%m%d-%H%M%S")
+        report_path = self.reports_dir / f"remediation-{timestamp}.json"
+
+        tmp_path = report_path.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps(report.to_dict(), indent=2))
+        tmp_path.rename(report_path)
+
+        return report_path
+
+    def fix(
+        self,
+        check_names: Optional[list[str]] = None,
+        force: bool = False,
+    ) -> "RemediationReport":
+        """
+        Convenience method: remediate issues with automatic confirmation.
+
+        Args:
+            check_names: Specific checks to fix. If None, fixes all.
+            force: If True, proceed with destructive actions without asking.
+
+        Returns:
+            RemediationReport with results
+        """
+        if force:
+            return self.remediate(
+                check_names=check_names,
+                dry_run=False,
+                confirm_callback=lambda _: True,
+            )
+        else:
+            return self.remediate(
+                check_names=check_names,
+                dry_run=False,
+            )

@@ -10,12 +10,16 @@ Implements the Factory Protocol trust ladder:
 """
 
 import json
+import logging
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import IntEnum
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from postal.slack_channel import SlackChannel
 
 
 class TrustLevel(IntEnum):
@@ -130,15 +134,29 @@ class TrustManager:
     MIN_TASKS_FOR_UPGRADE = 10  # Minimum tasks before upgrade
     CONSECUTIVE_FAILURES_DOWNGRADE = 3  # Failures in a row to downgrade
 
-    def __init__(self, db_path: Optional[Path] = None):
+    # Default Slack channel for trust notifications
+    DEFAULT_SLACK_CHANNEL = "#paradise-alerts"
+
+    def __init__(
+        self,
+        db_path: Optional[Path] = None,
+        slack_channel: Optional[str] = None,
+        slack_enabled: bool = True,
+    ):
         """
         Initialize trust manager.
 
         Args:
             db_path: Optional custom database path
+            slack_channel: Slack channel for notifications (default: #paradise-alerts)
+            slack_enabled: Whether to send Slack notifications (default: True)
         """
         self.db_path = Path(db_path) if db_path else self.DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._slack_instance: Optional["SlackChannel"] = None
+        self._slack_channel = slack_channel or self.DEFAULT_SLACK_CHANNEL
+        self.slack_enabled = slack_enabled
+        self._logger = logging.getLogger("paradise.trust")
         self._init_db()
 
     def _init_db(self) -> None:
@@ -173,6 +191,86 @@ class TrustManager:
                 conn.execute("ALTER TABLE trust ADD COLUMN session_id TEXT")
             except sqlite3.OperationalError:
                 pass
+
+    def _get_slack(self) -> Optional["SlackChannel"]:
+        """Lazy-load Slack channel instance."""
+        if not self.slack_enabled:
+            return None
+
+        if self._slack_instance is None:
+            try:
+                from postal.slack_channel import SlackChannel
+
+                self._slack_instance = SlackChannel()
+            except Exception as e:
+                self._logger.warning(f"Failed to initialize Slack: {e}")
+                self._slack_instance = None
+
+        return self._slack_instance
+
+    def _notify_trust_change(
+        self,
+        entity_id: str,
+        entity_type: str,
+        old_level: TrustLevel,
+        new_level: TrustLevel,
+        reason: str,
+    ) -> None:
+        """
+        Send Slack notification when trust level changes.
+
+        Args:
+            entity_id: Agent or building ID
+            entity_type: Type of entity (agent, building)
+            old_level: Previous trust level
+            new_level: New trust level
+            reason: Reason for the change
+        """
+        slack = self._get_slack()
+        if not self.slack_enabled or slack is None:
+            return
+
+        if not slack.enabled:
+            self._logger.debug("Slack not configured, skipping trust notification")
+            return
+
+        is_promotion = new_level > old_level
+        is_critical = reason == "consecutive_failures"
+
+        # Determine severity
+        if is_critical:
+            severity = "critical"
+        elif is_promotion:
+            severity = "info"
+        else:
+            severity = "error"
+
+        # Build message
+        direction = "promoted" if is_promotion else "demoted"
+        message = (
+            f"*{entity_type.title()}* `{entity_id}` {direction}: "
+            f"L{old_level.value} -> L{new_level.value}\n"
+            f"*Reason:* {reason}"
+        )
+
+        try:
+            slack.send_alert(
+                channel=self._slack_channel,
+                message=message,
+                severity=severity,
+                source="Trust Manager",
+                context={
+                    "entity_id": entity_id,
+                    "entity_type": entity_type,
+                    "old_level": f"L{old_level.value}",
+                    "new_level": f"L{new_level.value}",
+                },
+            )
+            self._logger.info(
+                f"Sent trust change notification: {entity_id} L{old_level.value} -> L{new_level.value}"
+            )
+        except Exception as e:
+            self._logger.warning(f"Failed to send trust notification: {e}")
 
     def get_level(self, entity_id: str) -> TrustLevel:
         """
@@ -256,15 +354,16 @@ class TrustManager:
 
             if row:
                 # Update existing
-                level = row[2]
+                old_level = TrustLevel(row[2])
                 total = row[3] + 1
                 successes = row[4] + (1 if is_success else 0)
                 failures = row[5] + (0 if is_success else 1)
                 consecutive = 0 if is_success else row[6] + 1
+                stored_entity_type = row[1]  # Preserve existing entity_type
 
                 # Check for trust adjustment
-                new_level = self._calculate_new_level(
-                    TrustLevel(level),
+                new_level, change_reason = self._calculate_new_level(
+                    old_level,
                     successes / total if total > 0 else 0.0,
                     total,
                     consecutive,
@@ -284,6 +383,16 @@ class TrustManager:
                     new_level.value, total, successes, failures,
                     consecutive, outcome, now, entity_id,
                 ))
+
+                # Notify on trust level change
+                if change_reason is not None and new_level != old_level:
+                    self._notify_trust_change(
+                        entity_id=entity_id,
+                        entity_type=stored_entity_type,
+                        old_level=old_level,
+                        new_level=new_level,
+                        reason=change_reason,
+                    )
 
                 return new_level
             else:
@@ -307,7 +416,7 @@ class TrustManager:
         success_rate: float,
         total_tasks: int,
         consecutive_failures: int,
-    ) -> TrustLevel:
+    ) -> tuple[TrustLevel, Optional[str]]:
         """
         Calculate new trust level based on metrics.
 
@@ -318,31 +427,31 @@ class TrustManager:
             consecutive_failures: Consecutive failures
 
         Returns:
-            New trust level
+            Tuple of (new trust level, reason for change or None if unchanged)
         """
         # Immediate downgrade for consecutive failures
         if consecutive_failures >= self.CONSECUTIVE_FAILURES_DOWNGRADE:
             # Check if already at min level before trying to decrement
             if current == TrustLevel.L0:
-                return TrustLevel.L0
-            return TrustLevel(current.value - 1)
+                return TrustLevel.L0, None
+            return TrustLevel(current.value - 1), "consecutive_failures"
 
         # Downgrade for low success rate
         if success_rate < self.DOWNGRADE_THRESHOLD and total_tasks >= 5:
             # Check if already at min level before trying to decrement
             if current == TrustLevel.L0:
-                return TrustLevel.L0
-            return TrustLevel(current.value - 1)
+                return TrustLevel.L0, None
+            return TrustLevel(current.value - 1), f"low_success_rate ({success_rate:.0%})"
 
         # Upgrade for high success rate with enough samples
         if (success_rate >= self.UPGRADE_THRESHOLD and
                 total_tasks >= self.MIN_TASKS_FOR_UPGRADE):
             # Check if already at max level before trying to increment
             if current == TrustLevel.L3:
-                return TrustLevel.L3
-            return TrustLevel(current.value + 1)
+                return TrustLevel.L3, None
+            return TrustLevel(current.value + 1), f"high_success_rate ({success_rate:.0%})"
 
-        return current
+        return current, None
 
     def register_temp_agent(
         self,

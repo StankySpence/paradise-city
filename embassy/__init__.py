@@ -36,6 +36,7 @@ Usage:
 """
 
 from .base import (
+    CapabilityNotSupportedError,
     EmbassyAdapter,
     ExecutionRequest,
     ExecutionResponse,
@@ -119,6 +120,7 @@ from .antigrav import AntigravAdapter
 
 __all__ = [
     # Base classes and data models
+    "CapabilityNotSupportedError",
     "EmbassyAdapter",
     "ExecutionRequest",
     "ExecutionResponse",

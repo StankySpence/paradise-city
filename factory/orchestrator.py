@@ -31,6 +31,43 @@ _governor = None
 _work_registry = None
 _feedback = None
 _memory_integration = None
+_slack_alerter = None
+
+
+def _get_slack_alerter():
+    """Lazily load SlackAlerter (graceful if unavailable)."""
+    global _slack_alerter
+    if _slack_alerter is None:
+        try:
+            from controltower.slack_alerter import SlackAlerter
+            _slack_alerter = SlackAlerter()
+        except ImportError:
+            _slack_alerter = False  # Mark as unavailable
+    return _slack_alerter if _slack_alerter else None
+
+
+def _notify_slack(severity: str, title: str, message: str, context: dict = None):
+    """Send Slack notification (fire-and-forget)."""
+    alerter = _get_slack_alerter()
+    if alerter and alerter.enabled:
+        try:
+            from postal.slack_channel import AlertSeverity
+            severity_map = {
+                "info": AlertSeverity.INFO,
+                "warning": AlertSeverity.WARNING,
+                "error": AlertSeverity.ERROR,
+                "critical": AlertSeverity.CRITICAL,
+            }
+            slack_severity = severity_map.get(severity.lower(), AlertSeverity.INFO)
+            alerter.slack.send_alert(
+                channel=alerter.channel,
+                message=f"*{title}*\n{message}",
+                severity=slack_severity,
+                source="Factory",
+                context=context or {},
+            )
+        except Exception:
+            pass  # Graceful degradation
 
 
 def get_governor():
@@ -628,6 +665,77 @@ class Orchestrator:
         path = PLATES_DIR / "failed" / f"{ticket.id}.json"
         path.write_text(json.dumps(ticket_data, indent=2))
 
+        # Notify Slack of abort
+        duration = 0.0
+        if ticket.started_at:
+            duration = (ticket.completed_at - ticket.started_at).total_seconds()
+        _notify_slack(
+            severity="error",
+            title="Ticket Aborted",
+            message=f"Ticket aborted: {ticket.description[:60]}",
+            context={
+                "Ticket ID": ticket.id,
+                "Reason": reason[:100],
+                "Station": ticket.station or "N/A",
+                "Duration": f"{duration:.1f}s",
+                "Cost": f"${ticket.cost:.2f}",
+            },
+        )
+
+    def fail_ticket(self, ticket: Ticket, error: str) -> None:
+        """Mark a ticket as failed (execution error, not threshold abort)."""
+        # Move from current location
+        old_path = self._find_ticket_path(ticket.id)
+        if old_path and old_path.exists():
+            old_path.unlink()
+
+        ticket.status = TicketStatus.FAILED
+        ticket.completed_at = datetime.now()
+
+        # Record final cost with Governor
+        gov = get_governor()
+        if gov and ticket.cost > 0:
+            gov.record_spend("factory", ticket.cost, f"Failed: {ticket.id}")
+
+        # Complete work registration
+        registry = get_work_registry()
+        if registry:
+            registry.complete_work(ticket.id)
+
+        # Record failure outcome for feedback
+        self._record_outcome(ticket, success=False, error=error)
+
+        # Persist outcome to Memory for future learning
+        mem_integration = get_memory_integration()
+        if mem_integration:
+            mem_integration.persist_outcome(ticket, success=False, error=error)
+
+        # Save to failed plates with error
+        ticket_data = ticket.to_dict()
+        ticket_data["error"] = error
+
+        path = PLATES_DIR / "failed" / f"{ticket.id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(ticket_data, indent=2))
+
+        # Notify Slack of failure
+        duration = 0.0
+        if ticket.started_at:
+            duration = (ticket.completed_at - ticket.started_at).total_seconds()
+        _notify_slack(
+            severity="error",
+            title=f"Ticket Failed ({ticket.priority.name})",
+            message=f"Execution failed: {ticket.description[:60]}",
+            context={
+                "Ticket ID": ticket.id,
+                "Priority": ticket.priority.name,
+                "Error": error[:100],
+                "Station": ticket.station or "N/A",
+                "Duration": f"{duration:.1f}s",
+                "Cost": f"${ticket.cost:.2f}",
+            },
+        )
+
     def complete_ticket(self, ticket: Ticket) -> None:
         """Complete a ticket successfully."""
         # Move from current location
@@ -663,6 +771,24 @@ class Orchestrator:
 
         # Send to TestTrack for verification
         self._send_to_testtrack(ticket)
+
+        # Notify Slack of completion (warning for P0/P1, info for P2/P3)
+        duration = 0.0
+        if ticket.started_at:
+            duration = (ticket.completed_at - ticket.started_at).total_seconds()
+        severity = "warning" if ticket.priority in (Priority.P0, Priority.P1) else "info"
+        _notify_slack(
+            severity=severity,
+            title=f"Ticket Completed ({ticket.priority.name})",
+            message=f"Successfully completed: {ticket.description[:80]}",
+            context={
+                "Ticket ID": ticket.id,
+                "Priority": ticket.priority.name,
+                "Station": ticket.station or "N/A",
+                "Duration": f"{duration:.1f}s",
+                "Cost": f"${ticket.cost:.2f}",
+            },
+        )
 
     def _send_to_testtrack(self, ticket: Ticket) -> None:
         """Send completed ticket to TestTrack for verification."""

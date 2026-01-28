@@ -27,19 +27,39 @@ from .escalation import (
     EscalationStatus,
     AutoDelegationPolicy,
 )
-from .slack_channel import SlackChannel, AlertSeverity, get_slack_channel
-from .slack_bots import (
-    BotRegistry,
-    BuildingBot,
-    get_building_bot,
-    get_registry,
-    ANNEX_CHANNELS,
-    SYSTEM_CHANNEL,
-    CONTROL_CHANNEL,
-    BUILDING_CONFIGS,
-)
+
+# Optional Slack integration (requires slack_sdk)
+try:
+    from .slack_channel import SlackChannel, AlertSeverity, get_slack_channel
+    from .slack_bots import (
+        BotRegistry,
+        BuildingBot,
+        get_building_bot,
+        get_registry,
+        ANNEX_CHANNELS,
+        SYSTEM_CHANNEL,
+        CONTROL_CHANNEL,
+        BUILDING_CONFIGS,
+    )
+    _SLACK_AVAILABLE = True
+except ImportError:
+    # Slack SDK not installed - provide None placeholders
+    SlackChannel = None
+    AlertSeverity = None
+    get_slack_channel = None
+    BotRegistry = None
+    BuildingBot = None
+    get_building_bot = None
+    get_registry = None
+    ANNEX_CHANNELS = None
+    SYSTEM_CHANNEL = None
+    CONTROL_CHANNEL = None
+    BUILDING_CONFIGS = None
+    _SLACK_AVAILABLE = False
 
 __version__ = "0.3.0"
+
+# Core exports (always available)
 __all__ = [
     "PostalService",
     "Handoff",
@@ -54,16 +74,20 @@ __all__ = [
     "EscalationUrgency",
     "EscalationStatus",
     "AutoDelegationPolicy",
-    "SlackChannel",
-    "AlertSeverity",
-    "get_slack_channel",
-    "BotRegistry",
-    "BuildingBot",
-    "get_building_bot",
-    "get_registry",
-    # Channel configuration
-    "ANNEX_CHANNELS",
-    "SYSTEM_CHANNEL",
-    "CONTROL_CHANNEL",
-    "BUILDING_CONFIGS",
 ]
+
+# Optional Slack exports (when slack_sdk is installed)
+if _SLACK_AVAILABLE:
+    __all__.extend([
+        "SlackChannel",
+        "AlertSeverity",
+        "get_slack_channel",
+        "BotRegistry",
+        "BuildingBot",
+        "get_building_bot",
+        "get_registry",
+        "ANNEX_CHANNELS",
+        "SYSTEM_CHANNEL",
+        "CONTROL_CHANNEL",
+        "BUILDING_CONFIGS",
+    ])

@@ -37,6 +37,8 @@ class TestTrackDaemon:
             try:
                 msg = json.loads(msg_file.read_text())
                 self.handle_message(msg)
+                # Mark handoff as delivered in Postal tracking
+                self._deliver_handoff(msg.get("handoff_id"))
                 msg_file.unlink()  # Remove after processing
                 processed += 1
             except Exception as e:
@@ -120,6 +122,22 @@ class TestTrackDaemon:
                 "notes": "Verification framework pending implementation",
             }
 
+    def _deliver_handoff(self, handoff_id: str) -> None:
+        """
+        Mark a postal handoff as delivered.
+
+        Args:
+            handoff_id: The handoff ID to mark as delivered
+        """
+        if not handoff_id:
+            return
+        try:
+            from postal.postal import PostalService
+            postal = PostalService()
+            postal.deliver(handoff_id)
+        except Exception as e:
+            print(f"Warning: Could not deliver handoff {handoff_id}: {e}")
+
     def _send_result(self, ticket_id: str, result: dict) -> None:
         """
         Send verification result back to Factory.
@@ -129,7 +147,7 @@ class TestTrackDaemon:
             result: The verification result
         """
         try:
-            from postal import PostalService
+            from postal.postal import PostalService
             postal = PostalService()
             postal.send(
                 source="testtrack",

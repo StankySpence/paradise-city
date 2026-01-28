@@ -33,7 +33,7 @@ except ImportError:
     BriefingAssembler = None
     BriefingPacket = None
 
-# Import tier routing components from customs (Phase 2 location)
+# Import tier routing components from customs
 try:
     from customs.availability import check_availability, is_model_available
     from customs.human_review import get_reviewer, is_human_facing
@@ -43,17 +43,7 @@ try:
     from customs.tier_escalation import get_escalator
     TIER_ROUTING_AVAILABLE = True
 except ImportError:
-    # Try legacy academy location
-    try:
-        from academy.availability import check_availability, is_model_available
-        from academy.human_review import get_reviewer, is_human_facing
-        from academy.models import ModelSpec, get_model
-        from academy.quality import check_quality, should_escalate
-        from academy.tier_escalation import get_escalator
-        from academy.tier_routing import get_routing_result, route_task
-        TIER_ROUTING_AVAILABLE = True
-    except ImportError:
-        TIER_ROUTING_AVAILABLE = False
+    TIER_ROUTING_AVAILABLE = False
 
 # Paths
 IMMIGRATION_ROOT = Path.home() / ".autonomous" / "paradise-city" / "immigration"

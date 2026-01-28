@@ -333,14 +333,11 @@ class SwarmEngine:
         timeout: int,
     ) -> str:
         """Spawn an Ollama agent locally using OllamaAdapter."""
-        # Try embassy location first (Phase 4 destination), then academy location
+        # Import from embassy
         try:
             from embassy.ollama.adapter import OllamaAdapter
         except ImportError:
-            try:
-                from academy.embassies.ollama.adapter import OllamaAdapter
-            except ImportError:
-                return f"[Ollama unavailable for {agent.role}]"
+            return f"[Ollama unavailable for {agent.role}]"
 
         adapter = OllamaAdapter()
 

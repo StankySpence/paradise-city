@@ -223,25 +223,19 @@ def test_academy() -> BuildingTestReport:
         timestamp=datetime.now().isoformat(),
     )
 
-    # 1. SwarmEngine (known working) - now in Immigration
+    # 1. SwarmEngine (now in Immigration)
     def test_swarm():
-        try:
-            from immigration.swarm_engine import SwarmEngine
-        except ImportError:
-            from academy.swarm_engine import SwarmEngine  # backwards compat
+        from immigration.swarm_engine import SwarmEngine
         se = SwarmEngine()
         profiles = se.list_profiles()
         return True, f"Profiles: {profiles}"
 
     report.add(run_test("SwarmEngine.list_profiles()", "academy", test_swarm))
 
-    # 2. Router - still in academy.router
+    # 2. Router - now in customs.router
     def test_router():
-        try:
-            from academy.router import AcademyRouter
-        except ImportError:
-            from academy import AcademyRouter  # backwards compat
-        router = AcademyRouter()
+        from customs.router import ModelRouter
+        router = ModelRouter()
         # Check what methods exist
         methods = [m for m in dir(router) if not m.startswith('_') and callable(getattr(router, m))]
         # Try to use the router
@@ -250,14 +244,11 @@ def test_academy() -> BuildingTestReport:
             return True, f"Routed task, methods: {methods[:5]}"
         return False, f"No route method. Available: {methods}"
 
-    report.add(run_test("AcademyRouter.route()", "academy", test_router))
+    report.add(run_test("ModelRouter.route()", "academy", test_router))
 
     # 3. Assembly - now in Immigration
     def test_assembly():
-        try:
-            import immigration.assembly as asm
-        except ImportError:
-            import academy.assembly as asm  # backwards compat
+        import immigration.assembly as asm
         exports = [x for x in dir(asm) if not x.startswith('_')]
         if 'assemble_agent' in exports:
             return True, f"assemble_agent available"
@@ -267,10 +258,7 @@ def test_academy() -> BuildingTestReport:
 
     # 4. Tier Routing - now in Customs
     def test_tier_routing():
-        try:
-            import customs.routing as tr
-        except ImportError:
-            import academy.tier_routing as tr  # backwards compat
+        import customs.routing as tr
         exports = [x for x in dir(tr) if not x.startswith('_')]
         if 'route_to_tier' in exports or 'route_task' in exports:
             return True, f"route_to_tier/route_task available"

@@ -183,10 +183,7 @@ class PortClient:
         Tries Customs' ModelResolver first, falls back to defaults.
         """
         try:
-            try:
-                from customs.models import get_model
-            except ImportError:
-                from academy.models import get_model  # backwards compat
+            from customs.models import get_model
 
             spec = get_model(tier, check_availability=False)
             return spec.provider, spec.model

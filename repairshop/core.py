@@ -95,6 +95,46 @@ def get_memory():
     return _memory
 
 
+# Slack integration (lazy load)
+_slack_alerter = None
+
+
+def _get_slack_alerter():
+    """Lazily load SlackAlerter (graceful if unavailable)."""
+    global _slack_alerter
+    if _slack_alerter is None:
+        try:
+            from controltower.slack_alerter import SlackAlerter
+            _slack_alerter = SlackAlerter()
+        except ImportError:
+            _slack_alerter = False  # Mark as unavailable
+    return _slack_alerter if _slack_alerter else None
+
+
+def _notify_slack(severity: str, title: str, message: str, context: dict = None):
+    """Send Slack notification (fire-and-forget)."""
+    alerter = _get_slack_alerter()
+    if alerter and alerter.enabled:
+        try:
+            from postal.slack_channel import AlertSeverity
+            severity_map = {
+                "info": AlertSeverity.INFO,
+                "warning": AlertSeverity.WARNING,
+                "error": AlertSeverity.ERROR,
+                "critical": AlertSeverity.CRITICAL,
+            }
+            slack_severity = severity_map.get(severity.lower(), AlertSeverity.INFO)
+            alerter.slack.send_alert(
+                channel=alerter.channel,
+                message=f"*{title}*\n{message}",
+                severity=slack_severity,
+                source="Repair Shop",
+                context=context or {},
+            )
+        except Exception:
+            pass  # Graceful degradation
+
+
 def publish_event(topic: str, data: dict, source: str = "repairshop"):
     """Publish event to Grid (fire-and-forget)."""
     grid = get_grid()
@@ -237,6 +277,10 @@ class DiagnosticEngine:
         self._memory_checked = False
         self._memory_available = False
 
+        # Slack integration (lazy initialized)
+        self._slack_checked = False
+        self._slack_available = False
+
     @property
     def memory_enabled(self) -> bool:
         """Check if memory integration is available."""
@@ -244,6 +288,15 @@ class DiagnosticEngine:
             self._memory_available = get_memory() is not None
             self._memory_checked = True
         return self._memory_available
+
+    @property
+    def slack_enabled(self) -> bool:
+        """Check if Slack integration is available."""
+        if not self._slack_checked:
+            alerter = _get_slack_alerter()
+            self._slack_available = alerter is not None and alerter.enabled
+            self._slack_checked = True
+        return self._slack_available
 
     def _store_fix_pattern(self, case: DiagnosticCase) -> Optional[str]:
         """
@@ -528,6 +581,21 @@ class DiagnosticEngine:
             "severity": severity,
         })
 
+        # Notify Slack for high-severity cases
+        if severity in ("critical", "high"):
+            _notify_slack(
+                severity="warning",
+                title="High-Severity Case Created",
+                message=f"Case {case_id} requires attention",
+                context={
+                    "Case ID": case_id,
+                    "Ticket ID": ticket_id,
+                    "Error Type": error_type,
+                    "Severity": severity,
+                    "Error": error_message[:100] + ("..." if len(error_message) > 100 else ""),
+                },
+            )
+
         return case_id
 
     def diagnose(self, case_id: str) -> DiagnosticCase:
@@ -789,12 +857,39 @@ class DiagnosticEngine:
                 "ticket_id": case.ticket_id,
                 "retry_count": case.retry_count,
             })
+            # Notify Slack of fix verified
+            fix_summary = case.fix_recommendation[:80] if case.fix_recommendation else "N/A"
+            _notify_slack(
+                severity="info",
+                title="Fix Verified",
+                message=f"Case {case.id} resolved successfully",
+                context={
+                    "Case ID": case.id,
+                    "Ticket ID": case.ticket_id,
+                    "Error Type": case.error_type,
+                    "Retry Count": str(case.retry_count),
+                    "Fix Summary": fix_summary,
+                },
+            )
         elif case.status == CaseStatus.ESCALATED:
             publish_event("repairshop.case.escalated", {
                 "case_id": case.id,
                 "ticket_id": case.ticket_id,
                 "reason": case.escalation_reason,
             })
+            # Notify Slack of escalation
+            _notify_slack(
+                severity="error",
+                title="Case Escalated",
+                message=f"Case {case.id} escalated to human review",
+                context={
+                    "Case ID": case.id,
+                    "Ticket ID": case.ticket_id,
+                    "Error Type": case.error_type,
+                    "Reason": case.escalation_reason or "Max retries exceeded",
+                    "Severity": case.severity,
+                },
+            )
 
         return case.status
 

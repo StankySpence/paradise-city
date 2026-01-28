@@ -25,6 +25,38 @@ if TYPE_CHECKING:
     from port.client import PortClient, PortResponse
 
 
+class CapabilityNotSupportedError(Exception):
+    """
+    Raised when a requested capability is not supported by the provider.
+
+    Unlike NotImplementedError (which indicates missing implementation),
+    this exception indicates the provider fundamentally cannot support
+    the requested operation.
+
+    Attributes:
+        capability: The capability that was requested
+        provider: The provider that doesn't support it
+        message: Human-readable explanation
+    """
+
+    def __init__(
+        self,
+        capability: str,
+        provider: str,
+        message: str | None = None,
+    ):
+        self.capability = capability
+        self.provider = provider
+        self.message = message or f"{provider} does not support {capability}"
+        super().__init__(self.message)
+
+    def __str__(self) -> str:
+        return self.message
+
+    def __repr__(self) -> str:
+        return f"CapabilityNotSupportedError(capability={self.capability!r}, provider={self.provider!r})"
+
+
 class ProviderType(Enum):
     """Types of AI providers."""
 
@@ -441,6 +473,7 @@ class EmbassyAdapter(ABC):
         Stream response chunks.
 
         Override this method to enable streaming support.
+        Default implementation checks capability and raises CapabilityNotSupportedError.
 
         Args:
             request: The execution request (stream flag ignored)
@@ -449,15 +482,22 @@ class EmbassyAdapter(ABC):
             StreamChunk objects with partial responses
 
         Raises:
-            NotImplementedError: If streaming not supported
+            CapabilityNotSupportedError: If streaming not supported by this provider
         """
-        raise NotImplementedError(f"{self.provider_name} does not support streaming")
+        self._check_capability("streaming", self.supports_streaming)
+        # If we get here, subclass should have overridden this method
+        raise CapabilityNotSupportedError(
+            capability="streaming",
+            provider=self.provider_name,
+            message=f"{self.provider_name} reports streaming support but has not implemented execute_stream()",
+        )
 
     def execute_with_tools(self, request: ExecutionRequest, tools: list[dict]) -> ExecutionResponse:
         """
         Execute with tool/function calling.
 
         Override this method to enable tool support.
+        Default implementation checks capability and raises CapabilityNotSupportedError.
 
         Args:
             request: The execution request
@@ -467,9 +507,15 @@ class EmbassyAdapter(ABC):
             ExecutionResponse with potential tool_calls
 
         Raises:
-            NotImplementedError: If tools not supported
+            CapabilityNotSupportedError: If tools not supported by this provider
         """
-        raise NotImplementedError(f"{self.provider_name} does not support tool calling")
+        self._check_capability("tools", self.supports_tools)
+        # If we get here, subclass should have overridden this method
+        raise CapabilityNotSupportedError(
+            capability="tools",
+            provider=self.provider_name,
+            message=f"{self.provider_name} reports tool support but has not implemented execute_with_tools()",
+        )
 
     def execute_multimodal(
         self, request: ExecutionRequest, images: list[bytes]
@@ -478,6 +524,7 @@ class EmbassyAdapter(ABC):
         Execute with images/audio/video.
 
         Override this method to enable multimodal support.
+        Default implementation checks capability and raises CapabilityNotSupportedError.
 
         Args:
             request: The execution request
@@ -487,9 +534,15 @@ class EmbassyAdapter(ABC):
             ExecutionResponse with generated content
 
         Raises:
-            NotImplementedError: If multimodal not supported
+            CapabilityNotSupportedError: If multimodal not supported by this provider
         """
-        raise NotImplementedError(f"{self.provider_name} does not support multimodal input")
+        self._check_capability("multimodal", self.supports_multimodal)
+        # If we get here, subclass should have overridden this method
+        raise CapabilityNotSupportedError(
+            capability="multimodal",
+            provider=self.provider_name,
+            message=f"{self.provider_name} reports multimodal support but has not implemented execute_multimodal()",
+        )
 
     def execute_batch(self, requests: list[ExecutionRequest]) -> list[ExecutionResponse]:
         """
@@ -511,6 +564,7 @@ class EmbassyAdapter(ABC):
         Generate embedding vector for text.
 
         Override this method to enable embedding support.
+        Default implementation checks capability and raises CapabilityNotSupportedError.
 
         Args:
             text: Text to embed
@@ -520,9 +574,15 @@ class EmbassyAdapter(ABC):
             Embedding vector as list of floats
 
         Raises:
-            NotImplementedError: If embeddings not supported
+            CapabilityNotSupportedError: If embeddings not supported by this provider
         """
-        raise NotImplementedError(f"{self.provider_name} does not support embeddings")
+        self._check_capability("embeddings", self.supports_embeddings)
+        # If we get here, subclass should have overridden this method
+        raise CapabilityNotSupportedError(
+            capability="embeddings",
+            provider=self.provider_name,
+            message=f"{self.provider_name} reports embedding support but has not implemented generate_embedding()",
+        )
 
     @property
     def capabilities(self) -> ProviderCapabilities:
@@ -544,6 +604,49 @@ class EmbassyAdapter(ABC):
             privacy_safe=False,
             offline=False,
         )
+
+    # Convenience properties for capability checking
+    @property
+    def supports_streaming(self) -> bool:
+        """Check if provider supports streaming responses."""
+        return self.capabilities.streaming
+
+    @property
+    def supports_tools(self) -> bool:
+        """Check if provider supports tool/function calling."""
+        return self.capabilities.tools
+
+    @property
+    def supports_multimodal(self) -> bool:
+        """Check if provider supports multimodal input (images, audio, etc)."""
+        return self.capabilities.multimodal
+
+    @property
+    def supports_embeddings(self) -> bool:
+        """Check if provider supports embedding generation."""
+        return self.capabilities.embeddings
+
+    @property
+    def supports_batch(self) -> bool:
+        """Check if provider supports batch request processing."""
+        return self.capabilities.batch
+
+    def _check_capability(self, capability: str, supported: bool) -> None:
+        """
+        Check if a capability is supported, raise if not.
+
+        Args:
+            capability: Name of the capability being checked
+            supported: Whether the capability is supported
+
+        Raises:
+            CapabilityNotSupportedError: If capability is not supported
+        """
+        if not supported:
+            raise CapabilityNotSupportedError(
+                capability=capability,
+                provider=self.provider_name,
+            )
 
     def select_model(self, task: str, complexity: str = None) -> str:
         """

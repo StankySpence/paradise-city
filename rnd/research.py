@@ -335,12 +335,9 @@ class Library:
         return self.add_note(project_id, source, content)
 
     def _has_llm_access(self) -> bool:
-        """Check if LLM access (Academy/Customs router) is available for synthesis."""
+        """Check if LLM access (Customs router) is available for synthesis."""
         try:
-            try:
-                from academy.router import ModelRouter  # Will be moved to customs
-            except ImportError:
-                from academy import AcademyRouter as ModelRouter  # backwards compat
+            from customs.router import ModelRouter
             r = ModelRouter(prefer_local=True)
             providers = r.get_available_providers()
             return len(providers) > 0
@@ -348,15 +345,12 @@ class Library:
             return False
 
     def _llm_synthesize(self, project_id: str) -> str:
-        """Synthesize project notes using Academy LLM. Falls back to _generate_synthesis if unavailable."""
+        """Synthesize project notes using Customs LLM. Falls back to _generate_synthesis if unavailable."""
         project = self._load_project(project_id)
         if project is None or not project.notes:
             raise ValueError(f"Project {project_id} not found or has no notes")
         try:
-            try:
-                from academy.router import ModelRouter  # Will be moved to customs
-            except ImportError:
-                from academy import AcademyRouter as ModelRouter  # backwards compat
+            from customs.router import ModelRouter
             r = ModelRouter(prefer_local=True)
             prompt = (
                 f"Synthesize these research notes into a concise summary.\n\n"

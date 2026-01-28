@@ -9,32 +9,77 @@ Implements intelligent resource throttling:
 - Human-in-loop options at budget boundaries
 """
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import json
+
+# Slack integration (lazy load, optional)
+_alerter = None
+
+
+def _get_alerter():
+    """Lazily load SlackAlerter (graceful if unavailable)."""
+    global _alerter
+    if _alerter is None:
+        try:
+            from controltower.slack_alerter import SlackAlerter
+
+            _alerter = SlackAlerter()
+        except ImportError:
+            _alerter = False  # Mark as unavailable
+    return _alerter if _alerter else None
+
+
+def _notify_slack(severity: str, title: str, message: str, context: dict = None):
+    """Send Slack notification (fire-and-forget)."""
+    alerter = _get_alerter()
+    if alerter and alerter.enabled:
+        try:
+            from postal.slack_channel import AlertSeverity
+
+            # Map severity string to AlertSeverity enum
+            severity_map = {
+                "info": AlertSeverity.INFO,
+                "warning": AlertSeverity.WARNING,
+                "error": AlertSeverity.ERROR,
+                "critical": AlertSeverity.CRITICAL,
+            }
+            slack_severity = severity_map.get(severity.lower(), AlertSeverity.INFO)
+            alerter.slack.send_alert(
+                channel=alerter.channel,
+                message=f"*{title}*\n{message}",
+                severity=slack_severity,
+                source="Governor",
+                context=context or {},
+            )
+        except Exception:
+            pass  # Graceful degradation
 
 
 class PressureLevel(Enum):
     """Budget pressure levels."""
-    LOW = "low"           # >50% remaining - all gates open
-    MEDIUM = "medium"     # 25-50% - throttle non-essential
-    HIGH = "high"         # 10-25% - factory only
-    CRITICAL = "critical" # <10% - checkpoint + human-in-loop
+
+    LOW = "low"  # >50% remaining - all gates open
+    MEDIUM = "medium"  # 25-50% - throttle non-essential
+    HIGH = "high"  # 10-25% - factory only
+    CRITICAL = "critical"  # <10% - checkpoint + human-in-loop
 
 
 class GateState(Enum):
     """Resource gate states."""
-    OPEN = "open"         # Normal flow
-    THROTTLE = "throttle" # Reduced flow
-    CLOSED = "closed"     # No flow
+
+    OPEN = "open"  # Normal flow
+    THROTTLE = "throttle"  # Reduced flow
+    CLOSED = "closed"  # No flow
 
 
 @dataclass
 class ResourceGate:
     """A resource gate for a building."""
+
     building: str
     quota_percent: float  # Percentage of total budget
     state: GateState = GateState.OPEN
@@ -58,6 +103,7 @@ class ResourceGate:
 @dataclass
 class BudgetState:
     """Current budget state."""
+
     total_budget: float
     spent: float = 0.0
     checkpoints: list = field(default_factory=list)
@@ -91,6 +137,7 @@ class BudgetState:
 @dataclass
 class FeasibilityResult:
     """Result of a phase feasibility check."""
+
     can_complete: bool
     estimated_cost: float
     remaining_budget: float
@@ -174,10 +221,7 @@ class Governor:
             "total_budget": self.budget.total_budget,
             "spent": self.budget.spent,
             "checkpoints": self.budget.checkpoints,
-            "gates": {
-                building: {"spent": gate.spent}
-                for building, gate in self.gates.items()
-            },
+            "gates": {building: {"spent": gate.spent} for building, gate in self.gates.items()},
             "updated_at": datetime.now().isoformat(),
         }
         state_file.write_text(json.dumps(data, indent=2))
@@ -220,37 +264,45 @@ class Governor:
         options = []
 
         # Option A: Ship as-is
-        options.append({
-            "id": "ship",
-            "label": "Ship current state as-is",
-            "description": "Stop here, deploy what's complete",
-            "cost": 0.0,
-        })
+        options.append(
+            {
+                "id": "ship",
+                "label": "Ship current state as-is",
+                "description": "Stop here, deploy what's complete",
+                "cost": 0.0,
+            }
+        )
 
         # Option B: Use Ollama (free but slower)
-        options.append({
-            "id": "ollama",
-            "label": "Switch to Ollama (FREE)",
-            "description": "Use local models - slower but no cost",
-            "cost": 0.0,
-        })
+        options.append(
+            {
+                "id": "ollama",
+                "label": "Switch to Ollama (FREE)",
+                "description": "Use local models - slower but no cost",
+                "cost": 0.0,
+            }
+        )
 
         # Option C: Add budget
         needed = estimated_cost - remaining
-        options.append({
-            "id": "add_budget",
-            "label": f"Add ${needed:.2f} more budget",
-            "description": f"Increase budget to complete this phase",
-            "cost": needed,
-        })
+        options.append(
+            {
+                "id": "add_budget",
+                "label": f"Add ${needed:.2f} more budget",
+                "description": "Increase budget to complete this phase",
+                "cost": needed,
+            }
+        )
 
         # Option D: Abort
-        options.append({
-            "id": "abort",
-            "label": "Abort with rollback",
-            "description": "Revert to last checkpoint",
-            "cost": 0.0,
-        })
+        options.append(
+            {
+                "id": "abort",
+                "label": "Abort with rollback",
+                "description": "Revert to last checkpoint",
+                "cost": 0.0,
+            }
+        )
 
         return FeasibilityResult(
             can_complete=False,
@@ -288,7 +340,7 @@ class Governor:
             return False, "CRITICAL pressure - checkpoint required before proceeding"
 
         if pressure == PressureLevel.HIGH and building not in ["factory", "factory", "repairshop"]:
-            return False, f"HIGH pressure - only essential buildings can spawn"
+            return False, "HIGH pressure - only essential buildings can spawn"
 
         if pressure == PressureLevel.MEDIUM and building in ["rnd"]:
             gate.agents_queued += 1
@@ -304,7 +356,10 @@ class Governor:
 
         # Check overall budget
         if estimated_cost > self.budget.remaining:
-            return False, f"Insufficient budget: need ${estimated_cost:.2f}, have ${self.budget.remaining:.2f}"
+            return (
+                False,
+                f"Insufficient budget: need ${estimated_cost:.2f}, have ${self.budget.remaining:.2f}",
+            )
 
         # Approved
         gate.agents_active += 1
@@ -324,6 +379,9 @@ class Governor:
             amount: Amount spent in dollars
             description: Optional description
         """
+        # Track previous pressure for notification
+        previous_pressure = self.budget.pressure
+
         self.budget.spent += amount
 
         gate = self.gates.get(building, self.gates["other"])
@@ -331,12 +389,16 @@ class Governor:
 
         self._save_state()
 
-        # Update pressure and gates
-        self._adjust_gates()
+        # Update pressure and gates (with pressure transition notification)
+        self._adjust_gates(previous_pressure=previous_pressure)
 
-    def _adjust_gates(self) -> None:
+    def _adjust_gates(self, previous_pressure: Optional[PressureLevel] = None) -> None:
         """Adjust gates based on current pressure."""
         pressure = self.budget.pressure
+
+        # Notify on pressure transitions
+        if previous_pressure is not None and pressure != previous_pressure:
+            self._notify_pressure_change(previous_pressure, pressure)
 
         for building, gate in self.gates.items():
             if pressure == PressureLevel.CRITICAL:
@@ -353,6 +415,46 @@ class Governor:
                     gate.state = GateState.OPEN
             else:
                 gate.state = GateState.OPEN
+
+    def _notify_pressure_change(
+        self,
+        old_pressure: PressureLevel,
+        new_pressure: PressureLevel,
+    ) -> None:
+        """Send Slack notification when pressure changes."""
+        # Only notify when pressure increases (gets worse)
+        pressure_order = {
+            PressureLevel.LOW: 0,
+            PressureLevel.MEDIUM: 1,
+            PressureLevel.HIGH: 2,
+            PressureLevel.CRITICAL: 3,
+        }
+
+        if pressure_order[new_pressure] <= pressure_order[old_pressure]:
+            return  # Don't notify on pressure decrease
+
+        # Map pressure to severity
+        severity_map = {
+            PressureLevel.MEDIUM: "warning",
+            PressureLevel.HIGH: "error",
+            PressureLevel.CRITICAL: "critical",
+        }
+        severity = severity_map.get(new_pressure, "info")
+
+        context = {
+            "Previous": old_pressure.value,
+            "Current": new_pressure.value,
+            "Remaining": f"${self.budget.remaining:.2f}",
+            "Spent": f"${self.budget.spent:.2f}",
+            "Total": f"${self.budget.total_budget:.2f}",
+        }
+
+        _notify_slack(
+            severity=severity,
+            title=f"Budget Pressure: {new_pressure.value.upper()}",
+            message=f"Budget pressure increased from {old_pressure.value} to {new_pressure.value}",
+            context=context,
+        )
 
     def add_checkpoint(
         self,
@@ -388,9 +490,23 @@ class Governor:
         Args:
             amount: Amount to add in dollars
         """
+        previous_pressure = self.budget.pressure
         self.budget.total_budget += amount
         self._save_state()
-        self._adjust_gates()
+        self._adjust_gates(previous_pressure=previous_pressure)
+
+        # Notify about budget addition
+        _notify_slack(
+            severity="info",
+            title="Budget Added",
+            message=f"${amount:.2f} added to budget",
+            context={
+                "Added": f"${amount:.2f}",
+                "New Total": f"${self.budget.total_budget:.2f}",
+                "Remaining": f"${self.budget.remaining:.2f}",
+                "Pressure": self.budget.pressure.value,
+            },
+        )
 
     def status(self) -> dict:
         """Get current status."""

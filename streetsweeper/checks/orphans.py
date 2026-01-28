@@ -5,15 +5,132 @@ Orphan Detection Check - Find stale work items.
 Checks for orphaned work in the WorkRegistry:
 - Work that's been active for too long (likely stuck/crashed)
 - Provides visibility into potential resource leaks
+
+Remediation:
+- Clears orphaned work items from the registry (marks them as stale/abandoned)
 """
 
 import time
+from typing import Optional
 from ..sweeper import CheckResult, CheckStatus
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
 
 
 # Thresholds
 WARN_HOURS = 1.0   # Warning after 1 hour
 CRITICAL_HOURS = 4.0  # Critical after 4 hours
+
+
+# Remediation properties
+CAN_REMEDIATE = True
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for orphaned work.
+
+    Returns:
+        RemediationPlan describing what would be fixed
+    """
+    plan = RemediationPlan(
+        check_name="orphans",
+        requires_confirmation=True,
+        estimated_impact="low",
+    )
+
+    try:
+        from controltower.registry import get_registry
+        registry = get_registry()
+
+        # Get orphans that would be cleared (4+ hours old)
+        orphaned = registry.get_orphaned(max_age_hours=CRITICAL_HOURS)
+
+        for work in orphaned:
+            age_hours = (time.time() - work.started_at.timestamp()) / 3600
+            plan.actions.append(RemediationAction(
+                action_type="clear_orphan",
+                target=work.work_id,
+                description=(
+                    f"Clear orphaned work '{work.work_id}' from {work.building} "
+                    f"(age: {age_hours:.1f}h, desc: {work.description[:30] if work.description else 'N/A'})"
+                ),
+                reversible=False,  # Can't restore orphaned state
+                destructive=False,  # Just clearing tracking, not actual work
+            ))
+
+        if plan.actions:
+            plan.estimated_impact = "medium"
+
+    except ImportError:
+        pass  # Registry not available
+    except Exception:
+        pass  # Error getting orphans
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for orphaned work.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult with outcome
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="orphans",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No orphaned work to clear",
+        )
+
+    if dry_run:
+        return RemediationResult(
+            check_name="orphans",
+            status=RemediationStatus.SKIPPED,
+            message=f"Dry run: would clear {len(plan.actions)} orphaned item(s)",
+            actions_attempted=0,
+            details={"plan": plan.to_dict()},
+        )
+
+    # Execute remediation
+    try:
+        from controltower.registry import get_registry
+        registry = get_registry()
+
+        cleared = registry.clear_orphaned(max_age_hours=CRITICAL_HOURS)
+
+        return RemediationResult(
+            check_name="orphans",
+            status=RemediationStatus.SUCCESS,
+            message=f"Cleared {cleared} orphaned work item(s)",
+            actions_attempted=len(plan.actions),
+            actions_succeeded=cleared,
+            actions_failed=len(plan.actions) - cleared,
+            details={"cleared_count": cleared},
+        )
+
+    except ImportError:
+        return RemediationResult(
+            check_name="orphans",
+            status=RemediationStatus.FAILED,
+            message="WorkRegistry not available",
+        )
+    except Exception as e:
+        return RemediationResult(
+            check_name="orphans",
+            status=RemediationStatus.FAILED,
+            message=f"Error clearing orphans: {type(e).__name__}: {str(e)[:50]}",
+        )
 
 
 def check_orphaned_work() -> CheckResult:
