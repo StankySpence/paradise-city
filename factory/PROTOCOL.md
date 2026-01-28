@@ -3,7 +3,7 @@
 **Building:** Factory
 **Purpose:** Task orchestration, ticket lifecycle, worker coordination
 **Status:** Active
-**Last Updated:** 2026-01-24
+**Last Updated:** 2026-01-27
 **Completion:** 100%
 
 ---
@@ -44,10 +44,11 @@ Background process that:
 |------|---------|
 | `orchestrator.py` | Core ticket/priority management |
 | `daemon.py` | Background orchestration daemon |
+| `spawner.py` | Claude Code subprocess spawning |
 | `escalation.py` | Failure handling and escalation |
 | `heat.py` | Load monitoring |
 | `passes.py` | Worker access control |
-| `trust.py` | Agent trust levels |
+| `lifecycle.py` | Full agent lifecycle orchestration (planned) |
 
 ## Integration
 
@@ -66,9 +67,64 @@ python factory/orchestrator.py status    # View tickets
 
 ---
 
+## Spawner Security
+
+The `spawner.py` module spawns Claude Code subprocess agents. Security hardening in progress:
+
+### Current Vulnerabilities (Being Fixed)
+| ID | Issue | Status |
+|----|-------|--------|
+| V3 | Unvalidated prompt injection | **OPEN** - ticket description passed directly to LLM |
+| V6 | Path traversal via ticket_id | **OPEN** - handoff path uses unvalidated ticket_id |
+
+### Planned Security Measures
+1. **Input Validation** - Validate ticket_id format (`^[A-Z]+-\d+$`)
+2. **Path Validation** - Ensure handoff path within allowed directories
+3. **Payload Sanitization** - Filter prompt injection patterns from descriptions
+4. **Charter Injection** - Load building charter to restrict agent capabilities
+5. **Agent ID Validation** - Verify agent identity before granting trust benefits
+
+### Spawner Security Flow (Planned)
+```
+Spawn Request
+     │
+     ▼
+┌─────────────────────────┐
+│ 1. Validate ticket_id   │──→ Reject if invalid format
+└─────────────────────────┘
+     │
+     ▼
+┌─────────────────────────┐
+│ 2. Validate paths       │──→ Reject if outside allowed dirs
+└─────────────────────────┘
+     │
+     ▼
+┌─────────────────────────┐
+│ 3. Sanitize description │──→ Filter injection patterns
+└─────────────────────────┘
+     │
+     ▼
+┌─────────────────────────┐
+│ 4. Load charter         │──→ Building-scoped constraints
+└─────────────────────────┘
+     │
+     ▼
+┌─────────────────────────┐
+│ 5. Generate briefing    │──→ Health + memory context
+└─────────────────────────┘
+     │
+     ▼
+    Spawn with full context
+```
+
+See `SECURITY.md` for full details.
+
+---
+
 ## Known Issues
 
-- None
+- V3: Prompt injection in spawner (security hardening planned)
+- V6: Path traversal in spawner (security hardening planned)
 
 ---
 
@@ -184,3 +240,6 @@ python factory/orchestrator.py status | grep PENDING | head -10
 - WebSocket-based live dashboard
 - Distributed worker pools
 - Cross-machine coordination
+- Charter-based agent isolation
+- Memory integration for context
+- Shift change protocol for session continuity

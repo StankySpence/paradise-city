@@ -48,35 +48,66 @@ STATION_ALIASES: Dict[str, str] = {
 # =============================================================================
 # BUILDING NAMES
 # =============================================================================
-# All buildings in Paradise City
+# All buildings in Paradise City (v3 Annexes Architecture)
 
 BUILDINGS: List[str] = [
-    "controltower",  # Command center: decisions, directives, planning
-    "factory",       # Task execution: tickets, workers, stations
-    "academy",       # Agent training: modes, assembly, routing
+    # Command Annex
+    "controltower",  # Command center: decisions, directives, planning, Governor, Grid, Radar
+
+    # Port Annex
+    "port",          # LLM transport layer (Ollama + cloud)
+    "customs",       # Tier routing, policy, validation
+    "immigration",   # Agent assembly, skill tree, swarm coordination, charters
+    "embassy",       # Provider adapters (Claude, Gemini, etc)
+
+    # Factory Annex
+    "factory",       # Task execution: tickets, workers, stations, spawner
+    "rnd",           # Research & Development: experiments, discovery
+
+    # QA Annex
     "testtrack",     # Testing: execution, benchmarks, quality
     "repairshop",    # Debugging: diagnosis, fixes, verification
-    "rnd",           # Research & Development: experiments, discovery
-    "memory",        # Knowledge: Cognee, patterns, learnings
-    "postal",        # Messaging: handoffs, routing, tracking
-    "infrastructure", # Shared services: briefings, dispatch, learning
-    "streetsweeper", # Health monitoring: checks, sweeps, alerts
+
+    # Commons Annex
+    "memory",        # Knowledge: FSRS-6 decay, hybrid retrieval
     "museum",        # Documentation: maps, diagrams, archives
+    "locksmith",     # Credential vault (Rust)
+    "postal",        # Human-in-the-loop output, Slack bots
+    "infrastructure", # Agent briefings, dispatch board
+    "streetsweeper", # Health monitoring: checks, sweeps, alerts
 ]
 
-# Building descriptions for context
+# Deprecated buildings (migrated or absorbed)
+DEPRECATED_BUILDINGS: List[str] = [
+    "academy",       # Deprecated: use customs, immigration, embassy instead
+]
+
+# Building descriptions for context (v3 Annexes Architecture)
 BUILDING_DESCRIPTIONS: Dict[str, str] = {
-    "controltower": "Command center for strategic decisions, directives, and planning",
-    "factory": "Task execution engine managing tickets and worker coordination",
-    "academy": "Agent training facility with reasoning modes and model routing",
+    # Command Annex
+    "controltower": "Command center: decisions, directives, planning, Governor, Grid, Radar, TimeKeeper",
+
+    # Port Annex
+    "port": "LLM transport layer for Ollama and cloud providers",
+    "customs": "Tier routing, policy enforcement, model validation",
+    "immigration": "Agent assembly, skill tree, swarm coordination, charter management",
+    "embassy": "Provider adapters for Claude, Gemini, OpenAI, Ollama",
+
+    # Factory Annex
+    "factory": "Task execution engine: tickets, workers, stations, spawner",
+    "rnd": "Research & Development lab for experiments and discovery",
+
+    # QA Annex
     "testtrack": "Testing circuit for quality verification and benchmarks",
     "repairshop": "Debugging workshop for diagnosis and fixes",
-    "rnd": "Research & Development lab for experiments and discovery",
-    "memory": "Knowledge persistence via Cognee graph+vector storage",
-    "postal": "Cross-building message routing and handoff tracking",
-    "infrastructure": "Shared services: briefings, dispatch board, learning loop",
-    "streetsweeper": "Health monitoring and system checks",
+
+    # Commons Annex
+    "memory": "Knowledge persistence with FSRS-6 decay and hybrid retrieval",
     "museum": "Documentation archive with maps and diagrams",
+    "locksmith": "Credential vault for secure secret management (Rust)",
+    "postal": "Human-in-the-loop output, Slack bots per building",
+    "infrastructure": "Agent briefings, dispatch board",
+    "streetsweeper": "Health monitoring and system checks (Paradise City only)",
 }
 
 # =============================================================================

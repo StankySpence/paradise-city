@@ -558,4 +558,33 @@ grep -c "approved" ~/.autonomous/paradise-city/controltower/plans/*.json
 
 ---
 
+---
+
+## Security Considerations
+
+### Known Vulnerabilities
+
+| ID | Location | Issue | Status |
+|----|----------|-------|--------|
+| V1 | `projects.py:182` | `shell=True` in subprocess call | **OPEN** |
+
+### Security Hardening (Planned)
+
+See `SECURITY.md` for full security architecture.
+
+**Sprint 12 tasks for Control Tower:**
+- Replace `shell=True` with argument list in `projects.py`
+- Add input validation for project paths
+- Sanitize user-provided parameters
+
+### Secure Patterns
+
+When implementing Control Tower features:
+1. **Never use `shell=True`** - Pass argument lists to subprocess
+2. **Validate all paths** - Use `core/security.py:validate_path()` when available
+3. **Sanitize directive content** - Filter injection patterns from user input
+4. **Audit sensitive operations** - Log decisions and escalations
+
+---
+
 **Status:** Active - Sprint 2 orchestration layer complete, Sprint 3 integration in progress

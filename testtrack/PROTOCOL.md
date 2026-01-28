@@ -3,7 +3,7 @@
 **Building:** Test Track
 **Purpose:** Testing & Benchmarks
 **Status:** Active
-**Last Updated:** 2026-01-23
+**Last Updated:** 2026-01-27
 **Completion:** 100%
 
 ---
@@ -87,7 +87,28 @@ Test Track uses modes for quality assessment:
 
 ## Known Issues
 
-- None
+### Security Vulnerabilities
+
+| ID | Location | Issue | Status |
+|----|----------|-------|--------|
+| V2 | `core.py:374` | `shell=True` in subprocess call | **OPEN** |
+
+### Security Hardening (Planned)
+
+See `SECURITY.md` for full security architecture.
+
+**Sprint 12 tasks for Test Track:**
+- Replace `shell=True` with argument list in `core.py`
+- Validate test file paths before execution
+- Sanitize test command parameters
+
+### Secure Patterns
+
+When implementing Test Track features:
+1. **Never use `shell=True`** - Pass argument lists to subprocess
+2. **Validate test paths** - Ensure paths stay within allowed directories
+3. **Sanitize test names** - Filter special characters from test identifiers
+4. **Use timeouts** - Prevent runaway test processes
 
 ---
 
