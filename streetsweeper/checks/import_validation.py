@@ -12,12 +12,38 @@ from ..sweeper import CheckResult, CheckStatus
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
-# Internal Paradise City modules
+# Internal Paradise City modules (v3 Annexes architecture)
 INTERNAL_MODULES = {
-    "controltower", "academy", "factory", "postal",
-    "memory", "museum", "infrastructure", "testtrack",
-    "repairshop", "rnd", "streetsweeper", "locksmith",
-    "embassies", "core",
+    # Command Annex
+    "controltower",
+    # Port Annex
+    "port", "customs", "immigration", "embassy",
+    # Factory Annex
+    "factory", "rnd",
+    # QA Annex
+    "testtrack", "repairshop",
+    # Commons Annex
+    "memory", "museum", "postal", "infrastructure", "streetsweeper", "locksmith",
+    # Other
+    "core", "shared", "artstudio",
+    # Legacy (deprecated but may still exist in imports)
+    "academy", "embassies",
+}
+
+# Optional external dependencies (not errors if missing)
+OPTIONAL_DEPS = {
+    "slack_sdk", "slack_bolt", "cognee", "google", "watchdog", "aiohttp",
+    "anthropic", "openai", "httpx", "tiktoken",
+}
+
+# Submodules used in try/except fallback patterns for standalone execution
+# These appear as "from module import X" (absolute) as fallbacks for ".module"
+STANDALONE_FALLBACKS = {
+    "directives", "registry", "grid", "trust", "projects", "escalation",
+    "orchestrator", "routes", "briefing", "dispatch", "swarms", "router",
+    "planner", "coordinator", "cost_tracker", "assembly", "guide",
+    "cartographer_base", "dashboard", "heartbeat", "heat", "passes",
+    "security",
 }
 
 
@@ -49,6 +75,9 @@ def check_import_validation() -> CheckResult:
                         if not _can_import(alias.name):
                             broken_imports.append(f"{py_file.name}:{node.lineno} - {alias.name}")
                 elif isinstance(node, ast.ImportFrom):
+                    # Skip relative imports (level > 0 means from . or from .. etc)
+                    if node.level > 0:
+                        continue
                     if node.module and not _can_import(node.module):
                         broken_imports.append(f"{py_file.name}:{node.lineno} - {node.module}")
         except SyntaxError as e:
@@ -86,6 +115,14 @@ def _can_import(module_name: str) -> bool:
 
     # Internal Paradise City modules are assumed OK
     if top_level in INTERNAL_MODULES:
+        return True
+
+    # Optional deps are OK if missing
+    if top_level in OPTIONAL_DEPS:
+        return True
+
+    # Standalone fallback imports are OK (from try/except patterns)
+    if top_level in STANDALONE_FALLBACKS:
         return True
 
     # Try to import
