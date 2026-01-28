@@ -23,9 +23,12 @@ import time
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 import httpx
+
+# Import base types for capability reporting
+from embassy.base import Capability, StreamChunk
 
 # Add parent paths for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
@@ -108,7 +111,7 @@ class OllamaAdapter:
     Adapter for Ollama local AI models.
 
     Routes requests to optimal model based on task type and complexity.
-    Provides health checks and model management.
+    Provides health checks, model management, and streaming support.
     """
 
     def __init__(self, host: str = "http://localhost:11434"):
@@ -123,6 +126,21 @@ class OllamaAdapter:
         self._models_cache: Optional[list[str]] = None
         self._cache_time: float = 0
         self._cache_ttl: float = 60.0  # Cache models list for 60 seconds
+
+    @property
+    def capabilities(self) -> set[Capability]:
+        """
+        Return provider capabilities as a set of Capability enums.
+
+        Returns:
+            Set of Capability enums this provider supports
+        """
+        return {
+            Capability.TEXT,
+            Capability.CODE,
+            Capability.STREAMING,
+            Capability.EMBEDDINGS,
+        }
 
     def query(self, prompt: str, model: str = None, stream: bool = False) -> str:
         """
@@ -190,6 +208,68 @@ class OllamaAdapter:
 
         except httpx.HTTPError as e:
             raise RuntimeError(f"Ollama query failed: {e}")
+
+    def execute_stream(self, prompt: str, model: str = None) -> Iterator[StreamChunk]:
+        """
+        Stream response chunks from Ollama.
+
+        Uses Ollama's streaming API to yield chunks as they arrive,
+        providing real-time output for long-running generations.
+
+        Args:
+            prompt: The prompt to send
+            model: Specific model to use (auto-selects if None)
+
+        Yields:
+            StreamChunk objects with partial responses
+
+        Raises:
+            RuntimeError: If Ollama is unavailable or streaming fails
+        """
+        if model is None:
+            model = self.select_model(prompt)
+
+        # Verify model is available
+        available = self.list_models()
+        if model not in available:
+            fallbacks = ["llama3.2:3b", "llama3.2", "llama3", "codellama:7b"]
+            model = next((m for m in fallbacks if m in available), None)
+            if model is None:
+                raise RuntimeError(f"No suitable model available. Have: {available}")
+
+        try:
+            with self.client.stream(
+                "POST",
+                f"{self.host}/api/generate",
+                json={
+                    "model": model,
+                    "prompt": prompt,
+                    "stream": True,
+                },
+            ) as response:
+                response.raise_for_status()
+
+                for line in response.iter_lines():
+                    if line:
+                        chunk_data = json.loads(line)
+                        content = chunk_data.get("response", "")
+                        done = chunk_data.get("done", False)
+
+                        yield StreamChunk(
+                            content=content,
+                            done=done,
+                            model=model,
+                            metadata={
+                                "eval_count": chunk_data.get("eval_count"),
+                                "eval_duration": chunk_data.get("eval_duration"),
+                            } if done else None,
+                        )
+
+                        if done:
+                            break
+
+        except httpx.HTTPError as e:
+            raise RuntimeError(f"Ollama streaming failed: {e}")
 
     def health(self) -> dict:
         """

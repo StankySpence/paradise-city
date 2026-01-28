@@ -12,6 +12,7 @@ from . import self_health      # Gap 7.3
 from . import agent_validation  # Gaps 3.2, 3.3
 from . import import_validation  # Import resolution check
 from . import terminology       # Kitchen -> Factory term checker
+from . import cartography       # Building diagram generation
 
 __all__ = [
     "buildings",
@@ -22,4 +23,5 @@ __all__ = [
     "agent_validation",
     "import_validation",
     "terminology",
+    "cartography",
 ]

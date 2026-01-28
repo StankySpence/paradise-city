@@ -41,6 +41,67 @@ from museum.cartographers.lab_cartographer import LabCartographer
 # Backwards compatibility aliases
 TestTrackCartographer = ValidationTrackCartographer
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Cartographer Registry
+# ─────────────────────────────────────────────────────────────────────────────
+
+_CARTOGRAPHER_MAP: dict[str, type[CartographerBase]] = {
+    # Core buildings
+    "controltower": ControlTowerCartographer,
+    "factory": FactoryCartographer,
+    "academy": AcademyCartographer,
+    "rnd": RnDCartographer,
+    "testtrack": ValidationTrackCartographer,
+    "validation_track": ValidationTrackCartographer,
+    "repairshop": RepairShopCartographer,
+    # Commons buildings
+    "memory": MemoryCartographer,
+    "museum": MuseumCartographer,
+    "postal": PostalCartographer,
+    "infrastructure": InfrastructureCartographer,
+    "streetsweeper": StreetSweeperCartographer,
+    "port": PortCartographer,
+    # Port Annex buildings
+    "customs": CustomsCartographer,
+    "immigration": ImmigrationCartographer,
+    "embassy": EmbassyCartographer,
+    # Deprecated (but still accessible)
+    "library": LibraryCartographer,
+    "lab": LabCartographer,
+}
+
+
+def get_cartographer(building: str) -> CartographerBase | None:
+    """
+    Get a cartographer instance for a building by name.
+
+    Args:
+        building: Building name (e.g., 'factory', 'controltower', 'memory')
+
+    Returns:
+        Cartographer instance if found, None otherwise.
+
+    Example:
+        >>> from museum.cartographers import get_cartographer
+        >>> c = get_cartographer('factory')
+        >>> print(c.map())
+    """
+    cartographer_cls = _CARTOGRAPHER_MAP.get(building.lower())
+    if cartographer_cls:
+        return cartographer_cls()
+    return None
+
+
+def list_cartographers() -> list[str]:
+    """
+    List all available cartographer building names.
+
+    Returns:
+        List of building names that have cartographers.
+    """
+    return list(_CARTOGRAPHER_MAP.keys())
+
+
 __all__ = [
     # Base classes
     "BuildingStructure",
@@ -71,4 +132,7 @@ __all__ = [
     # Deprecated
     "LibraryCartographer",
     "LabCartographer",
+    # Registry functions
+    "get_cartographer",
+    "list_cartographers",
 ]

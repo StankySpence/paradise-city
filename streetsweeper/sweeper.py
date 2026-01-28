@@ -103,7 +103,7 @@ class Sweeper:
         if self._checks_loaded:
             return
 
-        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology
+        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography
         self._buildings_check = buildings.check_all_buildings
         self._state_check = state.check_state_files
         self._budget_check = budget.check_budget
@@ -113,6 +113,7 @@ class Sweeper:
         self._agent_loops_check = agent_validation.check_agent_loops  # Gap 3.3
         self._import_validation_check = import_validation.check_import_validation
         self._terminology_check = terminology.check_terminology
+        self._cartography_check = cartography.check_cartography  # Building diagrams
         self._checks_loaded = True
 
     def sweep(self, level: str = "standard") -> SweepReport:
@@ -149,6 +150,7 @@ class Sweeper:
             report.checks.append(self._agent_building_check())  # Gap 3.2
             report.checks.append(self._agent_loops_check())  # Gap 3.3
             report.checks.append(self._import_validation_check())
+            report.checks.append(self._cartography_check())  # Building diagrams
 
         # Deep/Forensic - detailed analysis
         if sweep_level in (SweepLevel.DEEP, SweepLevel.FORENSIC):
@@ -243,7 +245,7 @@ class Sweeper:
             RemediationReport with plans for all fixable issues
         """
         from .remediation import RemediationReport, RemediationPlan
-        from .checks import buildings, state, budget, orphans
+        from .checks import buildings, state, budget, orphans, cartography
 
         report = RemediationReport(
             started_at=datetime.now(),
@@ -256,6 +258,7 @@ class Sweeper:
             "state_files": state,
             "budget": budget,
             "orphans": orphans,
+            "cartography": cartography,
         }
 
         for name, module in remediation_modules.items():
@@ -297,7 +300,7 @@ class Sweeper:
             RemediationReport with results of all remediation attempts
         """
         from .remediation import RemediationReport, RemediationResult, RemediationStatus
-        from .checks import buildings, state, budget, orphans
+        from .checks import buildings, state, budget, orphans, cartography
 
         report = RemediationReport(
             started_at=datetime.now(),
@@ -310,6 +313,7 @@ class Sweeper:
             "state_files": state,
             "budget": budget,
             "orphans": orphans,
+            "cartography": cartography,
         }
 
         for name, module in remediation_modules.items():
