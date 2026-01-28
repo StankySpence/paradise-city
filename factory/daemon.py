@@ -33,6 +33,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+# Security validation
+try:
+    from core.schemas import DirectivePayload
+except ImportError:
+    from ..core.schemas import DirectivePayload
+
 # Factory modules - support both package and standalone usage
 try:
     from .dashboard import get_full_status
@@ -278,6 +284,25 @@ class FactoryDaemon:
                     description = payload.get("description")
                     priority = payload.get("priority", "P2")
                     topics = payload.get("topics", [])  # For conflict detection
+
+                    # SECURITY: Validate directive payload before processing
+                    try:
+                        validated_directive = DirectivePayload(
+                            id=directive_id or "",
+                            title=directive_type or "",
+                            content=description or "",
+                            priority=priority,
+                            source=context.get("source", "unknown"),
+                        )
+                        # Use sanitized content
+                        description = validated_directive.content
+                    except ValueError as e:
+                        self.logger.error(f"Invalid directive rejected: {e}")
+                        try:
+                            handoff_file.unlink()
+                        except FileNotFoundError:
+                            pass
+                        continue
 
                     self.logger.info(
                         f"Received directive {directive_id}: {directive_type} - {description[:50]}..."

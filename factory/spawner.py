@@ -34,6 +34,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from core.security import validate_path, validate_identifier, PathValidationError
+from core.schemas import TicketPayload
+from immigration.charter import load_charter, BuildingCharter
+
 # Paths
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 SPAWNER_LOG = FACTORY_ROOT / "spawner.log"
@@ -136,6 +140,53 @@ class Spawner:
                 return path.read_text()
         return None
 
+    def _build_system_prompt(
+        self,
+        charter: BuildingCharter,
+        ticket_id: str,
+        ticket_description: str,
+        priority: str,
+        briefing: str
+    ) -> str:
+        """Build charter-injected system prompt for agent."""
+        responsibilities = "\n".join(f"- {r}" for r in charter.responsibilities) or "- Execute assigned tasks"
+        integrations = ", ".join(charter.allowed_integrations) or "None specified"
+        tools = "\n".join(f"- {t}" for t in charter.allowed_tools) or "- Standard tools"
+        anti_patterns = "\n".join(f"- DO NOT: {p}" for p in charter.anti_patterns) or "- None specified"
+
+        return f"""# {charter.building.upper()} SPECIALIST AGENT
+
+## Your Identity
+**Building:** {charter.building}
+**Purpose:** {charter.purpose}
+**Expertise:** {charter.expertise}
+**Charter Version:** {charter.version}
+
+## Your Responsibilities
+{responsibilities}
+
+## Allowed Integrations
+{integrations}
+
+## Available Tools
+{tools}
+
+## FORBIDDEN (Anti-Patterns)
+{anti_patterns}
+
+## Pre-Work Briefing
+{briefing}
+
+## Current Task
+**Ticket:** {ticket_id}
+**Priority:** {priority}
+
+### Description
+{ticket_description}
+
+Execute as a skilled {charter.building} specialist. Follow your charter strictly.
+"""
+
     def _create_worker_prompt(self, ticket_data: dict, handoff_path: Path,
                                building: str) -> str:
         """Create the prompt for the Claude Code worker."""
@@ -188,13 +239,41 @@ Begin implementation now.
             print("ERROR: Claude Code CLI not found")
             return None
 
-        ticket_id = ticket_data.get("id", "unknown")
+        # SECURITY: Validate ticket ID format
+        try:
+            ticket_id = validate_identifier(
+                ticket_data.get("id", "unknown"),
+                pattern=r'^[A-Z]+-\d+$'
+            )
+        except ValueError:
+            print(f"ERROR: Invalid ticket ID format")
+            return None
+
+        # SECURITY: Validate full ticket
+        try:
+            validated = TicketPayload(
+                id=ticket_id,
+                description=ticket_data.get("description", ""),
+                priority=ticket_data.get("priority", "P2"),
+                building=building,
+            )
+        except ValueError as e:
+            print(f"ERROR: Invalid ticket: {e}")
+            return None
+
         worker_id = f"{building}-{ticket_id}-{datetime.now().strftime('%H%M%S')}"
 
         # Create handoff document
         handoff_dir = Path.home() / ".autonomous" / "thoughts" / "handoffs"
         handoff_dir.mkdir(parents=True, exist_ok=True)
         handoff_path = handoff_dir / f"HANDOFF-{ticket_id}.md"
+
+        # SECURITY: Validate handoff path is within allowed directories
+        try:
+            validate_path(handoff_path)
+        except PathValidationError as e:
+            print(f"ERROR: Invalid handoff path: {e}")
+            return None
 
         # If handoff doesn't exist, create a basic one
         if not handoff_path.exists():
@@ -211,6 +290,18 @@ Execute the task described above.
 Report completion when done.
 """
             handoff_path.write_text(handoff_content)
+
+        # Load building charter
+        charter = load_charter(building)
+
+        # Build system prompt with charter injection
+        system_prompt = self._build_system_prompt(
+            charter=charter,
+            ticket_id=validated.id,
+            ticket_description=validated.description,
+            priority=validated.priority,
+            briefing="Standard briefing"  # TODO: integrate actual briefing
+        )
 
         # Create worker prompt
         prompt = self._create_worker_prompt(ticket_data, handoff_path, building)
@@ -341,6 +432,43 @@ Report completion when done.
                 worker_file.unlink()
 
             del self.active_workers[worker_id]
+
+    def _on_task_complete(
+        self,
+        ticket_id: str,
+        result: dict,
+        building: str
+    ) -> None:
+        """Record learnings from completed task."""
+        try:
+            from memory.v2 import Memory
+            memory = Memory()
+        except ImportError:
+            return  # Memory not available
+
+        try:
+            if result.get("success"):
+                memory.add(
+                    content=f"Completed {ticket_id}: {result.get('summary', 'No summary')}",
+                    metadata={
+                        "building": building,
+                        "type": "pattern",
+                        "status": "success",
+                        "source": f"ticket:{ticket_id}",
+                    }
+                )
+            else:
+                memory.add(
+                    content=f"Failed {ticket_id}: {result.get('error', 'Unknown error')}",
+                    metadata={
+                        "building": building,
+                        "type": "pitfall",
+                        "status": "error",
+                        "source": f"ticket:{ticket_id}",
+                    }
+                )
+        except Exception:
+            pass  # Graceful degradation - don't fail on memory errors
 
     def list_workers(self) -> list[SpawnedWorker]:
         """List all active workers."""

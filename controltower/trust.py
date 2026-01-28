@@ -612,6 +612,31 @@ class TrustManager:
         """
         return REVIEW_REQUIREMENTS.get(level, REVIEW_REQUIREMENTS[TrustLevel.L0])
 
+    def validate_agent_id(self, agent_id: str) -> tuple[bool, str]:
+        """
+        Validate an agent ID against registered agents.
+
+        Returns:
+            (is_valid, message) tuple
+        """
+        import re
+
+        # Check format first (e.g., "factory-worker-001234")
+        if not re.match(r'^[a-zA-Z]+-[a-zA-Z0-9]+-\d{6}$', agent_id):
+            return False, f"Invalid agent ID format: {agent_id}"
+
+        # Check if registered in database
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM trust WHERE entity_id = ?",
+                (agent_id,)
+            ).fetchone()
+
+        if not row:
+            return False, f"Unknown agent: {agent_id}"
+
+        return True, "Valid"
+
     def requires_review(
         self,
         entity_id: str,

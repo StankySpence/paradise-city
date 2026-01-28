@@ -175,17 +175,12 @@ class ProjectRegistry:
             """)
 
     def _count_files(self, path: Path, extension: str) -> int:
-        """Count files with given extension in path."""
+        """Count files with given extension using pathlib (safe)."""
         try:
-            import subprocess
-            result = subprocess.run(
-                f"command ls -R '{path}' 2>/dev/null | command grep -c '\\.{extension}' || echo 0",
-                shell=True,
-                capture_output=True,
-                text=True
-            )
-            return int(result.stdout.strip().split('\n')[0])
-        except (ValueError, IndexError):
+            # SECURITY: Use pathlib instead of shell command
+            count = sum(1 for _ in path.rglob(f"*.{extension}"))
+            return count
+        except (OSError, PermissionError):
             return 0
 
     def _detect_tech_stack(self, path: Path) -> list[str]:

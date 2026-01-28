@@ -26,6 +26,7 @@ USAGE:
 import argparse
 import json
 import secrets
+import shlex
 import subprocess
 import sys
 import time
@@ -369,9 +370,11 @@ class TestRunner:
         # Execute the test
         start_time = time.time()
         try:
+            # SECURITY: Parse command safely, no shell=True
+            cmd_parts = shlex.split(test.command)
             result = subprocess.run(
-                test.command,
-                shell=True,
+                cmd_parts,
+                shell=False,
                 capture_output=True,
                 text=True,
                 timeout=300,  # 5 minute timeout
@@ -380,6 +383,11 @@ class TestRunner:
             test.output = result.stdout + result.stderr
             test.exit_code = result.returncode
             test.status = TestStatus.PASSED if result.returncode == 0 else TestStatus.FAILED
+        except ValueError as e:
+            # shlex.split failed - malformed command
+            test.output = f"Invalid command format: {e}"
+            test.exit_code = -1
+            test.status = TestStatus.ERROR
         except subprocess.TimeoutExpired as e:
             test.output = f"Test timed out after 300 seconds\n{e.stdout or ''}\n{e.stderr or ''}"
             test.exit_code = -1
