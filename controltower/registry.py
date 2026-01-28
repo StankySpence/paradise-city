@@ -33,11 +33,16 @@ USAGE:
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+# Auto-cleanup configuration (hours after which orphans are automatically cleared)
+# Set to 0 to disable auto-cleanup
+REGISTRY_AUTO_CLEANUP_HOURS = float(os.environ.get("REGISTRY_AUTO_CLEANUP_HOURS", "4"))
 
 
 @dataclass
@@ -705,8 +710,18 @@ class WorkRegistry:
         return conflicts
 
     def get_all_active(self) -> list[ActiveWork]:
-        """Get all active work items."""
+        """Get all active work items, with auto-cleanup of stale orphans."""
+        # Auto-cleanup on access if enabled
+        if REGISTRY_AUTO_CLEANUP_HOURS > 0:
+            self._auto_cleanup()
         return self._load()
+
+    def _auto_cleanup(self) -> None:
+        """Automatically clear orphans older than REGISTRY_AUTO_CLEANUP_HOURS."""
+        cleared = self.clear_orphaned(max_age_hours=REGISTRY_AUTO_CLEANUP_HOURS)
+        if cleared > 0:
+            # Log cleanup (could add Slack notification here too)
+            pass
 
     def get_by_building(self, building: str) -> list[ActiveWork]:
         """Get active work for a specific building."""

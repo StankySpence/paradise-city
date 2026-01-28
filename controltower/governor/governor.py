@@ -10,11 +10,16 @@ Implements intelligent resource throttling:
 """
 
 import json
+import os
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
+
+# Auto-reset configuration (hours since last reset before auto-reset triggers)
+# Only triggers if budget is >90% spent
+AUTO_RESET_HOURS = float(os.environ.get("GOVERNOR_AUTO_RESET_HOURS", "24"))
 
 # Slack integration (lazy load, optional)
 _alerter = None
@@ -201,11 +206,17 @@ class Governor:
         self._load_state()
 
     def _load_state(self) -> None:
-        """Load persisted state."""
+        """Load persisted state, with auto-reset if stale and exhausted."""
         state_file = self.data_dir / "state.json"
         if state_file.exists():
             try:
                 data = json.loads(state_file.read_text())
+
+                # Check for auto-reset condition
+                if self._should_auto_reset(data):
+                    self._perform_auto_reset()
+                    return
+
                 self.budget.spent = data.get("spent", 0.0)
                 self.budget.checkpoints = data.get("checkpoints", [])
                 for building, gate_data in data.get("gates", {}).items():
@@ -213,6 +224,48 @@ class Governor:
                         self.gates[building].spent = gate_data.get("spent", 0.0)
             except (json.JSONDecodeError, KeyError):
                 pass
+
+    def _should_auto_reset(self, data: dict) -> bool:
+        """Check if auto-reset should trigger."""
+        if AUTO_RESET_HOURS <= 0:
+            return False  # Disabled
+
+        spent = data.get("spent", 0.0)
+        total = data.get("total_budget", self.budget.total_budget)
+
+        # Only reset if >90% spent
+        if total > 0 and (spent / total) < 0.9:
+            return False
+
+        # Check time since last update
+        updated_at = data.get("updated_at")
+        if not updated_at:
+            return False
+
+        try:
+            last_update = datetime.fromisoformat(updated_at)
+            age_hours = (datetime.now() - last_update).total_seconds() / 3600
+            return age_hours >= AUTO_RESET_HOURS
+        except (ValueError, TypeError):
+            return False
+
+    def _perform_auto_reset(self) -> None:
+        """Perform automatic reset and log it."""
+        self.budget.spent = 0.0
+        self.budget.checkpoints = []
+        for gate in self.gates.values():
+            gate.spent = 0.0
+            gate.agents_active = 0
+            gate.agents_queued = 0
+            gate.state = GateState.OPEN
+        self._save_state()
+
+        _notify_slack(
+            severity="info",
+            title="Budget Auto-Reset",
+            message=f"Budget automatically reset after {AUTO_RESET_HOURS}h of exhaustion",
+            context={"New Budget": f"${self.budget.total_budget:.2f}"},
+        )
 
     def _save_state(self) -> None:
         """Save state to disk."""

@@ -35,6 +35,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
+# Auto-archive configuration
+DIRECTIVE_ARCHIVE_DAYS = int(os.environ.get("RADAR_DIRECTIVE_ARCHIVE_DAYS", "7"))
+DIRECTIVE_DELETE_DAYS = int(os.environ.get("RADAR_DIRECTIVE_DELETE_DAYS", "30"))
+
 # Control Tower modules
 try:
     from .directives import DirectiveIssuer, DirectiveStatus
@@ -323,6 +327,26 @@ class Radar:
                     self.logger.info(f"Cleared {cleared} orphaned work items")
             except Exception as e:
                 self.logger.error(f"Error clearing orphaned work: {e}")
+
+        # Archive old directives (runs every scan but is cheap)
+        if DIRECTIVE_ARCHIVE_DAYS > 0:
+            try:
+                archived = self.directive_issuer.archive_stale(max_age_days=DIRECTIVE_ARCHIVE_DAYS)
+                if archived > 0:
+                    result.actions_taken.append(f"Archived {archived} old directives")
+                    self.logger.info(f"Archived {archived} directives older than {DIRECTIVE_ARCHIVE_DAYS} days")
+            except Exception as e:
+                self.logger.debug(f"Could not archive directives: {e}")
+
+        # Delete very old archived directives
+        if DIRECTIVE_DELETE_DAYS > 0:
+            try:
+                deleted = self.directive_issuer.clear_archived(max_age_days=DIRECTIVE_DELETE_DAYS)
+                if deleted > 0:
+                    result.actions_taken.append(f"Deleted {deleted} archived directives")
+                    self.logger.info(f"Deleted {deleted} archived directives older than {DIRECTIVE_DELETE_DAYS} days")
+            except Exception as e:
+                self.logger.debug(f"Could not delete archived directives: {e}")
 
     def _publish_scan(self, result: ScanResult):
         """Publish scan result to Grid."""

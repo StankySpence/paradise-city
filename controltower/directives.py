@@ -1036,6 +1036,90 @@ class DirectiveIssuer:
 
             return stats
 
+    def archive_stale(self, max_age_days: int = 7) -> int:
+        """
+        Archive directives older than max_age_days that are complete/failed.
+
+        Moves old directives to archived_directives table.
+
+        Args:
+            max_age_days: Maximum age in days before archiving
+
+        Returns:
+            Number of directives archived
+        """
+        from datetime import timedelta
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        cutoff_str = cutoff.isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            # Create archive table if not exists
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS archived_directives (
+                    id TEXT PRIMARY KEY,
+                    data TEXT,
+                    archived_at TEXT
+                )
+            """
+            )
+
+            # Find directives to archive
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                WHERE status IN ('complete', 'failed')
+                AND issued_at < ?
+            """,
+                (cutoff_str,),
+            )
+            conn.row_factory = sqlite3.Row
+            rows = cursor.fetchall()
+
+            if not rows:
+                return 0
+
+            # Archive each directive
+            archived = 0
+            for row in rows:
+                directive_id = row["id"] if isinstance(row, sqlite3.Row) else row[0]
+                data = json.dumps(dict(row)) if isinstance(row, sqlite3.Row) else json.dumps(row)
+                try:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO archived_directives (id, data, archived_at) VALUES (?, ?, ?)",
+                        (directive_id, data, datetime.now(timezone.utc).isoformat()),
+                    )
+                    conn.execute("DELETE FROM directives WHERE id = ?", (directive_id,))
+                    archived += 1
+                except sqlite3.Error:
+                    continue
+
+            conn.commit()
+            return archived
+
+    def clear_archived(self, max_age_days: int = 30) -> int:
+        """
+        Permanently delete archived directives older than max_age_days.
+
+        Args:
+            max_age_days: Maximum archive age in days before deletion
+
+        Returns:
+            Number of directives deleted
+        """
+        from datetime import timedelta
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        cutoff_str = cutoff.isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                "DELETE FROM archived_directives WHERE archived_at < ?",
+                (cutoff_str,),
+            )
+            return cursor.rowcount
+
 
 def main():
     """CLI entry point."""
