@@ -30,13 +30,6 @@ Usage (RECOMMENDED - v2):
 """
 
 import warnings
-warnings.warn(
-    "CogneeMemory is deprecated. Use memory.v2.Memory instead. "
-    "Run 'python -m memory.cli migrate' to migrate your data.",
-    DeprecationWarning,
-    stacklevel=2
-)
-
 import asyncio
 import json
 import os
@@ -100,6 +93,12 @@ class CogneeMemory:
 
     def __init__(self, data_dir: Optional[Path] = None):
         """Initialize memory system."""
+        warnings.warn(
+            "CogneeMemory is deprecated. Use memory.v2.Memory instead. "
+            "Run 'python -m memory.cli migrate' to migrate your data.",
+            DeprecationWarning,
+            stacklevel=2
+        )
         self.config = get_config()
         self.data_dir = data_dir or ensure_data_dir()
         self._cognee_initialized = False

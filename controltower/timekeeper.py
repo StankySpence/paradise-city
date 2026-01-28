@@ -45,6 +45,23 @@ SYNC_INTERVAL = 60  # 1 minute
 MIN_SAMPLES_FOR_ESTIMATE = 3  # Minimum completed tasks to provide estimate
 
 
+# Singleton
+_timekeeper: Optional["TimeKeeper"] = None
+
+
+def get_timekeeper() -> "TimeKeeper":
+    """Get or create singleton timekeeper."""
+    global _timekeeper
+    if _timekeeper is None:
+        _timekeeper = TimeKeeper()
+    return _timekeeper
+
+
+def reset_timekeeper() -> None:
+    global _timekeeper
+    _timekeeper = None
+
+
 @dataclass
 class TaskTiming:
     """Timing record for a completed task."""

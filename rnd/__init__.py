@@ -58,6 +58,27 @@ from .discovery import (
     discover,
 )
 
+from .patterns import (
+    PatternRecognizer,
+    DetectedPattern,
+    PatternType,
+    get_recognizer,
+)
+
+from .forge import (
+    Forge,
+    GeneratedSkill,
+    SkillStatus,
+    get_forge,
+)
+
+from .improve import (
+    SelfImprover,
+    ImprovementReport,
+    CyclePhase,
+    get_improver,
+)
+
 __all__ = [
     # Primary interface
     "RnD",
@@ -76,6 +97,21 @@ __all__ = [
     # Discovery types (from discovery.py, formerly lab/discovery)
     "DiscoveryEngine",
     "discover",
+    # Pattern Recognition (from patterns.py)
+    "PatternRecognizer",
+    "DetectedPattern",
+    "PatternType",
+    "get_recognizer",
+    # Forge - Skill Generation (from forge.py)
+    "Forge",
+    "GeneratedSkill",
+    "SkillStatus",
+    "get_forge",
+    # Self-Improvement Orchestrator (from improve.py)
+    "SelfImprover",
+    "ImprovementReport",
+    "CyclePhase",
+    "get_improver",
 ]
 
 __version__ = "1.0.0"

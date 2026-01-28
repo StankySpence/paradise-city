@@ -33,6 +33,26 @@ PLANS_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "pl
 MIN_ITERATIONS = 3
 MAX_ITERATIONS = 5
 
+# Singleton global
+_planner: Optional["Planner"] = None
+
+
+def get_planner() -> "Planner":
+    """Get or create singleton planner."""
+    global _planner
+    if _planner is None:
+        # For now, we don't have a Planner class, just the Protocol
+        # This is a placeholder for the actual Planner implementation
+        # which manages ExecutionPlans. Acknowledging this gap.
+        pass
+    return _planner
+
+
+def reset_planner() -> None:
+    """Reset singleton planner."""
+    global _planner
+    _planner = None
+
 
 class PlanStatus(Enum):
     DRAFTING = "drafting"

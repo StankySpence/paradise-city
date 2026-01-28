@@ -171,7 +171,10 @@ class Governor:
         "testtrack": 5.0,
         # Command Annex (mostly internal, low cost)
         "controltower": 5.0,
-        "academy": 10.0,
+        # Port Annex (formerly academy)
+        "customs": 10.0,
+        "immigration": 10.0,
+        "embassy": 10.0,
         # Commons Annex
         "memory": 10.0,
         "infrastructure": 5.0,

@@ -17,7 +17,7 @@ Paradise City is organized into **5 Annexes**, each containing related buildings
 ### Port Annex (AI Interface)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Port** | LLM transport (Ollama + cloud) | `client.py`, `router.py` |
+| **Port** | LLM transport (Ollama + cloud) | `client.py` |
 | **Customs** | Tier routing, policy, validation | `routing.py`, `models.py`, `integration.py` |
 | **Immigration** | Agent assembly, skill tree, swarm | `assembly.py`, `skill_tree.py`, `swarm_engine.py` |
 | **Embassy** | Provider adapters (Claude, Gemini, etc) | `base.py`, `*/adapter.py` |

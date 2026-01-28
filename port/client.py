@@ -192,6 +192,17 @@ class PortClient:
             config = self.DEFAULT_MODELS.get(tier, self.DEFAULT_MODELS["balanced"])
             return config["provider"], config["model"]
 
+    def _get_fallback_tier(self, current_tier: str) -> Optional[str]:
+        """Get the next tier to fall back to."""
+        tiers = ["fast", "balanced", "powerful"]
+        try:
+            idx = tiers.index(current_tier)
+            if idx + 1 < len(tiers):
+                return tiers[idx + 1]
+        except ValueError:
+            pass
+        return None
+
     async def complete(
         self,
         prompt: str,
@@ -222,16 +233,35 @@ class PortClient:
         # Try Ollama first unless forced to cloud
         if provider == "ollama" and not force_cloud:
             try:
-                return await self._ollama_generate(
-                    prompt=prompt,
-                    model=model,
-                    tier=tier,
-                    system=system,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    **kwargs,
-                )
+                try:
+                    return await self._ollama_generate(
+                        prompt=prompt,
+                        model=model,
+                        tier=tier,
+                        system=system,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        **kwargs,
+                    )
+                except aiohttp.ClientConnectorError:
+                    if not self._cloud_enabled:
+                        raise
+                    
+                    fallback_tier = self._get_fallback_tier(tier)
+                    if not fallback_tier:
+                        logger.warning(f"Ollama failed for {tier}, no fallback tier available")
+                        raise
+
+                    logger.warning(f"Ollama failed for {tier}, falling back to {fallback_tier}")
+                    return await self.complete(
+                        prompt,
+                        tier=fallback_tier,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        **kwargs
+                    )
             except (aiohttp.ClientError, ConnectionError) as e:
+                # Catch-all for non-connector errors that should still trigger cloud fallback
                 if not self._cloud_enabled:
                     raise
                 logger.warning(f"Ollama unavailable ({e}), falling back to cloud")

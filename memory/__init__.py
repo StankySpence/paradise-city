@@ -45,19 +45,16 @@ from memory.core.entry import MemoryEntry, MemoryState
 from memory.prospective.intentions import Intention, IntentionStatus
 
 __all__ = [
-    # v2 API
+    # v2 API (recommended)
     "Memory",
     "MemoryEntry",
     "MemoryState",
     "Intention",
     "IntentionStatus",
-    # v1 API (legacy)
-    "CogneeMemory",
-    "ResilientMemory",
-    "MemoryStatus",
-    "WriteStatus",
     # Utilities
     "get_config",
     "check_ollama",
 ]
+# Note: CogneeMemory and ResilientMemory still importable for backwards
+# compatibility but not advertised in __all__. Use Memory (v2) instead.
 __version__ = "2.0.0"

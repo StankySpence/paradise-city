@@ -56,6 +56,23 @@ RADAR_PID_FILE = CONTROLTOWER_ROOT / "radar.pid"
 RADAR_STATE_FILE = CONTROLTOWER_ROOT / "radar_state.json"
 FACTORY_TICKETS = Path.home() / ".autonomous" / "factory" / "tickets"
 
+
+# Singleton
+_radar: Optional["Radar"] = None
+
+
+def get_radar() -> "Radar":
+    global _radar
+    if _radar is None:
+        _radar = Radar()
+    return _radar
+
+
+def reset_radar() -> None:
+    global _radar
+    _radar = None
+
+
 # Configuration
 SCAN_INTERVAL = 60  # seconds between scans
 DIRECTIVE_STALE_THRESHOLD = timedelta(minutes=10)  # re-issue if not accepted

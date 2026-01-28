@@ -39,6 +39,10 @@ from .projects import ProjectRegistry, Project, ProjectStatus
 from .swarms import SwarmLauncher, SwarmProfile
 from .decisions import DecisionEngine
 from .registry import WorkRegistry, get_registry, ActiveWork
+from .feedback import Feedback, get_feedback
+from .planner import ExecutionPlan
+from .radar import Radar, get_radar
+from .timekeeper import TimeKeeper, get_timekeeper
 from .governor import (
     Governor,
     get_governor,
@@ -75,7 +79,11 @@ __all__ = [
     "SwarmProfile",
     # Decisions
     "DecisionEngine",
-    # Governor (budget management)
+    # Registry
+    "WorkRegistry",
+    "get_registry",
+    "ActiveWork",
+    # Governor
     "Governor",
     "get_governor",
     "reset_governor",
@@ -86,11 +94,18 @@ __all__ = [
     "FeasibilityResult",
     "Checkpoint",
     "CheckpointManager",
-    # Work Registry (conflict detection)
-    "WorkRegistry",
-    "get_registry",
-    "ActiveWork",
-    # Approval Workflow (Gap 10.1)
+    # Feedback
+    "Feedback",
+    "get_feedback",
+    # Planner
+    "ExecutionPlan",
+    # Radar
+    "Radar",
+    "get_radar",
+    # TimeKeeper
+    "TimeKeeper",
+    "get_timekeeper",
+    # Approval
     "ApprovalWorkflow",
     "ApprovalRequest",
     "ApprovalStatus",
