@@ -105,6 +105,23 @@ def get_grid():
     return _grid
 
 
+# Immigration spawn interface (lazy load)
+_spawn_manager = None
+
+
+def get_spawn_manager():
+    """Lazily load SpawnManager from Immigration for agent spawning."""
+    global _spawn_manager
+    if _spawn_manager is None:
+        try:
+            from immigration.spawn_interface import get_spawn_manager as _get_spawn_manager
+            _spawn_manager = _get_spawn_manager()
+        except ImportError as e:
+            logging.getLogger(__name__).warning(f"Immigration spawn interface unavailable: {e}")
+            _spawn_manager = None
+    return _spawn_manager
+
+
 def publish_event(topic: str, data: dict, source: str = "factory"):
     """Publish event to Grid (fire-and-forget)."""
     grid = get_grid()
@@ -124,14 +141,20 @@ TICK_INTERVAL = 10  # seconds
 
 
 def setup_logging() -> logging.Logger:
-    """Set up daemon logging."""
+    """Set up daemon logging with rotation."""
+    from logging.handlers import RotatingFileHandler
+
     DAEMON_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     logger = logging.getLogger("factory_daemon")
     logger.setLevel(logging.INFO)
 
-    # File handler
-    fh = logging.FileHandler(DAEMON_LOG_FILE)
+    # Rotating file handler: 5MB max, keep 3 backups
+    fh = RotatingFileHandler(
+        DAEMON_LOG_FILE,
+        maxBytes=5 * 1024 * 1024,  # 5MB
+        backupCount=3
+    )
     fh.setLevel(logging.INFO)
 
     # Console handler (for foreground mode)
@@ -198,6 +221,14 @@ class FactoryDaemon:
         # Set up signal handlers
         signal.signal(signal.SIGTERM, self._handle_shutdown)
         signal.signal(signal.SIGINT, self._handle_shutdown)
+
+        # Subscribe Trust to Grid completion events
+        try:
+            from controltower.trust import subscribe_to_grid
+            subscribe_to_grid()
+            self.logger.info("Trust subscribed to Grid events")
+        except Exception as e:
+            self.logger.warning(f"Failed to subscribe Trust to Grid: {e}")
 
         # Resume any suspended tickets from previous shutdown (Gap 7.2)
         resumed = self._resume_suspended_tickets()
@@ -629,6 +660,14 @@ class FactoryDaemon:
                     if ticket.status == TicketStatus.PENDING and not ticket.station:
                         station = self.orchestrator.route_ticket(ticket)
                         self.logger.info(f"Routed ticket {ticket.id[:8]} to {station}")
+
+                        # Spawn agent to execute the ticket
+                        spawn_result = self._spawn_agent_for_ticket(ticket, station)
+                        if spawn_result:
+                            self.logger.info(f"Spawned worker {spawn_result} for ticket {ticket.id[:8]}")
+                        else:
+                            self.logger.warning(f"Failed to spawn worker for ticket {ticket.id[:8]}")
+
                         count += 1
 
                 except (json.JSONDecodeError, KeyError) as e:
@@ -655,6 +694,67 @@ class FactoryDaemon:
 
         self.stats["tickets_processed"] += count
         return count
+
+    def _spawn_agent_for_ticket(self, ticket: Ticket, station: str) -> Optional[str]:
+        """
+        Spawn an agent via Immigration to execute a ticket.
+
+        Args:
+            ticket: The ticket to execute
+            station: The station (building) the ticket was routed to
+
+        Returns:
+            Worker ID if spawn successful, None otherwise
+        """
+        spawn_manager = get_spawn_manager()
+        if not spawn_manager:
+            self.logger.warning("Immigration spawn manager not available")
+            return None
+
+        try:
+            # Import here to avoid circular imports
+            from immigration.spawn_interface import SpawnRequest, request_spawn_sync
+
+            request = SpawnRequest(
+                ticket_id=ticket.id,
+                description=ticket.description,
+                building=station,
+                priority=ticket.priority.value if hasattr(ticket.priority, 'value') else str(ticket.priority),
+                model="sonnet",  # Default model, could be configurable
+                context=ticket.metadata or {},
+                requestor="factory",
+            )
+
+            result = request_spawn_sync(request)
+
+            if result.success:
+                # Update ticket with worker info
+                ticket.metadata = ticket.metadata or {}
+                ticket.metadata["worker_id"] = result.worker_id
+                ticket.metadata["process_id"] = result.process_id
+                ticket.metadata["spawn_time"] = datetime.now().isoformat()
+
+                # Save updated ticket
+                active_dir = TICKETS_DIR / "active"
+                active_path = active_dir / f"{ticket.id}.json"
+                if active_path.exists():
+                    active_path.write_text(json.dumps(ticket.to_dict(), indent=2))
+
+                # Publish spawn event
+                publish_event("factory.ticket.spawned", {
+                    "ticket_id": ticket.id,
+                    "worker_id": result.worker_id,
+                    "building": station,
+                })
+
+                return result.worker_id
+            else:
+                self.logger.error(f"Spawn failed for ticket {ticket.id}: {result.error}")
+                return None
+
+        except Exception as e:
+            self.logger.error(f"Error spawning agent for ticket {ticket.id}: {e}")
+            return None
 
     def check_passes(self) -> int:
         """Check for timed-out passes, escalate to dispatcher."""

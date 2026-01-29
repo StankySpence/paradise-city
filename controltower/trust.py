@@ -704,6 +704,7 @@ class TrustManager:
 
 # Singleton instance
 _manager: Optional[TrustManager] = None
+_subscribed: bool = False
 
 
 def get_trust_manager() -> TrustManager:
@@ -712,6 +713,53 @@ def get_trust_manager() -> TrustManager:
     if _manager is None:
         _manager = TrustManager()
     return _manager
+
+
+def subscribe_to_grid() -> None:
+    """
+    Subscribe TrustManager to Grid completion events.
+
+    Call this once during startup to wire Trust into the event system.
+    Listens for factory.ticket.completed events and updates trust scores.
+    """
+    global _subscribed
+    if _subscribed:
+        return
+
+    try:
+        from controltower.grid import get_grid
+
+        grid = get_grid()
+        if not grid:
+            return
+
+        manager = get_trust_manager()
+
+        async def on_ticket_completed(event):
+            """Handle ticket completion events from Factory."""
+            data = event.data
+            agent_id = data.get("agent_id")
+            building = data.get("building")
+            success = data.get("success", False)
+
+            if agent_id:
+                outcome = "success" if success else "failure"
+                manager.record_outcome(agent_id, outcome, entity_type="agent")
+                logging.getLogger(__name__).debug(
+                    f"Trust updated for {agent_id}: {outcome}"
+                )
+
+            # Also track building-level trust
+            if building:
+                outcome = "success" if success else "failure"
+                manager.record_outcome(building, outcome, entity_type="building")
+
+        grid.subscribe("factory.ticket.completed", on_ticket_completed)
+        _subscribed = True
+        logging.getLogger(__name__).info("Trust subscribed to Grid completion events")
+
+    except ImportError:
+        logging.getLogger(__name__).warning("Grid not available for Trust subscription")
 
 
 def reset_trust_manager() -> None:

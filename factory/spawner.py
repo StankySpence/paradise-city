@@ -2,13 +2,32 @@
 """
 Factory Worker Spawner - Spawn Claude Code agents for ticket execution.
 
-This module provides the capability to actually spawn Claude Code processes
+DEPRECATED: This module is used internally by Immigration's spawn_interface.
+External callers should use immigration.spawn_interface instead:
+
+    from immigration.spawn_interface import request_spawn, SpawnRequest
+
+    request = SpawnRequest(
+        ticket_id="TKT-123",
+        description="Task description",
+        building="factory",
+    )
+    result = await request_spawn(request)
+
+The Immigration spawn interface wraps this module and adds:
+- Grid event publishing for observability
+- Spawn tracking and metrics
+- Unified interface for all buildings
+
+This module provides the low-level capability to spawn Claude Code processes
 to execute work items, rather than just creating handoff documents.
 
 Architecture:
     Factory Daemon
         ↓
-    Spawner.spawn_worker()
+    immigration.spawn_interface.request_spawn()
+        ↓
+    factory.spawner.Spawner.spawn_worker()  (internal)
         ↓
     Claude Code subprocess with:
         - Handoff document as context
@@ -16,12 +35,14 @@ Architecture:
         - TimeKeeper tracking
         - Heartbeat monitoring
 
-Usage:
+Internal usage only:
     from factory.spawner import Spawner, spawn_for_ticket
 
     spawner = Spawner()
     process_id = await spawner.spawn_worker(ticket_data, building="factory")
 """
+
+import warnings
 
 import asyncio
 import json
@@ -72,14 +93,24 @@ class Spawner:
     """
     Spawns Claude Code agents as subprocesses to execute tickets.
 
+    DEPRECATED: External callers should use immigration.spawn_interface instead.
+    This class is now internal implementation detail used by Immigration.
+
     Integrates with:
-    - Academy staffing for agent configuration
+    - Immigration for agent lifecycle
     - Building charters for context
     - TimeKeeper for duration tracking
     - Heartbeat monitoring for health
     """
 
-    def __init__(self):
+    def __init__(self, _internal_call: bool = False):
+        if not _internal_call:
+            warnings.warn(
+                "Direct use of factory.spawner.Spawner is deprecated. "
+                "Use immigration.spawn_interface.request_spawn() instead.",
+                DeprecationWarning,
+                stacklevel=2
+            )
         self.active_workers: dict[str, SpawnedWorker] = {}
         ACTIVE_WORKERS.mkdir(parents=True, exist_ok=True)
         self._load_active_workers()
@@ -239,15 +270,17 @@ Begin implementation now.
             print("ERROR: Claude Code CLI not found")
             return None
 
-        # SECURITY: Validate ticket ID format
+        # SECURITY: Validate ticket ID format (TKT-123 or legacy 12-char hex)
+        raw_id = ticket_data.get("id", "unknown")
         try:
-            ticket_id = validate_identifier(
-                ticket_data.get("id", "unknown"),
-                pattern=r'^[A-Z]+-\d+$'
-            )
+            ticket_id = validate_identifier(raw_id, pattern=r'^TKT-\d+$')
         except ValueError:
-            print(f"ERROR: Invalid ticket ID format")
-            return None
+            # Try legacy hex format for backwards compatibility
+            try:
+                ticket_id = validate_identifier(raw_id, pattern=r'^[a-f0-9]{12}$')
+            except ValueError:
+                print(f"ERROR: Invalid ticket ID format: {raw_id}")
+                return None
 
         # SECURITY: Validate full ticket
         try:
@@ -386,12 +419,54 @@ Report completion when done.
         if self._is_process_alive(worker.process_id):
             return "running"
         else:
-            # Process finished - check exit code
+            # Process finished - record completion and cleanup
             worker.status = "completed"
+
+            # Record completion through lifecycle
+            self._record_worker_completion(worker, success=True)
+
             self._cleanup_worker(worker_id)
             return "completed"
 
-    def terminate_worker(self, worker_id: str) -> bool:
+    def _record_worker_completion(
+        self,
+        worker: SpawnedWorker,
+        success: bool,
+        error: Optional[str] = None,
+    ) -> None:
+        """Record worker completion through lifecycle orchestrator."""
+        try:
+            from factory.lifecycle import LifecycleOrchestrator, SpawnContext
+
+            # Reconstruct SpawnContext from worker info
+            # Note: This is minimal context; ideally we'd store full context
+            ctx = SpawnContext(
+                agent_id=worker.worker_id,
+                building=worker.building,
+                ticket_id=worker.ticket_id,
+                ticket_description="",  # Not stored in worker
+                priority="P2",  # Default
+                charter_prompt="",
+                briefing="",
+                memory_context="",
+                shift_context="",
+            )
+
+            duration = (datetime.now() - worker.started_at).total_seconds()
+
+            lifecycle = LifecycleOrchestrator()
+            lifecycle.record_completion(
+                ctx=ctx,
+                success=success,
+                summary="Task completed" if success else "Task failed",
+                error=error,
+                duration_seconds=duration,
+            )
+        except Exception as e:
+            # Log but don't fail cleanup
+            print(f"Warning: Failed to record completion: {e}")
+
+    def terminate_worker(self, worker_id: str, reason: str = "manual") -> bool:
         """Terminate a running worker."""
         if worker_id not in self.active_workers:
             return False
@@ -401,6 +476,14 @@ Report completion when done.
         try:
             os.kill(worker.process_id, 15)  # SIGTERM
             worker.status = "terminated"
+
+            # Record as failed completion
+            self._record_worker_completion(
+                worker,
+                success=False,
+                error=f"Worker terminated: {reason}",
+            )
+
             self._cleanup_worker(worker_id)
             return True
         except ProcessLookupError:

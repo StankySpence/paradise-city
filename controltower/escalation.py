@@ -225,7 +225,7 @@ class EscalationEngine:
                     ),
                     EscalationRule(
                         trigger="blocked_too_long",
-                        threshold=escalation_config.get("blocked_to_expeditor_minutes", 5),
+                        threshold=escalation_config.get("blocked_to_dispatcher_minutes", 5),
                         action=EscalationAction.ESCALATE_HUMAN,
                         params={"reason": "stalled"},
                     ),
@@ -614,7 +614,7 @@ class EscalationEngine:
             blocked_max = 3
             if thresholds_path.exists():
                 config = json.loads(thresholds_path.read_text())
-                blocked_max = config.get("escalation", {}).get("blocked_to_expeditor_minutes", 3)
+                blocked_max = config.get("escalation", {}).get("blocked_to_dispatcher_minutes", 3)
 
             if blocked_min > blocked_max:
                 rule = self._get_rule(EscalationType.BLOCKED_TOO_LONG)

@@ -438,11 +438,25 @@ class Orchestrator:
             # Log error but don't fail the operation
             print(f"Warning: Could not report to Control Tower: {e}")
 
+    def _generate_ticket_id(self) -> str:
+        """Generate sequential ticket ID in TKT-{number} format."""
+        counter_file = FACTORY_ROOT / "ticket_counter.txt"
+        counter_file.parent.mkdir(parents=True, exist_ok=True)
+
+        # Atomic counter increment
+        try:
+            current = int(counter_file.read_text().strip()) if counter_file.exists() else 0
+        except (ValueError, FileNotFoundError):
+            current = 0
+
+        next_id = current + 1
+        counter_file.write_text(str(next_id))
+
+        return f"TKT-{next_id}"
+
     def create_ticket(self, description: str, priority: Optional[str] = None) -> Ticket:
         """Create a new ticket."""
-        ticket_id = hashlib.sha256(
-            f"{description}{datetime.now().isoformat()}".encode()
-        ).hexdigest()[:12]
+        ticket_id = self._generate_ticket_id()
 
         # Priority must be provided (from Control Tower)
         if priority is None:
