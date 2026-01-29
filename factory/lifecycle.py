@@ -1,5 +1,6 @@
 """Agent lifecycle orchestrator for Paradise City."""
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -16,6 +17,10 @@ class SpawnContext:
     briefing: str
     memory_context: str
     shift_context: str
+    # Memory injection fields (GitHub #2)
+    working_memory: list = field(default_factory=list)
+    working_memory_message: str = ""
+    _injected_memory_ids: list = field(default_factory=list)
 
 @dataclass
 class CompletionResult:
@@ -43,6 +48,10 @@ class LifecycleOrchestrator:
         self._shift_change = None
         self._agent_registry = None
         self._feedback_manager = None
+        # Memory injection (GitHub #2)
+        self._memory_query_builder = None
+        self._memory_formatter = None
+        self._metrics_collector = None
 
     @property
     def charter_loader(self):
@@ -71,6 +80,50 @@ class LifecycleOrchestrator:
             from immigration.agent_registry import AgentRegistry
             self._agent_registry = AgentRegistry()
         return self._agent_registry
+
+    @property
+    def feedback(self):
+        """Get Feedback manager for recording outcomes."""
+        if self._feedback_manager is None:
+            try:
+                from controltower.feedback import Feedback
+                self._feedback_manager = Feedback()
+            except ImportError:
+                self._feedback_manager = None
+        return self._feedback_manager
+
+    @property
+    def memory_query_builder(self):
+        """Get MemoryQueryBuilder for mid-workflow injection."""
+        if self._memory_query_builder is None:
+            try:
+                from .memory_query import MemoryQueryBuilder
+                self._memory_query_builder = MemoryQueryBuilder()
+            except ImportError:
+                self._memory_query_builder = None
+        return self._memory_query_builder
+
+    @property
+    def memory_formatter(self):
+        """Get WorkingMemoryFormatter for briefing injection."""
+        if self._memory_formatter is None:
+            try:
+                from .memory_briefing import WorkingMemoryFormatter
+                self._memory_formatter = WorkingMemoryFormatter()
+            except ImportError:
+                self._memory_formatter = None
+        return self._memory_formatter
+
+    @property
+    def metrics_collector(self):
+        """Get MetricsCollector for observability."""
+        if self._metrics_collector is None:
+            try:
+                from .memory_metrics import get_metrics_collector
+                self._metrics_collector = get_metrics_collector()
+            except ImportError:
+                self._metrics_collector = None
+        return self._metrics_collector
 
     def prepare_spawn(
         self,
@@ -110,6 +163,69 @@ class LifecycleOrchestrator:
         # Load shift context
         shift_ctx = self.shift_change.get_context_for_spawn(building)
 
+        # Memory injection (GitHub #2)
+        working_memory = []
+        working_memory_message = ""
+        injected_memory_ids = []
+
+        if self.memory_query_builder and self.memory_formatter:
+            start_time = time.time()
+            try:
+                # Build ticket context for memory query
+                ticket_context = {
+                    "description": ticket_description,
+                    "building": building,
+                    "station": building,  # Building acts as station
+                    "priority": priority,
+                }
+
+                # Query memory for relevant patterns
+                search_results = self.memory_query_builder.query_for_ticket(
+                    ticket_context, limit=10
+                )
+
+                if search_results:
+                    # Format for briefing
+                    briefs = self.memory_formatter.format_search_results(
+                        search_results, station=building
+                    )
+
+                    # Store in working memory
+                    working_memory = [
+                        {
+                            "priority": b.priority,
+                            "memory": b.memory,
+                            "memory_id": b.memory_id,
+                            "reason": b.reason,
+                            "confidence": b.confidence,
+                        }
+                        for b in briefs
+                    ]
+
+                    # Create system message
+                    working_memory_message = self.memory_formatter.format_system_message(briefs)
+
+                    # Store IDs for reinforcement
+                    injected_memory_ids = [
+                        {"id": b.memory_id, "priority": b.priority}
+                        for b in briefs
+                    ]
+
+                    # Record metrics
+                    if self.metrics_collector:
+                        latency = (time.time() - start_time) * 1000
+                        self.metrics_collector.record_query(latency, True, len(search_results))
+                        critical_count = sum(1 for b in briefs if b.priority == "critical")
+                        self.metrics_collector.record_injection(len(briefs), critical_count)
+
+            except Exception as e:
+                # Record failed query
+                if self.metrics_collector:
+                    latency = (time.time() - start_time) * 1000
+                    self.metrics_collector.record_query(latency, False)
+                # Graceful degradation - continue without memory
+                pass
+
         return SpawnContext(
             agent_id=agent_id,
             building=building,
@@ -120,6 +236,9 @@ class LifecycleOrchestrator:
             briefing=briefing or "Standard briefing",
             memory_context=memory_formatted,
             shift_context=shift_ctx,
+            working_memory=working_memory,
+            working_memory_message=working_memory_message,
+            _injected_memory_ids=injected_memory_ids,
         )
 
     def _build_charter_prompt(
@@ -172,7 +291,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         if ctx.briefing:
             sections.append(f"## Pre-Work Briefing\n{ctx.briefing}")
 
-        if ctx.memory_context and ctx.memory_context != "No relevant memories.":
+        # Working memory from mid-workflow injection (GitHub #2)
+        if ctx.working_memory_message:
+            sections.append(ctx.working_memory_message)
+        elif ctx.memory_context and ctx.memory_context != "No relevant memories.":
+            # Fallback to static memory context
             sections.append(f"## Relevant Memory\n{ctx.memory_context}")
 
         if ctx.shift_context:
@@ -204,6 +327,40 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         # Record to agent registry
         self.agent_registry.record_completion(ctx.agent_id, success)
 
+        # Record to Feedback for routing optimization
+        if self.feedback:
+            try:
+                self.feedback.record_outcome(
+                    task_id=ctx.ticket_id,
+                    building=ctx.building,
+                    task_type="ticket",  # Could be more specific based on ticket metadata
+                    model="sonnet",  # TODO: get actual model from spawn context
+                    provider="claude",
+                    tier="balanced",
+                    success=success,
+                    cost=0.0,  # TODO: track actual costs
+                    duration_seconds=duration_seconds,
+                    error=error,
+                )
+            except Exception:
+                pass  # Graceful degradation
+
+        # Publish completion event to Grid for Trust updates
+        try:
+            from controltower.grid import get_grid
+            grid = get_grid()
+            if grid:
+                grid.publish_sync("factory.ticket.completed", {
+                    "ticket_id": ctx.ticket_id,
+                    "agent_id": ctx.agent_id,
+                    "building": ctx.building,
+                    "success": success,
+                    "duration_seconds": duration_seconds,
+                    "error": error,
+                }, source="factory")
+        except Exception:
+            pass  # Graceful degradation
+
         # Record to memory
         try:
             from memory.v2 import Memory
@@ -229,6 +386,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                         "agent_id": ctx.agent_id,
                     }
                 )
+
+            # Reinforce memories that were injected (GitHub #2)
+            if ctx._injected_memory_ids:
+                self._reinforce_memories(memory, ctx._injected_memory_ids, success)
+
         except ImportError:
             pass  # Memory not available
 
@@ -253,3 +415,42 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             error=error,
             duration_seconds=duration_seconds,
         )
+
+    def _reinforce_memories(self, memory, injected_ids: list, success: bool):
+        """
+        Reinforce injected memories based on outcome (GitHub #2).
+
+        FSRS-6 ratings:
+        - 1 = Again (failed to help)
+        - 2 = Hard (somewhat helpful)
+        - 3 = Good (helpful)
+        - 4 = Easy (very helpful)
+
+        If task succeeded, we rate critical memories as "Good" (3),
+        others as "Hard" (2). If task failed, we rate all as "Hard" (2)
+        to slightly reinforce without boosting.
+        """
+        for mem_info in injected_ids:
+            memory_id = mem_info.get("id")
+            priority = mem_info.get("priority", "low")
+
+            if not memory_id:
+                continue
+
+            try:
+                if success:
+                    # Success: critical=Good, others=Hard
+                    rating = 3 if priority == "critical" else 2
+                else:
+                    # Failure: everything gets Hard (mild reinforcement)
+                    rating = 2
+
+                memory.review(memory_id, rating)
+
+                # Record metric
+                if self.metrics_collector:
+                    self.metrics_collector.record_reinforcement(rating)
+
+            except Exception:
+                # Skip if memory doesn't exist or review fails
+                pass
