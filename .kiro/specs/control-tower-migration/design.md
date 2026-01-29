@@ -71,7 +71,7 @@ controltower/
 │
 ├── Orchestration Layer (from kitchen)
 ├── planner.py            # 3-5 iteration planning (from planning_loop.py)
-├── coordinator.py        # Plan review (from head_chef.py)
+├── coordinator.py        # Plan review (from supervisor.py)
 ├── router.py             # Work routing (from orchestrator.py)
 ├── escalation.py         # Policy enforcement (from kitchen/escalation.py)
 │
@@ -393,7 +393,7 @@ CREATE TABLE plan_iterations (
 {
     "kitchen": {
         "capabilities": ["implement", "build", "create", "add", "modify"],
-        "stations": ["grill", "saucier", "garde_manger", "pastry", "dishwasher"],
+        "stations": ["builder", "researcher", "prep_worker", "integrator", "verifier"],
         "max_concurrent_tickets": 10,
         "cost_per_hour": 5.0,
         "accepts_execution_plans": true
@@ -582,7 +582,7 @@ postal.send(
 
 ### Phase 2: Move Strategic Logic (Week 2, Sprint 2)
 1. Move planning_loop.py → planner.py
-2. Move head_chef.py → coordinator.py
+2. Move supervisor.py → coordinator.py
 3. Extract routing → router.py
 4. Move escalation.py
 5. Create execution_plans.py

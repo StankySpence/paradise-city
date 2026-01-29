@@ -37,7 +37,7 @@ Successfully extracted all routing logic from Kitchen's orchestrator to Control 
 ### ✅ 11.5 Add route_to_kitchen_station() method
 - Implemented dedicated station routing method
 - Uses Kitchen's routing_rules from config
-- Defaults to "grill" station when no pattern matches
+- Defaults to "builder" station when no pattern matches
 
 ### ✅ 11.6 Add analyze_dependencies() method
 - Implemented dependency analysis
@@ -77,7 +77,7 @@ decision = router.route_work(
 
 **Returns:**
 - Primary building (kitchen, testtrack, repairshop)
-- Primary station (for kitchen: grill, saucier, etc.)
+- Primary station (for kitchen: builder, researcher, etc.)
 - Supporting buildings needed
 - Routing reason and confidence
 - Priority level (P0-P3)
@@ -107,7 +107,7 @@ station = router.route_to_kitchen_station(
 **Features:**
 - Pattern-based station selection
 - Uses Kitchen's routing rules
-- Defaults to grill station
+- Defaults to builder station
 
 ### 4. Dependency Analysis
 ```python
@@ -158,7 +158,7 @@ deps = router.analyze_dependencies(
 ### Test Coverage
 - ✅ Priority detection (explicit and keyword-based)
 - ✅ Building routing (kitchen, testtrack, default)
-- ✅ Station routing (grill, saucier, default)
+- ✅ Station routing (builder, researcher, default)
 - ✅ Dependency analysis (explicit and implicit)
 - ✅ Complexity estimation (simple, medium, complex)
 - ✅ Full routing decisions with context
@@ -175,7 +175,7 @@ deps = router.analyze_dependencies(
 $ python controltower/router.py "implement authentication feature" --priority P1
 
 Building: kitchen
-Station: grill
+Station: builder
 Priority: P1
 Complexity: simple
 Confidence: 0.90
@@ -203,7 +203,7 @@ $ python controltower/router.py "test the authentication flow" --json
 $ python controltower/router.py "research best practices for OAuth implementation"
 
 Building: kitchen
-Station: grill
+Station: builder
 Priority: P2
 Complexity: complex
 Confidence: 0.90

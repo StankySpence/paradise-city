@@ -309,7 +309,7 @@ City Hall (Command Center)
 ### Migration Path
 
 1. Move `kitchen/planning_loop.py` → `cityhall/planner.py`
-2. Move `kitchen/head_chef.py` → `cityhall/orchestrator.py`
+2. Move `kitchen/supervisor.py` → `cityhall/orchestrator.py`
 3. Extract routing from `kitchen/orchestrator.py` → `cityhall/router.py`
 4. Move `kitchen/escalation.py` → `cityhall/escalation.py`
 5. Update `cityhall/directives.py` to use new orchestration layer

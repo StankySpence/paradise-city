@@ -39,7 +39,7 @@ class Orchestrator:
 ```
 
 ```python
-# kitchen/head_chef.py
+# kitchen/supervisor.py
 class HeadChef:
     - review_plan()            # ❌ STRATEGIC: plan approval
     - coordinate_stations()    # ❌ STRATEGIC: resource allocation
@@ -259,7 +259,7 @@ Accept the current architecture but:
 
 1. ⚠️ **Create CityHallOrchestrator** class in Control Tower
 2. ⚠️ **Move planning_loop.py** to controltower/
-3. ⚠️ **Move head_chef.py** to controltower/
+3. ⚠️ **Move supervisor.py** to controltower/
 4. ⚠️ **Update Kitchen** to receive execution plans from Control Tower
 5. ⚠️ **Update directives** to include full execution plans
 
@@ -364,7 +364,7 @@ CEO (Control Tower) → Creates detailed plan
 **Implementation Priority:**
 1. **P0:** Document the issue (done)
 2. **P1:** Move planning_loop.py to Control Tower
-3. **P1:** Move head_chef.py to Control Tower
+3. **P1:** Move supervisor.py to Control Tower
 4. **P2:** Update Kitchen to receive plans
 5. **P2:** Update directives to include plans
 6. **P3:** Simplify Kitchen orchestrator

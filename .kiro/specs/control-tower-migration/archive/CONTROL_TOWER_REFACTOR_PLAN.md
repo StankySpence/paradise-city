@@ -66,7 +66,7 @@ User Request → Control Tower → Directive → Control Tower
 
 **Key Files:**
 - `controltower/planner.py` (from kitchen/planning_loop.py)
-- `controltower/coordinator.py` (from kitchen/head_chef.py)
+- `controltower/coordinator.py` (from kitchen/supervisor.py)
 - `controltower/router.py` (routing logic from kitchen/orchestrator.py)
 - `controltower/escalation.py` (from kitchen/escalation.py)
 - `controltower/execution_plans.py` (NEW - generate detailed plans)
@@ -169,9 +169,9 @@ def generate_execution_plan(self, plan: ExecutionPlan) -> dict:
     """
 ```
 
-### 2.2 Move head_chef.py → coordinator.py
+### 2.2 Move supervisor.py → coordinator.py
 
-**Source:** `kitchen/head_chef.py`  
+**Source:** `kitchen/supervisor.py`  
 **Destination:** `controltower/coordinator.py`
 
 **Changes:**
@@ -427,7 +427,7 @@ ROUTES = {
 1. ✅ Create Control Tower directory structure
 2. ✅ Write PROTOCOL.md
 3. ✅ Create planner.py (from planning_loop.py)
-4. ✅ Create coordinator.py (from head_chef.py)
+4. ✅ Create coordinator.py (from supervisor.py)
 5. ✅ Create router.py (extract from orchestrator.py)
 
 ### Week 2: Integration

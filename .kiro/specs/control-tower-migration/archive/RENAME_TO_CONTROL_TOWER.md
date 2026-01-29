@@ -36,7 +36,7 @@ cityhall/
 
 kitchen/
 ├── planning_loop.py      # MOVE TO CONTROL TOWER
-├── head_chef.py          # MOVE TO CONTROL TOWER
+├── supervisor.py          # MOVE TO CONTROL TOWER
 ├── orchestrator.py       # SIMPLIFY, extract routing
 ├── escalation.py         # MOVE TO CONTROL TOWER
 └── ...
@@ -59,7 +59,7 @@ controltower/
 │
 └── Orchestration Layer (from kitchen)
     ├── planner.py        # from kitchen/planning_loop.py
-    ├── coordinator.py    # from kitchen/head_chef.py
+    ├── coordinator.py    # from kitchen/supervisor.py
     ├── router.py         # extracted from kitchen/orchestrator.py
     └── escalation.py     # from kitchen/escalation.py
 ```
@@ -151,9 +151,9 @@ def send_to_kitchen(self, plan: ExecutionPlan) -> None:
     )
 ```
 
-### 2.2 Move head_chef.py → coordinator.py
+### 2.2 Move supervisor.py → coordinator.py
 
-**Source:** `kitchen/head_chef.py`  
+**Source:** `kitchen/supervisor.py`  
 **Destination:** `controltower/coordinator.py`
 
 **Changes:**
@@ -455,7 +455,7 @@ controltower/config/
 {
     "kitchen": {
         "capabilities": ["implement", "build", "create", "add"],
-        "stations": ["grill", "saucier", "garde_manger", "pastry", "dishwasher"],
+        "stations": ["builder", "researcher", "prep_worker", "integrator", "verifier"],
         "max_concurrent": 10,
         "cost_per_hour": 5.0
     },
@@ -646,7 +646,7 @@ if __name__ == "__main__":
 ### Week 1: Rename & Consolidate
 - Day 1: Run migration script (rename cityhall → controltower)
 - Day 2: Move planning_loop.py → planner.py
-- Day 3: Move head_chef.py → coordinator.py
+- Day 3: Move supervisor.py → coordinator.py
 - Day 4: Extract routing → router.py
 - Day 5: Move escalation.py
 

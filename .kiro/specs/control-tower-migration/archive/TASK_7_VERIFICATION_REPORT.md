@@ -232,7 +232,7 @@ Can send to: ['testtrack', 'repairshop', 'library', 'lab', 'controltower']
 
 #### 4. Kitchen Ticket Routing
 ```
-✓ Ticket routed to: grill
+✓ Ticket routed to: builder
 ✓ Ticket status: routed
 ```
 

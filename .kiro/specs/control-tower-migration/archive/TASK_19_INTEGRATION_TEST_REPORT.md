@@ -108,7 +108,7 @@ Successfully created and executed comprehensive integration tests for the Contro
 [4] Kitchen receives execution plan
     Ticket ID: plan-190709
     Ticket status: routed
-    Station: grill
+    Station: builder
 
 [5] Verify end-to-end flow
     ✓ Control Tower → Kitchen flow PASSED
@@ -172,7 +172,7 @@ Successfully created and executed comprehensive integration tests for the Contro
     Priority: P1
     Complexity: simple
     Reason: Matched pattern: implement|add|create|build
-    Station: grill
+    Station: builder
     ✓ Implementation routed to Kitchen
 
 [2] Test Test Track routing
@@ -214,17 +214,17 @@ Successfully created and executed comprehensive integration tests for the Contro
     Station assignments: 3
 
 [2] Verify phase structure
-    Phase 1: design (saucier)
-    Phase 2: implement (grill) - Dependencies: design
-    Phase 3: test (garde_manger) - Dependencies: implement
+    Phase 1: design (researcher)
+    Phase 2: implement (builder) - Dependencies: design
+    Phase 3: test (prep_worker) - Dependencies: implement
 
 [3] Verify phase dependencies
     ✓ Phase dependencies correct
 
 [4] Verify station assignments
-    Station saucier: 1 phases, 5 min
-    Station grill: 1 phases, 10 min
-    Station garde_manger: 1 phases, 5 min
+    Station researcher: 1 phases, 5 min
+    Station builder: 1 phases, 10 min
+    Station prep_worker: 1 phases, 5 min
     ✓ All stations assigned
 
 [5] Validate execution plan

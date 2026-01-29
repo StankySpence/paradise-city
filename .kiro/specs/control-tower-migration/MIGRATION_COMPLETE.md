@@ -242,7 +242,7 @@ The Control Tower migration has been successfully completed with all tasks finis
 
 ### Files Deleted (3)
 - kitchen/planning_loop.py (moved to controltower/planner.py)
-- kitchen/head_chef.py (moved to controltower/coordinator.py)
+- kitchen/supervisor.py (moved to controltower/coordinator.py)
 - kitchen/escalation.py (moved to controltower/escalation.py)
 
 ---

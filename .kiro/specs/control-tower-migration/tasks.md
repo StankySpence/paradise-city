@@ -103,7 +103,7 @@
   - [x] 9.8 Verify planning loop works independently
 
 - [x] 10. Move Head Chef Logic
-  - [x] 10.1 Copy kitchen/head_chef.py → controltower/coordinator.py
+  - [x] 10.1 Copy kitchen/supervisor.py → controltower/coordinator.py
   - [x] 10.2 Rename HeadChef → Coordinator
   - [x] 10.3 Update to work with ExecutionPlan
   - [x] 10.4 Add coordinate_buildings() method
@@ -265,7 +265,7 @@
 
 - [x] 26. Cleanup
   - [x] 26.1 Remove kitchen/planning_loop.py (moved to Control Tower) - Already removed
-  - [x] 26.2 Remove kitchen/head_chef.py (moved to Control Tower) - Already removed
+  - [x] 26.2 Remove kitchen/supervisor.py (moved to Control Tower) - Already removed
   - [x] 26.3 Remove kitchen/escalation.py (moved to Control Tower) - Moved to controltower/
   - [x] 26.4 Remove .migration-backup/ after verification period
   - [x] 26.5 Clean up test-migration-copy/ directory

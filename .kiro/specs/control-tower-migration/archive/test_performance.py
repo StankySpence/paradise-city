@@ -151,7 +151,7 @@ def test_planning_loop_performance(suite: PerformanceTestSuite):
         {"name": "Phase 2", "description": "Implement"},
         {"name": "Phase 3", "description": "Test"},
     ]
-    plan.stations_needed = ["grill"]
+    plan.stations_needed = ["builder"]
     
     for i in range(MIN_ITERATIONS):
         plan.add_iteration([f"Iteration {i+1}"])
@@ -175,7 +175,7 @@ def test_planning_loop_performance(suite: PerformanceTestSuite):
         {"name": f"Phase {i}", "description": f"Complex phase {i}"}
         for i in range(10)
     ]
-    plan.stations_needed = ["grill", "saucier", "garde-manger"]
+    plan.stations_needed = ["builder", "researcher", "prep_worker"]
     plan.constraints = ["Security", "Performance", "Scalability"]
     
     coordinator = Coordinator()
@@ -271,7 +271,7 @@ def test_execution_plan_generation_time(suite: PerformanceTestSuite):
             {
                 "name": "Setup",
                 "description": "Setup environment",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 5,
                 "estimated_cost_dollars": 0.25,
                 "success_criteria": ["Environment ready"],
@@ -280,7 +280,7 @@ def test_execution_plan_generation_time(suite: PerformanceTestSuite):
             {
                 "name": "Implement",
                 "description": "Write code",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.50,
                 "success_criteria": ["Code written"],
@@ -289,7 +289,7 @@ def test_execution_plan_generation_time(suite: PerformanceTestSuite):
             {
                 "name": "Test",
                 "description": "Run tests",
-                "station": "dishwasher",
+                "station": "verifier",
                 "estimated_time_minutes": 5,
                 "estimated_cost_dollars": 0.25,
                 "success_criteria": ["Tests pass"],
@@ -322,7 +322,7 @@ def test_execution_plan_generation_time(suite: PerformanceTestSuite):
         complex_phases.append({
             "name": f"Phase {i+1}",
             "description": f"Complex phase {i+1} with dependencies",
-            "station": ["grill", "saucier", "garde-manger"][i % 3],
+            "station": ["builder", "researcher", "prep_worker"][i % 3],
             "estimated_time_minutes": 10 + i,
             "estimated_cost_dollars": 0.5 + (i * 0.1),
             "success_criteria": [f"Phase {i+1} complete"],
@@ -385,7 +385,7 @@ def test_end_to_end_directive_flow(suite: PerformanceTestSuite):
         {"name": "Implement", "description": "Implement auth"},
         {"name": "Test", "description": "Test auth"},
     ]
-    plan.stations_needed = ["grill", "saucier"]
+    plan.stations_needed = ["builder", "researcher"]
     
     # Step 2: Planning iterations
     coordinator = Coordinator()
@@ -406,7 +406,7 @@ def test_end_to_end_directive_flow(suite: PerformanceTestSuite):
             {
                 "name": phase["name"],
                 "description": phase["description"],
-                "station": routing.primary_station or "grill",
+                "station": routing.primary_station or "builder",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.5,
                 "success_criteria": [f"{phase['name']} complete"],
