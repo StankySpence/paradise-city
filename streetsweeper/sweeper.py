@@ -103,7 +103,7 @@ class Sweeper:
         if self._checks_loaded:
             return
 
-        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography
+        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography, execution_pipeline, data_flow
         self._buildings_check = buildings.check_all_buildings
         self._state_check = state.check_state_files
         self._budget_check = budget.check_budget
@@ -114,6 +114,8 @@ class Sweeper:
         self._import_validation_check = import_validation.check_import_validation
         self._terminology_check = terminology.check_terminology
         self._cartography_check = cartography.check_cartography  # Building diagrams
+        self._execution_pipeline_check = execution_pipeline.run_check  # Phase 6: Factory → Immigration
+        self._data_flow_check = data_flow.run_check  # Phase 6: Completion → Feedback → Trust → Memory
         self._checks_loaded = True
 
     def sweep(self, level: str = "standard") -> SweepReport:
@@ -151,6 +153,8 @@ class Sweeper:
             report.checks.append(self._agent_loops_check())  # Gap 3.3
             report.checks.append(self._import_validation_check())
             report.checks.append(self._cartography_check())  # Building diagrams
+            report.checks.append(self._execution_pipeline_check())  # Phase 6: Pipeline connectivity
+            report.checks.append(self._data_flow_check())  # Phase 6: Data flow chain
 
         # Deep/Forensic - detailed analysis
         if sweep_level in (SweepLevel.DEEP, SweepLevel.FORENSIC):

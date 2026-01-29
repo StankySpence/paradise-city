@@ -13,6 +13,8 @@ from . import agent_validation  # Gaps 3.2, 3.3
 from . import import_validation  # Import resolution check
 from . import terminology       # Kitchen -> Factory term checker
 from . import cartography       # Building diagram generation
+from . import execution_pipeline  # Phase 6: Factory → Immigration pipeline
+from . import data_flow           # Phase 6: Completion → Feedback → Trust → Memory
 
 __all__ = [
     "buildings",
@@ -24,4 +26,6 @@ __all__ = [
     "import_validation",
     "terminology",
     "cartography",
+    "execution_pipeline",
+    "data_flow",
 ]

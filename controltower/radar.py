@@ -135,14 +135,20 @@ class Radar:
         self._grid = None
 
     def _setup_logging(self) -> logging.Logger:
-        """Configure logging."""
+        """Configure logging with rotation."""
+        from logging.handlers import RotatingFileHandler
+
         CONTROLTOWER_ROOT.mkdir(parents=True, exist_ok=True)
 
         logger = logging.getLogger("radar")
         logger.setLevel(logging.INFO)
 
-        # File handler
-        file_handler = logging.FileHandler(RADAR_LOG)
+        # Rotating file handler: 5MB max, keep 3 backups
+        file_handler = RotatingFileHandler(
+            RADAR_LOG,
+            maxBytes=5 * 1024 * 1024,  # 5MB
+            backupCount=3
+        )
         file_handler.setFormatter(
             logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
         )
