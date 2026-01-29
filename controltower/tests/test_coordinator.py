@@ -212,7 +212,7 @@ def test_coordinate_stations_heat_level(coordinator, basic_plan):
 
 
 def test_coordinate_stations_test_phase(coordinator):
-    """Test that test phases route to dishwasher."""
+    """Test that test phases route to verifier."""
     plan = create_plan("test task", "app", "python")
     plan.phases = [{"name": "Test", "description": "Verify functionality"}]
     

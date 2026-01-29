@@ -2,6 +2,7 @@
 
 **Sensitivity:** INTERNAL
 **Purpose:** Self-improving multi-agent orchestration framework
+**Security Status:** ✅ All hardening sprints complete (2026-01-28)
 
 ---
 
@@ -22,12 +23,15 @@ Paradise City is organized into **5 Annexes**, each containing related buildings
 | **Immigration** | Agent assembly, skill tree, swarm, charters, registry | `assembly.py`, `skill_tree.py`, `swarm_engine.py`, `charter.py`, `agent_registry.py` |
 | **Embassy** | Provider adapters (Claude, Gemini, etc) | `base.py`, `*/adapter.py` |
 
-> **Note:** The `academy/` module is deprecated. Use `customs/`, `immigration/`, and `embassy/` directly.
+> **Note:** The `academy/` module is deprecated (archived to `.archive/`). Use `customs/`, `immigration/`, and `embassy/` directly.
 
 ### Factory Annex (Building)
 | Building | Purpose | Key Files |
 |----------|---------|-----------|
-| **Factory** | Task orchestration, ticket lifecycle, agent spawning, lifecycle | `orchestrator.py`, `daemon.py`, `spawner.py`, `lifecycle.py` |
+| **Factory** | Task orchestration, ticket lifecycle, lifecycle | `orchestrator.py`, `daemon.py`, `lifecycle.py` |
+| **Immigration** | Agent spawning (canonical interface) | `spawn_interface.py`, `spawner.py` (internal) |
+
+> **Note:** Factory spawning now goes through `immigration.spawn_interface`. Factory's `escalation.py` and `trust.py` are thin wrappers that import from ControlTower.
 | **R&D** | Unified research + discovery (absorbs Library + Lab) | `rnd.py`, `discovery.py` |
 
 ### QA Annex (Testing)
@@ -48,19 +52,20 @@ Paradise City is organized into **5 Annexes**, each containing related buildings
 
 ---
 
-## Security
+## Security ✅
 
-Paradise City implements defense-in-depth security. See `SECURITY.md` for full details.
+Paradise City implements defense-in-depth security. **All 6 hardening sprints complete.** See `SECURITY.md` for full details.
 
 ### Security Layers
-| Layer | Component | Purpose |
-|-------|-----------|---------|
-| Input Validation | `core/security.py`, `core/schemas.py` | Path validation, identifier patterns, payload sanitization |
-| Credentials | Locksmith | AES-256-GCM vault with macOS Keychain |
-| Approval | Postal | Human-in-the-loop for sensitive operations |
-| Trust | Control Tower | L0-L3 trust ladder for agent autonomy |
-| Budget | Governor | Cost tracking, pressure gates, auto-throttle |
-| Health | Street Sweeper | 40+ automated checks per session |
+| Layer | Component | Purpose | Status |
+|-------|-----------|---------|--------|
+| Input Validation | `core/security.py`, `core/schemas.py` | Path validation, identifier patterns, payload sanitization | ✅ |
+| Credentials | Locksmith | AES-256-GCM vault with macOS Keychain | ✅ |
+| Approval | Postal | Human-in-the-loop for sensitive operations | ✅ |
+| Trust | Control Tower | L0-L3 trust ladder for agent autonomy | ✅ |
+| Budget | Governor | Cost tracking, pressure gates, auto-throttle | ✅ |
+| Health | Street Sweeper | 40+ automated checks per session | ✅ |
+| Agent Isolation | Charter System | Building-scoped capabilities via CHARTER.md | ✅ |
 
 ### Charter System
 Building-scoped agent isolation via `CHARTER.md` files:
@@ -73,9 +78,22 @@ Current charters: `factory/CHARTER.md`, `controltower/CHARTER.md`, `rnd/CHARTER.
 
 ### Agent Lifecycle
 Full lifecycle management via `factory/lifecycle.py`:
-1. **Spawn**: charter + briefing + memory context + shift context
+1. **Spawn**: charter + briefing + memory context + shift context (via `immigration.spawn_interface`)
 2. **Execute**: agent runs with full building-scoped context
-3. **Complete**: feedback + learning + shift handoff
+3. **Complete**: feedback + learning + shift handoff + trust update
+
+**Data Flow on Completion:**
+```
+Ticket Complete → lifecycle.record_completion()
+                      ↓
+              feedback.record_outcome() → feedback.db
+                      ↓
+              Grid: factory.ticket.completed
+                      ↓
+              trust.record_outcome() → trust.db
+                      ↓
+              memory.add() → patterns/pitfalls
+```
 
 ---
 
@@ -95,8 +113,13 @@ Continuous monitoring daemon that scans for stuck directives, stale tickets, and
 ### TimeKeeper (Inside Control Tower)
 Tracks how long agents spend on tasks for metrics and billing.
 
-### Spawner (Inside Factory)
-Actually spawns Claude Code subprocess agents to execute tickets (not just handoffs).
+### Spawner (Via Immigration)
+Agent spawning is owned by Immigration. Factory requests spawns via `immigration.spawn_interface`:
+```python
+from immigration.spawn_interface import request_spawn, SpawnRequest
+result = await request_spawn(SpawnRequest(ticket_id="TKT-123", ...))
+```
+The underlying `factory/spawner.py` is internal implementation (deprecated for direct use).
 
 ### Trust Ladder (Factory Protocol)
 - **L0** = Review everything (new agents)

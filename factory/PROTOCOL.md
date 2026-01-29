@@ -67,50 +67,50 @@ python factory/orchestrator.py status    # View tickets
 
 ---
 
-## Spawner Security
+## Spawner Security ✅
 
-The `spawner.py` module spawns Claude Code subprocess agents. Security hardening in progress:
+The `spawner.py` module spawns Claude Code subprocess agents. All security hardening is complete.
 
-### Current Vulnerabilities (Being Fixed)
+### Vulnerabilities - ALL FIXED ✅
 | ID | Issue | Status |
 |----|-------|--------|
-| V3 | Unvalidated prompt injection | **OPEN** - ticket description passed directly to LLM |
-| V6 | Path traversal via ticket_id | **OPEN** - handoff path uses unvalidated ticket_id |
+| V3 | Unvalidated prompt injection | **FIXED** - Uses `TicketPayload` from `core/schemas.py` |
+| V6 | Path traversal via ticket_id | **FIXED** - Uses `validate_path` from `core/security.py` |
 
-### Planned Security Measures
-1. **Input Validation** - Validate ticket_id format (`^[A-Z]+-\d+$`)
-2. **Path Validation** - Ensure handoff path within allowed directories
-3. **Payload Sanitization** - Filter prompt injection patterns from descriptions
-4. **Charter Injection** - Load building charter to restrict agent capabilities
-5. **Agent ID Validation** - Verify agent identity before granting trust benefits
+### Implemented Security Measures
+1. **Input Validation** - `validate_identifier()` validates ticket_id format
+2. **Path Validation** - `validate_path()` ensures paths within allowed directories
+3. **Payload Sanitization** - `TicketPayload` filters prompt injection patterns
+4. **Charter Injection** - `load_charter()` loads building-scoped constraints
+5. **Agent Lifecycle** - `factory/lifecycle.py` orchestrates full spawn/complete flow
 
-### Spawner Security Flow (Planned)
+### Spawner Security Flow (Implemented)
 ```
 Spawn Request
      │
      ▼
 ┌─────────────────────────┐
-│ 1. Validate ticket_id   │──→ Reject if invalid format
+│ 1. Validate ticket_id   │──→ Reject if invalid format ✅
 └─────────────────────────┘
      │
      ▼
 ┌─────────────────────────┐
-│ 2. Validate paths       │──→ Reject if outside allowed dirs
+│ 2. Validate paths       │──→ Reject if outside allowed dirs ✅
 └─────────────────────────┘
      │
      ▼
 ┌─────────────────────────┐
-│ 3. Sanitize description │──→ Filter injection patterns
+│ 3. Sanitize description │──→ Filter injection patterns ✅
 └─────────────────────────┘
      │
      ▼
 ┌─────────────────────────┐
-│ 4. Load charter         │──→ Building-scoped constraints
+│ 4. Load charter         │──→ Building-scoped constraints ✅
 └─────────────────────────┘
      │
      ▼
 ┌─────────────────────────┐
-│ 5. Generate briefing    │──→ Health + memory context
+│ 5. Generate briefing    │──→ Health + memory context ✅
 └─────────────────────────┘
      │
      ▼
@@ -123,8 +123,7 @@ See `SECURITY.md` for full details.
 
 ## Known Issues
 
-- V3: Prompt injection in spawner (security hardening planned)
-- V6: Path traversal in spawner (security hardening planned)
+None - all security vulnerabilities have been fixed.
 
 ---
 

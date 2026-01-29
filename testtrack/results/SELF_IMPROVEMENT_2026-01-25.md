@@ -31,21 +31,21 @@ Paradise City's Board of Directors (Swarm Engine) has completed a comprehensive 
 
 #### 1. Fix Deprecated Terminology (71 violations)
 Kitchen terminology still appears across the codebase:
-- `grill` → `builder` (7 files)
-- `saucier` → `researcher` (10 files)
-- `pastry` → `integrator`
-- `line_cook` → `worker` (6 files)
-- `head_chef` → `supervisor` (10 files)
-- `sous_chef` → `lead` (11 files)
-- `expeditor` → `dispatcher`
+- `builder` → `builder` (7 files)
+- `researcher` → `researcher` (10 files)
+- `integrator` → `integrator`
+- `worker` → `worker` (6 files)
+- `supervisor` → `supervisor` (10 files)
+- `coordinator` → `lead` (11 files)
+- `dispatcher` → `dispatcher`
 
 **Files to update:**
-- `factory/heat.py` - Multiple grill/expeditor references
-- `factory/router.py` - grill/pastry references
-- `factory/protocol.py` - line_cook references
-- `factory/passes.py` - grill/saucier references
-- `factory/trust.py` - Multiple grill references
-- `factory/cartographer.py` - pastry reference
+- `factory/heat.py` - Multiple builder/dispatcher references
+- `factory/router.py` - builder/integrator references
+- `factory/protocol.py` - worker references
+- `factory/passes.py` - builder/researcher references
+- `factory/trust.py` - Multiple builder references
+- `factory/cartographer.py` - integrator reference
 
 **Estimated effort:** 1-2 hours (search/replace with validation)
 
@@ -124,7 +124,7 @@ This creates a true self-improving loop where the city learns from every executi
 **Batch fix deprecated terminology:**
 ```bash
 # Run automated replacement
-sed -i 's/grill/builder/g; s/saucier/researcher/g; s/pastry/integrator/g' factory/*.py
+sed -i 's/builder/builder/g; s/researcher/researcher/g; s/integrator/integrator/g' factory/*.py
 # Validate imports still work
 python -m streetsweeper sweep quick
 ```

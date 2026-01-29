@@ -37,18 +37,20 @@ except ImportError:
 # Configuration
 PARADISE_DIR = Path.home() / ".autonomous" / "paradise-city"
 FACTORY_DIR = Path.home() / ".autonomous" / "factory"
-WATCHDOG_DIR = PARADISE_DIR / "academy" / "watchdog"
+WATCHDOG_DIR = PARADISE_DIR / "immigration" / "watchdog"
 
 # Loop detection thresholds
 MAX_REPEATED_OPERATIONS = 5  # Same operation 5+ times = likely loop
 LOOP_WINDOW_SECONDS = 300  # Look at last 5 minutes of activity
 MIN_PROGRESS_THRESHOLD = 0.1  # Must make 10% progress per check
 
-# Valid buildings
+# Valid buildings (v3 Annexes architecture)
+# NOTE: academy/library/lab deprecated - use port/customs/immigration/embassy/rnd
 VALID_BUILDINGS = {
-    "controltower", "factory", "academy", "testtrack", "repairshop",
-    "library", "lab", "rnd", "museum", "locksmith", "postal",
-    "infrastructure", "streetsweeper", "memory", "port", "governor",
+    "controltower", "factory", "testtrack", "repairshop",
+    "rnd", "museum", "locksmith", "postal",
+    "infrastructure", "streetsweeper", "memory",
+    "port", "customs", "immigration", "embassy",
 }
 
 

@@ -87,25 +87,26 @@ Test Track uses modes for quality assessment:
 
 ## Known Issues
 
-### Security Vulnerabilities
+### Security Vulnerabilities - ALL FIXED ✅
 
 | ID | Location | Issue | Status |
 |----|----------|-------|--------|
-| V2 | `core.py:374` | `shell=True` in subprocess call | **OPEN** |
+| V2 | `core.py` | `shell=True` in subprocess call | **FIXED** - Uses shlex.split |
 
-### Security Hardening (Planned)
+### Security Hardening Complete
 
 See `SECURITY.md` for full security architecture.
 
-**Sprint 12 tasks for Test Track:**
-- Replace `shell=True` with argument list in `core.py`
-- Validate test file paths before execution
-- Sanitize test command parameters
+**Implemented:**
+- Uses `shlex.split()` to parse commands safely
+- Catches `ValueError` from malformed commands
+- Uses `shell=False` for all subprocess calls
+- Timeouts prevent runaway processes
 
 ### Secure Patterns
 
 When implementing Test Track features:
-1. **Never use `shell=True`** - Pass argument lists to subprocess
+1. **Never use `shell=True`** - Use `shlex.split()` + `shell=False`
 2. **Validate test paths** - Ensure paths stay within allowed directories
 3. **Sanitize test names** - Filter special characters from test identifiers
 4. **Use timeouts** - Prevent runaway test processes

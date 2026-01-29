@@ -24,14 +24,20 @@ from ..remediation import (
 
 
 # All buildings in Paradise City (v3 Annexes architecture)
-# Command Annex: controltower, academy
+# Command Annex: controltower
+# Port Annex: port, customs, immigration, embassy
 # Factory Annex: factory, rnd
 # QA Annex: testtrack, repairshop
 # Commons Annex: memory, museum, locksmith, postal, infrastructure, streetsweeper
+# NOTE: academy was deprecated in Sprint 12 - use customs/immigration/embassy instead
 BUILDINGS = [
     # Command Annex
     ("controltower", "controltower"),
-    ("academy", "academy"),
+    # Port Annex (formerly part of academy)
+    ("port", "port"),
+    ("customs", "customs"),
+    ("immigration", "immigration"),
+    ("embassy", "embassy"),
     # Factory Annex
     ("factory", "factory"),
     ("rnd", "rnd"),  # Unified R&D (absorbed library + lab)

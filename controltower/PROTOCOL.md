@@ -562,27 +562,27 @@ grep -c "approved" ~/.autonomous/paradise-city/controltower/plans/*.json
 
 ## Security Considerations
 
-### Known Vulnerabilities
+### Vulnerabilities - ALL FIXED ✅
 
 | ID | Location | Issue | Status |
 |----|----------|-------|--------|
-| V1 | `projects.py:182` | `shell=True` in subprocess call | **OPEN** |
+| V1 | `projects.py` | `shell=True` in subprocess call | **FIXED** - Uses pathlib.rglob |
 
-### Security Hardening (Planned)
+### Security Hardening Complete
 
 See `SECURITY.md` for full security architecture.
 
-**Sprint 12 tasks for Control Tower:**
-- Replace `shell=True` with argument list in `projects.py`
-- Add input validation for project paths
-- Sanitize user-provided parameters
+**Implemented:**
+- `core/security.py` - Path validation, identifier validation, DB permissions
+- `core/schemas.py` - Payload validation with prompt injection filtering
+- `controltower/charter_evolution.py` - Feedback-driven charter updates
 
 ### Secure Patterns
 
 When implementing Control Tower features:
 1. **Never use `shell=True`** - Pass argument lists to subprocess
-2. **Validate all paths** - Use `core/security.py:validate_path()` when available
-3. **Sanitize directive content** - Filter injection patterns from user input
+2. **Validate all paths** - Use `core/security.py:validate_path()`
+3. **Sanitize directive content** - Use `core/schemas.py:DirectivePayload`
 4. **Audit sensitive operations** - Log decisions and escalations
 
 ---

@@ -1,14 +1,15 @@
 # Paradise City Security
 
 **Classification:** INTERNAL
-**Last Updated:** 2026-01-27
+**Last Updated:** 2026-01-28
 **Security Plan:** `thoughts/shared/plans/2026-01-27-security-hardening-sprints.md`
+**Status:** ✅ **ALL 6 SPRINTS COMPLETE**
 
 ---
 
 ## Overview
 
-Paradise City implements defense-in-depth security for multi-agent orchestration. This document covers the security architecture, known vulnerabilities, and hardening roadmap.
+Paradise City implements defense-in-depth security for multi-agent orchestration. All planned security hardening has been completed as of 2026-01-28.
 
 ---
 
@@ -78,28 +79,28 @@ Agents operate at trust levels that determine review requirements:
 
 ## Known Vulnerabilities
 
-### Critical (Must Fix)
+### Critical - ALL FIXED ✅
 
 | ID | File | Issue | Status |
 |----|------|-------|--------|
-| V1 | `controltower/projects.py:182` | `shell=True` in subprocess | **OPEN** |
-| V2 | `testtrack/core.py:374` | `shell=True` in subprocess | **OPEN** |
-| V3 | `factory/spawner.py:228-232` | Unvalidated prompt injection | **OPEN** |
+| V1 | `controltower/projects.py` | `shell=True` in subprocess | **FIXED** - Uses pathlib.rglob |
+| V2 | `testtrack/core.py` | `shell=True` in subprocess | **FIXED** - Uses shlex.split |
+| V3 | `factory/spawner.py` | Unvalidated prompt injection | **FIXED** - Uses TicketPayload |
 
-### High
+### High - ALL FIXED ✅
 
 | ID | File | Issue | Status |
 |----|------|-------|--------|
-| V4 | `factory/daemon.py:269-271` | Directive payload injection | **OPEN** |
-| V5 | `factory/daemon.py:304-310` | Agent ID spoofing | **OPEN** |
-| V6 | `factory/spawner.py:195-197` | Path traversal via ticket_id | **OPEN** |
-| V7 | All `*.db` files | World-readable (0644 not 0600) | **OPEN** |
+| V4 | `factory/daemon.py` | Directive payload injection | **FIXED** - Uses DirectivePayload |
+| V5 | `factory/daemon.py` | Agent ID spoofing | **FIXED** - Uses AgentRegistry |
+| V6 | `factory/spawner.py` | Path traversal via ticket_id | **FIXED** - Uses validate_path |
+| V7 | All `*.db` files | World-readable (0644 not 0600) | **FIXED** - secure_db_permissions |
 
 ---
 
 ## Security Utilities
 
-### Path Validation (Planned: `core/security.py`)
+### Path Validation (`core/security.py`) ✅
 
 ```python
 from core.security import validate_path, PathValidationError
@@ -116,7 +117,7 @@ except PathValidationError:
 - `~/DEV/paradise-city/`
 - `~/.claude/`
 
-### Identifier Validation (Planned: `core/security.py`)
+### Identifier Validation (`core/security.py`) ✅
 
 ```python
 from core.security import validate_identifier
@@ -125,7 +126,7 @@ from core.security import validate_identifier
 ticket_id = validate_identifier(raw_id, pattern=r'^[A-Z]+-\d+$')
 ```
 
-### Payload Sanitization (Planned: `core/schemas.py`)
+### Payload Sanitization (`core/schemas.py`) ✅
 
 ```python
 from core.schemas import TicketPayload
@@ -174,11 +175,11 @@ find ~/.autonomous -name "*.db" -exec chmod 600 {} \;
 
 ---
 
-## Charter System (Planned)
+## Charter System ✅
 
 ### Purpose
 
-Charters provide building-scoped agent isolation:
+Charters provide building-scoped agent isolation (implemented in `immigration/charter.py`):
 - Define what tools an agent can use
 - Specify allowed integrations with other buildings
 - List anti-patterns to avoid
@@ -208,12 +209,12 @@ Actions that MUST NOT be taken
 When to act autonomously vs escalate
 ```
 
-### Charter Enforcement
+### Charter Enforcement ✅
 
-1. **Spawner** loads charter before creating agent
-2. **System prompt** includes charter constraints
-3. **Tools** filtered to allowed set per building
-4. **Credentials** scoped to building's allowed APIs
+1. **Spawner** loads charter before creating agent (`factory/spawner.py`)
+2. **System prompt** includes charter constraints (`factory/lifecycle.py`)
+3. **Charters deployed**: `factory/CHARTER.md`, `rnd/CHARTER.md`, `controltower/CHARTER.md`
+4. **Charter evolution**: `controltower/charter_evolution.py` proposes updates from feedback
 
 ---
 

@@ -12,9 +12,9 @@ class TicketPayload:
     building: Optional[str] = None
 
     def __post_init__(self):
-        # Validate ticket ID format
-        if not re.match(r'^[A-Z]+-\d+$', self.id):
-            raise ValueError(f"Invalid ticket ID format: {self.id}")
+        # Validate ticket ID format: TKT-{number} or legacy hex format
+        if not re.match(r'^TKT-\d+$', self.id) and not re.match(r'^[a-f0-9]{12}$', self.id):
+            raise ValueError(f"Invalid ticket ID format: {self.id}. Expected TKT-123 or 12-char hex")
         if len(self.description) > 10000:
             raise ValueError("Description too long (max 10000 chars)")
         # Sanitize description
