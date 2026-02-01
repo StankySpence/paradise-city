@@ -2,15 +2,15 @@
 
 **Multi-agent collaborative infrastructure for autonomous AI development.**
 
-Fifteen "buildings" work together: task orchestration (Factory), cross-building messaging (Postal), strategic control (Control Tower), agent training (Academy), model routing (Port), research (Library), experiments (Lab), knowledge management (Memory), docs & maps (Museum), beautiful diagrams (Art Studio), credentials (Locksmith), health monitoring (Street Sweeper), R&D, and shared services (Infrastructure). The system can issue directives, execute work, run tests, and route fixes through Repair Shop when needed.
+**5 Annexes, 15 Buildings** for autonomous AI orchestration: Command (Control Tower, Infrastructure), Port (Port, Customs, Immigration, Embassy), Factory (Factory, Test Track, Repair Shop), QA (Test Track, Repair Shop), and Commons (Postal, Memory v2, Museum, R&D, Locksmith, Street Sweeper). The system issues directives, executes work, runs tests, and routes fixes through Repair Shop when needed.
 
 ---
 
 ## Status
 
-- **Branch:** `refactor/port-ollama-only` - Unified sprint implementation complete
+- **Branch:** `main` - v3 Annex architecture complete
 - **Repo:** Clone-and-run. Use `python <building>/<module>.py` from project root. Optional: `pip install -e ".[dev]"` for tests.
-- **Development:** Alpha. Local-first architecture with Ollama as primary provider.
+- **Development:** Alpha. Local-first architecture with MLX primary, Ollama fallback.
 
 ---
 
@@ -39,13 +39,14 @@ cd locksmith && cargo test --lib && cd ..
 | **Infrastructure** | Dispatch board, briefings, learning loop, standards | `infrastructure/dispatch.py`, `infrastructure/learning.py` |
 | **Test Track** | Test execution | `testtrack/testtrack.py` |
 | **Repair Shop** | Debug workflows, diagnostics | `repairshop/repairshop.py` |
-| **Academy** | 80 reasoning modes, tier routing, swarm engine | `academy/tier_routing.py`, `academy/swarm_engine.py`, `academy/assembly.py` |
-| **Port** | Multi-model routing (Ollama, Gemini, Claude, Antigrav, Kiro) | `port/router.py` |
-| **Library** | Research (question → research → notes → synthesis) | `library/library.py` |
-| **Lab** | Experiments, improvement discovery | `lab/lab.py`, `lab/discovery.py` |
+| **Port** | LLM transport (MLX primary, Ollama fallback) | `port/client.py` |
+| **Customs** | Tier routing, model selection | `customs/routing.py` |
+| **Immigration** | Agent assembly, swarm engine, charters | `immigration/assembly.py`, `immigration/swarm_engine.py` |
+| **Embassy** | Provider adapters (MLX, Ollama, Claude, Grok) | `embassy/base.py`, `embassy/*/adapter.py` |
+| **R&D** | Unified research + discovery | `rnd/rnd.py`, `rnd/discovery.py` |
 | **Museum** | Maps, cartographers, guide | `museum/guide.py`, `museum/cartographers/` |
 | **Art Studio** | Beautiful diagrams (Mermaid, ASCII) | `python -m artstudio` |
-| **Memory** | Cognee-powered knowledge management | `memory/memory.py`, `memory/cli.py` |
+| **Memory** | FSRS-6 decay, hybrid retrieval, prospective memory | `memory/v2.py`, `memory/cli.py` |
 | **Street Sweeper** | Health monitoring, system checks | `streetsweeper/sweeper.py`, `streetsweeper/checks/` |
 | **R&D** | Unified research building | `rnd/researcher.py` |
 | **Locksmith** | Credential vault (Rust) | `locksmith/` → `cargo build`, `cargo test` |
@@ -129,24 +130,29 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph STRATEGIC["🗼 Strategic"]
+    subgraph COMMAND["🗼 Command Annex"]
         CT["Control Tower"]
-        AC["🎓 Academy"]
         INF["🏗️ Infrastructure"]
     end
 
-    subgraph EXEC["🍳 Execution"]
+    subgraph PORT["⚓ Port Annex"]
+        PT["Port (MLX/Ollama)"]
+        CU["Customs"]
+        IM["Immigration"]
+        EM["Embassy"]
+    end
+
+    subgraph FACTORY["🍳 Factory Annex"]
         K["Factory"]
         TT["🧪 Test Track"]
         RS["🔧 Repair Shop"]
     end
 
-    subgraph COMMS["📮 Comms & Knowledge"]
+    subgraph COMMONS["📮 Commons Annex"]
         PO["Postal"]
-        PT["⚓ Port"]
-        LIB["📚 Library"]
-        LAB["🔬 Lab"]
+        MEM["Memory v2"]
         MU["🏛️ Museum"]
+        RND["R&D"]
     end
 
     CT --> K
@@ -155,7 +161,8 @@ flowchart TB
     TT -->|"fail"| RS
     RS --> TT
     K <-.-> PO
-    AC --> PT
+    PT --> EM
+    IM --> K
 ```
 
 Generated via **Art Studio**: `python -m artstudio city-map --format mermaid`.
@@ -168,22 +175,23 @@ Routes requests by task, sensitivity, and cost. Supports Ollama (local), Gemini,
 
 ---
 
-## Academy
+## Port Annex (LLM Interface)
 
-80 reasoning modes in 8 clusters: **ANALYTICAL**, **CREATIVE**, **STRATEGIC**, **TACTICAL**, **COLLABORATIVE**, **REFLECTIVE**, **DIAGNOSTIC**, **SYNTHESIS**. Catalog: `academy/catalog/modes.json`. Preambles: `academy/preambles/` (01–80).
+Model routing through Customs, agent assembly via Immigration, provider adapters in Embassy.
 
 ### Tier-Based Model Routing
 
 | Tier | Purpose | Primary Model | Fallback |
 |------|---------|---------------|----------|
-| **fast** | Quick tasks | Ollama (FREE) | Gemini Flash |
-| **balanced** | Standard work | Ollama/Claude Sonnet | Gemini Pro |
-| **powerful** | Complex/Human-facing | Claude Sonnet/Opus | Gemini Pro |
-| **embedding** | Vector embeddings | Ollama nomic | OpenAI |
+| **fast** | Quick tasks | MLX llama3.2-3b | Ollama |
+| **balanced** | Standard work | MLX llama3.1-8b | Ollama |
+| **powerful** | Complex/Human-facing | MLX nemotron-nano | Ollama |
+| **code** | Code generation | MLX codellama-7b | Ollama |
+| **financial** | Finance Sentinel | Grok-4.1 (xAI) | - |
 
-### Swarm Engine
+### Swarm Engine (Immigration)
 
-Multi-agent orchestration with cross-provider synthesis. Profiles: AUDIT, IDEATION, DECISION, POSTMORTEM, STRATEGY, RISK.
+Multi-agent orchestration with cross-provider synthesis. Profiles: AUDIT, IDEATION, DECISION, SECURITY_HARDENING, CHARTER_IMPLEMENTATION, RISK.
 
 ---
 

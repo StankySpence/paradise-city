@@ -146,23 +146,46 @@ Control Tower (directive + plan) --> Factory (execute) --> Test Track (verify) -
 ```
 
 ### Data Paths
-- Decisions: `~/.autonomous/paradise-city/controltower/decisions/`
-- Tickets: `~/.autonomous/factory/tickets/`
-- Directives: `~/.autonomous/paradise-city/controltower/directives/`
-- Projects DB: `~/.autonomous/paradise-city/controltower/projects.db`
-- Feedback DB: `~/.autonomous/paradise-city/controltower/feedback.db`
-- Trust DB: `~/.autonomous/paradise-city/controltower/trust.db`
-- Research: `~/.autonomous/paradise-city/rnd/`
-- Memory: `~/.autonomous/paradise-city/memory/`
+| Path | Purpose |
+|------|---------|
+| `~/.autonomous/factory/tickets/` | Ticket files (active, pending, completed) |
+| `~/.autonomous/factory/health/` | Worker heartbeat files |
+| `~/.autonomous/paradise-city/controltower/` | Control Tower state |
+| `~/.autonomous/paradise-city/controltower/decisions/` | Decision records |
+| `~/.autonomous/paradise-city/controltower/directives/` | Directive files |
+| `~/.autonomous/paradise-city/controltower/plans/` | Execution plans |
+| `~/.autonomous/paradise-city/controltower/grid/` | Grid event logs |
+| `~/.autonomous/paradise-city/postal/inbox/` | Inter-building messages |
+| `~/.autonomous/paradise-city/repairshop/` | Repair cases |
+| `~/.autonomous/paradise-city/archive/` | Archived stale state |
+| `~/.autonomous/paradise-city/memory/` | Memory v2 storage |
+
+**Databases:**
+- `controltower/projects.db` - Project registry
+- `controltower/feedback.db` - Outcome feedback
+- `controltower/trust.db` - Trust ladder
+- `controltower/directives.db` - Directive history
+- `controltower/metrics.db` - Performance metrics
 
 ---
 
 ## Commands
 
+### Wrapper Scripts (Recommended)
+```bash
+scripts/run-daemon.sh --test-mode     # Factory daemon (60s test)
+scripts/run-daemon.sh start           # Factory daemon (production)
+scripts/run-sweeper.sh sweep quick    # Street Sweeper
+scripts/run-swarm.sh list             # Swarm Engine
+scripts/clean-state.sh                # Archive stale state
+```
+
 ### Factory Daemon
 ```bash
-python factory/daemon.py --test-mode  # 60s test run
-python factory/daemon.py              # Production daemon
+scripts/run-daemon.sh --test-mode     # 60s test run (recommended)
+scripts/run-daemon.sh start           # Production daemon
+# Or with manual PYTHONPATH:
+PYTHONPATH=. python factory/daemon.py --test-mode
 ```
 
 ### Project Registry
@@ -242,6 +265,37 @@ python integration_test.py     # Full integration test
 python self_improve_test.py    # Self-improvement verification
 pytest streetsweeper/tests/    # Street Sweeper tests
 ```
+
+---
+
+## Troubleshooting
+
+### "ModuleNotFoundError: No module named 'core'"
+Use wrapper scripts or set PYTHONPATH:
+```bash
+scripts/run-daemon.sh --test-mode  # Recommended
+# Or: PYTHONPATH=. python factory/daemon.py --test-mode
+```
+
+### Daemon floods with stale messages
+Run cleanup script to archive old state:
+```bash
+scripts/clean-state.sh
+```
+
+### "TrustManager has no attribute X"
+Trust API was migrated. Use:
+- `get_all_records()` instead of `status()`
+- Trust updates via Grid events, not `sync_from_plates()`
+
+### Workers keep respawning as stale
+Clear heartbeat files:
+```bash
+rm -f ~/.autonomous/factory/health/*.json
+```
+
+### Tickets have empty descriptions
+Check that directives include `goal` field in execution plans.
 
 ---
 
