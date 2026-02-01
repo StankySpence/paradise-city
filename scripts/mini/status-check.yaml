@@ -1,0 +1,49 @@
+# Status Check Skill for Moltbot
+# System and Paradise City health status
+#
+# Usage:
+#   @status - Full status check
+#   @status quick - Quick health check
+#   @status sweep - Run Street Sweeper
+
+name: status-check
+version: 1.0.0
+description: System and Paradise City status checks
+
+triggers:
+  - pattern: "@status"
+
+commands:
+  default:
+    description: Full status check
+    action:
+      type: shell
+      command: |
+        echo "=== Paradise City ==="
+        cd ~/DEV/paradise-city && uv run python -m streetsweeper sweep quick 2>/dev/null || echo "Sweeper unavailable"
+        echo ""
+        echo "=== Ollama ==="
+        curl -s localhost:11434/api/tags | jq -r '.models[].name' 2>/dev/null || echo "Ollama unavailable"
+        echo ""
+        echo "=== System ==="
+        uptime
+        echo ""
+        echo "=== Memory ==="
+        vm_stat | head -5
+
+  quick:
+    description: Quick health check
+    action:
+      type: shell
+      command: |
+        echo "MLX: $(python -c 'from embassy.mlx import MLX_AVAILABLE; print("OK" if MLX_AVAILABLE else "Not installed")' 2>/dev/null || echo 'N/A')"
+        echo "Ollama: $(curl -s localhost:11434/api/tags >/dev/null && echo 'OK' || echo 'Down')"
+        echo "Paradise: $(cd ~/DEV/paradise-city && uv run python -c 'print("OK")' 2>/dev/null || echo 'N/A')"
+
+  sweep:
+    description: Run Street Sweeper
+    action:
+      type: shell
+      command: |
+        cd ~/DEV/paradise-city
+        uv run python -m streetsweeper sweep standard

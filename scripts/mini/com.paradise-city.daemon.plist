@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.paradise-city.daemon</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/dru/.local/bin/uv</string>
+        <string>run</string>
+        <string>python</string>
+        <string>factory/daemon.py</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/dru/DEV/paradise-city</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONPATH</key>
+        <string>/Users/dru/DEV/paradise-city</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/dru/.local/bin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/Users/dru/.autonomous/paradise-city/logs/daemon.stdout.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/dru/.autonomous/paradise-city/logs/daemon.stderr.log</string>
+
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+</dict>
+</plist>
