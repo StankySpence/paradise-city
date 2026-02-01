@@ -1,0 +1,50 @@
+{
+  "name": "RISK",
+  "description": "What could go wrong?",
+  "use_case": "Risk assessment and mitigation planning",
+  "modes": [79, 49, 20, 50],
+  "agent_mix": {
+    "claude": 0.5,
+    "gemini": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "adversarial",
+      "focus": "Think like an attacker"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 49,
+      "role": "robust",
+      "focus": "Identify failure scenarios"
+    },
+    {
+      "type": "reviewer",
+      "provider": "claude",
+      "model": "haiku",
+      "mode": 20,
+      "role": "proportional",
+      "focus": "Assess severity vs likelihood"
+    },
+    {
+      "type": "reviewer",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 50,
+      "role": "prudential",
+      "focus": "Recommend mitigations"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": true
+  },
+  "timeout_seconds": 120
+}

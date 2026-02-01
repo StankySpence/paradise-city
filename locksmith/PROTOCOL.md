@@ -62,7 +62,7 @@ The Locksmith provides credentials to Paradise City agents:
 
 | Agent | Access Level | Scopes |
 |-------|--------------|--------|
-| Kitchen | Silver | read:all |
+| Factory | Silver | read:all |
 | Test Track | Bronze | read:test_* |
 | Port | Silver | read:external |
 | City Hall | Gold | read:all, rotate |

@@ -86,7 +86,7 @@ python -m controltower.monitoring alerts --limit 20
                     │ Execution Plans
                     ↓
             ┌───────────────┐
-            │    Kitchen    │
+            │    Factory    │
             │   (Execution) │
             └───────────────┘
 ```
@@ -149,7 +149,7 @@ Implements 3-5 iteration planning loop. Creates execution plans through iterativ
 2. Iterate 3-5 times
 3. Review and refine
 4. Approve when ready
-5. Send to Kitchen
+5. Send to Factory
 
 #### `coordinator.py`
 Reviews plans and coordinates buildings.
@@ -192,10 +192,10 @@ Enforces escalation policy for threshold violations.
 - `ABORT` - Kill the work
 
 #### `execution_plans.py`
-Generates detailed execution plans for Kitchen.
+Generates detailed execution plans for Factory.
 
 **Key Classes:**
-- `KitchenExecutionPlan` - Complete plan
+- `FactoryExecutionPlan` - Complete plan
 - `PhaseDefinition` - Individual work phase
 - `StationAssignment` - Station allocation
 - `ThresholdConfig` - Execution limits
@@ -217,7 +217,7 @@ Comprehensive monitoring system for metrics, alerts, and anomaly detection.
 - Plan iteration counts and generation times
 - Routing decision times
 - Escalation rates and patterns
-- Kitchen execution times
+- Factory execution times
 
 #### `dashboard.py`
 Real-time monitoring dashboard with visual indicators.
@@ -267,9 +267,9 @@ Routing Decision
     ↓
 Generate Execution Plan
     ↓
-Send to Kitchen
+Send to Factory
     ↓
-Kitchen Executes
+Factory Executes
     ↓
 Status Reports back to Control Tower
 ```
@@ -277,7 +277,7 @@ Status Reports back to Control Tower
 ### Escalation Handling
 
 ```
-Kitchen detects violation
+Factory detects violation
     ↓
 Reports to Control Tower
     ↓
@@ -375,7 +375,7 @@ controltower/
 
 ## Integration
 
-### With Kitchen
+### With Factory
 - **Sends:** Execution plans with detailed instructions
 - **Receives:** Status updates, escalation requests, completion reports
 
@@ -438,11 +438,11 @@ Edit `config/escalation_policy.json`:
 
 ## Migration History
 
-Control Tower was formerly known as "City Hall" and was renamed in Sprint 1 of the Control Tower Migration project. Sprint 2 moved orchestration logic from Kitchen to Control Tower, creating a clear separation between command (Control Tower) and execution (Kitchen).
+Control Tower was formerly known as "City Hall" and was renamed in Sprint 1 of the Control Tower Migration project. Sprint 2 moved orchestration logic from Factory to Control Tower, creating a clear separation between command (Control Tower) and execution (Factory).
 
 **Key Changes:**
 - Sprint 1: Renamed `cityhall/` → `controltower/`
-- Sprint 2: Moved planning, routing, escalation from Kitchen
+- Sprint 2: Moved planning, routing, escalation from Factory
 - Sprint 3: Integration and documentation (in progress)
 
 ## Knowledge Base
@@ -461,7 +461,7 @@ Control Tower includes a comprehensive knowledge base for migrations and operati
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - Architecture deep-dive and design decisions
 - **[MONITORING.md](MONITORING.md)** - Monitoring system documentation
 - **[API.md](API.md)** - Complete API reference
-- **[Kitchen PROTOCOL.md](../kitchen/PROTOCOL.md)** - Kitchen execution protocol
+- **[Factory PROTOCOL.md](../factory/PROTOCOL.md)** - Factory execution protocol
 - **[Postal README.md](../postal/README.md)** - Message routing system
 
 ## Support

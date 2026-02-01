@@ -1,0 +1,153 @@
+# Component Routing Configuration
+# Maps Paradise City components/buildings to model tiers
+
+version: "1.0"
+description: "Maps components and task types to capability tiers"
+
+# Building → Default Tier Mapping
+buildings:
+  # Factory/Factory - Task execution
+  factory:
+    default_tier: balanced
+    task_overrides:
+      worker: balanced
+      supervisor: powerful
+      planner: powerful
+
+  # Control Tower - Strategic decisions
+  controltower:
+    default_tier: powerful
+    task_overrides:
+      router: balanced
+      planner: powerful
+      directives: powerful
+
+  # R&D (Library + Lab)
+  rnd:
+    default_tier: balanced
+    task_overrides:
+      research: balanced
+      synthesis: powerful
+      discovery: fast
+      experiment: balanced
+
+  # Library - Research
+  library:
+    default_tier: balanced
+    task_overrides:
+      search: fast
+      research: balanced
+      synthesis: powerful
+
+  # Lab - Experiments
+  lab:
+    default_tier: balanced
+    task_overrides:
+      sketch: fast
+      experiment: balanced
+      artifact: powerful
+
+  # Test Track - Testing
+  testtrack:
+    default_tier: fast
+    task_overrides:
+      generate_tests: balanced
+      run_tests: fast
+      analyze_results: balanced
+
+  # Repair Shop - Debugging
+  repairshop:
+    default_tier: balanced
+    task_overrides:
+      diagnose: balanced
+      fix: balanced
+      verify: fast
+
+  # Museum - Documentation
+  museum:
+    default_tier: fast
+    task_overrides:
+      map: fast
+      document: balanced
+      curate: balanced
+
+  # Postal - Messaging
+  postal:
+    default_tier: fast
+    task_overrides:
+      route: fast
+      handoff: fast
+
+  # Infrastructure - Dispatch
+  infrastructure:
+    default_tier: fast
+    task_overrides:
+      briefing: balanced
+      dispatch: fast
+
+  # Memory - Knowledge
+  memory:
+    default_tier: embedding
+    task_overrides:
+      search: embedding
+      add: fast
+      recall: embedding
+
+  # Street Sweeper - Health
+  streetsweeper:
+    default_tier: fast
+    task_overrides:
+      sweep: fast
+      report: fast
+
+  # Port - Model routing (meta)
+  port:
+    default_tier: fast
+    task_overrides:
+      route: fast
+      execute: balanced
+
+# Task Type → Tier Mapping (cross-building defaults)
+task_types:
+  # Quick operations
+  validate: fast
+  format: fast
+  lint: fast
+  route: fast
+  search: fast
+
+  # Standard operations
+  implement: balanced
+  refactor: balanced
+  test: balanced
+  analyze: balanced
+  debug: balanced
+
+  # Complex operations
+  architect: powerful
+  design: powerful
+  synthesize: powerful
+  review: powerful
+  decide: powerful
+
+# Human-Facing Output
+# All output destined for humans must go through review
+human_facing:
+  require_tier: powerful
+  review_required: true
+  components:
+    - factory.ticket_response
+    - repairshop.fix_report
+    - lab.artifact_output
+    - library.synthesis_output
+    - controltower.directive_summary
+
+# Sensitivity Overrides
+# These take precedence over component routing
+sensitivity_overrides:
+  confidential:
+    max_tier: balanced
+    require_local: true
+  restricted:
+    max_tier: fast
+    require_local: true

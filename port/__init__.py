@@ -1,24 +1,50 @@
 """
-Port District - Multi-model routing infrastructure.
+Port - LLM API Gateway
 
-Provides intelligent routing to AI models based on:
-- Task complexity
-- Data sensitivity
-- Cost optimization
-- Provider availability
+Provides unified interface for calling LLM models.
+Ollama-first design with cloud fallbacks (Claude, Gemini).
 
-Embassies:
-- Ollama: Local AI models (free, private)
-- Gemini: Google AI via Antigrav (fast, cost-effective)
-- Claude: Anthropic AI (best reasoning, expensive)
+Usage:
+    from port import complete, chat, embed
+
+    # Simple completion (uses Ollama by default)
+    response = await complete("What is Python?")
+
+    # Chat with messages
+    response = await chat([
+        {"role": "user", "content": "Hello!"}
+    ])
+
+    # Embeddings
+    vector = await embed("text to embed")
+
+    # With cloud fallback enabled
+    from port import PortClient
+    client = PortClient(cloud_enabled=True)
+    response = await client.complete("Complex task", tier="powerful")
+
+Cloud Providers:
+    - Anthropic: Set ANTHROPIC_API_KEY env var
+    - Gemini: Set GOOGLE_API_KEY or GEMINI_API_KEY env var
+
+Install cloud dependencies:
+    uv add "paradise-city[cloud-all]"
 """
 
-from .router import ModelRouter, ModelProvider, SensitivityLevel
-from .cost_tracker import CostTracker
+from port.client import (
+    PortClient,
+    PortResponse,
+    chat,
+    complete,
+    embed,
+    get_client,
+)
 
 __all__ = [
-    "ModelRouter",
-    "ModelProvider",
-    "SensitivityLevel",
-    "CostTracker",
+    "complete",
+    "chat",
+    "embed",
+    "get_client",
+    "PortClient",
+    "PortResponse",
 ]

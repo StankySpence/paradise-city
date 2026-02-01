@@ -2,7 +2,7 @@
 """
 Unit tests for Control Tower Coordinator
 
-Tests coordinator logic moved from Kitchen head_chef.
+Tests coordinator logic moved from Factory supervisor.
 """
 
 import pytest
@@ -41,7 +41,7 @@ def basic_plan():
         {"name": "Implement", "description": "Build auth logic"},
         {"name": "Test", "description": "Verify authentication works"},
     ]
-    plan.stations_needed = ["grill", "dishwasher"]
+    plan.stations_needed = ["builder", "verifier"]
     return plan
 
 
@@ -73,7 +73,7 @@ def complete_plan():
         {"name": "Implement", "description": "Build authentication"},
         {"name": "Test", "description": "Verify functionality"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     return plan
 
 
@@ -160,18 +160,18 @@ def test_review_plan_stations_to_involve(coordinator, complete_plan):
 def test_review_output_with_errors(coordinator):
     """Test that outputs with errors need refire."""
     output = {"errors": ["Error 1", "Error 2"]}
-    review = coordinator.review_output(output, "grill")
+    review = coordinator.review_output(output, "builder")
     
     assert review.decision == ReviewDecision.REFIRE
     assert "errors" in review.reason.lower()
-    assert "grill" in review.stations_to_involve
+    assert "builder" in review.stations_to_involve
     assert review.estimated_iterations_remaining == 1
 
 
 def test_review_output_success(coordinator):
     """Test that clean outputs get approved."""
     output = {"result": "success", "data": "some data"}
-    review = coordinator.review_output(output, "grill")
+    review = coordinator.review_output(output, "builder")
     
     assert review.decision == ReviewDecision.APPROVE
     assert "quality inspection" in review.reason.lower()
@@ -182,7 +182,7 @@ def test_review_output_success(coordinator):
 def test_review_output_empty(coordinator):
     """Test that empty outputs get approved (no errors)."""
     output = {}
-    review = coordinator.review_output(output, "saucier")
+    review = coordinator.review_output(output, "researcher")
     
     assert review.decision == ReviewDecision.APPROVE
 
@@ -212,58 +212,58 @@ def test_coordinate_stations_heat_level(coordinator, basic_plan):
 
 
 def test_coordinate_stations_test_phase(coordinator):
-    """Test that test phases route to dishwasher."""
+    """Test that test phases route to verifier."""
     plan = create_plan("test task", "app", "python")
     plan.phases = [{"name": "Test", "description": "Verify functionality"}]
     
     assignments = coordinator.coordinate_stations(plan)
     
-    assert assignments[0]["station"] == "dishwasher"
+    assert assignments[0]["station"] == "verifier"
 
 
 def test_coordinate_stations_research_phase(coordinator):
-    """Test that research phases route to saucier."""
+    """Test that research phases route to researcher station."""
     plan = create_plan("research task", "app", "python")
     plan.phases = [{"name": "Research", "description": "Find best practices"}]
-    
+
     assignments = coordinator.coordinate_stations(plan)
-    
-    assert assignments[0]["station"] == "saucier"
+
+    assert assignments[0]["station"] == "researcher"
 
 
 def test_coordinate_stations_plan_phase(coordinator):
-    """Test that planning phases route to sous_chef."""
+    """Test that planning phases route to coordinator station."""
     plan = create_plan("planning task", "app", "python")
     plan.phases = [{"name": "Design", "description": "Plan the architecture"}]
-    
+
     assignments = coordinator.coordinate_stations(plan)
-    
-    assert assignments[0]["station"] == "sous_chef"
+
+    assert assignments[0]["station"] == "coordinator"
 
 
-def test_coordinate_stations_default_grill(coordinator):
-    """Test that unknown phases default to grill."""
+def test_coordinate_stations_default_builder(coordinator):
+    """Test that unknown phases default to builder station."""
     plan = create_plan("implement task", "app", "python")
     plan.phases = [{"name": "Build", "description": "Implement feature"}]
-    
+
     assignments = coordinator.coordinate_stations(plan)
-    
-    assert assignments[0]["station"] == "grill"
+
+    assert assignments[0]["station"] == "builder"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # BUILDING COORDINATION TESTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_coordinate_buildings_kitchen_only(coordinator, basic_plan):
-    """Test coordination when only kitchen is needed."""
+def test_coordinate_buildings_factory_only(coordinator, basic_plan):
+    """Test coordination when only factory is needed."""
     basic_plan.phases = [
         {"name": "Implement", "description": "Build the feature"}
     ]
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert len(result["supporting_buildings"]) == 0
     assert result["total_buildings"] == 1
 
@@ -277,7 +277,7 @@ def test_coordinate_buildings_with_testtrack(coordinator, basic_plan):
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert "testtrack" in result["supporting_buildings"]
     assert "Test Track" in " ".join(result["coordination_notes"])
 
@@ -317,7 +317,7 @@ def test_coordinate_buildings_multiple_supporting(coordinator, basic_plan):
     
     result = coordinator.coordinate_buildings(basic_plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert "testtrack" in result["supporting_buildings"]
     assert "library" in result["supporting_buildings"]
     assert "repairshop" in result["supporting_buildings"]
@@ -451,7 +451,7 @@ def test_review_plan_empty_phases(coordinator):
     plan.current_iteration = 3
     plan.goal = "Valid goal with enough characters"
     plan.phases = []
-    plan.stations_needed = ["grill"]
+    plan.stations_needed = ["builder"]
     
     review = coordinator.review_plan(plan)
     
@@ -476,7 +476,7 @@ def test_coordinate_buildings_empty_phases(coordinator):
     
     result = coordinator.coordinate_buildings(plan)
     
-    assert result["primary_building"] == "kitchen"
+    assert result["primary_building"] == "factory"
     assert len(result["supporting_buildings"]) == 0
 
 
@@ -518,7 +518,7 @@ def test_full_coordination_workflow(coordinator, basic_plan):
     
     # Coordinate buildings
     buildings = coordinator.coordinate_buildings(basic_plan)
-    assert buildings["primary_building"] == "kitchen"
+    assert buildings["primary_building"] == "factory"
     
     # Allocate resources
     resources = coordinator.allocate_resources(basic_plan)

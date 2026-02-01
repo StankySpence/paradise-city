@@ -1,0 +1,68 @@
+{
+  "name": "SECURITY_HARDENING",
+  "description": "Parallel security fixes with no file conflicts",
+  "use_case": "Execute security hardening tasks from sprint plan with swarm coordination",
+  "modes": [79, 43, 41, 80],
+  "agent_mix": {
+    "claude": 0.75,
+    "gemini": 0.25
+  },
+  "agents": [
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "security_utilities",
+      "focus": "Create core/security.py and core/schemas.py - owns validation utilities",
+      "file_locks": ["core/security.py", "core/schemas.py"]
+    },
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "shell_injection_fix",
+      "focus": "Fix shell=True in controltower/projects.py - owns project scanning code",
+      "file_locks": ["controltower/projects.py"]
+    },
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 41,
+      "role": "testtrack_fix",
+      "focus": "Fix shell=True in testtrack/core.py - owns test execution code",
+      "file_locks": ["testtrack/core.py"]
+    },
+    {
+      "type": "implementer",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 80,
+      "role": "documentation",
+      "focus": "Create SECURITY.md and update CLAUDE.md with security patterns",
+      "file_locks": ["SECURITY.md"]
+    }
+  ],
+  "dependencies": {
+    "1.4": ["1.1"],
+    "1.5": [],
+    "2.1": ["1.1", "1.5"],
+    "2.2": ["1.1", "1.5"],
+    "3.5": ["3.1"]
+  },
+  "completion_policy": "best_effort",
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 300,
+  "validation_commands": [
+    "grep -r 'shell=True' --include='*.py' controltower/ testtrack/ factory/ || echo 'PASS: No shell=True found'",
+    "python -c 'from core.security import validate_path; print(\"security.py OK\")'",
+    "python -c 'from core.schemas import TicketPayload; print(\"schemas.py OK\")'",
+    "pyright core/security.py core/schemas.py"
+  ]
+}

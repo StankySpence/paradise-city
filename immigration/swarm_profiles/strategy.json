@@ -1,0 +1,50 @@
+{
+  "name": "STRATEGY",
+  "description": "What's our competitive move?",
+  "use_case": "Strategic planning and competitive analysis",
+  "modes": [55, 43, 42, 63],
+  "agent_mix": {
+    "claude": 0.75,
+    "gemini": 0.25
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "opus",
+      "mode": 55,
+      "role": "game-theoretic",
+      "focus": "Analyze competitive dynamics"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "systems",
+      "focus": "Map systemic relationships"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 42,
+      "role": "model-based",
+      "focus": "Build predictive models"
+    },
+    {
+      "type": "reviewer",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 63,
+      "role": "sensemaking",
+      "focus": "Interpret market signals"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 3,
+    "consensus_threshold": 0.6,
+    "require_cross_provider": true
+  },
+  "timeout_seconds": 180
+}

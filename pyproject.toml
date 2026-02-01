@@ -19,40 +19,62 @@ classifiers = [
 ]
 
 # Core dependencies - minimal for base functionality
-dependencies = []
+dependencies = [
+    "aiohttp>=3.13.3",
+    "cognee[ollama]>=0.5.1",
+    "slack_sdk>=3.27.0",
+]
 
 [project.optional-dependencies]
-# Individual buildings - install only what you need
-kitchen = []
-postal = []
-infrastructure = []
+# Cloud LLM providers (optional - Port works with Ollama alone)
+cloud-anthropic = ["anthropic>=0.40.0"]
+cloud-google = ["google-generativeai>=0.8.0"]
+cloud-all = [
+    "anthropic>=0.40.0",
+    "google-generativeai>=0.8.0",
+]
+
+# Individual annexes - install what you need
+# Command Annex
+controltower = []
+
+# Port Annex
+port = []
+customs = []
+immigration = []
+embassy = []
+
+# Factory Annex
+factory = []
+
+# QA Annex
 testtrack = []
 repairshop = []
-academy = []
-cityhall = []
-port = []
-library = []
-lab = []
+
+# Commons Annex
+memory = ["cognee[ollama]>=0.1.0"]
 museum = []
+locksmith = []
+postal = []
+infrastructure = []
+streetsweeper = []
 
 # Bundles
 core = [
-    "paradise-city[kitchen]",
-    "paradise-city[postal]",
-    "paradise-city[infrastructure]",
+    "paradise-city[controltower]",
+    "paradise-city[factory]",
+    "paradise-city[port]",
+    "paradise-city[customs]",
+    "paradise-city[immigration]",
 ]
 full = [
-    "paradise-city[kitchen]",
-    "paradise-city[postal]",
-    "paradise-city[infrastructure]",
+    "paradise-city[core]",
     "paradise-city[testtrack]",
     "paradise-city[repairshop]",
-    "paradise-city[academy]",
-    "paradise-city[cityhall]",
-    "paradise-city[port]",
-    "paradise-city[library]",
-    "paradise-city[lab]",
-    "paradise-city[museum]",
+    "paradise-city[memory]",
+    "paradise-city[postal]",
+    "paradise-city[infrastructure]",
+    "paradise-city[streetsweeper]",
 ]
 
 # Development
@@ -69,11 +91,14 @@ Repository = "https://github.com/idirectships/paradise-city"
 Issues = "https://github.com/idirectships/paradise-city/issues"
 
 [project.scripts]
-paradise = "paradise_city.cli:main"
-paradise-kitchen = "paradise_city.kitchen.daemon:main"
-paradise-dispatch = "paradise_city.infrastructure.dispatch:main"
-paradise-lab = "paradise_city.lab.lab:main"
-paradise-projects = "paradise_city.cityhall.projects:main"
+paradise-factory = "factory.daemon:main"
+paradise-dispatch = "infrastructure.dispatch:main"
+paradise-rnd = "rnd.rnd:main"
+paradise-projects = "controltower.projects:main"
+paradise-sweeper = "streetsweeper.__main__:main"
+paradise-memory = "memory.cli:main"
+paradise-port = "port.client:main"
+# Note: swarm, trust, customs use `python -m module` pattern
 
 [build-system]
 requires = ["hatchling"]
@@ -81,18 +106,24 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "kitchen",
-    "postal",
-    "infrastructure",
-    "testtrack",
-    "repairshop",
-    "academy",
-    "cityhall",
-    "port",
-    "library",
-    "lab",
-    "museum",
+    "artstudio",
+    "controltower",
     "core",
+    "customs",
+    "embassy",
+    "factory",
+    "immigration",
+    "infrastructure",
+    "locksmith",
+    "memory",
+    "museum",
+    "port",
+    "postal",
+    "repairshop",
+    "rnd",
+    "shared",
+    "streetsweeper",
+    "testtrack",
 ]
 
 [tool.ruff]

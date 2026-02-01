@@ -6,7 +6,7 @@ The Control Tower's planning process:
 2. Check context (existing code, resources)
 3. Draft the execution plan (initial plan)
 4. Review with Coordinator (iterate)
-5. Fire when ready (send to Kitchen)
+5. Fire when ready (send to Factory)
 
 Minimum 3 iterations, maximum 5 before execution.
 """
@@ -32,6 +32,26 @@ except ImportError:
 PLANS_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "plans"
 MIN_ITERATIONS = 3
 MAX_ITERATIONS = 5
+
+# Singleton global
+_planner: Optional["Planner"] = None
+
+
+def get_planner() -> "Planner":
+    """Get or create singleton planner."""
+    global _planner
+    if _planner is None:
+        # For now, we don't have a Planner class, just the Protocol
+        # This is a placeholder for the actual Planner implementation
+        # which manages ExecutionPlans. Acknowledging this gap.
+        pass
+    return _planner
+
+
+def reset_planner() -> None:
+    """Reset singleton planner."""
+    global _planner
+    _planner = None
 
 
 class PlanStatus(Enum):
@@ -139,10 +159,10 @@ class ExecutionPlan:
             return True
         return False
 
-    @profile_function("planner.send_to_kitchen")
-    def send_to_kitchen(self) -> Optional[str]:
+    @profile_function("planner.send_to_factory")
+    def send_to_factory(self) -> Optional[str]:
         """
-        Send this execution plan to Kitchen via Postal service.
+        Send this execution plan to Factory via Postal service.
         
         Returns:
             handoff_id if successful, None if plan cannot be executed
@@ -153,25 +173,25 @@ class ExecutionPlan:
         # Import here to avoid circular dependencies
         from pathlib import Path
         import sys
-        
-        # Add postal to path if needed
-        postal_path = Path(__file__).parent.parent / "postal"
-        if str(postal_path) not in sys.path:
-            sys.path.insert(0, str(postal_path))
-        
+
+        # Add project root (parent of postal/) to path, not postal dir itself
+        project_root = Path(__file__).parent.parent
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
+
         from postal import PostalService
         
         postal = PostalService()
         
-        # Convert plan to kitchen format
-        kitchen_payload = self.to_kitchen_format()
+        # Convert plan to factory format
+        factory_payload = self.to_factory_format()
         
         # Send via postal
         handoff_id = postal.send(
             source="controltower",
-            destination="kitchen",
+            destination="factory",
             work_item_id=self.id,
-            payload=kitchen_payload,
+            payload=factory_payload,
             context={
                 "plan_type": "execution_plan",
                 "iterations": self.current_iteration,
@@ -186,12 +206,12 @@ class ExecutionPlan:
         
         return handoff_id
 
-    def to_kitchen_format(self) -> dict:
+    def to_factory_format(self) -> dict:
         """
-        Convert execution plan to Kitchen-compatible format.
+        Convert execution plan to Factory-compatible format.
         
         Returns:
-            Dictionary with plan data formatted for Kitchen consumption
+            Dictionary with plan data formatted for Factory consumption
         """
         return {
             "plan_id": self.id,
@@ -424,7 +444,7 @@ if __name__ == "__main__":
         {"name": "Update UI", "description": "Add login/logout buttons"},
         {"name": "Test", "description": "Verify auth flow works"},
     ]
-    plan.stations_needed = ["saucier", "grill", "dishwasher"]
+    plan.stations_needed = ["researcher", "builder", "verifier"]
     plan.add_iteration(["Initial draft created"])
 
     # Second iteration - refine

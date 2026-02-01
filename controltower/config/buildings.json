@@ -1,7 +1,7 @@
 {
-    "kitchen": {
+    "factory": {
         "capabilities": ["implement", "build", "create", "add", "modify"],
-        "stations": ["grill", "saucier", "garde_manger", "pastry", "dishwasher"],
+        "stations": ["builder", "researcher", "verifier", "integrator", "dispatcher"],
         "max_concurrent_tickets": 10,
         "cost_per_hour": 5.0,
         "accepts_execution_plans": true

@@ -5,7 +5,7 @@
         "max_plan_iterations": 5,
         "plan_timeout_minutes": 30
     },
-    "kitchen": {
+    "factory": {
         "max_concurrent_tickets": 10,
         "max_ticket_time_minutes": 60,
         "max_ticket_cost_dollars": 10.0,

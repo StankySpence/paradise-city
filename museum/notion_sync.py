@@ -175,7 +175,7 @@ def sync_to_notion(artifacts: list[dict], dry_run: bool = True) -> dict:
 
 def sync_city_map(dry_run: bool = True) -> dict:
     """Sync the main city map to Notion"""
-    from guide import city_map, building_status
+    from .guide import city_map, building_status
 
     artifacts = [
         {

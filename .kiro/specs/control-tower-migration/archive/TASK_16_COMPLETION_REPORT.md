@@ -217,7 +217,7 @@ Nice to have: Add dark mode whenever you have time
 - Complexity: medium
 
 ## Stations
-- grill
+- builder
 
 ## Iteration History
 ### Iteration 1 (2026-01-23T18:56:42.821319)

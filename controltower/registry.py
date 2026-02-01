@@ -12,20 +12,20 @@ USAGE:
     registry = CityRegistry()
     registry.register(WorkItem(
         id="TKT-001",
-        building="kitchen",
+        building="factory",
         type="ticket",
         status="active",
         priority="high",
         description="Fix auth bug"
     ))
     registry.update("TKT-001", "completed")
-    items = registry.query(building="kitchen", status="active")
+    items = registry.query(building="factory", status="active")
     summary = registry.summary()
 
     # CLI
-    python registry.py register --building kitchen --type ticket --id TKT-001 --status active
+    python registry.py register --building factory --type ticket --id TKT-001 --status active
     python registry.py update --id TKT-001 --status completed
-    python registry.py query --building kitchen
+    python registry.py query --building factory
     python registry.py query --status active
     python registry.py summary
     python registry.py get --id TKT-001
@@ -33,11 +33,16 @@ USAGE:
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+# Auto-cleanup configuration (hours after which orphans are automatically cleared)
+# Set to 0 to disable auto-cleanup
+REGISTRY_AUTO_CLEANUP_HOURS = float(os.environ.get("REGISTRY_AUTO_CLEANUP_HOURS", "4"))
 
 
 @dataclass
@@ -336,9 +341,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s register --building kitchen --type ticket --id TKT-001 --status active --priority high --desc "Fix auth bug"
+  %(prog)s register --building factory --type ticket --id TKT-001 --status active --priority high --desc "Fix auth bug"
   %(prog)s update --id TKT-001 --status completed
-  %(prog)s query --building kitchen
+  %(prog)s query --building factory
   %(prog)s query --status active
   %(prog)s query --building repairshop --status active
   %(prog)s summary
@@ -535,6 +540,260 @@ Examples:
                 print(f"  {building}")
         else:
             print("No buildings with registered work")
+
+
+# =============================================================================
+# WorkRegistry - Active Work Tracking with Conflict Detection
+# =============================================================================
+# This extends CityRegistry with real-time conflict detection for v3 architecture
+
+
+@dataclass
+class ActiveWork:
+    """An active work item being tracked for conflicts."""
+    work_id: str
+    building: str
+    topics: list[str]
+    started_at: datetime = field(default_factory=datetime.now)
+    estimated_cost: float = 0.0
+    description: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "work_id": self.work_id,
+            "building": self.building,
+            "topics": self.topics,
+            "started_at": self.started_at.isoformat(),
+            "estimated_cost": self.estimated_cost,
+            "description": self.description,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "ActiveWork":
+        return cls(
+            work_id=data["work_id"],
+            building=data["building"],
+            topics=data.get("topics", []),
+            started_at=datetime.fromisoformat(data["started_at"]) if data.get("started_at") else datetime.now(),
+            estimated_cost=data.get("estimated_cost", 0.0),
+            description=data.get("description", ""),
+        )
+
+
+class WorkRegistry:
+    """
+    Work Registry - Active Work Tracking with Conflict Detection.
+
+    Tracks currently active work across buildings to:
+    - Prevent parallel work on same topics (wasted budget)
+    - Detect orphaned work (started but never completed)
+    - Provide visibility into what's happening city-wide
+
+    Usage:
+        registry = WorkRegistry()
+
+        # Before starting work, check for conflicts
+        conflicts = registry.check_conflicts(["auth", "security"])
+        if conflicts:
+            print(f"BLOCKED: {conflicts[0].building} already working on auth")
+
+        # Register work
+        registry.register_work("factory", "TKT-001", ["auth", "login"])
+
+        # When done
+        registry.complete_work("TKT-001")
+    """
+
+    DEFAULT_PATH = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "active_work.json"
+
+    def __init__(self, path: Optional[Path] = None):
+        self.path = Path(path) if path else self.DEFAULT_PATH
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._ensure_file()
+
+    def _ensure_file(self) -> None:
+        if not self.path.exists():
+            self._save([])
+
+    def _load(self) -> list[ActiveWork]:
+        if not self.path.exists():
+            return []
+        try:
+            data = json.loads(self.path.read_text())
+            return [ActiveWork.from_dict(item) for item in data.get("active", [])]
+        except (json.JSONDecodeError, KeyError):
+            return []
+
+    def _save(self, items: list[ActiveWork]) -> None:
+        data = {
+            "active": [item.to_dict() for item in items],
+            "updated_at": datetime.now().isoformat(),
+        }
+        tmp_path = self.path.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps(data, indent=2))
+        tmp_path.rename(self.path)
+
+    def register_work(
+        self,
+        building: str,
+        work_id: str,
+        topics: list[str],
+        estimated_cost: float = 0.0,
+        description: str = "",
+    ) -> ActiveWork:
+        """
+        Register new active work.
+
+        Args:
+            building: Building doing the work
+            work_id: Unique work ID
+            topics: Topic tags for conflict detection
+            estimated_cost: Estimated cost in dollars
+            description: Optional description
+
+        Returns:
+            The registered ActiveWork
+        """
+        items = self._load()
+
+        # Remove any existing work with same ID
+        items = [w for w in items if w.work_id != work_id]
+
+        work = ActiveWork(
+            work_id=work_id,
+            building=building,
+            topics=topics,
+            estimated_cost=estimated_cost,
+            description=description,
+        )
+        items.append(work)
+        self._save(items)
+        return work
+
+    def complete_work(self, work_id: str) -> bool:
+        """
+        Mark work as complete (remove from active list).
+
+        Args:
+            work_id: Work ID to complete
+
+        Returns:
+            True if found and removed, False otherwise
+        """
+        items = self._load()
+        original_count = len(items)
+        items = [w for w in items if w.work_id != work_id]
+        if len(items) < original_count:
+            self._save(items)
+            return True
+        return False
+
+    def check_conflicts(self, topics: list[str]) -> list[ActiveWork]:
+        """
+        Check if any active work has overlapping topics.
+
+        Args:
+            topics: Topics to check for conflicts
+
+        Returns:
+            List of conflicting ActiveWork items
+        """
+        items = self._load()
+        topic_set = set(t.lower() for t in topics)
+        conflicts = []
+
+        for work in items:
+            work_topics = set(t.lower() for t in work.topics)
+            if topic_set & work_topics:  # Intersection
+                conflicts.append(work)
+
+        return conflicts
+
+    def get_all_active(self) -> list[ActiveWork]:
+        """Get all active work items, with auto-cleanup of stale orphans."""
+        # Auto-cleanup on access if enabled
+        if REGISTRY_AUTO_CLEANUP_HOURS > 0:
+            self._auto_cleanup()
+        return self._load()
+
+    def _auto_cleanup(self) -> None:
+        """Automatically clear orphans older than REGISTRY_AUTO_CLEANUP_HOURS."""
+        cleared = self.clear_orphaned(max_age_hours=REGISTRY_AUTO_CLEANUP_HOURS)
+        if cleared > 0:
+            # Log cleanup (could add Slack notification here too)
+            pass
+
+    def get_by_building(self, building: str) -> list[ActiveWork]:
+        """Get active work for a specific building."""
+        items = self._load()
+        return [w for w in items if w.building.lower() == building.lower()]
+
+    def get_orphaned(self, max_age_hours: float = 1.0) -> list[ActiveWork]:
+        """
+        Find orphaned work (active longer than max_age_hours).
+
+        Args:
+            max_age_hours: Maximum age in hours before considered orphaned
+
+        Returns:
+            List of orphaned work items
+        """
+        from datetime import timedelta
+
+        items = self._load()
+        cutoff = datetime.now() - timedelta(hours=max_age_hours)
+        return [w for w in items if w.started_at < cutoff]
+
+    def clear_orphaned(self, max_age_hours: float = 24.0) -> int:
+        """
+        Clear orphaned work older than max_age_hours.
+
+        Args:
+            max_age_hours: Maximum age in hours
+
+        Returns:
+            Number of items cleared
+        """
+        from datetime import timedelta
+
+        items = self._load()
+        cutoff = datetime.now() - timedelta(hours=max_age_hours)
+        original_count = len(items)
+        items = [w for w in items if w.started_at >= cutoff]
+        self._save(items)
+        return original_count - len(items)
+
+    def status(self) -> dict:
+        """Get work registry status."""
+        items = self._load()
+        by_building = {}
+        for work in items:
+            by_building[work.building] = by_building.get(work.building, 0) + 1
+
+        return {
+            "total_active": len(items),
+            "by_building": by_building,
+            "orphaned_1h": len(self.get_orphaned(1.0)),
+            "orphaned_24h": len(self.get_orphaned(24.0)),
+        }
+
+
+# Singleton accessor
+_work_registry_instance: WorkRegistry | None = None
+
+
+def get_registry() -> WorkRegistry:
+    """Get or create the singleton WorkRegistry instance."""
+    global _work_registry_instance
+    if _work_registry_instance is None:
+        _work_registry_instance = WorkRegistry()
+    return _work_registry_instance
+
+
+def reset_registry() -> None:
+    """Reset the singleton WorkRegistry instance."""
+    global _work_registry_instance
+    _work_registry_instance = None
 
 
 if __name__ == "__main__":

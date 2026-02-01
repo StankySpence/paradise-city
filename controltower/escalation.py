@@ -10,7 +10,7 @@ Handles escalation logic for work items across all buildings:
 - Match priority escalation rules
 
 This module enforces escalation policy at the Control Tower level,
-receiving escalation requests from Kitchen and other buildings.
+receiving escalation requests from Factory and other buildings.
 
 Usage:
     python escalation.py check --ticket-id abc123
@@ -28,7 +28,7 @@ from typing import Optional, Callable
 
 
 # Configuration
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"  # Keep for monitoring Kitchen tickets
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"  # Keep for monitoring Factory tickets
 CONTROLTOWER_ROOT = Path.home() / ".autonomous" / "paradise-city" / "controltower"
 CONFIG_DIR = Path(__file__).parent / "config"
 ESCALATION_LOG = CONTROLTOWER_ROOT / "escalation.jsonl"
@@ -170,7 +170,7 @@ class EscalationEngine:
                     threshold=rule_data["threshold"],
                     action=action,
                     params=rule_data.get("params", {}),
-                    notify_stations=["expeditor"],
+                    notify_stations=["dispatcher"],
                 ))
 
         # Fall back to thresholds.json if no escalation.json
@@ -215,7 +215,7 @@ class EscalationEngine:
                         trigger="turns_exceeded",
                         threshold=config.get("turns", {}).get("worker_max", 20),
                         action=EscalationAction.REASSIGN,
-                        params={"prefer_station": "expeditor"},
+                        params={"prefer_station": "dispatcher"},
                     ),
                     EscalationRule(
                         trigger="retries_exceeded",
@@ -225,7 +225,7 @@ class EscalationEngine:
                     ),
                     EscalationRule(
                         trigger="blocked_too_long",
-                        threshold=escalation_config.get("blocked_to_expeditor_minutes", 5),
+                        threshold=escalation_config.get("blocked_to_dispatcher_minutes", 5),
                         action=EscalationAction.ESCALATE_HUMAN,
                         params={"reason": "stalled"},
                     ),
@@ -363,7 +363,7 @@ class EscalationEngine:
         reassign_request = {
             "ticket_id": ticket.get("id"),
             "current_station": ticket.get("station"),
-            "target_station": params.get("prefer_station", action_config.get("fallback_station", "expeditor")),
+            "target_station": params.get("prefer_station", action_config.get("fallback_station", "dispatcher")),
             "reason": params.get("reason", "threshold_violation"),
             "preserve_progress": action_config.get("preserve_progress", True),
             "requested_at": datetime.now().isoformat(),
@@ -375,7 +375,7 @@ class EscalationEngine:
         escalation.violation_details = f"Reassign: {reassign_request['current_station']} -> {reassign_request['target_station']}"
 
     def _execute_escalate_human(self, ticket: dict, params: dict, escalation: Escalation) -> None:
-        """Create a human review request."""
+        """Create a human review request and notify via Slack."""
         action_config = self.config.get("action_configs", {}).get("escalate_human", {})
 
         review_request = {
@@ -396,7 +396,72 @@ class EscalationEngine:
 
         request_path = ESCALATIONS_DIR / "human_review" / f"{escalation.escalation_id}.json"
         request_path.write_text(json.dumps(review_request, indent=2))
+
+        # Send Slack approval request and track for response
+        slack_ts = self._send_slack_approval(review_request, escalation)
+        if slack_ts:
+            review_request["slack_ts"] = slack_ts
+            request_path.write_text(json.dumps(review_request, indent=2))
+
         escalation.violation_details = f"Human review requested (severity: {review_request['severity']})"
+
+    def _send_slack_approval(self, review_request: dict, escalation: Escalation) -> Optional[str]:
+        """Send approval request to Slack and track for response."""
+        try:
+            from postal.slack_channel import SlackChannel
+            from postal.approval_watcher import get_watcher
+
+            slack = SlackChannel()
+            if not slack.enabled:
+                return None
+
+            # Map severity to urgency
+            urgency_map = {"low": "low", "medium": "normal", "high": "high", "critical": "urgent"}
+            urgency = urgency_map.get(review_request.get("severity", "medium"), "normal")
+
+            # Build description
+            reason = review_request.get("reason", "threshold_violation")
+            ticket_id = review_request.get("ticket_id", "unknown")
+            description = review_request.get("ticket_description", "No description")
+
+            metrics = review_request.get("metrics", {})
+            context = {
+                "Ticket": ticket_id,
+                "Station": review_request.get("station", "unknown"),
+                "Turns": metrics.get("turns", 0),
+                "Cost": f"${metrics.get('cost', 0):.2f}",
+                "Retries": metrics.get("retries", 0),
+            }
+
+            # Send approval request
+            ts = slack.send_approval_request(
+                channel="#paradise-city",
+                title=f"Human Review: {reason}",
+                description=f"*{ticket_id}*: {description[:200]}",
+                escalation_id=escalation.escalation_id,
+                urgency=urgency,
+                context=context,
+                timeout_at=datetime.now() + timedelta(hours=1),
+            )
+
+            if ts:
+                # Track for reaction-based response
+                watcher = get_watcher()
+                watcher.track_approval(
+                    message_ts=ts,
+                    channel="#paradise-city",
+                    escalation_id=escalation.escalation_id,
+                    timeout_minutes=60,
+                    context=review_request,
+                )
+
+            return ts
+
+        except Exception as e:
+            # Don't fail escalation if Slack fails
+            import logging
+            logging.getLogger("controltower.escalation").warning(f"Slack notification failed: {e}")
+            return None
 
     def _execute_abort(self, ticket: dict, params: dict, escalation: Escalation) -> None:
         """Create an abort request for the orchestrator."""
@@ -445,6 +510,59 @@ class EscalationEngine:
                     continue
 
         return events[-limit:]
+
+    def check_approvals(self) -> list[dict]:
+        """
+        Check for human approval responses via Slack reactions.
+
+        Returns:
+            List of resolved approvals with decision and escalation_id
+        """
+        try:
+            from postal.approval_watcher import get_watcher, ApprovalDecision
+
+            watcher = get_watcher()
+            responses = watcher.check_pending()
+
+            results = []
+            for resp in responses:
+                # Load the original review request
+                request_path = ESCALATIONS_DIR / "human_review" / f"{resp.escalation_id}.json"
+
+                result = {
+                    "escalation_id": resp.escalation_id,
+                    "decision": resp.decision.value,
+                    "responder": resp.responder,
+                    "comment": resp.comment,
+                    "resolved_at": resp.resolved_at.isoformat(),
+                }
+
+                if request_path.exists():
+                    review_request = json.loads(request_path.read_text())
+                    result["ticket_id"] = review_request.get("ticket_id")
+
+                    # Update the request with the decision
+                    review_request["decision"] = resp.decision.value
+                    review_request["decided_by"] = resp.responder
+                    review_request["decided_at"] = resp.resolved_at.isoformat()
+                    if resp.comment:
+                        review_request["comment"] = resp.comment
+
+                    # Move to resolved directory
+                    resolved_dir = ESCALATIONS_DIR / "human_review" / "resolved"
+                    resolved_dir.mkdir(exist_ok=True)
+                    resolved_path = resolved_dir / f"{resp.escalation_id}.json"
+                    resolved_path.write_text(json.dumps(review_request, indent=2))
+                    request_path.unlink()
+
+                results.append(result)
+
+            return results
+
+        except Exception as e:
+            import logging
+            logging.getLogger("controltower.escalation").error(f"Failed to check approvals: {e}")
+            return []
 
     def check_ticket(self, ticket_data: dict) -> list[Escalation]:
         """
@@ -496,7 +614,7 @@ class EscalationEngine:
             blocked_max = 3
             if thresholds_path.exists():
                 config = json.loads(thresholds_path.read_text())
-                blocked_max = config.get("escalation", {}).get("blocked_to_expeditor_minutes", 3)
+                blocked_max = config.get("escalation", {}).get("blocked_to_dispatcher_minutes", 3)
 
             if blocked_min > blocked_max:
                 rule = self._get_rule(EscalationType.BLOCKED_TOO_LONG)
@@ -649,13 +767,13 @@ class EscalationEngine:
         """
         Escalate an issue to the system level (Control Tower operator).
         
-        This is used when Kitchen or other buildings need to escalate
+        This is used when Factory or other buildings need to escalate
         issues that require system-level intervention.
         
         Args:
             issue: Dict with issue details:
                 - ticket_id: The ticket ID (if applicable)
-                - source: Source building (e.g., "kitchen", "testtrack")
+                - source: Source building (e.g., "factory", "testtrack")
                 - issue_type: Type of issue (e.g., "threshold_violation", "deadlock")
                 - severity: "low", "medium", "high", "critical"
                 - description: Human-readable description
@@ -713,15 +831,15 @@ class EscalationEngine:
         
         return esc
 
-    def handle_kitchen_escalation(self, ticket_data: dict, violation_type: str) -> Escalation:
+    def handle_factory_escalation(self, ticket_data: dict, violation_type: str) -> Escalation:
         """
-        Handle an escalation request from Kitchen.
+        Handle an escalation request from Factory.
         
-        This method is called when Kitchen detects a threshold violation
+        This method is called when Factory detects a threshold violation
         and needs Control Tower to make a decision.
         
         Args:
-            ticket_data: Ticket information from Kitchen
+            ticket_data: Ticket information from Factory
             violation_type: Type of violation (e.g., "time_exceeded", "cost_exceeded")
             
         Returns:
@@ -737,27 +855,27 @@ class EscalationEngine:
         # Otherwise, create a generic escalation
         return self.escalate_to_system({
             "ticket_id": ticket_data.get("id", "unknown"),
-            "source": "kitchen",
+            "source": "factory",
             "issue_type": violation_type,
             "severity": "medium",
-            "description": f"Kitchen reported {violation_type}",
+            "description": f"Factory reported {violation_type}",
             "context": ticket_data,
         })
 
-    def check_kitchen_tickets(self) -> list[Escalation]:
+    def check_factory_tickets(self) -> list[Escalation]:
         """
-        Check all active Kitchen tickets for escalation conditions.
+        Check all active Factory tickets for escalation conditions.
         
-        This allows Control Tower to proactively monitor Kitchen
-        and detect issues before Kitchen reports them.
+        This allows Control Tower to proactively monitor Factory
+        and detect issues before Factory reports them.
         
         Returns:
-            List of escalations found across all Kitchen tickets
+            List of escalations found across all Factory tickets
         """
         from pathlib import Path
         
         escalations = []
-        tickets_dir = KITCHEN_ROOT / "tickets"
+        tickets_dir = FACTORY_ROOT / "tickets"
         
         if not tickets_dir.exists():
             return escalations
@@ -802,7 +920,7 @@ class EscalationEngine:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Kitchen Escalation Engine")
+    parser = argparse.ArgumentParser(description="Factory Escalation Engine")
     subparsers = parser.add_subparsers(dest="command")
 
     # check command
@@ -835,7 +953,10 @@ if __name__ == "__main__":
 
     if args.command == "check":
         # Load ticket from file
-        from orchestrator import TICKETS_DIR
+        try:
+            from factory.orchestrator import TICKETS_DIR
+        except ImportError:
+            from orchestrator import TICKETS_DIR
 
         ticket_path = None
         for subdir in ["pending", "active", "blocked"]:
@@ -896,7 +1017,7 @@ if __name__ == "__main__":
         test_ticket = {
             "id": args.ticket_id,
             "description": "Test ticket",
-            "station": "grill",
+            "station": "builder",
             "turns": 0,
             "cost": 0.0,
             "retries": 0,
@@ -950,7 +1071,7 @@ if __name__ == "__main__":
         mock_ticket = {
             "id": args.ticket_id,
             "status": "active",
-            "station": "grill",
+            "station": "builder",
         }
 
         if args.violation == "time_exceeded":

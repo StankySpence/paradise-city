@@ -12,20 +12,127 @@ from museum.cartographer_base import (
     simple_tree,
     simple_flow,
 )
-from museum.cartographers.postal_cartographer import PostalCartographer
-from museum.cartographers.testtrack_cartographer import TestTrackCartographer
-from museum.cartographers.repairshop_cartographer import RepairShopCartographer
-from museum.cartographers.library_cartographer import LibraryCartographer
-from museum.cartographers.lab_cartographer import LabCartographer
+
+# Core buildings
+from museum.cartographers.controltower_cartographer import ControlTowerCartographer
+from museum.cartographers.factory_cartographer import FactoryCartographer
 from museum.cartographers.academy_cartographer import AcademyCartographer
+from museum.cartographers.rnd_cartographer import RnDCartographer
+from museum.cartographers.testtrack_cartographer import ValidationTrackCartographer
+from museum.cartographers.repairshop_cartographer import RepairShopCartographer
+
+# Commons buildings
+from museum.cartographers.memory_cartographer import MemoryCartographer
+from museum.cartographers.museum_cartographer import MuseumCartographer
+from museum.cartographers.postal_cartographer import PostalCartographer
+from museum.cartographers.infrastructure_cartographer import InfrastructureCartographer
+from museum.cartographers.streetsweeper_cartographer import StreetSweeperCartographer
 from museum.cartographers.port_cartographer import PortCartographer
 
+# Port Annex buildings
+from museum.cartographers.customs_cartographer import CustomsCartographer
+from museum.cartographers.immigration_cartographer import ImmigrationCartographer
+from museum.cartographers.embassy_cartographer import EmbassyCartographer
+
+# Deprecated cartographers (kept for backwards compatibility)
+from museum.cartographers.library_cartographer import LibraryCartographer
+from museum.cartographers.lab_cartographer import LabCartographer
+
+# Backwards compatibility aliases
+TestTrackCartographer = ValidationTrackCartographer
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cartographer Registry
+# ─────────────────────────────────────────────────────────────────────────────
+
+_CARTOGRAPHER_MAP: dict[str, type[CartographerBase]] = {
+    # Core buildings
+    "controltower": ControlTowerCartographer,
+    "factory": FactoryCartographer,
+    "academy": AcademyCartographer,
+    "rnd": RnDCartographer,
+    "testtrack": ValidationTrackCartographer,
+    "validation_track": ValidationTrackCartographer,
+    "repairshop": RepairShopCartographer,
+    # Commons buildings
+    "memory": MemoryCartographer,
+    "museum": MuseumCartographer,
+    "postal": PostalCartographer,
+    "infrastructure": InfrastructureCartographer,
+    "streetsweeper": StreetSweeperCartographer,
+    "port": PortCartographer,
+    # Port Annex buildings
+    "customs": CustomsCartographer,
+    "immigration": ImmigrationCartographer,
+    "embassy": EmbassyCartographer,
+    # Deprecated (but still accessible)
+    "library": LibraryCartographer,
+    "lab": LabCartographer,
+}
+
+
+def get_cartographer(building: str) -> CartographerBase | None:
+    """
+    Get a cartographer instance for a building by name.
+
+    Args:
+        building: Building name (e.g., 'factory', 'controltower', 'memory')
+
+    Returns:
+        Cartographer instance if found, None otherwise.
+
+    Example:
+        >>> from museum.cartographers import get_cartographer
+        >>> c = get_cartographer('factory')
+        >>> print(c.map())
+    """
+    cartographer_cls = _CARTOGRAPHER_MAP.get(building.lower())
+    if cartographer_cls:
+        return cartographer_cls()
+    return None
+
+
+def list_cartographers() -> list[str]:
+    """
+    List all available cartographer building names.
+
+    Returns:
+        List of building names that have cartographers.
+    """
+    return list(_CARTOGRAPHER_MAP.keys())
+
+
 __all__ = [
-    "PostalCartographer",
-    "TestTrackCartographer",
+    # Base classes
+    "BuildingStructure",
+    "MapArtifact",
+    "CartographerBase",
+    "simple_box",
+    "simple_tree",
+    "simple_flow",
+    # Core buildings
+    "ControlTowerCartographer",
+    "FactoryCartographer",
+    "AcademyCartographer",
+    "RnDCartographer",
+    "ValidationTrackCartographer",
+    "TestTrackCartographer",  # Alias
     "RepairShopCartographer",
+    # Commons buildings
+    "MemoryCartographer",
+    "MuseumCartographer",
+    "PostalCartographer",
+    "InfrastructureCartographer",
+    "StreetSweeperCartographer",
+    "PortCartographer",
+    # Port Annex buildings
+    "CustomsCartographer",
+    "ImmigrationCartographer",
+    "EmbassyCartographer",
+    # Deprecated
     "LibraryCartographer",
     "LabCartographer",
-    "AcademyCartographer",
-    "PortCartographer",
+    # Registry functions
+    "get_cartographer",
+    "list_cartographers",
 ]

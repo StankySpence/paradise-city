@@ -111,14 +111,14 @@
         "description": "Alert when too many directives are active"
       },
       {
-        "name": "kitchen_overload",
-        "metric": "kitchen_queue_depth",
+        "name": "factory_overload",
+        "metric": "factory_queue_depth",
         "thresholds": {
           "warning": 5,
           "error": 10,
           "critical": 20
         },
-        "description": "Alert when Kitchen queue is too deep"
+        "description": "Alert when Factory queue is too deep"
       }
     ]
   },
@@ -138,9 +138,9 @@
       "severities": ["error", "critical"]
     },
     "slack": {
-      "enabled": false,
-      "webhook_url": "",
-      "severities": ["critical"]
+      "enabled": true,
+      "channel": "#command-center",
+      "severities": ["warning", "error", "critical"]
     }
   }
 }

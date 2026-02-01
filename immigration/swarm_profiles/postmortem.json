@@ -1,0 +1,50 @@
+{
+  "name": "POSTMORTEM",
+  "description": "Why did this fail?",
+  "use_case": "Analyze failures and prevent recurrence",
+  "modes": [39, 37, 40, 73],
+  "agent_mix": {
+    "claude": 0.75,
+    "gemini": 0.25
+  },
+  "agents": [
+    {
+      "type": "debugger",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 39,
+      "role": "counterfactual",
+      "focus": "What would have prevented this?"
+    },
+    {
+      "type": "debugger",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 37,
+      "role": "causal",
+      "focus": "Trace the causal chain"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 40,
+      "role": "mechanistic",
+      "focus": "Understand the failure mechanism"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 73,
+      "role": "temporal",
+      "focus": "Reconstruct the timeline"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.6,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 150
+}

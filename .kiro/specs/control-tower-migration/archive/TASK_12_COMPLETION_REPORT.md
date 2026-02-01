@@ -215,7 +215,7 @@ Kitchen
   ],
   "action_configs": {
     "spawn_helper": {"max_helpers_per_ticket": 2},
-    "reassign": {"fallback_station": "expeditor"},
+    "reassign": {"fallback_station": "dispatcher"},
     "escalate_human": {"auto_pause_ticket": true},
     "abort": {"archive_artifacts": true}
   }

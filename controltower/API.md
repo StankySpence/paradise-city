@@ -152,9 +152,9 @@ Check if plan is ready for execution.
 **Returns:**
 - `bool`: True if plan can be executed
 
-##### `send_to_kitchen() -> Optional[str]`
+##### `send_to_factory() -> Optional[str]`
 
-Send plan to Kitchen via Postal.
+Send plan to Factory via Postal.
 
 **Returns:**
 - `Optional[str]`: Handoff ID if successful, None otherwise
@@ -162,16 +162,16 @@ Send plan to Kitchen via Postal.
 **Example:**
 ```python
 if plan.can_execute():
-    handoff_id = plan.send_to_kitchen()
-    print(f"Sent to Kitchen: {handoff_id}")
+    handoff_id = plan.send_to_factory()
+    print(f"Sent to Factory: {handoff_id}")
 ```
 
-##### `to_kitchen_format() -> dict`
+##### `to_factory_format() -> dict`
 
-Convert plan to Kitchen-compatible format.
+Convert plan to Factory-compatible format.
 
 **Returns:**
-- `dict`: Plan data for Kitchen
+- `dict`: Plan data for Factory
 
 ##### `save() -> Path`
 
@@ -365,19 +365,19 @@ print(f"Priority: {decision.priority.name}")
 print(f"Confidence: {decision.confidence}")
 ```
 
-##### `route_to_kitchen_station(description: str) -> str`
+##### `route_to_factory_station(description: str) -> str`
 
-Route work to specific Kitchen station.
+Route work to specific Factory station.
 
 **Parameters:**
 - `description` (str): Work description
 
 **Returns:**
-- `str`: Station name (e.g., "grill", "saucier")
+- `str`: Station name (e.g., "builder", "researcher")
 
 **Example:**
 ```python
-station = router.route_to_kitchen_station("implement feature")
+station = router.route_to_factory_station("implement feature")
 print(f"Station: {station}")
 ```
 
@@ -415,7 +415,7 @@ Routing decision result.
 
 **Attributes:**
 - `primary_building` (str): Target building
-- `primary_station` (Optional[str]): Target station (if Kitchen)
+- `primary_station` (Optional[str]): Target station (if Factory)
 - `supporting_buildings` (list[str]): Supporting buildings
 - `routing_reason` (str): Reason for routing
 - `priority` (Priority): Work priority
@@ -475,7 +475,7 @@ ticket = {
     "started_at": "2026-01-23T10:00:00",
     "turns": 25,
     "cost": 0.60,
-    "station": "grill"
+    "station": "builder"
 }
 
 escalations = engine.check_ticket(ticket)
@@ -527,7 +527,7 @@ Escalate issue to system level.
 ```python
 escalation = engine.escalate_to_system({
     "ticket_id": "TICKET-001",
-    "source": "kitchen",
+    "source": "factory",
     "issue_type": "threshold_violation",
     "severity": "high",
     "description": "Cost exceeded budget",
@@ -535,9 +535,9 @@ escalation = engine.escalate_to_system({
 })
 ```
 
-##### `handle_kitchen_escalation(ticket_data: dict, violation_type: str) -> Escalation`
+##### `handle_factory_escalation(ticket_data: dict, violation_type: str) -> Escalation`
 
-Handle escalation request from Kitchen.
+Handle escalation request from Factory.
 
 **Parameters:**
 - `ticket_data` (dict): Ticket information
@@ -564,9 +564,9 @@ Get recent escalation events.
 
 Detailed execution plan generation.
 
-#### Class: `KitchenExecutionPlan`
+#### Class: `FactoryExecutionPlan`
 
-Complete execution plan for Kitchen.
+Complete execution plan for Factory.
 
 **Attributes:**
 - `plan_id` (str): Plan ID
@@ -591,9 +591,9 @@ Validate the execution plan.
 
 **Example:**
 ```python
-from controltower.execution_plans import KitchenExecutionPlan
+from controltower.execution_plans import FactoryExecutionPlan
 
-plan = KitchenExecutionPlan(...)
+plan = FactoryExecutionPlan(...)
 if plan.validate():
     print("Plan is valid!")
 ```
@@ -646,7 +646,7 @@ Get phases for a station.
 **Returns:**
 - `list[PhaseDefinition]`: Phases for that station
 
-#### `create_execution_plan(...) -> KitchenExecutionPlan`
+#### `create_execution_plan(...) -> FactoryExecutionPlan`
 
 Factory function to create execution plan.
 
@@ -660,7 +660,7 @@ Factory function to create execution plan.
 - `success_criteria` (list[str]): Success criteria
 
 **Returns:**
-- `KitchenExecutionPlan`: Created plan
+- `FactoryExecutionPlan`: Created plan
 
 **Example:**
 ```python
@@ -674,7 +674,7 @@ plan = create_execution_plan(
         {
             "name": "Setup",
             "description": "Install dependencies",
-            "station": "grill",
+            "station": "builder",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.15,
             "success_criteria": ["Dependencies installed"],
@@ -836,9 +836,9 @@ if review.decision == ReviewDecision.APPROVE:
     
     # 6. Fire plan
     if fire_plan(plan):
-        # 7. Send to Kitchen
-        handoff_id = plan.send_to_kitchen()
-        print(f"Sent to Kitchen: {handoff_id}")
+        # 7. Send to Factory
+        handoff_id = plan.send_to_factory()
+        print(f"Sent to Factory: {handoff_id}")
 ```
 
 ### Pattern 2: Escalation Handling
@@ -849,7 +849,7 @@ from controltower.escalation import EscalationEngine, EscalationAction
 engine = EscalationEngine()
 
 # Check ticket for violations
-ticket = {...}  # From Kitchen
+ticket = {...}  # From Factory
 escalations = engine.check_ticket(ticket)
 
 # Handle each escalation
@@ -858,7 +858,7 @@ for esc in escalations:
         print(f"Notification: {esc.violation_details}")
     elif esc.action == EscalationAction.ABORT:
         print(f"Aborting ticket: {esc.ticket_id}")
-        # Send abort command to Kitchen
+        # Send abort command to Factory
 ```
 
 ### Pattern 3: Resource Allocation
@@ -917,7 +917,7 @@ from controltower.planner import ExecutionPlan
 
 def process_plan(plan: ExecutionPlan) -> Optional[str]:
     if plan.can_execute():
-        return plan.send_to_kitchen()
+        return plan.send_to_factory()
     return None
 ```
 

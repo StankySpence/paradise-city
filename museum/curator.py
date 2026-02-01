@@ -95,7 +95,7 @@ class Curator:
         Receive and catalog a map/diagram.
 
         Args:
-            from_building: Source building key (e.g., 'kitchen')
+            from_building: Source building key (e.g., 'factory')
             artifact_type: Type of artifact ('map', 'diagram', 'flow')
             content: The artifact content (usually ASCII art)
             name: Optional name, defaults to type

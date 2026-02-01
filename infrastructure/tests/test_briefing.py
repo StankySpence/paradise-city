@@ -41,7 +41,7 @@ class TestBriefingPacket:
         assert packet.recent_decisions == []
         assert packet.relevant_patterns == []
         assert packet.current_state == {}
-        assert packet.tesseract_context == {}
+        assert packet.memory_context == {}
         assert packet.token_count == 0
         assert isinstance(packet.created_at, datetime)
 
@@ -50,7 +50,7 @@ class TestBriefingPacket:
         context = {"task": "implement auth", "priority": "P1"}
         packet = BriefingPacket(
             agent_type="implementer",
-            building="kitchen",
+            building="factory",
             context=context,
         )
         
@@ -145,7 +145,7 @@ class TestBriefingAssembler:
         # Small token budget
         packet = assembler.assemble(
             agent_type="implementer",
-            building="kitchen",
+            building="factory",
             max_tokens=100,
         )
         
@@ -162,14 +162,14 @@ class TestBriefingAssembler:
         for agent_type in agent_types:
             packet = assembler.assemble(
                 agent_type=agent_type,
-                building="kitchen",
+                building="factory",
             )
             assert packet.agent_type == agent_type
 
     def test_assemble_with_different_buildings(self):
         """assemble() should work with all buildings."""
         assembler = BriefingAssembler()
-        buildings = ["kitchen", "library", "testtrack", "lab", "repairshop"]
+        buildings = ["factory", "library", "testtrack", "lab", "repairshop"]
         
         for building in buildings:
             packet = assembler.assemble(
@@ -312,12 +312,12 @@ class TestPromptGeneration:
         assembler = BriefingAssembler()
         packet = BriefingPacket(
             agent_type="implementer",
-            building="kitchen",
+            building="factory",
         )
         
         prompt = assembler.to_prompt(packet)
         
-        assert "kitchen" in prompt.lower()
+        assert "factory" in prompt.lower()
 
     def test_to_prompt_includes_context(self):
         """to_prompt() should include task context in output."""
@@ -460,7 +460,7 @@ class TestBuildingState:
     def test_get_building_state_returns_dict(self):
         """_get_building_state should always return dict."""
         assembler = BriefingAssembler()
-        buildings = ["kitchen", "library", "testtrack", "lab", "repairshop"]
+        buildings = ["factory", "library", "testtrack", "lab", "repairshop"]
         
         for building in buildings:
             state = assembler._get_building_state(building)
@@ -482,7 +482,7 @@ class TestIntegration:
         # Assemble briefing
         packet = assembler.assemble(
             agent_type="implementer",
-            building="kitchen",
+            building="factory",
             task_context={"task": "add user authentication", "priority": "P1"},
             max_tokens=500,
         )
@@ -492,7 +492,7 @@ class TestIntegration:
         
         # Verify complete flow
         assert packet.agent_type == "implementer"
-        assert packet.building == "kitchen"
+        assert packet.building == "factory"
         assert "add user authentication" in json.dumps(packet.context)
         assert isinstance(prompt, str)
         assert "implementer" in prompt.lower()

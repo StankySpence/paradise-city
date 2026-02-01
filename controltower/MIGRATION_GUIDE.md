@@ -11,12 +11,12 @@ This guide helps you migrate from the old `cityhall/` structure to the new `cont
 **What Changed:**
 - `cityhall/` directory renamed to `controltower/`
 - Strategic logic (swarms, decisions, directives) remains in Control Tower
-- Orchestration logic (planning, routing, escalation) moved from Kitchen to Control Tower
-- Kitchen simplified to focus on pure execution
+- Orchestration logic (planning, routing, escalation) moved from Factory to Control Tower
+- Factory simplified to focus on pure execution
 
 **Why:**
 - Better metaphor: "Control Tower" conveys active coordination
-- Clear separation: Command (Control Tower) vs Execution (Kitchen)
+- Clear separation: Command (Control Tower) vs Execution (Factory)
 - Centralized orchestration: All coordination in one place
 - Scalable architecture: Easier to add buildings and features
 
@@ -180,12 +180,12 @@ python controltower/escalation.py test --trigger time_exceeded
 
 ### 2. Execution Plans
 
-Control Tower now generates detailed execution plans for Kitchen:
+Control Tower now generates detailed execution plans for Factory:
 
 ```python
-from controltower.execution_plans import KitchenExecutionPlan
+from controltower.execution_plans import FactoryExecutionPlan
 
-plan = KitchenExecutionPlan(
+plan = FactoryExecutionPlan(
     plan_id="PLAN-001",
     directive_id="DIR-001",
     goal="Implement user authentication",
@@ -196,7 +196,7 @@ plan = KitchenExecutionPlan(
 
 # Validate plan
 if plan.validate():
-    # Send to Kitchen
+    # Send to Factory
     plan_dict = plan.to_dict()
 ```
 
@@ -245,21 +245,21 @@ Postal routes automatically updated:
 | `source="cityhall"` | `source="controltower"` |
 | `destination="cityhall"` | `destination="controltower"` |
 
-### Kitchen Changes
+### Factory Changes
 
-Kitchen's interface changed slightly:
+Factory's interface changed slightly:
 
-**Before (Kitchen did planning):**
+**Before (Factory did planning):**
 ```python
-# Kitchen handled planning internally
-kitchen.create_ticket(description)
+# Factory handled planning internally
+factory.create_ticket(description)
 ```
 
 **After (Control Tower sends plans):**
 ```python
-# Control Tower creates plan, Kitchen executes
+# Control Tower creates plan, Factory executes
 plan = controltower.create_execution_plan(directive)
-kitchen.receive_execution_plan(plan)
+factory.receive_execution_plan(plan)
 ```
 
 ---
@@ -340,13 +340,13 @@ Update Postal routes to use `controltower`.
 cat postal/routes.py | grep controltower
 ```
 
-### Issue: Kitchen Not Receiving Plans
+### Issue: Factory Not Receiving Plans
 
 **Symptom:**
-Kitchen creates tickets but doesn't execute properly.
+Factory creates tickets but doesn't execute properly.
 
 **Solution:**
-Ensure Kitchen is updated to receive execution plans from Control Tower.
+Ensure Factory is updated to receive execution plans from Control Tower.
 
 **Check Integration:**
 ```bash
@@ -354,8 +354,8 @@ Ensure Kitchen is updated to receive execution plans from Control Tower.
 python controltower/directives.py issue "test directive"
 python controltower/directives.py status
 
-# Check Kitchen tickets
-ls ~/.autonomous/kitchen/tickets/pending/
+# Check Factory tickets
+ls ~/.autonomous/factory/tickets/pending/
 ```
 
 ---
@@ -414,8 +414,8 @@ If you encounter critical issues, you can rollback:
 ### Step 1: Stop All Processes
 
 ```bash
-# Stop Kitchen daemon if running
-pkill -f "kitchen/daemon.py"
+# Stop Factory daemon if running
+pkill -f "factory/daemon.py"
 
 # Stop any other Paradise City processes
 ```
@@ -482,15 +482,15 @@ python cityhall/projects.py list
 - Documentation updated
 
 ### Sprint 2 (Complete) ✅
-- Planning logic moved from Kitchen
-- Coordination logic moved from Kitchen
-- Routing logic extracted from Kitchen
-- Escalation policy moved from Kitchen
+- Planning logic moved from Factory
+- Coordination logic moved from Factory
+- Routing logic extracted from Factory
+- Escalation policy moved from Factory
 - Execution plan generation created
 
 ### Sprint 3 (In Progress) ⏳
 - Integration testing
-- Kitchen simplification
+- Factory simplification
 - Documentation completion
 - Performance validation
 
@@ -501,7 +501,7 @@ python cityhall/projects.py list
 ### Immediate (Sprint 3)
 
 1. **Integration Testing** - Verify all components work together
-2. **Kitchen Simplification** - Remove old orchestration code from Kitchen
+2. **Factory Simplification** - Remove old orchestration code from Factory
 3. **Documentation** - Complete all documentation
 4. **Performance** - Validate performance meets targets
 
@@ -544,9 +544,9 @@ python cityhall/projects.py list
 
 **A:** "Control Tower" better conveys active coordination and oversight, like an air traffic control tower managing all city activity.
 
-### Q: What happened to Kitchen's planning logic?
+### Q: What happened to Factory's planning logic?
 
-**A:** It moved to Control Tower. Kitchen now focuses on pure execution, receiving detailed plans from Control Tower.
+**A:** It moved to Control Tower. Factory now focuses on pure execution, receiving detailed plans from Control Tower.
 
 ### Q: Can I customize the new configuration files?
 
@@ -572,7 +572,7 @@ python cityhall/projects.py list
 - Directory: `cityhall/` → `controltower/`
 - Imports: `from cityhall` → `from controltower`
 - Paths: `~/.autonomous/paradise-city/cityhall/` → `~/.autonomous/paradise-city/controltower/`
-- Architecture: Orchestration moved from Kitchen to Control Tower
+- Architecture: Orchestration moved from Factory to Control Tower
 
 **Benefits:**
 

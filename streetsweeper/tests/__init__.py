@@ -1,0 +1,1 @@
+"""Street Sweeper test suite."""

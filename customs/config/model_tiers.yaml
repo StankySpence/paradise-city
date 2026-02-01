@@ -1,0 +1,119 @@
+# Model Tiers Configuration
+# Maps capability tiers to specific models, with fallback chains
+
+version: "1.0"
+description: "Abstract capability tiers resolved to concrete models"
+
+# Tier Definitions
+# Each tier represents a capability level, not a specific model
+tiers:
+  # FAST: Quick responses, low cost, simple tasks
+  fast:
+    description: "Quick, low-cost responses for simple tasks"
+    max_cost_per_1k: 0.001
+    max_latency_ms: 2000
+    models:
+      primary:
+        provider: ollama
+        model: llama3.2:3b
+      fallback:
+        - provider: ollama
+          model: deepseek-r1:1.5b
+        - provider: gemini
+          model: gemini-flash
+        - provider: claude
+          model: claude-haiku
+
+  # BALANCED: Good quality, reasonable cost
+  balanced:
+    description: "Balance of quality and cost for typical tasks"
+    max_cost_per_1k: 0.005
+    max_latency_ms: 10000
+    models:
+      primary:
+        provider: ollama
+        model: nemotron-3-nano
+      fallback:
+        - provider: ollama
+          model: codellama:7b
+        - provider: gemini
+          model: gemini-pro
+        - provider: claude
+          model: claude-haiku
+
+  # POWERFUL: High quality, complex reasoning
+  powerful:
+    description: "Maximum capability for complex tasks"
+    max_cost_per_1k: 0.02
+    max_latency_ms: 60000
+    models:
+      primary:
+        provider: claude
+        model: claude-sonnet
+      fallback:
+        - provider: ollama
+          model: nemotron-3-nano
+        - provider: claude
+          model: claude-opus
+        - provider: gemini
+          model: gemini-pro
+
+  # EMBEDDING: Vector embeddings only
+  embedding:
+    description: "Text embeddings for semantic search"
+    max_cost_per_1k: 0.0001
+    max_latency_ms: 5000
+    models:
+      primary:
+        provider: ollama
+        model: nomic-embed-text
+      fallback:
+        - provider: ollama
+          model: mxbai-embed-large
+
+# Escalation Rules
+# Defines how to escalate when current tier fails quality checks
+escalation:
+  fast:
+    next_tier: balanced
+    trigger_conditions:
+      - quality_score_below: 0.7
+      - retry_count_above: 2
+
+  balanced:
+    next_tier: powerful
+    trigger_conditions:
+      - quality_score_below: 0.8
+      - retry_count_above: 1
+
+  powerful:
+    next_tier: null  # No further escalation
+    trigger_conditions: []
+
+# Privacy Routing
+# Certain sensitivity levels restrict which tiers are allowed
+privacy_constraints:
+  public:
+    allowed_tiers: [fast, balanced, powerful, embedding]
+  internal:
+    allowed_tiers: [fast, balanced, powerful, embedding]
+    prefer_local: true
+  confidential:
+    allowed_tiers: [fast, balanced]
+    require_local: true
+  restricted:
+    allowed_tiers: [fast]
+    require_local: true
+    audit_required: true
+
+# Cost Optimization
+# Budget-based tier selection
+budget_routing:
+  when_budget_above_75_pct:
+    prefer_tier: fast
+    avoid_tier: powerful
+  when_budget_above_90_pct:
+    only_tier: fast
+  when_budget_critical:
+    block_all: true
+    message: "Budget exhausted - contact admin"

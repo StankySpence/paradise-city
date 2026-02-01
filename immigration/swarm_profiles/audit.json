@@ -1,0 +1,50 @@
+{
+  "name": "AUDIT",
+  "description": "What's wrong with this?",
+  "use_case": "Critical analysis of code, architecture, or decisions",
+  "modes": [79, 41, 43, 80],
+  "agent_mix": {
+    "claude": 0.5,
+    "gemini": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "adversarial",
+      "focus": "Find weaknesses and attack vectors"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 41,
+      "role": "diagnostic",
+      "focus": "Identify root causes and symptoms"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "systems",
+      "focus": "Analyze systemic implications"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 80,
+      "role": "debiasing",
+      "focus": "Challenge assumptions and blind spots"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.6,
+    "require_cross_provider": true
+  },
+  "timeout_seconds": 120
+}

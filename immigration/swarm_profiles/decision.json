@@ -1,0 +1,50 @@
+{
+  "name": "DECISION",
+  "description": "Should we do X or Y?",
+  "use_case": "Evaluate trade-offs between competing options",
+  "modes": [45, 11, 49, 46],
+  "agent_mix": {
+    "claude": 0.5,
+    "gemini": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 45,
+      "role": "decision-theoretic",
+      "focus": "Evaluate expected utility of options"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 11,
+      "role": "bayesian",
+      "focus": "Update probabilities with evidence"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 49,
+      "role": "robust",
+      "focus": "Identify failure modes for each option"
+    },
+    {
+      "type": "reviewer",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 46,
+      "role": "utility",
+      "focus": "Assess value alignment of options"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 3,
+    "consensus_threshold": 0.7,
+    "require_cross_provider": true
+  },
+  "timeout_seconds": 120
+}

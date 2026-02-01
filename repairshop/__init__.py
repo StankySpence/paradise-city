@@ -12,11 +12,15 @@ Usage:
     diagnosis = engine.diagnose(case.id)
 """
 
-from .repairshop import DiagnosticEngine, DiagnosticCase, CaseStatus
+from .core import DiagnosticEngine, DiagnosticCase, CaseStatus
+
+# Alias for convenience
+RepairShop = DiagnosticEngine
 
 __version__ = "0.1.0"
 __all__ = [
     "DiagnosticEngine",
     "DiagnosticCase",
     "CaseStatus",
+    "RepairShop",
 ]

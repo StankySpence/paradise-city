@@ -260,7 +260,7 @@ class IntegrationTestRunner:
                 "phases": [{
                     "name": "phase1",
                     "description": "Test phase",
-                    "station": "grill",
+                    "station": "builder",
                     "estimated_time_minutes": 5,
                     "estimated_cost_dollars": 0.10,
                     "success_criteria": ["works"]
@@ -631,7 +631,7 @@ class IntegrationTestRunner:
                 {
                     "name": "design",
                     "description": "Design authentication system",
-                    "station": "saucier",
+                    "station": "researcher",
                     "estimated_time_minutes": 5,
                     "estimated_cost_dollars": 0.10,
                     "success_criteria": ["Design document created"],
@@ -640,7 +640,7 @@ class IntegrationTestRunner:
                 {
                     "name": "implement",
                     "description": "Implement authentication endpoints",
-                    "station": "grill",
+                    "station": "builder",
                     "estimated_time_minutes": 10,
                     "estimated_cost_dollars": 0.20,
                     "success_criteria": ["Endpoints working"],
@@ -649,7 +649,7 @@ class IntegrationTestRunner:
                 {
                     "name": "test",
                     "description": "Write authentication tests",
-                    "station": "garde_manger",
+                    "station": "prep_worker",
                     "estimated_time_minutes": 5,
                     "estimated_cost_dollars": 0.10,
                     "success_criteria": ["Tests passing"],

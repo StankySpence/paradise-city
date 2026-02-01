@@ -4,7 +4,7 @@ Self-Improvement Test
 
 Tests the full flow of Paradise City improving itself:
 1. Control Tower issues directive to add a feature to Paradise City
-2. Kitchen receives and creates ticket
+2. Factory receives and creates ticket
 3. Test Track verifies (simulated)
 4. Completion reported back
 
@@ -28,7 +28,7 @@ from pathlib import Path
 # Add project paths
 sys.path.insert(0, str(Path(__file__).parent / "controltower"))
 sys.path.insert(0, str(Path(__file__).parent / "postal"))
-sys.path.insert(0, str(Path(__file__).parent / "kitchen"))
+sys.path.insert(0, str(Path(__file__).parent / "factory"))
 sys.path.insert(0, str(Path(__file__).parent / "testtrack"))
 sys.path.insert(0, str(Path(__file__).parent / "repairshop"))
 sys.path.insert(0, str(Path(__file__).parent / "library"))
@@ -51,7 +51,7 @@ def test_directive_issue(verbose: bool = False) -> tuple[bool, str]:
         issuer = DirectiveIssuer()
         directive_id = issuer.issue(
             directive_type=DirectiveType.IMPLEMENT,
-            target="kitchen",
+            target="factory",
             description="Add verbose logging to postal.py for debugging",
             context={
                 "test": True,
@@ -80,7 +80,7 @@ def test_directive_issue(verbose: bool = False) -> tuple[bool, str]:
         return False, f"Exception: {e}"
 
 
-def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 2: Verify execution plan was sent via Postal.
 
@@ -95,8 +95,8 @@ def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool
     try:
         postal = PostalService()
 
-        # Check for pending handoffs to kitchen (execution plans)
-        pending = postal.pending("kitchen")
+        # Check for pending handoffs to factory (execution plans)
+        pending = postal.pending("factory")
 
         # Find execution plan related to our directive
         handoff_id = None
@@ -111,14 +111,14 @@ def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool
 
         if handoff_id is None:
             # This is expected - Control Tower may have already sent the plan
-            # and Kitchen may have already accepted it
+            # and Factory may have already accepted it
             if verbose:
                 print(f"    No pending execution plan (may have been accepted)")
             return True, "execution_plan_processed"
 
         if verbose:
             print(f"    Handoff ID: {handoff_id}")
-            print(f"    Route: controltower -> kitchen")
+            print(f"    Route: controltower -> factory")
             print(f"    Status: {handoff.status.value}")
 
         return True, handoff_id
@@ -127,9 +127,9 @@ def test_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool
         return False, f"Exception: {e}"
 
 
-def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_factory_processing(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
-    Test 3: Simulate Kitchen processing the directive via execution plan.
+    Test 3: Simulate Factory processing the directive via execution plan.
 
     Returns:
         Tuple of (success, ticket_id or error)
@@ -138,7 +138,7 @@ def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[b
     from orchestrator import Orchestrator, Ticket, TicketStatus
 
     if verbose:
-        print("\n[Test 3] Simulating Kitchen processing...")
+        print("\n[Test 3] Simulating Factory processing...")
 
     try:
         issuer = DirectiveIssuer()
@@ -147,8 +147,8 @@ def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[b
         if directive is None:
             return False, f"Directive {directive_id} not found"
 
-        # In the new architecture, Control Tower sends execution plans to Kitchen
-        # Kitchen receives them via receive_execution_plan()
+        # In the new architecture, Control Tower sends execution plans to Factory
+        # Factory receives them via receive_execution_plan()
         # For testing, we'll simulate this by creating a simple execution plan
         orchestrator = Orchestrator()
         
@@ -161,7 +161,7 @@ def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[b
             "phases": [
                 {
                     "name": "implementation",
-                    "station": "grill",
+                    "station": "builder",
                     "description": directive.description
                 }
             ],
@@ -171,7 +171,7 @@ def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[b
             }
         }
         
-        # Kitchen receives the execution plan
+        # Factory receives the execution plan
         ticket = orchestrator.receive_execution_plan(execution_plan)
 
         if verbose:
@@ -199,7 +199,7 @@ def test_kitchen_processing(directive_id: str, verbose: bool = False) -> tuple[b
         return False, f"Exception: {e}"
 
 
-def test_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 4: Queue validation in Test Track.
 
@@ -237,7 +237,7 @@ def test_testtrack_queue(ticket_id: str, verbose: bool = False) -> tuple[bool, s
         return False, f"Exception: {e}"
 
 
-def test_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 5: Run the validation test.
 
@@ -273,7 +273,7 @@ def test_testtrack_run(test_id: str, verbose: bool = False) -> tuple[bool, str]:
         return False, f"Exception: {e}"
 
 
-def test_directive_complete(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
+def step_directive_complete(directive_id: str, verbose: bool = False) -> tuple[bool, str]:
     """
     Test 6: Mark directive as complete.
 
@@ -367,32 +367,32 @@ def run_tests(full: bool = False, verbose: bool = False) -> int:
 
     # Test 2: Postal delivery
     if directive_id:
-        success, result = test_postal_delivery(directive_id, verbose)
+        success, result = step_postal_delivery(directive_id, verbose)
         results.append(("Postal Delivery", success, result))
 
-    # Test 3: Kitchen processing
+    # Test 3: Factory processing
     if directive_id:
-        success, result = test_kitchen_processing(directive_id, verbose)
-        results.append(("Kitchen Processing", success, result))
+        success, result = step_factory_processing(directive_id, verbose)
+        results.append(("Factory Processing", success, result))
         if success:
             ticket_id = result
 
     if full:
         # Test 4: Queue validation
         if ticket_id:
-            success, result = test_testtrack_queue(ticket_id, verbose)
+            success, result = step_testtrack_queue(ticket_id, verbose)
             results.append(("Test Track Queue", success, result))
             if success:
                 test_id = result
 
         # Test 5: Run validation
         if test_id:
-            success, result = test_testtrack_run(test_id, verbose)
+            success, result = step_testtrack_run(test_id, verbose)
             results.append(("Test Track Run", success, result))
 
         # Test 6: Complete directive
         if directive_id:
-            success, result = test_directive_complete(directive_id, verbose)
+            success, result = step_directive_complete(directive_id, verbose)
             results.append(("Directive Complete", success, result))
 
     # Test self_improve function

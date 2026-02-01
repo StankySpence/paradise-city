@@ -35,7 +35,7 @@ def test_receive_execution_plan():
             {
                 "name": "Phase 1: Setup",
                 "description": "Set up authentication infrastructure",
-                "station": "grill",
+                "station": "builder",
                 "estimated_time_minutes": 5,
                 "estimated_cost_dollars": 0.10,
                 "success_criteria": ["Auth module created", "Dependencies installed"],
@@ -44,7 +44,7 @@ def test_receive_execution_plan():
             {
                 "name": "Phase 2: Implementation",
                 "description": "Implement login and logout",
-                "station": "saucier",
+                "station": "researcher",
                 "estimated_time_minutes": 10,
                 "estimated_cost_dollars": 0.20,
                 "success_criteria": ["Login works", "Logout works"],
@@ -80,7 +80,7 @@ def test_receive_execution_plan():
     assert ticket is not None, "Ticket should be created"
     assert ticket.id == "PLAN-TEST-001", f"Ticket ID should match plan ID, got {ticket.id}"
     assert ticket.description == "Implement user authentication", f"Description mismatch: {ticket.description}"
-    assert ticket.station == "grill", f"Station should be 'grill', got {ticket.station}"
+    assert ticket.station == "builder", f"Station should be 'builder', got {ticket.station}"
     assert ticket.priority.name == "P1", f"Priority should be P1, got {ticket.priority.name}"
     
     print(f"✓ Ticket created: {ticket.id}")
@@ -134,7 +134,7 @@ def test_execution_plan_validation():
     
     assert ticket is not None, "Ticket should be created even with minimal plan"
     assert ticket.id == "PLAN-TEST-002", "Ticket ID should match"
-    assert ticket.station == "grill", "Should default to grill station"
+    assert ticket.station == "builder", "Should default to builder station"
     
     print(f"✓ Minimal plan handled correctly")
     print(f"✓ Ticket ID: {ticket.id}")
@@ -158,7 +158,7 @@ def test_status_reporting():
         "phases": [{
             "name": "Test Phase",
             "description": "Test",
-            "station": "grill",
+            "station": "builder",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.10,
             "success_criteria": ["Done"],

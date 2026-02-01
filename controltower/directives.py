@@ -13,7 +13,7 @@ USAGE:
     issuer = DirectiveIssuer()
     directive_id = issuer.issue(
         DirectiveType.IMPLEMENT,
-        "kitchen",
+        "factory",
         "Add verbose logging to postal.py"
     )
     status = issuer.status(directive_id)
@@ -22,7 +22,7 @@ USAGE:
     directive_id = issuer.self_improve("Add verbose logging to postal.py")
 
     # CLI
-    python directives.py issue --type implement --target kitchen --desc "Add feature X"
+    python directives.py issue --type implement --target factory --desc "Add feature X"
     python directives.py self-improve "Add logging to postal.py"
     python directives.py status --directive DIR-001
     python directives.py active
@@ -39,6 +39,8 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
+
+from controltower.projects import ProjectRegistry
 
 
 class DirectiveType(Enum):
@@ -77,7 +79,7 @@ class Directive:
     issued_at: datetime
     accepted_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
-    ticket_id: Optional[str] = None  # Kitchen ticket if created
+    ticket_id: Optional[str] = None  # Factory ticket if created
     swarm_id: Optional[str] = None  # Decision swarm if launched
     research_id: Optional[str] = None  # Library project if research needed
     experiment_id: Optional[str] = None  # Lab experiment if prototyping
@@ -85,6 +87,7 @@ class Directive:
     test_ids: list[str] = None  # Test Track tests
     case_ids: list[str] = None  # Repair Shop cases
     error_message: Optional[str] = None
+    project_id: Optional[str] = None  # Linked project from registry
 
     def __post_init__(self):
         if self.test_ids is None:
@@ -113,6 +116,7 @@ class Directive:
             "test_ids": self.test_ids,
             "case_ids": self.case_ids,
             "error_message": self.error_message,
+            "project_id": self.project_id,
         }
 
     @classmethod
@@ -145,6 +149,7 @@ class Directive:
             test_ids=data.get("test_ids", []),
             case_ids=data.get("case_ids", []),
             error_message=data.get("error_message"),
+            project_id=data.get("project_id"),
         )
 
     @classmethod
@@ -177,6 +182,7 @@ class Directive:
             test_ids=json.loads(row["test_ids"]) if row["test_ids"] else [],
             case_ids=json.loads(row["case_ids"]) if row["case_ids"] else [],
             error_message=row["error_message"],
+            project_id=row["project_id"] if "project_id" in row.keys() else None,
         )
 
 
@@ -203,6 +209,92 @@ class DirectiveIssuer:
         self.db_path = Path(db_path) if db_path else self.DEFAULT_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+        self._slack_channel = None
+
+    @property
+    def postal_enabled(self) -> bool:
+        """Check if Postal/Slack integration is available for notifications."""
+        try:
+            if self._slack_channel is None:
+                from postal import SlackChannel
+                self._slack_channel = SlackChannel()
+            return self._slack_channel.enabled
+        except Exception:
+            return False
+
+    def _notify_directive_created(self, directive_id: str, title: str, target: str, priority: str) -> None:
+        """Send notification when a directive is created."""
+        if not self.postal_enabled:
+            return
+
+        try:
+            from postal import CONTROL_CHANNEL
+
+            message = f"New directive: *{title[:100]}*"
+            blocks = [
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f":control_knobs: *New Directive Created*\n\n*{title[:100]}*",
+                    },
+                },
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": f"*ID:* `{directive_id}` | *Target:* {target} | *Priority:* {priority}",
+                        }
+                    ],
+                },
+            ]
+
+            self._slack_channel.send_message(
+                channel=CONTROL_CHANNEL,
+                text=message,
+                blocks=blocks,
+            )
+        except Exception as e:
+            # Log but don't fail directive creation
+            print(f"Warning: Could not send creation notification: {e}", file=sys.stderr)
+
+    def _notify_directive_completed(self, directive_id: str, title: str) -> None:
+        """Send notification when a directive is completed."""
+        if not self.postal_enabled:
+            return
+
+        try:
+            from postal import CONTROL_CHANNEL
+
+            message = f"Directive completed: *{title[:100]}*"
+            blocks = [
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f":white_check_mark: *Directive Completed*\n\n*{title[:100]}*",
+                    },
+                },
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": f"*ID:* `{directive_id}`",
+                        }
+                    ],
+                },
+            ]
+
+            self._slack_channel.send_message(
+                channel=CONTROL_CHANNEL,
+                text=message,
+                blocks=blocks,
+            )
+        except Exception as e:
+            # Log but don't fail directive completion
+            print(f"Warning: Could not send completion notification: {e}", file=sys.stderr)
 
     def _init_db(self) -> None:
         """Initialize the SQLite database."""
@@ -228,7 +320,8 @@ class DirectiveIssuer:
                     plan_id TEXT,
                     test_ids TEXT,
                     case_ids TEXT,
-                    error_message TEXT
+                    error_message TEXT,
+                    project_id TEXT
                 );
 
                 -- Primary indexes for common queries
@@ -256,14 +349,27 @@ class DirectiveIssuer:
                     ON directives(target_building, status);
                 CREATE INDEX IF NOT EXISTS idx_directives_issued_status
                     ON directives(issued_at DESC, status);
+
             """
             )
-            
+
             # Add plan_id column if it doesn't exist (migration)
             try:
                 conn.execute("SELECT plan_id FROM directives LIMIT 1")
             except sqlite3.OperationalError:
                 conn.execute("ALTER TABLE directives ADD COLUMN plan_id TEXT")
+
+            # Add project_id column if it doesn't exist (migration)
+            try:
+                conn.execute("SELECT project_id FROM directives LIMIT 1")
+            except sqlite3.OperationalError:
+                conn.execute("ALTER TABLE directives ADD COLUMN project_id TEXT")
+
+            # Project tracking index (created after migration to ensure column exists)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_directives_project_id
+                    ON directives(project_id) WHERE project_id IS NOT NULL
+            """)
 
     def _generate_directive_id(self) -> str:
         """Generate a unique directive ID."""
@@ -273,9 +379,10 @@ class DirectiveIssuer:
 
     def _get_postal(self):
         """Get PostalService instance."""
-        postal_path = Path(__file__).parent.parent / "postal"
-        if str(postal_path) not in sys.path:
-            sys.path.insert(0, str(postal_path))
+        # Add the project root (parent of postal/) to path, not postal dir itself
+        project_root = Path(__file__).parent.parent
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
         from postal import PostalService
 
         return PostalService()
@@ -287,21 +394,13 @@ class DirectiveIssuer:
         return SwarmLauncher()
 
     def _get_library(self):
-        """Get Library instance."""
-        library_path = Path(__file__).parent.parent / "library"
-        if str(library_path) not in sys.path:
-            sys.path.insert(0, str(library_path))
-        from library import Library
-
+        """Get Library instance from R&D building."""
+        from rnd import Library
         return Library()
 
     def _get_lab(self):
-        """Get Lab instance."""
-        lab_path = Path(__file__).parent.parent / "lab"
-        if str(lab_path) not in sys.path:
-            sys.path.insert(0, str(lab_path))
-        from lab import Lab
-
+        """Get Lab instance from R&D building."""
+        from rnd import Lab
         return Lab()
 
     def issue(
@@ -332,17 +431,26 @@ class DirectiveIssuer:
         if priority not in ("P0", "P1", "P2", "P3"):
             raise ValueError(f"Invalid priority: {priority}. Must be P0-P3.")
 
-        # Validate target is a known building
+        # Validate target is a known building (v3 Annexes architecture)
         valid_targets = {
-            "kitchen",
+            # Command Annex
+            "controltower",
+            "academy",
+            # Factory Annex
+            "factory",
+            "rnd",
+            # QA Annex
             "testtrack",
             "repairshop",
-            "library",
-            "lab",
-            "academy",
-            "port",
-            "locksmith",
+            # Commons Annex
+            "memory",
             "museum",
+            "locksmith",
+            "postal",
+            "infrastructure",
+            "streetsweeper",
+            # Meta-target for self-improvement
+            "paradise-city",
         }
         if target.lower() not in valid_targets:
             raise ValueError(f"Unknown building: {target}. Valid: {valid_targets}")
@@ -350,14 +458,35 @@ class DirectiveIssuer:
         directive_id = self._generate_directive_id()
         now = datetime.now(timezone.utc)
 
+        # Resolve project_id from context
+        project_id = None
+        if context:
+            # Try explicit project_id first
+            project_id = context.get("project_id") or context.get("project")
+            if project_id:
+                # Normalize to slug format
+                project_id = project_id.lower().replace(" ", "-").replace("_", "-")
+
+        # Update project last_activity if we have a project
+        if project_id:
+            try:
+                registry = ProjectRegistry()
+                with sqlite3.connect(registry.db_path) as pconn:
+                    pconn.execute(
+                        "UPDATE projects SET last_activity = ? WHERE project_id = ?",
+                        (now.isoformat(), project_id),
+                    )
+            except Exception as e:
+                print(f"Warning: Could not update project activity: {e}", file=sys.stderr)
+
         # Create directive record
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """
                 INSERT INTO directives (
                     directive_id, type, target_building, description,
-                    context, priority, status, issued_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    context, priority, status, issued_at, project_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     directive_id,
@@ -368,6 +497,7 @@ class DirectiveIssuer:
                     priority,
                     DirectiveStatus.ISSUED.value,
                     now.isoformat(),
+                    project_id,
                 ),
             )
 
@@ -376,25 +506,32 @@ class DirectiveIssuer:
         routing_context["priority"] = priority
         
         try:
-            from .router import WorkRouter
+            try:
+                from .router import WorkRouter
+            except ImportError:
+                from router import WorkRouter
             router = WorkRouter()
             routing_decision = router.route_work(description, routing_context)
             
             # Override target if router suggests different building
             # (but respect explicit target parameter)
-            if target == "kitchen" and routing_decision.primary_building != "kitchen":
+            if target == "factory" and routing_decision.primary_building != "factory":
                 print(f"Note: Router suggests {routing_decision.primary_building}, "
                       f"but using explicit target: {target}", file=sys.stderr)
         except Exception as e:
             print(f"Warning: Router failed: {e}", file=sys.stderr)
             routing_decision = None
 
-        # For Kitchen directives, create execution plan via planner
+        # For Factory directives, create execution plan via planner
         plan_id = None
-        if target.lower() == "kitchen":
+        if target.lower() == "factory":
             try:
-                from .planner import create_plan, review_plan
-                from .coordinator import Coordinator
+                try:
+                    from .planner import create_plan, review_plan
+                    from .coordinator import Coordinator
+                except ImportError:
+                    from planner import create_plan, review_plan
+                    from coordinator import Coordinator
                 
                 # Create initial plan
                 plan = create_plan(
@@ -406,13 +543,37 @@ class DirectiveIssuer:
                 # Set plan goal and initial structure
                 plan.goal = description
                 plan.constraints = context.get("constraints", []) if context else []
-                
-                # Add routing information if available
+
+                # Generate phases using phase generator
+                try:
+                    from .phase_generator import generate_phases, phases_summary
+                except ImportError:
+                    from phase_generator import generate_phases, phases_summary
+
+                complexity = "medium"
                 if routing_decision:
+                    complexity = routing_decision.estimated_complexity
                     if routing_decision.primary_station:
                         plan.stations_needed = [routing_decision.primary_station]
                     plan.constraints.append(f"Priority: {routing_decision.priority.name}")
-                    plan.constraints.append(f"Complexity: {routing_decision.estimated_complexity}")
+                    plan.constraints.append(f"Complexity: {complexity}")
+
+                # Generate phases from directive description
+                plan.phases = generate_phases(
+                    directive=description,
+                    context=context,
+                    complexity=complexity,
+                )
+
+                # Extract stations needed from generated phases
+                plan.stations_needed = list(set(
+                    phase.get("station", "builder") for phase in plan.phases
+                ))
+
+                # Add phase summary to constraints
+                summary = phases_summary(plan.phases)
+                plan.constraints.append(f"Phases: {summary['count']}")
+                plan.constraints.append(f"Est. time: {summary['total_time_minutes']}min")
                 
                 # Planning loop: 3-5 iterations
                 coordinator = Coordinator()
@@ -443,10 +604,10 @@ class DirectiveIssuer:
                 # Store plan ID in directive
                 self._update_directive(directive_id, plan_id=plan_id)
                 
-                # Send execution plan to Kitchen
-                handoff_id = plan.send_to_kitchen()
+                # Send execution plan to Factory
+                handoff_id = plan.send_to_factory()
                 if handoff_id:
-                    print(f"Execution plan {plan_id} sent to Kitchen via handoff {handoff_id}", file=sys.stderr)
+                    print(f"Execution plan {plan_id} sent to Factory via handoff {handoff_id}", file=sys.stderr)
                 
             except Exception as e:
                 print(f"Warning: Planning failed: {e}", file=sys.stderr)
@@ -479,6 +640,9 @@ class DirectiveIssuer:
                 # Log but don't fail - directive is recorded
                 print(f"Warning: Could not send postal notification: {e}", file=sys.stderr)
 
+        # Send notification about new directive via Slack
+        self._notify_directive_created(directive_id, description, target, priority)
+
         return directive_id
 
     def self_improve(self, description: str, prototype: bool = False) -> str:
@@ -491,7 +655,7 @@ class DirectiveIssuer:
         3. Have Lab prototype if needed
         4. Use planner to create execution plan (3-5 iterations)
         5. Use router to determine optimal routing
-        6. Issue IMPLEMENT directive to Kitchen with execution plan
+        6. Issue IMPLEMENT directive to Factory with execution plan
         7. Test Track verifies
         8. Repair Shop fixes if needed
 
@@ -506,7 +670,7 @@ class DirectiveIssuer:
         # which now includes planner and router integration
         directive_id = self.issue(
             directive_type=DirectiveType.IMPLEMENT,
-            target="kitchen",
+            target="factory",
             description=description,
             context={
                 "self_improvement": True,
@@ -549,7 +713,7 @@ class DirectiveIssuer:
                 context={
                     "directive_id": directive_id,
                     "domain": "paradise-city",
-                    "destination": "kitchen",
+                    "destination": "factory",
                 },
             )
             library.research(research_id)
@@ -573,7 +737,7 @@ class DirectiveIssuer:
             except Exception as e:
                 print(f"Warning: Lab prototype failed: {e}", file=sys.stderr)
 
-        # The Kitchen will handle the actual implementation via the execution plan
+        # The Factory will handle the actual implementation via the execution plan
         # that was already created in issue() method
         # Test Track will verify, Repair Shop will fix if needed
         # Updates flow back to directives via postal handoffs
@@ -716,7 +880,15 @@ class DirectiveIssuer:
         Returns:
             Updated Directive object
         """
+        # Get directive info before updating for notification
+        directive = self.status(directive_id)
+        description = directive.description if directive else directive_id
+
         self._update_directive(directive_id, status=DirectiveStatus.COMPLETE)
+
+        # Send notification about completed directive via Slack
+        self._notify_directive_completed(directive_id, description)
+
         return self.status(directive_id)
 
     def fail(self, directive_id: str, error: str) -> Directive:
@@ -802,6 +974,155 @@ class DirectiveIssuer:
 
             return [Directive.from_row(row) for row in cursor.fetchall()]
 
+    def by_project(self, project_id: str, limit: int = 50) -> list[Directive]:
+        """
+        Get directives for a specific project.
+
+        Args:
+            project_id: The project ID to filter by
+            limit: Maximum number of directives to return
+
+        Returns:
+            List of Directive objects for the project
+        """
+        normalized = project_id.lower().replace(" ", "-").replace("_", "-")
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                WHERE project_id = ?
+                ORDER BY issued_at DESC
+                LIMIT ?
+            """,
+                (normalized, limit),
+            )
+
+            return [Directive.from_row(row) for row in cursor.fetchall()]
+
+    def project_stats(self) -> dict[str, dict]:
+        """
+        Get directive statistics grouped by project.
+
+        Returns:
+            Dict of project_id -> {total, completed, failed, active, success_rate}
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute(
+                """
+                SELECT
+                    project_id,
+                    COUNT(*) as total,
+                    SUM(CASE WHEN status = 'complete' THEN 1 ELSE 0 END) as completed,
+                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
+                    SUM(CASE WHEN status NOT IN ('complete', 'failed') THEN 1 ELSE 0 END) as active
+                FROM directives
+                WHERE project_id IS NOT NULL
+                GROUP BY project_id
+                ORDER BY total DESC
+            """
+            )
+
+            stats = {}
+            for row in cursor.fetchall():
+                pid = row["project_id"]
+                total = row["total"]
+                completed = row["completed"]
+                stats[pid] = {
+                    "total": total,
+                    "completed": completed,
+                    "failed": row["failed"],
+                    "active": row["active"],
+                    "success_rate": completed / total if total > 0 else 0.0,
+                }
+
+            return stats
+
+    def archive_stale(self, max_age_days: int = 7) -> int:
+        """
+        Archive directives older than max_age_days that are complete/failed.
+
+        Moves old directives to archived_directives table.
+
+        Args:
+            max_age_days: Maximum age in days before archiving
+
+        Returns:
+            Number of directives archived
+        """
+        from datetime import timedelta
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        cutoff_str = cutoff.isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            # Create archive table if not exists
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS archived_directives (
+                    id TEXT PRIMARY KEY,
+                    data TEXT,
+                    archived_at TEXT
+                )
+            """
+            )
+
+            # Find directives to archive
+            cursor = conn.execute(
+                """
+                SELECT * FROM directives
+                WHERE status IN ('complete', 'failed')
+                AND issued_at < ?
+            """,
+                (cutoff_str,),
+            )
+            conn.row_factory = sqlite3.Row
+            rows = cursor.fetchall()
+
+            if not rows:
+                return 0
+
+            # Archive each directive
+            archived = 0
+            for row in rows:
+                directive_id = row["id"] if isinstance(row, sqlite3.Row) else row[0]
+                data = json.dumps(dict(row)) if isinstance(row, sqlite3.Row) else json.dumps(row)
+                try:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO archived_directives (id, data, archived_at) VALUES (?, ?, ?)",
+                        (directive_id, data, datetime.now(timezone.utc).isoformat()),
+                    )
+                    conn.execute("DELETE FROM directives WHERE id = ?", (directive_id,))
+                    archived += 1
+                except sqlite3.Error:
+                    continue
+
+            conn.commit()
+            return archived
+
+    def clear_archived(self, max_age_days: int = 30) -> int:
+        """
+        Permanently delete archived directives older than max_age_days.
+
+        Args:
+            max_age_days: Maximum archive age in days before deletion
+
+        Returns:
+            Number of directives deleted
+        """
+        from datetime import timedelta
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        cutoff_str = cutoff.isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                "DELETE FROM archived_directives WHERE archived_at < ?",
+                (cutoff_str,),
+            )
+            return cursor.rowcount
+
 
 def main():
     """CLI entry point."""
@@ -810,7 +1131,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s issue --type implement --target kitchen --desc "Add feature X"
+  %(prog)s issue --type implement --target factory --desc "Add feature X"
   %(prog)s self-improve "Add verbose logging to postal.py"
   %(prog)s self-improve "Add verbose logging" --prototype
   %(prog)s status --directive DIR-20260123-ABCD1234

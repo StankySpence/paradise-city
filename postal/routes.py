@@ -5,10 +5,10 @@ USAGE:
     from routes import is_valid_route, get_destinations, VALID_ROUTES
 
     # Check if route is valid
-    is_valid_route("kitchen", "testtrack")  # True
+    is_valid_route("factory", "testtrack")  # True
 
     # Get all destinations from a building
-    get_destinations("kitchen")  # ["testtrack", "repairshop", "library", "lab"]
+    get_destinations("factory")  # ["testtrack", "repairshop", "library", "lab"]
 """
 
 from typing import Optional
@@ -16,16 +16,19 @@ from typing import Optional
 # Valid routes between buildings
 # Key: source building, Value: list of valid destinations
 VALID_ROUTES: dict[str, list[str]] = {
-    "kitchen": ["testtrack", "repairshop", "library", "lab", "controltower"],
-    "testtrack": ["kitchen", "repairshop"],
-    "repairshop": ["kitchen", "testtrack"],
-    "library": ["kitchen", "lab", "controltower"],
-    "lab": ["kitchen", "library"],
-    "controltower": ["kitchen", "library", "academy", "port"],
-    "academy": ["controltower", "kitchen"],
-    "port": ["controltower", "kitchen"],
-    "locksmith": ["kitchen", "controltower"],  # Credential management
-    "museum": ["kitchen", "library"],  # Historical artifacts
+    "factory": ["testtrack", "repairshop", "library", "lab", "controltower"],
+    "testtrack": ["factory", "repairshop"],
+    "repairshop": ["factory", "testtrack"],
+    "library": ["factory", "lab", "controltower"],
+    "lab": ["factory", "library"],
+    "controltower": ["factory", "library", "academy", "port"],
+    "academy": ["controltower", "factory"],
+    "port": ["controltower", "factory"],
+    "locksmith": ["factory", "controltower"],  # Credential management
+    "museum": ["factory", "library"],  # Historical artifacts
+    "memory": ["factory", "library", "controltower"],  # Memory building
+    "streetsweeper": ["controltower", "factory"],  # Health monitoring
+    "rnd": ["factory", "controltower"],  # R&D unified building
 }
 
 # Buildings that can send/receive from anywhere (wildcards)
@@ -60,7 +63,8 @@ def is_valid_route(source: str, dest: str) -> bool:
         return True
 
     # Check specific routes
-    return dest in VALID_ROUTES.get(source, [])
+    valid_dests = VALID_ROUTES.get(source, [])
+    return dest in valid_dests
 
 
 def get_destinations(source: str) -> list[str]:

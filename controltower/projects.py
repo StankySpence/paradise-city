@@ -4,7 +4,7 @@ Paradise City Project Registry
 
 Manages all projects that Paradise City orchestrates work for.
 Each project gets tracked, can receive directives, and has its
-work items flow through Kitchen, Test Track, Repair Shop, etc.
+work items flow through Factory, Test Track, Repair Shop, etc.
 
 USAGE:
     python projects.py list                    # List all projects
@@ -175,17 +175,12 @@ class ProjectRegistry:
             """)
 
     def _count_files(self, path: Path, extension: str) -> int:
-        """Count files with given extension in path."""
+        """Count files with given extension using pathlib (safe)."""
         try:
-            import subprocess
-            result = subprocess.run(
-                f"command ls -R '{path}' 2>/dev/null | command grep -c '\\.{extension}' || echo 0",
-                shell=True,
-                capture_output=True,
-                text=True
-            )
-            return int(result.stdout.strip().split('\n')[0])
-        except (ValueError, IndexError):
+            # SECURITY: Use pathlib instead of shell command
+            count = sum(1 for _ in path.rglob(f"*.{extension}"))
+            return count
+        except (OSError, PermissionError):
             return 0
 
     def _detect_tech_stack(self, path: Path) -> list[str]:
@@ -247,7 +242,7 @@ class ProjectRegistry:
             return ProjectType.TOOL
         if "protocol" in name.lower():
             return ProjectType.PROTOCOL
-        if name in ("paradise-city", "kitchen-protocol", "dbnt"):
+        if name in ("paradise-city", "factory-protocol", "dbnt"):
             return ProjectType.INFRA
 
         return ProjectType.APP
@@ -376,7 +371,7 @@ class ProjectRegistry:
                         print(f"Skipping {pkg}: {e}")
 
         # Scan specific known projects at root level
-        for name in ["paradise-city", "kitchen-protocol", "dbnt", "art-museum"]:
+        for name in ["paradise-city", "factory-protocol", "dbnt", "art-museum"]:
             proj_dir = base / name
             if proj_dir.exists():
                 try:

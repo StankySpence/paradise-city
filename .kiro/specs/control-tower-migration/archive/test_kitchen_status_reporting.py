@@ -38,7 +38,7 @@ def test_escalation_reporting():
         "phases": [{
             "name": "Test Phase",
             "description": "Test",
-            "station": "grill",
+            "station": "builder",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.10,
             "success_criteria": ["Done"],

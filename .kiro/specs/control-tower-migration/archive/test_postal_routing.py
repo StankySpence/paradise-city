@@ -66,7 +66,7 @@ def test_execution_plan_message():
                 {
                     "name": "Phase 1",
                     "description": "Test phase",
-                    "station": "grill"
+                    "station": "builder"
                 }
             ],
             "thresholds": {

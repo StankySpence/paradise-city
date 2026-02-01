@@ -1,0 +1,50 @@
+{
+  "name": "IDEATION",
+  "description": "What features should we add?",
+  "use_case": "Brainstorming new features, approaches, or solutions",
+  "modes": [14, 13, 17, 59],
+  "agent_mix": {
+    "claude": 0.75,
+    "gemini": 0.25
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 14,
+      "role": "analogical",
+      "focus": "Find similar solutions from other domains"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 13,
+      "role": "abductive",
+      "focus": "Generate hypotheses for best approaches"
+    },
+    {
+      "type": "researcher",
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "mode": 17,
+      "role": "simplicity",
+      "focus": "Find the simplest viable solution"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 59,
+      "role": "dialectical",
+      "focus": "Synthesize opposing viewpoints"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 90
+}

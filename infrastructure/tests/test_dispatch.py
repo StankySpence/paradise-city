@@ -32,7 +32,7 @@ class TestWorkItem:
         now = datetime.now()
         item = WorkItem(
             id="TKT-001",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P1",
@@ -42,7 +42,7 @@ class TestWorkItem:
         )
         
         assert item.id == "TKT-001"
-        assert item.building == "kitchen"
+        assert item.building == "factory"
         assert item.type == "ticket"
         assert item.status == "active"
         assert item.priority == "P1"
@@ -62,13 +62,13 @@ class TestWorkItem:
             updated_at=now,
             source_file="/path/to/file.json",
             context={"key": "value"},
-            assigned_to="grill",
+            assigned_to="builder",
             tags=["auth", "urgent"],
         )
         
         assert item.source_file == "/path/to/file.json"
         assert item.context == {"key": "value"}
-        assert item.assigned_to == "grill"
+        assert item.assigned_to == "builder"
         assert item.tags == ["auth", "urgent"]
 
     def test_work_item_to_dict(self):
@@ -120,23 +120,23 @@ class TestWorkItem:
         now = datetime.now()
         item = WorkItem(
             id="TKT-005",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P0",
             description="Critical fix needed",
             created_at=now,
             updated_at=now,
-            assigned_to="grill",
+            assigned_to="builder",
         )
         
         result = item.verbose_str()
         
         assert isinstance(result, str)
         assert "TKT-005" in result
-        assert "kitchen" in result
+        assert "factory" in result
         assert "P0" in result
-        assert "grill" in result
+        assert "builder" in result
 
 
 # =============================================================================
@@ -152,11 +152,10 @@ class TestDispatchBoard:
         board = DispatchBoard()
         
         assert board is not None
-        assert "kitchen" in board.buildings
+        assert "factory" in board.buildings
         assert "testtrack" in board.buildings
         assert "repairshop" in board.buildings
-        assert "lab" in board.buildings
-        assert "library" in board.buildings
+        assert "rnd" in board.buildings  # rnd absorbed lab + library
 
     def test_status_returns_dict(self):
         """status() should return dict with expected keys."""
@@ -190,18 +189,18 @@ class TestDispatchBoard:
         now = datetime.now()
         
         mock_items = [
-            WorkItem(id="1", building="kitchen", type="ticket", status="active",
+            WorkItem(id="1", building="factory", type="ticket", status="active",
                     priority="P1", description="Test", created_at=now, updated_at=now),
             WorkItem(id="2", building="testtrack", type="test", status="active",
                     priority="P2", description="Test", created_at=now, updated_at=now),
         ]
         
         with patch.object(board, 'active', return_value=mock_items):
-            result = board.status(building="kitchen")
+            result = board.status(building="factory")
         
-        # All items should be from kitchen
+        # All items should be from factory
         for item in result["active_items"]:
-            assert item["building"] == "kitchen"
+            assert item["building"] == "factory"
 
     def test_summary_returns_dict(self):
         """summary() should return dict with counts."""
@@ -233,7 +232,7 @@ class TestDispatchBoard:
         now = datetime.now()
         
         mock_items = [
-            WorkItem(id="1", building="kitchen", type="ticket", status="blocked",
+            WorkItem(id="1", building="factory", type="ticket", status="blocked",
                     priority="P1", description="Test", created_at=now, updated_at=now),
         ]
         
@@ -254,10 +253,10 @@ class TestDispatchBoard:
 class TestBuildingScanners:
     """Tests for individual building scanners."""
 
-    def test_scan_kitchen_with_temp_dir(self, tmp_path):
-        """_scan_kitchen should find tickets in temp directory."""
-        # Create mock kitchen structure
-        tickets_dir = tmp_path / "kitchen" / "tickets" / "active"
+    def test_scan_factory_with_temp_dir(self, tmp_path):
+        """_scan_factory should find tickets in temp directory."""
+        # Create mock factory structure
+        tickets_dir = tmp_path / "factory" / "tickets" / "active"
         tickets_dir.mkdir(parents=True)
         
         ticket_data = {
@@ -270,11 +269,11 @@ class TestBuildingScanners:
         
         board = DispatchBoard()
         
-        with patch.object(board, '_scan_kitchen') as mock_scan:
+        with patch.object(board, '_scan_factory') as mock_scan:
             mock_scan.return_value = [
                 WorkItem(
                     id="TKT-TEST-001",
-                    building="kitchen",
+                    building="factory",
                     type="ticket",
                     status="active",
                     priority="P1",
@@ -284,7 +283,7 @@ class TestBuildingScanners:
                 )
             ]
             
-            items = board._scan_kitchen()
+            items = board._scan_factory()
             
             assert len(items) == 1
             assert items[0].id == "TKT-TEST-001"
@@ -294,10 +293,10 @@ class TestBuildingScanners:
         board = DispatchBoard()
         
         # Mock to avoid file system dependencies
-        with patch.object(board, '_scan_kitchen', return_value=[]):
+        with patch.object(board, '_scan_factory', return_value=[]):
             with patch.object(board, '_scan_postal', return_value=[]):
                 with patch.object(board, '_scan_testtrack', return_value=[]):
-                    with patch.object(board, '_scan_lab', return_value=[]):
+                    with patch.object(board, '_scan_rnd', return_value=[]):
                         for building in board.buildings:
                             result = board._scan_building(building)
                             assert isinstance(result, list)
@@ -320,12 +319,12 @@ class TestBuildingScanners:
 class TestBuildingSummary:
     """Tests for building summary calculation."""
 
-    def test_calculate_kitchen_summary(self):
-        """_calculate_building_summary for kitchen should have expected keys."""
+    def test_calculate_factory_summary(self):
+        """_calculate_building_summary for factory should have expected keys."""
         board = DispatchBoard()
         items = []
         
-        result = board._calculate_building_summary("kitchen", items)
+        result = board._calculate_building_summary("factory", items)
         
         assert "active" in result
         assert "pending" in result
@@ -351,23 +350,25 @@ class TestBuildingSummary:
         assert "queued" in result
         assert "running" in result
 
-    def test_calculate_lab_summary(self):
-        """_calculate_building_summary for lab should have expected keys."""
+    def test_calculate_rnd_summary(self):
+        """_calculate_building_summary for rnd should have expected keys."""
         board = DispatchBoard()
         items = []
-        
-        result = board._calculate_building_summary("lab", items)
-        
+
+        result = board._calculate_building_summary("rnd", items)
+
+        # rnd has experiments, research, active keys
         assert "experiments" in result
+        assert "research" in result
         assert "active" in result
 
     def test_calculate_generic_summary(self):
         """_calculate_building_summary for other buildings should have generic keys."""
         board = DispatchBoard()
         items = []
-        
-        result = board._calculate_building_summary("library", items)
-        
+
+        result = board._calculate_building_summary("memory", items)
+
         assert "total" in result
         assert "active" in result
 
@@ -493,7 +494,7 @@ class TestIntegration:
         now = datetime.now()
         
         mock_items = [
-            WorkItem(id="1", building="kitchen", type="ticket", status="active",
+            WorkItem(id="1", building="factory", type="ticket", status="active",
                     priority="P1", description="Test", created_at=now, updated_at=now),
             WorkItem(id="2", building="testtrack", type="test", status="active",
                     priority="P2", description="Test", created_at=now, updated_at=now),
@@ -501,15 +502,15 @@ class TestIntegration:
         
         with patch.object(board, 'active', return_value=mock_items):
             status1 = board.status()
-            status2 = board.status(building="kitchen")
+            status2 = board.status(building="factory")
             status3 = board.status()
             
             # status1 and status3 should be similar (full status)
             assert status1.keys() == status3.keys()
             
-            # status2 should only have kitchen items
+            # status2 should only have factory items
             for item in status2["active_items"]:
-                assert item["building"] == "kitchen"
+                assert item["building"] == "factory"
 
 
 # =============================================================================
@@ -533,7 +534,7 @@ class TestEdgeCases:
         now = datetime.now()
         item = WorkItem(
             id="TKT-EMPTY",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -552,7 +553,7 @@ class TestEdgeCases:
         long_desc = "x" * 10000
         item = WorkItem(
             id="TKT-LONG",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -569,7 +570,7 @@ class TestEdgeCases:
         special_desc = "<script>alert('xss')</script> & \"quotes\" 'apostrophe'"
         item = WorkItem(
             id="TKT-SPECIAL",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -588,7 +589,7 @@ class TestEdgeCases:
         unicode_desc = "タスク: 日本語テスト 🔥 émojis"
         item = WorkItem(
             id="TKT-UNICODE",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -605,7 +606,7 @@ class TestEdgeCases:
         multiline = "Line 1\nLine 2\n\tIndented"
         item = WorkItem(
             id="TKT-NEWLINE",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -621,7 +622,7 @@ class TestEdgeCases:
         now = datetime.now()
         item = WorkItem(
             id="TKT-NONE",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -643,7 +644,7 @@ class TestEdgeCases:
         now = datetime.now()
         item = WorkItem(
             id="TKT-EMPTY-TAGS",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",
@@ -676,7 +677,7 @@ class TestEdgeCases:
         blocked_items = [
             WorkItem(
                 id=f"TKT-BLOCKED-{i}",
-                building="kitchen",
+                building="factory",
                 type="ticket",
                 status="blocked",
                 priority="P1",
@@ -732,12 +733,12 @@ class TestEdgeCases:
         board = DispatchBoard()
         
         # Create a malformed JSON file in a mock directory
-        mock_dir = tmp_path / "kitchen" / "tickets" / "active"
+        mock_dir = tmp_path / "factory" / "tickets" / "active"
         mock_dir.mkdir(parents=True)
         (mock_dir / "malformed.json").write_text("{ invalid json }")
         
         # Should not crash
-        with patch.object(board, '_scan_kitchen') as mock:
+        with patch.object(board, '_scan_factory') as mock:
             mock.return_value = []  # Return empty to avoid actual file access
             result = board.status()
             assert isinstance(result, dict)
@@ -758,7 +759,7 @@ class TestEdgeCases:
         now = datetime.now()
         item = WorkItem(
             id="TKT-VERBOSE",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P0",
@@ -767,16 +768,16 @@ class TestEdgeCases:
             updated_at=now,
             source_file="/path/to/file.json",
             context={"key": "value"},
-            assigned_to="grill",
+            assigned_to="builder",
             tags=["urgent", "auth"],
         )
         
         result = item.verbose_str()
         
         assert "TKT-VERBOSE" in result
-        assert "kitchen" in result
+        assert "factory" in result
         assert "P0" in result
-        assert "grill" in result
+        assert "builder" in result
         assert "/path/to/file.json" in result
 
     def test_work_item_verbose_str_minimal(self):
@@ -804,17 +805,17 @@ class TestEdgeCases:
         now = datetime.now()
         
         items = [
-            WorkItem(id="1", building="kitchen", type="ticket", status="active",
+            WorkItem(id="1", building="factory", type="ticket", status="active",
                     priority="P1", description="", created_at=now, updated_at=now),
-            WorkItem(id="2", building="kitchen", type="ticket", status="pending",
+            WorkItem(id="2", building="factory", type="ticket", status="pending",
                     priority="P2", description="", created_at=now, updated_at=now),
-            WorkItem(id="3", building="kitchen", type="ticket", status="blocked",
+            WorkItem(id="3", building="factory", type="ticket", status="blocked",
                     priority="P0", description="", created_at=now, updated_at=now),
-            WorkItem(id="4", building="kitchen", type="ticket", status="active",
+            WorkItem(id="4", building="factory", type="ticket", status="active",
                     priority="P1", description="", created_at=now, updated_at=now),
         ]
         
-        result = board._calculate_building_summary("kitchen", items)
+        result = board._calculate_building_summary("factory", items)
         
         assert result["active"] == 2
         assert result["pending"] == 1
@@ -852,7 +853,7 @@ class TestEdgeCases:
         
         item = WorkItem(
             id="TKT-LARGE-CTX",
-            building="kitchen",
+            building="factory",
             type="ticket",
             status="active",
             priority="P2",

@@ -187,7 +187,7 @@ class LearningLoop:
         
         # Check for buildings with no outcomes
         all_buildings = {
-            "kitchen", "postal", "testtrack", "repairshop", "academy",
+            "factory", "postal", "testtrack", "repairshop", "academy",
             "controltower", "port", "library", "lab", "museum",
             "infrastructure", "locksmith"
         }

@@ -6,7 +6,7 @@ City-wide visibility into all active work across all buildings.
 
 Usage:
     python dispatch.py status                    # Full status
-    python dispatch.py status --building kitchen # Specific building
+    python dispatch.py status --building factory # Specific building
     python dispatch.py status --json             # JSON output
     python dispatch.py status --verbose          # Detailed work item info
     python dispatch.py summary                   # Counts only
@@ -24,7 +24,7 @@ from typing import Optional
 
 # Paths
 PARADISE_RUNTIME = Path.home() / ".autonomous" / "paradise-city"
-KITCHEN_RUNTIME = Path.home() / ".autonomous" / "kitchen"
+FACTORY_RUNTIME = Path.home() / ".autonomous" / "factory"
 HANDOFFS_DIR = Path.home() / ".autonomous" / "thoughts" / "handoffs"
 OUTPUT_FILE = PARADISE_RUNTIME / "infrastructure" / "dispatch_status.json"
 
@@ -84,16 +84,22 @@ class DispatchBoard:
     """City-wide dispatch board showing all active work."""
 
     def __init__(self):
+        # v3 Annexes architecture
         self.buildings = [
-            "kitchen",
-            "testtrack",
-            "repairshop",
-            "library",
-            "lab",
+            # Command Annex
             "controltower",
             "academy",
-            "port",
+            # Factory Annex
+            "factory",
+            "rnd",
+            # QA Annex
+            "testtrack",
+            "repairshop",
+            # Commons Annex
+            "memory",
+            "museum",
             "postal",
+            "infrastructure",
         ]
 
     def status(self, building: Optional[str] = None) -> dict:
@@ -129,7 +135,7 @@ class DispatchBoard:
 
     def _calculate_building_summary(self, building: str, items: list[WorkItem]) -> dict:
         """Calculate summary for a specific building."""
-        if building == "kitchen":
+        if building == "factory":
             return {
                 "active": len([i for i in items if i.status == "active"]),
                 "pending": len([i for i in items if i.status == "pending"]),
@@ -145,9 +151,10 @@ class DispatchBoard:
                 "queued": len([i for i in items if i.status in ("pending", "queued")]),
                 "running": len([i for i in items if i.status in ("active", "running")]),
             }
-        elif building == "lab":
+        elif building == "rnd":
             return {
                 "experiments": len([i for i in items if i.type == "experiment"]),
+                "research": len([i for i in items if i.type == "research"]),
                 "active": len([i for i in items if i.status == "active"]),
             }
         else:
@@ -157,13 +164,13 @@ class DispatchBoard:
                 "active": len([i for i in items if i.status == "active"]),
             }
 
-    def _scan_kitchen(self) -> list[WorkItem]:
-        """Scan kitchen for tickets."""
+    def _scan_factory(self) -> list[WorkItem]:
+        """Scan factory for tickets."""
         items = []
         seen_ids = set()
 
         # Check both runtime locations (dedupe by ID)
-        for runtime in [KITCHEN_RUNTIME, PARADISE_RUNTIME / "kitchen"]:
+        for runtime in [FACTORY_RUNTIME, PARADISE_RUNTIME / "factory"]:
             tickets_dir = runtime / "tickets"
             if not tickets_dir.exists():
                 continue
@@ -185,7 +192,7 @@ class DispatchBoard:
 
                         item = WorkItem(
                             id=item_id,
-                            building="kitchen",
+                            building="factory",
                             type="ticket",
                             status=status_dir,
                             priority=data.get("priority", "P2"),
@@ -302,16 +309,16 @@ class DispatchBoard:
                 updated_at=datetime.fromtimestamp(stat.st_mtime),
             )
 
-    def _scan_lab(self) -> list[WorkItem]:
-        """Scan lab for experiments."""
+    def _scan_rnd(self) -> list[WorkItem]:
+        """Scan R&D for experiments and research."""
         items = []
 
-        lab_dir = PARADISE_RUNTIME / "lab"
-        if not lab_dir.exists():
+        rnd_dir = PARADISE_RUNTIME / "rnd"
+        if not rnd_dir.exists():
             return items
 
         # Check experiments directory
-        experiments_dir = lab_dir / "experiments"
+        experiments_dir = rnd_dir / "experiments"
         if experiments_dir.exists():
             for f in experiments_dir.glob("*.json"):
                 try:
@@ -321,7 +328,7 @@ class DispatchBoard:
                     items.append(
                         WorkItem(
                             id=data.get("id", f.stem)[:12],
-                            building="lab",
+                            building="rnd",
                             type="experiment",
                             status=status,
                             priority=data.get("priority", "P3"),
@@ -335,18 +342,43 @@ class DispatchBoard:
                 except (json.JSONDecodeError, OSError):
                     pass
 
+        # Check research directory
+        research_dir = rnd_dir / "research"
+        if research_dir.exists():
+            for f in research_dir.glob("*.json"):
+                try:
+                    data = json.loads(f.read_text())
+                    status = data.get("status", "active")
+                    stat = f.stat()
+                    items.append(
+                        WorkItem(
+                            id=data.get("id", f.stem)[:12],
+                            building="rnd",
+                            type="research",
+                            status=status,
+                            priority=data.get("priority", "P3"),
+                            description=data.get("question", data.get("name", ""))[:50],
+                            created_at=self._parse_datetime(data.get("created_at"))
+                            or datetime.fromtimestamp(stat.st_ctime),
+                            updated_at=self._parse_datetime(data.get("updated_at"))
+                            or datetime.fromtimestamp(stat.st_mtime),
+                        )
+                    )
+                except (json.JSONDecodeError, OSError):
+                    pass
+
         return items
 
     def _scan_building(self, building: str) -> list[WorkItem]:
         """Generic building scanner."""
-        if building == "kitchen":
-            return self._scan_kitchen()
+        if building == "factory":
+            return self._scan_factory()
         elif building == "postal":
             return self._scan_postal()
         elif building == "testtrack":
             return self._scan_testtrack()
-        elif building == "lab":
-            return self._scan_lab()
+        elif building == "rnd":
+            return self._scan_rnd()
         else:
             # Generic scan for other buildings
             items = []

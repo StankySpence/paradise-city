@@ -10,7 +10,7 @@
 
 Control Tower is the city's command center - like an air traffic control tower coordinating all activity across Paradise City. All work is visible here, strategic decisions are made, multi-agent swarms are launched, and orchestration happens before work is dispatched to execution buildings.
 
-**Key Concept:** Control Tower provides both **strategic direction** (what to do) and **tactical orchestration** (how to coordinate it), then delegates pure execution to specialized buildings like Kitchen.
+**Key Concept:** Control Tower provides both **strategic direction** (what to do) and **tactical orchestration** (how to coordinate it), then delegates pure execution to specialized buildings like Factory.
 
 ## Workflow
 
@@ -56,7 +56,7 @@ INTEL → ANALYZE → DECIDE → DISPATCH
 - **Coordinator** (`coordinator.py`) - Plan review and approval
 - **Router** (`router.py`) - Work routing decisions
 - **Escalation** (`escalation.py`) - Policy enforcement
-- **Execution Plans** (`execution_plans.py`) - Detailed plan generation for Kitchen
+- **Execution Plans** (`execution_plans.py`) - Detailed plan generation for Factory
 
 ## Orchestration Layer Details
 
@@ -74,15 +74,15 @@ The Planner implements the 3-5 iteration planning loop:
 2. Iterate 3-5 times, refining with each pass
 3. Add phases, constraints, and station assignments
 4. Review and approve after minimum iterations
-5. Convert to Kitchen-compatible format
-6. Send to Kitchen via Postal
+5. Convert to Factory-compatible format
+6. Send to Factory via Postal
 
 **Key Methods:**
 - `create_plan()` - Initialize new execution plan
 - `add_iteration()` - Add planning iteration
 - `can_execute()` - Check if plan is ready
-- `send_to_kitchen()` - Dispatch plan to Kitchen
-- `to_kitchen_format()` - Convert to Kitchen payload
+- `send_to_factory()` - Dispatch plan to Factory
+- `to_factory_format()` - Convert to Factory payload
 
 ### Coordinator Module (`coordinator.py`)
 
@@ -129,7 +129,7 @@ The Router determines where work should go:
 
 **Key Methods:**
 - `route_work()` - Main routing decision
-- `route_to_kitchen_station()` - Kitchen station selection
+- `route_to_factory_station()` - Factory station selection
 - `detect_priority()` - Priority level detection
 - `analyze_dependencies()` - Dependency identification
 
@@ -165,14 +165,14 @@ The Escalation Engine enforces policy:
 - `check_ticket()` - Check for violations
 - `execute_action()` - Execute escalation action
 - `escalate_to_system()` - System-level escalation
-- `handle_kitchen_escalation()` - Handle Kitchen requests
+- `handle_factory_escalation()` - Handle Factory requests
 
 ### Execution Plans Module (`execution_plans.py`)
 
-Generates detailed plans for Kitchen:
+Generates detailed plans for Factory:
 
 **Key Classes:**
-- `KitchenExecutionPlan` - Complete execution plan
+- `FactoryExecutionPlan` - Complete execution plan
 - `PhaseDefinition` - Individual work phase
 - `StationAssignment` - Station allocation
 - `ThresholdConfig` - Execution limits
@@ -187,7 +187,7 @@ Generates detailed plans for Kitchen:
   "phases": [
     {
       "name": "Phase 1",
-      "station": "grill",
+      "station": "builder",
       "estimated_time_minutes": 5,
       "estimated_cost_dollars": 0.15,
       "success_criteria": [...]
@@ -220,12 +220,12 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
 
 ## Integration
 
-### To Kitchen
+### To Factory
 - **Execution Plans:** Detailed plans with phases, stations, thresholds
 - **Directives:** Strategic orders for work execution
 - **Escalation Responses:** Decisions on threshold violations
 
-### From Kitchen
+### From Factory
 - **Status Updates:** Progress reports on execution
 - **Escalation Requests:** Threshold violations needing decisions
 - **Completion Reports:** Final results and metrics
@@ -277,11 +277,11 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
    - execution_plans.py creates detailed plan
    - Includes phases, stations, thresholds
    ↓
-8. Send to Kitchen
+8. Send to Factory
    - Via Postal service
-   - Kitchen receives plan
+   - Factory receives plan
    ↓
-9. Kitchen Execution
+9. Factory Execution
    - Creates ticket from plan
    - Executes phases
    - Reports status
@@ -290,9 +290,9 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
 ### Escalation Flow
 
 ```
-1. Kitchen detects threshold violation
+1. Factory detects threshold violation
    ↓
-2. Kitchen reports to Control Tower
+2. Factory reports to Control Tower
    ↓
 3. Control Tower evaluates
    - Checks escalation policy
@@ -305,7 +305,7 @@ Control Tower launches reasoning swarms that combine multiple agents (Claude, Ge
    - ESCALATE: Notify user
    ↓
 5. Control Tower executes decision
-   - Sends command to Kitchen
+   - Sends command to Factory
    - Updates directive status
    - Logs decision
 ```
@@ -377,7 +377,7 @@ python controltower/escalation.py test --trigger time_exceeded
 | Signal | Meaning |
 |--------|---------|
 | `DIRECTIVE` | Strategic order to a building |
-| `EXECUTION_PLAN` | Detailed plan sent to Kitchen (Sprint 2) |
+| `EXECUTION_PLAN` | Detailed plan sent to Factory (Sprint 2) |
 | `ESCALATION` | Issue requiring Control Tower attention |
 | `SWARM_LAUNCHED` | Multi-agent analysis started |
 | `DECISION_MADE` | Strategic choice recorded |
@@ -394,16 +394,16 @@ python controltower/escalation.py test --trigger time_exceeded
 - Data directories migrated
 
 **Sprint 2 (Complete):** ✅
-- Moved planning logic from Kitchen → `planner.py`
-- Moved coordination logic from Kitchen → `coordinator.py`
-- Extracted routing logic from Kitchen → `router.py`
-- Moved escalation policy from Kitchen → `escalation.py`
+- Moved planning logic from Factory → `planner.py`
+- Moved coordination logic from Factory → `coordinator.py`
+- Extracted routing logic from Factory → `router.py`
+- Moved escalation policy from Factory → `escalation.py`
 - Created execution plan generation → `execution_plans.py`
 - Created Control Tower configuration files
 
 **Sprint 3 (In Progress):** ⏳
 - Integration testing
-- Kitchen simplification
+- Factory simplification
 - Documentation completion
 - Performance validation
 
@@ -415,9 +415,9 @@ python controltower/escalation.py test --trigger time_exceeded
 Defines building capabilities and capacities:
 ```json
 {
-  "kitchen": {
+  "factory": {
     "capabilities": ["implement", "build", "create"],
-    "stations": ["grill", "saucier", "garde-manger", "pastry"],
+    "stations": ["builder", "researcher", "verifier", "integrator"],
     "max_concurrent_tickets": 10,
     "accepts_execution_plans": true
   }
@@ -431,7 +431,7 @@ Pattern-based routing rules:
   "patterns": [
     {
       "pattern": "implement|add|create",
-      "building": "kitchen",
+      "building": "factory",
       "confidence": 0.9
     }
   ]
@@ -458,6 +458,132 @@ Resource allocation limits:
   "default_time_budget_minutes": 20
 }
 ```
+
+---
+
+## Expert Patterns
+
+### ICS (Incident Command System)
+- **Unified Command:** Single point of control for complex multi-building operations
+- **Span of Control:** Max 5-7 buildings per directive (spawn sub-directives if more)
+- **Staging Areas:** Plans queue in `plans/` before dispatch to Factory
+
+### OODA Loop
+```
+OBSERVE → ORIENT → DECIDE → ACT → (repeat)
+   ↓         ↓        ↓       ↓
+ Intel    Swarms  Decision  Dispatch
+```
+Run OODA every 60s during active directives. Faster loops = faster adaptation.
+
+### SRE Error Budgets
+- **Budget:** 5% failure rate per directive type
+- **Burn Rate:** Track failures/attempts over 7-day window
+- **Freeze:** Auto-pause directive type when budget exhausted
+
+---
+
+## Decision Trees
+
+```
+                    ┌─────────────────────┐
+                    │ New Work Request    │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+              Yes ← │ Requires strategy?  │ → No
+               ↓    └─────────────────────┘    ↓
+        Launch Swarm                      Direct Route
+               ↓                               ↓
+        Record Decision              ┌─────────────────┐
+               ↓                     │ Complexity > 3? │
+        Create Directive       Yes ← └─────────────────┘ → No
+               ↓                ↓                          ↓
+        Planning Loop      Create Plan              Direct Dispatch
+               ↓                ↓
+        Route to Factory   Route to Factory
+```
+
+---
+
+## Anti-Patterns
+
+| Anti-Pattern | Why Bad | Fix |
+|--------------|---------|-----|
+| **Micromanaging Factory** | Bottleneck, defeats delegation | Trust thresholds, only escalate violations |
+| **Swarm Everything** | Expensive, slow | Swarms for strategy only, not execution |
+| **Skipping Plan Iterations** | Half-baked plans fail | Enforce 3-iteration minimum |
+| **Routing Without Confidence** | Misrouted work wastes time | Require 0.7+ confidence or escalate |
+
+---
+
+## Observability
+
+### Key Metrics
+- **Directive Throughput:** Completed/hour
+- **Planning Efficiency:** Iterations needed before approval
+- **Routing Accuracy:** % routed correctly (validated post-execution)
+- **Escalation Rate:** % of work requiring human intervention
+
+### Health Signals
+```bash
+# Check directive backlog
+ls ~/.autonomous/paradise-city/controltower/directives/ | wc -l
+
+# Check plan approval rate
+grep -c "approved" ~/.autonomous/paradise-city/controltower/plans/*.json
+```
+
+---
+
+## Recovery Playbooks
+
+### Directive Pile-Up
+1. Check Governor budget (may be paused)
+2. Review escalation queue for blockers
+3. Prioritize P0/P1, defer P3
+4. Spawn helper swarm for triage
+
+### Routing Failures
+1. Check `routing_rules.json` patterns
+2. Verify building capabilities in `buildings.json`
+3. Add missing patterns or update capabilities
+4. Re-route stuck work manually
+
+### Swarm Deadlock
+1. Kill stuck swarm session
+2. Record partial results
+3. Reduce swarm size and retry
+4. Escalate to human if persists
+
+---
+
+---
+
+## Security Considerations
+
+### Vulnerabilities - ALL FIXED ✅
+
+| ID | Location | Issue | Status |
+|----|----------|-------|--------|
+| V1 | `projects.py` | `shell=True` in subprocess call | **FIXED** - Uses pathlib.rglob |
+
+### Security Hardening Complete
+
+See `SECURITY.md` for full security architecture.
+
+**Implemented:**
+- `core/security.py` - Path validation, identifier validation, DB permissions
+- `core/schemas.py` - Payload validation with prompt injection filtering
+- `controltower/charter_evolution.py` - Feedback-driven charter updates
+
+### Secure Patterns
+
+When implementing Control Tower features:
+1. **Never use `shell=True`** - Pass argument lists to subprocess
+2. **Validate all paths** - Use `core/security.py:validate_path()`
+3. **Sanitize directive content** - Use `core/schemas.py:DirectivePayload`
+4. **Audit sensitive operations** - Log decisions and escalations
 
 ---
 

@@ -479,10 +479,10 @@ class ControlTowerMonitor:
             tags={"ticket_id": ticket_id, "reason": reason},
         ))
     
-    def record_kitchen_execution_time(self, ticket_id: str, duration_minutes: float):
-        """Record kitchen execution time."""
+    def record_factory_execution_time(self, ticket_id: str, duration_minutes: float):
+        """Record factory execution time."""
         self.metrics.record(Metric(
-            name="kitchen_execution_time_minutes",
+            name="factory_execution_time_minutes",
             value=duration_minutes,
             metric_type=MetricType.TIMER,
             tags={"ticket_id": ticket_id},

@@ -1,0 +1,24 @@
+# Paradise Relay Skill for Moltbot
+# Routes messages to Paradise City Postal inbox
+#
+# Usage:
+#   @paradise "analyze this data"
+#   !pc {"source":"user","payload":{"task":"run tests"}}
+
+name: paradise-relay
+version: 1.0.0
+description: Routes messages to Paradise City Postal inbox
+
+triggers:
+  - pattern: "@paradise"
+  - pattern: "!pc"
+
+actions:
+  - type: shell
+    command: |
+      cd ~/DEV/paradise-city
+      echo '{"source":"moltbot","destination":"controltower","payload":{"message":"{{ message }}"}}' | uv run python -m postal.receive
+
+responses:
+  success: "Handoff sent to Paradise City"
+  failure: "Failed to send handoff: {{ error }}"

@@ -2,7 +2,7 @@
     "patterns": [
         {
             "pattern": "implement|add|create|build",
-            "building": "kitchen",
+            "building": "factory",
             "confidence": 0.9,
             "keywords": ["feature", "functionality", "component"]
         },
@@ -25,6 +25,6 @@
             "keywords": ["research", "documentation", "learning"]
         }
     ],
-    "default_building": "kitchen",
+    "default_building": "factory",
     "multi_building_keywords": ["integrate", "end-to-end", "full-stack"]
 }

@@ -113,8 +113,8 @@ python -m controltower.success_tracker trends --days 7
 - `escalation_resolution_time_minutes`: Time to resolve escalations
 
 ### Execution Metrics
-- `kitchen_execution_time_minutes`: Kitchen execution time
-- `kitchen_queue_depth`: Number of items in Kitchen queue
+- `factory_execution_time_minutes`: Factory execution time
+- `factory_queue_depth`: Number of items in Factory queue
 
 ## Alert Thresholds
 
@@ -346,7 +346,7 @@ monitor = get_monitor()
 monitor.record_directive_issued("DIR-001")
 monitor.record_plan_created("PLAN-001", iterations=3)
 monitor.record_plan_generation_time("PLAN-001", 2500)
-monitor.record_routing_decision("WORK-001", "kitchen", 150)
+monitor.record_routing_decision("WORK-001", "factory", 150)
 
 # Check success metrics
 metrics = monitor.get_success_metrics(window_hours=24)

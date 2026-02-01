@@ -7,7 +7,7 @@ from museum.cartographer_base import CartographerBase, BuildingStructure, simple
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-class TestTrackCartographer(CartographerBase):
+class ValidationTrackCartographer(CartographerBase):
     """Generates maps for the Test Track building."""
 
     def __init__(self):
@@ -29,3 +29,8 @@ class TestTrackCartographer(CartographerBase):
         s = self.structure
         lines = simple_box("Test Track", ["files: " + ", ".join(s.files)], 50)
         return "\n".join(lines)
+
+
+# Backwards compatibility aliases
+TestTrackCartographer = ValidationTrackCartographer
+TesttrackCartographer = ValidationTrackCartographer

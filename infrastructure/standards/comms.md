@@ -14,7 +14,7 @@ All inter-building communication uses Postal handoffs:
 ```json
 {
   "handoff_id": "H-YYYY-XXX",
-  "source_building": "kitchen",
+  "source_building": "factory",
   "destination_building": "repairshop",
   "work_item_id": "TKT-001",
   "payload": {
@@ -34,9 +34,9 @@ All inter-building communication uses Postal handoffs:
 
 | Type | Purpose | Example |
 |------|---------|---------|
-| `work_item` | Task/ticket handoff | Kitchen → Test Track |
-| `status_update` | Progress report | Kitchen → Control Tower |
-| `completion` | Work complete | Test Track → Kitchen |
+| `work_item` | Task/ticket handoff | Factory → Test Track |
+| `status_update` | Progress report | Factory → Control Tower |
+| `completion` | Work complete | Test Track → Factory |
 | `escalation` | Needs attention | Any → Control Tower |
 | `map` | Architecture artifact | Building → Museum |
 
@@ -49,8 +49,8 @@ Buildings emit signals for important events:
 | Signal | Meaning | Emitted By |
 |--------|---------|------------|
 | `HANDOFF_QUEUED` | Handoff created | Postal |
-| `WORK_STARTED` | Work began | Kitchen |
-| `WORK_COMPLETE` | Work finished | Kitchen |
+| `WORK_STARTED` | Work began | Factory |
+| `WORK_COMPLETE` | Work finished | Factory |
 | `TEST_PASSED` | Tests pass | Test Track |
 | `TEST_FAILED` | Tests fail | Test Track |
 | `BUG_INTAKE` | Bug received | Repair Shop |
@@ -63,12 +63,12 @@ Buildings emit signals for important events:
 ### Request-Response
 - Use Postal handoffs with `work_item_id`
 - Include callback building in `context`
-- Example: Kitchen requests test → Test Track responds with results
+- Example: Factory requests test → Test Track responds with results
 
 ### Pub-Sub (Status Updates)
 - Buildings publish status to Dispatch Board
 - Control Tower subscribes to all status
-- Example: Kitchen sends status updates → Infrastructure aggregates
+- Example: Factory sends status updates → Infrastructure aggregates
 
 ### Event-Driven
 - Buildings emit signals on events
@@ -103,13 +103,13 @@ Buildings emit signals for important events:
 
 ## Integration Examples
 
-### Kitchen → Test Track
+### Factory → Test Track
 ```python
 from postal.postal import PostalService
 
 postal = PostalService()
 postal.send(
-    source="kitchen",
+    source="factory",
     destination="testtrack",
     work_item_id="TKT-001",
     payload={"type": "test_request", "test_suite": "unit"},
@@ -117,11 +117,11 @@ postal.send(
 )
 ```
 
-### Library → Kitchen (Research Complete)
+### Library → Factory (Research Complete)
 ```python
 postal.send(
     source="library",
-    destination="kitchen",
+    destination="factory",
     work_item_id="PROJ-001",
     payload={"type": "research_complete", "synthesis": "..."},
     context={"priority": "normal"}

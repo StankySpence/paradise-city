@@ -13,6 +13,9 @@ from pathlib import Path
 from typing import Optional
 
 from controltower.monitoring import get_monitor
+from controltower.projects import ProjectRegistry, ProjectStatus
+from controltower.directives import DirectiveIssuer
+from controltower.notion_sync import NotionSync
 
 
 def format_duration(seconds: float) -> str:
@@ -99,7 +102,7 @@ def render_anomalies(anomalies: list):
     """Render recent anomalies section."""
     print("🔍 RECENT ANOMALIES")
     print("-" * 100)
-    
+
     if not anomalies:
         print("  No anomalies detected")
     else:
@@ -109,8 +112,80 @@ def render_anomalies(anomalies: list):
             print(f"     Observed: {anomaly['observed_value']:.2f}")
             print(f"     Expected: {anomaly['expected_range'][0]:.2f} - {anomaly['expected_range'][1]:.2f}")
             print(f"     Deviation: {anomaly['deviation_sigma']:.2f}σ")
-    
+
     print()
+
+
+def render_projects():
+    """Render project registry overview."""
+    registry = ProjectRegistry()
+    projects = registry.list()
+
+    print("📁 PROJECT REGISTRY")
+    print("-" * 100)
+
+    if not projects:
+        print("  No projects registered. Run: python -m controltower.projects scan")
+        print()
+        return
+
+    # Group by status
+    by_status = {}
+    for p in projects:
+        by_status.setdefault(p.status, []).append(p)
+
+    # Summary line
+    active = len(by_status.get(ProjectStatus.ACTIVE, []))
+    paused = len(by_status.get(ProjectStatus.PAUSED, []))
+    planning = len(by_status.get(ProjectStatus.PLANNING, []))
+
+    print(f"  Total: {len(projects)} | 🟢 Active: {active} | 🟡 Paused: {paused} | 📋 Planning: {planning}")
+    print()
+
+    # Health distribution
+    health_scores = [p.health_score() for p in projects]
+    healthy = sum(1 for h in health_scores if h >= 80)
+    moderate = sum(1 for h in health_scores if 60 <= h < 80)
+    needs_work = sum(1 for h in health_scores if h < 60)
+
+    print(f"  Health: 🟢 {healthy} healthy | 🟡 {moderate} moderate | 🔴 {needs_work} needs work")
+    print()
+
+    # Top projects by priority (P0, P1 only)
+    priority_projects = [p for p in projects if p.priority in ("P0", "P1")]
+    if priority_projects:
+        print("  Priority Projects:")
+        for p in sorted(priority_projects, key=lambda x: x.priority)[:5]:
+            status_icon = "🟢" if p.status == ProjectStatus.ACTIVE else "🟡"
+            health = p.health_score()
+            health_bar = "█" * (health // 20) + "░" * (5 - health // 20)
+            print(f"    {status_icon} [{p.priority}] {p.name:<20} {health_bar} {health}%")
+        print()
+
+    # Projects needing attention
+    needs_attention = registry.needs_work()
+    if needs_attention:
+        print("  ⚠️  Needs Attention:")
+        for p in needs_attention[:3]:
+            print(f"    [{p.priority}] {p.name}: {p.notes}")
+        if len(needs_attention) > 3:
+            print(f"    ... and {len(needs_attention) - 3} more")
+        print()
+
+    # Per-project directive activity
+    try:
+        issuer = DirectiveIssuer()
+        project_stats = issuer.project_stats()
+        if project_stats:
+            print("  📋 Recent Project Activity:")
+            for pid, stats in list(project_stats.items())[:5]:
+                status_icon = "🟢" if stats["success_rate"] >= 0.8 else "🟡" if stats["success_rate"] >= 0.5 else "🔴"
+                print(f"    {status_icon} {pid}: {stats['completed']}/{stats['total']} complete, {stats['active']} active")
+            if len(project_stats) > 5:
+                print(f"    ... and {len(project_stats) - 5} more projects")
+            print()
+    except Exception:
+        pass
 
 
 def render_system_health():
@@ -163,6 +238,23 @@ def render_system_health():
     print()
 
 
+def render_notion_sync():
+    """Render Notion sync status."""
+    print("📝 NOTION SYNC")
+    print("-" * 100)
+
+    try:
+        sync = NotionSync()
+        status = sync.status()
+        print(f"  Last sync: {status['last_sync']}")
+        print(f"  Synced projects: {status['synced_projects']}")
+        print(f"  Synced directives: {status['synced_directives']}")
+    except Exception as e:
+        print(f"  Sync status unavailable: {e}")
+
+    print()
+
+
 def render_dashboard(refresh_interval: Optional[int] = None):
     """Render the complete dashboard."""
     monitor = get_monitor()
@@ -176,11 +268,13 @@ def render_dashboard(refresh_interval: Optional[int] = None):
         
         # Render sections
         render_header()
+        render_projects()
         render_success_metrics(data["success_metrics"])
         render_system_health()
         render_alerts(data["recent_alerts"])
         render_anomalies(data["recent_anomalies"])
-        
+        render_notion_sync()
+
         print("=" * 100)
         
         if refresh_interval is None:
@@ -194,13 +288,24 @@ def render_compact_dashboard():
     """Render a compact one-line dashboard."""
     monitor = get_monitor()
     metrics = monitor.get_success_metrics(window_hours=1)
-    
+
+    # Get project count
+    try:
+        registry = ProjectRegistry()
+        projects = registry.list()
+        project_count = len(projects)
+        active_count = len([p for p in projects if p.status == ProjectStatus.ACTIVE])
+    except Exception:
+        project_count = 0
+        active_count = 0
+
     success_icon = "🟢" if metrics['success_rate'] >= 0.9 else "🟡" if metrics['success_rate'] >= 0.7 else "🔴"
     escalation_icon = "🟢" if metrics['escalation_rate'] <= 0.1 else "🟡" if metrics['escalation_rate'] <= 0.25 else "🔴"
-    
+
     print(f"Control Tower: {success_icon} Success {metrics['success_rate']:.0%} | "
           f"{escalation_icon} Escalations {metrics['escalation_rate']:.0%} | "
           f"Directives {metrics['total_directives']} | "
+          f"Projects {active_count}/{project_count} | "
           f"Routing {metrics['avg_routing_time_ms']:.0f}ms")
 
 

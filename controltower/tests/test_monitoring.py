@@ -116,7 +116,7 @@ def test_control_tower_monitor():
     monitor.record_plan_generation_time("PLAN-001", 2500.0)
     
     # Record routing metrics
-    monitor.record_routing_decision("WORK-001", "kitchen", 150.0)
+    monitor.record_routing_decision("WORK-001", "factory", 150.0)
     
     # Record escalation
     monitor.record_escalation("TICKET-001", reason="time_exceeded")

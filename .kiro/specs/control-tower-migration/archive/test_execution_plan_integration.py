@@ -23,7 +23,7 @@ def test_create_simple_execution_plan():
         {
             "name": "Setup Environment",
             "description": "Initialize development environment",
-            "station": "grill",
+            "station": "builder",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.25,
             "success_criteria": ["Environment ready", "Dependencies installed"]
@@ -31,7 +31,7 @@ def test_create_simple_execution_plan():
         {
             "name": "Implement Feature",
             "description": "Write the core functionality",
-            "station": "saucier",
+            "station": "researcher",
             "estimated_time_minutes": 15,
             "estimated_cost_dollars": 0.75,
             "success_criteria": ["Code written", "Tests pass"],
@@ -40,7 +40,7 @@ def test_create_simple_execution_plan():
         {
             "name": "Documentation",
             "description": "Write documentation",
-            "station": "garde_manger",
+            "station": "prep_worker",
             "estimated_time_minutes": 5,
             "estimated_cost_dollars": 0.25,
             "success_criteria": ["Docs complete"],
@@ -154,7 +154,7 @@ def test_complex_execution_plan():
         PhaseDefinition(
             name="Database Schema",
             description="Design and create database schema",
-            station="grill",
+            station="builder",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Schema designed", "Tables created"]
@@ -162,7 +162,7 @@ def test_complex_execution_plan():
         PhaseDefinition(
             name="API Endpoints",
             description="Implement REST API endpoints",
-            station="saucier",
+            station="researcher",
             estimated_time_minutes=20,
             estimated_cost_dollars=1.00,
             success_criteria=["Endpoints implemented", "Routes configured"],
@@ -171,7 +171,7 @@ def test_complex_execution_plan():
         PhaseDefinition(
             name="Authentication",
             description="Add authentication middleware",
-            station="saucier",
+            station="researcher",
             estimated_time_minutes=15,
             estimated_cost_dollars=0.75,
             success_criteria=["Auth working", "Tokens validated"],
@@ -180,7 +180,7 @@ def test_complex_execution_plan():
         PhaseDefinition(
             name="Unit Tests",
             description="Write comprehensive unit tests",
-            station="pastry",
+            station="integrator",
             estimated_time_minutes=10,
             estimated_cost_dollars=0.50,
             success_criteria=["Tests written", "Coverage > 80%"],
@@ -191,21 +191,21 @@ def test_complex_execution_plan():
     # Create station assignments
     assignments = [
         StationAssignment(
-            station_name="grill",
+            station_name="builder",
             phases=["Database Schema"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.50,
             priority="high"
         ),
         StationAssignment(
-            station_name="saucier",
+            station_name="researcher",
             phases=["API Endpoints", "Authentication"],
             estimated_total_time_minutes=35,
             estimated_total_cost_dollars=1.75,
             priority="high"
         ),
         StationAssignment(
-            station_name="pastry",
+            station_name="integrator",
             phases=["Unit Tests"],
             estimated_total_time_minutes=10,
             estimated_total_cost_dollars=0.50,
@@ -267,8 +267,8 @@ def test_complex_execution_plan():
         print(f"  Dependencies: {auth_phase.dependencies}")
     
     # Get phases for station
-    saucier_phases = plan.get_phases_for_station("saucier")
-    print(f"Saucier station has {len(saucier_phases)} phases")
+    saucier_phases = plan.get_phases_for_station("researcher")
+    print(f"Researcher station has {len(saucier_phases)} phases")
     
     # Totals
     print(f"Total time: {plan.get_total_estimated_time()} minutes")

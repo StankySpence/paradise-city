@@ -20,7 +20,7 @@ def test_record_outcome(learning_loop):
     """Test recording an outcome."""
     outcome = Outcome(
         id="OUT-001",
-        building="kitchen",
+        building="factory",
         work_item_id="TKT-001",
         success=True,
         context={"priority": "normal"},
@@ -29,7 +29,7 @@ def test_record_outcome(learning_loop):
     )
     learning_loop.record_outcome(outcome)
     
-    outcomes = learning_loop.get_outcomes(building="kitchen")
+    outcomes = learning_loop.get_outcomes(building="factory")
     assert len(outcomes) == 1
     assert outcomes[0].id == "OUT-001"
     assert outcomes[0].success is True
@@ -41,7 +41,7 @@ def test_identify_patterns(learning_loop):
     for i in range(5):
         outcome = Outcome(
             id=f"OUT-{i:03d}",
-            building="kitchen",
+            building="factory",
             work_item_id=f"TKT-{i:03d}",
             success=(i < 4),  # 4 success, 1 failure
             context={},
@@ -50,9 +50,9 @@ def test_identify_patterns(learning_loop):
         )
         learning_loop.record_outcome(outcome)
     
-    patterns = learning_loop.identify_patterns(building="kitchen")
+    patterns = learning_loop.identify_patterns(building="factory")
     assert len(patterns) == 1
-    assert patterns[0]["building"] == "kitchen"
+    assert patterns[0]["building"] == "factory"
     assert patterns[0]["total_outcomes"] == 5
     assert patterns[0]["success_rate"] == 0.8  # 4/5
 
@@ -83,7 +83,7 @@ def test_get_outcomes_filtering(learning_loop):
     for i in range(5):
         outcome = Outcome(
             id=f"OUT-{i:03d}",
-            building="kitchen",
+            building="factory",
             work_item_id=f"TKT-{i:03d}",
             success=(i % 2 == 0),
             context={},
@@ -92,10 +92,10 @@ def test_get_outcomes_filtering(learning_loop):
         )
         learning_loop.record_outcome(outcome)
     
-    successes = learning_loop.get_outcomes(building="kitchen", success=True)
+    successes = learning_loop.get_outcomes(building="factory", success=True)
     assert len(successes) == 3  # 0, 2, 4
     
-    failures = learning_loop.get_outcomes(building="kitchen", success=False)
+    failures = learning_loop.get_outcomes(building="factory", success=False)
     assert len(failures) == 2  # 1, 3
 
 

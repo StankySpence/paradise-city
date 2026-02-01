@@ -149,24 +149,24 @@ class Coordinator:
                 decision=ReviewDecision.ITERATE,
                 reason=f"Need {remaining} more planning iterations",
                 suggestions=["Continue refining the plan"],
-                stations_to_involve=["sous_chef"],
+                stations_to_involve=["coordinator"],
                 estimated_iterations_remaining=remaining,
             )
 
         # Check goal
         if not plan.goal or len(plan.goal) < 10:  # Reduced from 20 to 10
             suggestions.append("Goal could be more detailed")
-            stations.append("sous_chef")
+            stations.append("coordinator")
 
         # Check phases
         if not plan.phases:
             suggestions.append("Plan needs concrete phases")
-            stations.append("sous_chef")
+            stations.append("coordinator")
 
         # Check stations
         if not plan.stations_needed:
             suggestions.append("Plan should identify which stations are needed")
-            stations.append("sous_chef")
+            stations.append("coordinator")
 
         if not suggestions:
             return CoordinatorReview(
@@ -190,7 +190,7 @@ class Coordinator:
             decision=ReviewDecision.ITERATE,
             reason="Plan needs refinement",
             suggestions=suggestions,
-            stations_to_involve=stations or ["sous_chef"],
+            stations_to_involve=stations or ["coordinator"],
             estimated_iterations_remaining=min(2, MAX_ITERATIONS - current_iter),
         )
 
@@ -229,11 +229,11 @@ class Coordinator:
         Coordinate which buildings are needed for an ExecutionPlan.
         
         Returns dict with:
-        - primary_building: Main building for execution (usually Kitchen)
+        - primary_building: Main building for execution (usually Factory)
         - supporting_buildings: Other buildings that may be needed
         - coordination_notes: Notes about cross-building coordination
         """
-        primary = "kitchen"
+        primary = "factory"
         supporting = []
         notes = []
         
@@ -328,12 +328,12 @@ class Coordinator:
     def _phase_to_station(self, phase: dict) -> str:
         combined = f"{phase.get('name', '')} {phase.get('description', '')}".lower()
         if any(w in combined for w in ["test", "verify"]):
-            return "dishwasher"
+            return "verifier"
         if any(w in combined for w in ["research", "find"]):
-            return "saucier"
+            return "researcher"
         if any(w in combined for w in ["plan", "design"]):
-            return "sous_chef"
-        return "grill"
+            return "coordinator"
+        return "builder"
 
 
 _coordinator = None

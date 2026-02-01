@@ -1,0 +1,41 @@
+# Finance Sentinel Skill for Moltbot
+# Triggers weather bot scans and status checks
+#
+# Usage:
+#   @finance scan - Run weather bot scan
+#   @finance status - Check status
+#   Scheduled: Daily at 6 AM
+
+name: finance-sentinel
+version: 1.0.0
+description: Financial weather monitoring via Paradise City
+
+triggers:
+  - pattern: "@finance"
+  - schedule: "0 6 * * *"  # Daily at 6 AM
+
+commands:
+  scan:
+    description: Run weather bot scan
+    action:
+      type: shell
+      command: |
+        cd ~/DEV/finance-sentinel
+        uv run python -m monitors.weather_bot scan
+
+  status:
+    description: Check weather bot status
+    action:
+      type: shell
+      command: |
+        cd ~/DEV/finance-sentinel
+        uv run python -m monitors.weather_bot status
+
+  default:
+    description: Show available commands
+    action:
+      type: response
+      message: |
+        Finance Sentinel commands:
+        - @finance scan - Run weather bot scan
+        - @finance status - Check status

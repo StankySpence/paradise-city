@@ -105,7 +105,7 @@ Tests verified:
 **Sample Output:**
 ```
 ✓ Ticket created: PLAN-TEST-001
-✓ Station: grill
+✓ Station: builder
 ✓ Priority: P1
 ✓ Description: Implement user authentication
 ✓ Ticket file created with execution plan

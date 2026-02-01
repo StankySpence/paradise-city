@@ -21,7 +21,7 @@ def city_map_mermaid() -> str:
     end
 
     subgraph EXEC["🍳 Execution"]
-        K["Kitchen<br/>Orchestrate · Execute"]
+        K["Factory<br/>Orchestrate · Execute"]
         TT["🧪 Test Track<br/>Validate"]
         RS["🔧 Repair Shop<br/>Diagnose · Fix"]
     end
@@ -84,7 +84,7 @@ def city_map_ascii() -> str:
              ┌────────────────────────┼────────────────────────┐
              │                        ▼                        │
     ┌────────┴────────┐     ┌─────────────────┐     ┌─────────┴────────┐
-    │  🍳 Kitchen     │────▶│  🧪 Test Track  │────▶│  ✅ Complete     │
+    │  🍳 Factory     │────▶│  🧪 Test Track  │────▶│  ✅ Complete     │
     │  Execute        │     │  Validate       │     │                  │
     └────────┬────────┘     └────────┬────────┘     └──────────────────┘
              │                       │ fail
@@ -115,7 +115,7 @@ def self_improvement_mermaid() -> str:
     return """flowchart LR
     subgraph FLOW["Self-Improvement Flow"]
         A["📋 Issue<br/>Directive"] --> B["📐 Plan &<br/>Route"]
-        B --> C["🍳 Kitchen<br/>Execute"]
+        B --> C["🍳 Factory<br/>Execute"]
         C --> D["🧪 Test Track<br/>Verify"]
         D -->|"pass"| E["✅ Complete"]
         D -->|"fail"| F["🔧 Repair Shop<br/>Fix"]
@@ -134,7 +134,7 @@ def self_improvement_mermaid() -> str:
 def self_improvement_ascii() -> str:
     """ASCII: self-improvement flow."""
     return r"""
-    Control Tower              Kitchen                Test Track            Complete
+    Control Tower              Factory                Test Track            Complete
     ┌─────────────┐           ┌─────────────┐        ┌─────────────┐       ┌─────────┐
     │ directive   │── plan ──▶│ execute     │── run ─▶│ verify      │─ pass ▶│  ✅     │
     │ plan · route│           │             │        │             │       └─────────┘
@@ -188,12 +188,12 @@ def port_routing_mermaid() -> str:
 def building_connections_mermaid() -> str:
     """Mermaid: key building-to-building handoffs."""
     return """flowchart LR
-    CT["Control Tower"] --> K["Kitchen"]
+    CT["Control Tower"] --> K["Factory"]
     LIB["Library"] --> K
     LAB["Lab"] --> K
     K --> TT["Test Track"]
     K --> RS["Repair Shop"]
-    TT -->|"pass"| K2["Kitchen"]
+    TT -->|"pass"| K2["Factory"]
     RS --> TT
 
     PO["📮 Postal"] -.->|"handoffs"| K

@@ -1,0 +1,65 @@
+{
+  "name": "CHARTER_IMPLEMENTATION",
+  "description": "Create building charters and charter infrastructure in parallel",
+  "use_case": "Sprint 3 - Building-scoped agent isolation via CHARTER.md files",
+  "modes": [43, 41, 79, 80],
+  "agent_mix": {
+    "claude": 1.0,
+    "gemini": 0.0
+  },
+  "agents": [
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "charter_loader",
+      "focus": "Create immigration/charter.py - YAML frontmatter parser, building tools/credentials mapping",
+      "file_locks": ["immigration/charter.py"]
+    },
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 41,
+      "role": "factory_charter",
+      "focus": "Create factory/CHARTER.md - Complete charter with identity, responsibilities, anti-patterns, decision framework",
+      "file_locks": ["factory/CHARTER.md"]
+    },
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "rnd_charter",
+      "focus": "Create rnd/CHARTER.md - Research & Development building charter",
+      "file_locks": ["rnd/CHARTER.md"]
+    },
+    {
+      "type": "implementer",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 80,
+      "role": "controltower_charter",
+      "focus": "Create controltower/CHARTER.md - Command center charter",
+      "file_locks": ["controltower/CHARTER.md"]
+    }
+  ],
+  "dependencies": {
+    "3.5": ["3.1"]
+  },
+  "completion_policy": "all_or_nothing",
+  "synthesis": {
+    "min_agents": 3,
+    "consensus_threshold": 0.75,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 300,
+  "validation_commands": [
+    "test -f immigration/charter.py && echo 'charter.py exists'",
+    "test -f factory/CHARTER.md && echo 'factory CHARTER exists'",
+    "test -f rnd/CHARTER.md && echo 'rnd CHARTER exists'",
+    "test -f controltower/CHARTER.md && echo 'controltower CHARTER exists'",
+    "python -c 'from immigration.charter import load_charter; print(load_charter(\"factory\").building)'"
+  ]
+}

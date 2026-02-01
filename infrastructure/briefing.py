@@ -3,11 +3,11 @@
 Infrastructure Briefing Room
 
 Assembles context packets for agents before they start work.
-Pulls from Kitchen state, decisions, patterns, and Tesseract.
+Pulls from Factory state, decisions, patterns, and Memory (Cognee).
 
 Usage:
     python briefing.py assemble --agent researcher --building library --max-tokens 500
-    python briefing.py assemble --agent implementer --building kitchen --context '{"task": "add auth"}'
+    python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
 """
 
@@ -21,37 +21,70 @@ from pathlib import Path
 from typing import Optional
 
 # Paths
-KITCHEN_ROOT = Path.home() / ".autonomous" / "kitchen"
-TESSERACT_ROOT = Path.home() / ".tesseract"
+FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-# Building to data source mapping
+# Building to data source mapping (v3 Annexes architecture)
 BUILDING_SOURCES = {
-    "kitchen": {
-        "state_dir": KITCHEN_ROOT,
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+    # Command Annex
+    "controltower": {
+        "state_dir": PARADISE_CITY_ROOT / "controltower",
+        "decisions_db": PARADISE_CITY_ROOT / "controltower" / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
-    "library": {
-        "state_dir": PARADISE_CITY_ROOT / "library",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",  # Shared for now
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+    "academy": {
+        "state_dir": PARADISE_CITY_ROOT / "academy",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
+    # Factory Annex
+    "factory": {
+        "state_dir": FACTORY_ROOT,
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "rnd": {
+        "state_dir": PARADISE_CITY_ROOT / "rnd",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    # QA Annex
     "testtrack": {
         "state_dir": PARADISE_CITY_ROOT / "testtrack",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
-    },
-    "lab": {
-        "state_dir": PARADISE_CITY_ROOT / "lab",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
     "repairshop": {
         "state_dir": PARADISE_CITY_ROOT / "repairshop",
-        "decisions_db": KITCHEN_ROOT / "decisions.db",
-        "patterns_db": KITCHEN_ROOT / "patterns.db",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    # Commons Annex
+    "memory": {
+        "state_dir": PARADISE_CITY_ROOT / "memory",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "museum": {
+        "state_dir": PARADISE_CITY_ROOT / "museum",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "postal": {
+        "state_dir": PARADISE_CITY_ROOT / "postal",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "infrastructure": {
+        "state_dir": PARADISE_CITY_ROOT / "infrastructure",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "streetsweeper": {
+        "state_dir": PARADISE_CITY_ROOT / "streetsweeper",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
     },
 }
 
@@ -69,7 +102,7 @@ class BriefingPacket:
     recent_decisions: list = field(default_factory=list)
     relevant_patterns: list = field(default_factory=list)
     current_state: dict = field(default_factory=dict)
-    tesseract_context: dict = field(default_factory=dict)
+    memory_context: dict = field(default_factory=dict)
     token_count: int = 0
     created_at: datetime = field(default_factory=datetime.now)
 
@@ -82,7 +115,7 @@ class BriefingPacket:
             "recent_decisions": self.recent_decisions,
             "relevant_patterns": self.relevant_patterns,
             "current_state": self.current_state,
-            "tesseract_context": self.tesseract_context,
+            "memory_context": self.memory_context,
             "token_count": self.token_count,
             "created_at": self.created_at.isoformat(),
         }
@@ -118,7 +151,7 @@ class BriefingAssembler:
 
         Args:
             agent_type: Type of agent (researcher, implementer, reviewer, debugger)
-            building: Building to get state from (kitchen, library, testtrack, etc.)
+            building: Building to get state from (factory, library, testtrack, etc.)
             task_context: Optional task-specific context
             max_tokens: Maximum token budget for the briefing
 
@@ -135,7 +168,7 @@ class BriefingAssembler:
         state_budget = int(max_tokens * 0.25)
         decisions_budget = int(max_tokens * 0.25)
         patterns_budget = int(max_tokens * 0.25)
-        tesseract_budget = int(max_tokens * 0.25)
+        memory_budget = int(max_tokens * 0.25)
 
         # 1. Get current state from building
         packet.current_state = self._get_building_state(building)
@@ -157,12 +190,12 @@ class BriefingAssembler:
             packet.relevant_patterns, patterns_budget
         )
 
-        # 4. Get Tesseract context if available
-        packet.tesseract_context = self._get_tesseract_context(
+        # 4. Get memory context from Memory building
+        packet.memory_context = self._get_memory_context(
             agent_type, task_context
         )
-        packet.tesseract_context = self._apply_token_budget(
-            packet.tesseract_context, tesseract_budget
+        packet.memory_context = self._apply_token_budget(
+            packet.memory_context, memory_budget
         )
 
         # Calculate total token count
@@ -185,8 +218,8 @@ class BriefingAssembler:
         }
 
         # Check for common state files
-        if building == "kitchen":
-            # Kitchen-specific state
+        if building == "factory":
+            # Factory-specific state
             config_file = state_dir / "config.json"
             if config_file.exists():
                 try:
@@ -288,7 +321,7 @@ class BriefingAssembler:
             return []
 
         # Check patterns database
-        patterns_db = KITCHEN_ROOT / "patterns.db"
+        patterns_db = FACTORY_ROOT / "patterns.db"
         if not patterns_db.exists():
             return []
 
@@ -336,40 +369,41 @@ class BriefingAssembler:
         except (sqlite3.Error, KeyError):
             return []
 
-    def _get_tesseract_context(
+    def _get_memory_context(
         self, agent_type: str, task_context: Optional[dict]
     ) -> dict:
-        """Get context from Tesseract if available."""
-        if not TESSERACT_ROOT.exists():
-            return {}
-
+        """Get context from Memory building."""
         context = {}
 
-        # Try to get recent learnings via CLI
         try:
-            result = subprocess.run(
-                ["python", "-m", "tesseract", "recent", "--limit", "3"],
-                cwd=TESSERACT_ROOT,
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            if result.returncode == 0 and result.stdout:
-                context["recent_learnings"] = result.stdout.strip()[:500]
-        except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
-            pass
+            from memory import Memory
 
-        # Check for digest file
-        digest_file = TESSERACT_ROOT / "digest.json"
-        if digest_file.exists():
-            try:
-                digest = json.loads(digest_file.read_text())
-                context["digest_summary"] = {
-                    "total_atoms": digest.get("total_atoms", 0),
-                    "total_nuclei": digest.get("total_nuclei", 0),
-                }
-            except (json.JSONDecodeError, KeyError):
-                pass
+            memory = Memory()
+
+            # Get recent learnings
+            recent = memory.recent(limit=3)
+            if recent:
+                context["recent_learnings"] = [
+                    {
+                        "content": r["content"][:200],
+                        "source": r.get("metadata", {}).get("source", "unknown"),
+                    }
+                    for r in recent
+                ]
+
+            # Get stats
+            stats = memory.stats()
+            context["stats"] = {
+                "total_memories": stats.get("total_memories", 0),
+                "avg_retrievability": stats.get("avg_retrievability", 0),
+            }
+
+        except ImportError:
+            # Memory building not available
+            context["error"] = "Memory building not installed"
+        except Exception as e:
+            # Graceful degradation
+            context["error"] = str(e)[:100]
 
         return context
 
@@ -449,8 +483,8 @@ class BriefingAssembler:
             "{{relevant_patterns}}", self._format_patterns(packet.relevant_patterns)
         )
         prompt = prompt.replace(
-            "{{tesseract_context}}",
-            json.dumps(packet.tesseract_context, indent=2),
+            "{{memory_context}}",
+            json.dumps(packet.memory_context, indent=2),
         )
         prompt = prompt.replace("{{token_count}}", str(packet.token_count))
         prompt = prompt.replace(
@@ -484,9 +518,9 @@ class BriefingAssembler:
 ## Relevant Patterns
 {{relevant_patterns}}
 
-## Knowledge Context
+## Memory Context
 ```json
-{{tesseract_context}}
+{{memory_context}}
 ```
 
 ---
@@ -537,6 +571,10 @@ class BriefingAssembler:
         return self.to_prompt(packet)
 
 
+# Alias for backwards compatibility
+Briefing = BriefingAssembler
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Infrastructure Briefing Room",
@@ -544,7 +582,7 @@ def main():
         epilog="""
 Examples:
     python briefing.py assemble --agent researcher --building library
-    python briefing.py assemble --agent implementer --building kitchen --context '{"task": "add auth"}'
+    python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
         """,
     )

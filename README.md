@@ -2,15 +2,15 @@
 
 **Multi-agent collaborative infrastructure for autonomous AI development.**
 
-Thirteen “buildings” (modules) work together: task orchestration (Kitchen), cross-building messaging (Postal), strategic control (Control Tower), model routing (Port), research (Library), experiments (Lab), docs & maps (Museum), beautiful diagrams (Art Studio), credentials (Locksmith), and shared services (Infrastructure). The system can issue directives, execute work, run tests, and route fixes through Repair Shop when needed.
+**5 Annexes, 15 Buildings** for autonomous AI orchestration: Command (Control Tower, Infrastructure), Port (Port, Customs, Immigration, Embassy), Factory (Factory, Test Track, Repair Shop), QA (Test Track, Repair Shop), and Commons (Postal, Memory v2, Museum, R&D, Locksmith, Street Sweeper). The system issues directives, executes work, runs tests, and routes fixes through Repair Shop when needed.
 
 ---
 
 ## Status
 
-- **GitHub:** Not updated. Current branch `refactor/port-ollama-only` has many uncommitted changes; Paradise City completion (Waves 0–4) has not been pushed. To update: commit, then `git push origin refactor/port-ollama-only` (or merge to `main` and push).
+- **Branch:** `main` - v3 Annex architecture complete
 - **Repo:** Clone-and-run. Use `python <building>/<module>.py` from project root. Optional: `pip install -e ".[dev]"` for tests.
-- **Development:** Alpha. Some optional deps (Claude/Gemini adapters) and legacy `paradise` CLI entry points in `pyproject.toml` are not fully wired; use the `python` commands above.
+- **Development:** Alpha. Local-first architecture with MLX primary, Ollama fallback.
 
 ---
 
@@ -33,18 +33,22 @@ cd locksmith && cargo test --lib && cd ..
 
 | Building | Purpose | Key entry points |
 |----------|---------|------------------|
-| **Kitchen** | Task orchestration, ticket lifecycle | `kitchen/daemon.py`, `kitchen/orchestrator.py` |
+| **Factory** | Task orchestration, ticket lifecycle | `factory/daemon.py`, `factory/orchestrator.py` |
 | **Postal** | Cross-building message routing | `postal/postal.py`, `postal/routes.py` |
-| **Control Tower** | Directives, planning, routing, escalation | `controltower/directives.py`, `controltower/planner.py`, `controltower/router.py`, `controltower/projects.py` |
+| **Control Tower** | Directives, planning, routing, escalation, feedback, trust | `controltower/directives.py`, `controltower/feedback.py`, `controltower/trust.py` |
 | **Infrastructure** | Dispatch board, briefings, learning loop, standards | `infrastructure/dispatch.py`, `infrastructure/learning.py` |
 | **Test Track** | Test execution | `testtrack/testtrack.py` |
 | **Repair Shop** | Debug workflows, diagnostics | `repairshop/repairshop.py` |
-| **Academy** | 80 reasoning modes, preambles, agent assembly | `academy/catalog/modes.json`, `academy/preambles/`, `academy/assembly.py` |
-| **Port** | Multi-model routing (Ollama, Gemini, Claude, Antigrav, Kiro) | `port/router.py` |
-| **Library** | Research (question → research → notes → synthesis) | `library/library.py` |
-| **Lab** | Experiments, improvement discovery | `lab/lab.py`, `lab/discovery.py` |
+| **Port** | LLM transport (MLX primary, Ollama fallback) | `port/client.py` |
+| **Customs** | Tier routing, model selection | `customs/routing.py` |
+| **Immigration** | Agent assembly, swarm engine, charters | `immigration/assembly.py`, `immigration/swarm_engine.py` |
+| **Embassy** | Provider adapters (MLX, Ollama, Claude, Grok) | `embassy/base.py`, `embassy/*/adapter.py` |
+| **R&D** | Unified research + discovery | `rnd/rnd.py`, `rnd/discovery.py` |
 | **Museum** | Maps, cartographers, guide | `museum/guide.py`, `museum/cartographers/` |
 | **Art Studio** | Beautiful diagrams (Mermaid, ASCII) | `python -m artstudio` |
+| **Memory** | FSRS-6 decay, hybrid retrieval, prospective memory | `memory/v2.py`, `memory/cli.py` |
+| **Street Sweeper** | Health monitoring, system checks | `streetsweeper/sweeper.py`, `streetsweeper/checks/` |
+| **R&D** | Unified research building | `rnd/researcher.py` |
 | **Locksmith** | Credential vault (Rust) | `locksmith/` → `cargo build`, `cargo test` |
 
 ---
@@ -61,15 +65,23 @@ python controltower/projects.py scan
 python controltower/projects.py list
 python controltower/projects.py status
 
-# Kitchen
-python kitchen/daemon.py --test-mode
-python kitchen/daemon.py
+# Factory
+python factory/daemon.py --test-mode
+python factory/daemon.py
 
 # Infrastructure
 python infrastructure/dispatch.py status --verbose
 python infrastructure/learning.py patterns
 python infrastructure/learning.py recommendations
-python infrastructure/learning.py list --building kitchen
+
+# Feedback & Trust (Control Tower)
+python controltower/feedback.py stats
+python controltower/feedback.py rates
+python controltower/trust.py status
+python controltower/trust.py get <entity-id>
+
+# Tier Routing (Academy)
+python academy/tier_routing.py factory --task "quick analysis"
 
 # Lab
 python lab/lab.py discover --project <name>
@@ -104,7 +116,7 @@ python -m artstudio city-map --format mermaid --fence -o docs/city-map.md
 flowchart LR
     subgraph FLOW["Self-Improvement Flow"]
         A["📋 Issue Directive"] --> B["📐 Plan & Route"]
-        B --> C["🍳 Kitchen Execute"]
+        B --> C["🍳 Factory Execute"]
         C --> D["🧪 Test Track Verify"]
         D -->|"pass"| E["✅ Complete"]
         D -->|"fail"| F["🔧 Repair Shop Fix"]
@@ -118,24 +130,29 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph STRATEGIC["🗼 Strategic"]
+    subgraph COMMAND["🗼 Command Annex"]
         CT["Control Tower"]
-        AC["🎓 Academy"]
         INF["🏗️ Infrastructure"]
     end
 
-    subgraph EXEC["🍳 Execution"]
-        K["Kitchen"]
+    subgraph PORT["⚓ Port Annex"]
+        PT["Port (MLX/Ollama)"]
+        CU["Customs"]
+        IM["Immigration"]
+        EM["Embassy"]
+    end
+
+    subgraph FACTORY["🍳 Factory Annex"]
+        K["Factory"]
         TT["🧪 Test Track"]
         RS["🔧 Repair Shop"]
     end
 
-    subgraph COMMS["📮 Comms & Knowledge"]
+    subgraph COMMONS["📮 Commons Annex"]
         PO["Postal"]
-        PT["⚓ Port"]
-        LIB["📚 Library"]
-        LAB["🔬 Lab"]
+        MEM["Memory v2"]
         MU["🏛️ Museum"]
+        RND["R&D"]
     end
 
     CT --> K
@@ -144,7 +161,8 @@ flowchart TB
     TT -->|"fail"| RS
     RS --> TT
     K <-.-> PO
-    AC --> PT
+    PT --> EM
+    IM --> K
 ```
 
 Generated via **Art Studio**: `python -m artstudio city-map --format mermaid`.
@@ -157,9 +175,36 @@ Routes requests by task, sensitivity, and cost. Supports Ollama (local), Gemini,
 
 ---
 
-## Academy
+## Port Annex (LLM Interface)
 
-80 reasoning modes in 8 clusters: **ANALYTICAL**, **CREATIVE**, **STRATEGIC**, **TACTICAL**, **COLLABORATIVE**, **REFLECTIVE**, **DIAGNOSTIC**, **SYNTHESIS**. Catalog: `academy/catalog/modes.json`. Preambles: `academy/preambles/` (01–80).
+Model routing through Customs, agent assembly via Immigration, provider adapters in Embassy.
+
+### Tier-Based Model Routing
+
+| Tier | Purpose | Primary Model | Fallback |
+|------|---------|---------------|----------|
+| **fast** | Quick tasks | MLX llama3.2-3b | Ollama |
+| **balanced** | Standard work | MLX llama3.1-8b | Ollama |
+| **powerful** | Complex/Human-facing | MLX nemotron-nano | Ollama |
+| **code** | Code generation | MLX codellama-7b | Ollama |
+| **financial** | Finance Sentinel | Grok-4.1 (xAI) | - |
+
+### Swarm Engine (Immigration)
+
+Multi-agent orchestration with cross-provider synthesis. Profiles: AUDIT, IDEATION, DECISION, SECURITY_HARDENING, CHARTER_IMPLEMENTATION, RISK.
+
+---
+
+## Trust Ladder (Factory Protocol)
+
+| Level | Review Scope | Trigger |
+|-------|--------------|---------|
+| **L0** | Review everything | New agents |
+| **L1** | Review P1+ priority | >95% success, 10+ tasks |
+| **L2** | Review P0 only | Consistent performance |
+| **L3** | Exceptions only | Highly trusted |
+
+Auto-upgrade after 10+ tasks at 95%+ success. Auto-downgrade on 3 consecutive failures or <80% success.
 
 ---
 
@@ -167,18 +212,21 @@ Routes requests by task, sensitivity, and cost. Supports Ollama (local), Gemini,
 
 ```
 paradise-city/
-├── kitchen/          # Orchestration, daemon, stations
+├── factory/          # Orchestration, daemon, stations
 ├── postal/           # Messaging, routes
-├── controltower/     # Directives, planner, router, projects
+├── controltower/     # Directives, feedback, trust, planner, router
 ├── infrastructure/   # Dispatch, briefing, learning, standards
 ├── testtrack/        # Test execution
 ├── repairshop/       # Diagnostics, fixes
-├── academy/          # Modes, preambles, assembly
+├── academy/          # Modes, tier routing, swarm engine, assembly
 ├── port/             # Router, embassies (Ollama, Gemini, Claude, …)
 ├── library/          # Research workflow
 ├── lab/              # Discovery, experiments
 ├── museum/           # Guide, cartographers, curator
 ├── artstudio/        # Beautiful diagrams (Mermaid, ASCII)
+├── memory/           # Cognee-powered knowledge management
+├── streetsweeper/    # Health monitoring, system checks
+├── rnd/              # Unified research building
 ├── locksmith/        # Credentials (Rust)
 ├── INTEGRATION_GUIDE.md
 ├── CLAUDE.md
@@ -216,8 +264,12 @@ Omit Claude/Gemini/Kiro adapter tests if optional deps are not installed.
 | Directives | `~/.autonomous/paradise-city/controltower/directives/` |
 | Decisions | `~/.autonomous/paradise-city/controltower/decisions/` |
 | Projects DB | `~/.autonomous/paradise-city/controltower/projects.db` |
-| Kitchen tickets | `~/.autonomous/kitchen/tickets/` |
+| Factory tickets | `~/.autonomous/factory/tickets/` |
+| Factory plates | `~/.autonomous/factory/plates/` |
+| Feedback DB | `~/.autonomous/paradise-city/controltower/feedback.db` |
+| Trust DB | `~/.autonomous/paradise-city/controltower/trust.db` |
 | Outcomes (learning) | `~/.autonomous/paradise-city/infrastructure/outcomes.db` |
+| Memory (Cognee) | `~/.autonomous/paradise-city/memory/` |
 | Locksmith vault | `~/.keysmith/` |
 
 ---
