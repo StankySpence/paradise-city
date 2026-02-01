@@ -942,38 +942,40 @@ class FactoryDaemon:
                 self.logger.warning(f"Station {station} at CRITICAL heat: {data['score']:.0%}")
 
     def check_trust(self) -> int:
-        """Check if any stations qualify for trust promotion."""
+        """Check if any entities qualify for trust promotion."""
         count = 0
 
-        # Sync from plates first
-        self.trust_manager.sync_from_plates()
+        # Get all trust records
+        try:
+            records = self.trust_manager.get_all_records()
+        except Exception as e:
+            self.logger.warning(f"Failed to get trust records: {e}")
+            return 0
 
-        # Check status for all stations
-        status = self.trust_manager.status()
+        for record in records:
+            # Check for potential promotion based on success rate
+            if record.total_tasks >= self.trust_manager.MIN_TASKS_FOR_UPGRADE:
+                success_rate = record.successes / record.total_tasks if record.total_tasks > 0 else 0
+                current_level = record.level
 
-        for station, data in status.items():
-            # Check for potential promotion
-            if data.get("potential_promotion") is not None:
-                current_level = data["level"]
-                new_level = data["potential_promotion"]
-
-                if new_level > current_level:
-                    from trust import TrustLevel
-                    promoted = self.trust_manager.promote(
-                        station,
-                        TrustLevel(new_level),
-                        f"Auto-promotion: met L{new_level} criteria"
-                    )
-                    if promoted:
+                # Check if eligible for upgrade
+                if success_rate >= self.trust_manager.UPGRADE_THRESHOLD:
+                    next_level = current_level + 1
+                    if next_level <= 3:  # Max is L3
+                        from controltower.trust import TrustLevel
+                        self.trust_manager.set_level(
+                            record.entity_id,
+                            TrustLevel(next_level),
+                        )
                         self.logger.info(
-                            f"PROMOTION: {station} L{current_level} -> L{new_level}"
+                            f"PROMOTION: {record.entity_id} L{current_level} -> L{next_level}"
                         )
                         count += 1
 
-            # Log warning for stations with consecutive failures
-            if data.get("consecutive_failures", 0) >= 2:
+            # Log warning for entities with consecutive failures
+            if record.consecutive_failures >= 2:
                 self.logger.warning(
-                    f"Station {station} has {data['consecutive_failures']} consecutive failures"
+                    f"Entity {record.entity_id} has {record.consecutive_failures} consecutive failures"
                 )
 
         self.stats["trust_changes"] += count

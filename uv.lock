@@ -2858,6 +2858,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+full = [
+    { name = "cognee", extra = ["ollama"] },
+]
 memory = [
     { name = "cognee", extra = ["ollama"] },
 ]
@@ -2872,23 +2875,23 @@ requires-dist = [
     { name = "google-generativeai", marker = "extra == 'cloud-all'", specifier = ">=0.8.0" },
     { name = "google-generativeai", marker = "extra == 'cloud-google'", specifier = ">=0.8.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0" },
-    { name = "paradise-city", extras = ["academy"], marker = "extra == 'full'" },
-    { name = "paradise-city", extras = ["controltower"], marker = "extra == 'full'" },
+    { name = "paradise-city", extras = ["controltower"], marker = "extra == 'core'" },
+    { name = "paradise-city", extras = ["core"], marker = "extra == 'full'" },
+    { name = "paradise-city", extras = ["customs"], marker = "extra == 'core'" },
     { name = "paradise-city", extras = ["factory"], marker = "extra == 'core'" },
-    { name = "paradise-city", extras = ["factory"], marker = "extra == 'full'" },
-    { name = "paradise-city", extras = ["infrastructure"], marker = "extra == 'core'" },
+    { name = "paradise-city", extras = ["immigration"], marker = "extra == 'core'" },
     { name = "paradise-city", extras = ["infrastructure"], marker = "extra == 'full'" },
-    { name = "paradise-city", extras = ["museum"], marker = "extra == 'full'" },
-    { name = "paradise-city", extras = ["postal"], marker = "extra == 'core'" },
+    { name = "paradise-city", extras = ["memory"], marker = "extra == 'full'" },
+    { name = "paradise-city", extras = ["port"], marker = "extra == 'core'" },
     { name = "paradise-city", extras = ["postal"], marker = "extra == 'full'" },
     { name = "paradise-city", extras = ["repairshop"], marker = "extra == 'full'" },
-    { name = "paradise-city", extras = ["rnd"], marker = "extra == 'full'" },
+    { name = "paradise-city", extras = ["streetsweeper"], marker = "extra == 'full'" },
     { name = "paradise-city", extras = ["testtrack"], marker = "extra == 'full'" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1" },
     { name = "slack-sdk", specifier = ">=3.27.0" },
 ]
-provides-extras = ["cloud-anthropic", "cloud-google", "cloud-all", "factory", "postal", "infrastructure", "testtrack", "repairshop", "academy", "controltower", "rnd", "museum", "memory", "core", "full", "dev"]
+provides-extras = ["cloud-anthropic", "cloud-google", "cloud-all", "controltower", "port", "customs", "immigration", "embassy", "factory", "testtrack", "repairshop", "memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper", "core", "full", "dev"]
 
 [[package]]
 name = "pathspec"

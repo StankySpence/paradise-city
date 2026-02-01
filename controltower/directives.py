@@ -545,7 +545,10 @@ class DirectiveIssuer:
                 plan.constraints = context.get("constraints", []) if context else []
 
                 # Generate phases using phase generator
-                from .phase_generator import generate_phases, phases_summary
+                try:
+                    from .phase_generator import generate_phases, phases_summary
+                except ImportError:
+                    from phase_generator import generate_phases, phases_summary
 
                 complexity = "medium"
                 if routing_decision:

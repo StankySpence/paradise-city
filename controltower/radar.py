@@ -40,14 +40,24 @@ DIRECTIVE_ARCHIVE_DAYS = int(os.environ.get("RADAR_DIRECTIVE_ARCHIVE_DAYS", "7")
 DIRECTIVE_DELETE_DAYS = int(os.environ.get("RADAR_DIRECTIVE_DELETE_DAYS", "30"))
 
 # Control Tower modules
+# Ensure project root is in path for imports to enable standalone execution
+project_root = Path(__file__).resolve().parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 try:
     from .directives import DirectiveIssuer, DirectiveStatus
     from .registry import get_registry
     from .grid import get_grid
 except ImportError:
-    from directives import DirectiveIssuer, DirectiveStatus
-    from registry import get_registry
-    from grid import get_grid
+    try:
+        from directives import DirectiveIssuer, DirectiveStatus
+        from registry import get_registry
+        from grid import get_grid
+    except ImportError:
+        from controltower.directives import DirectiveIssuer, DirectiveStatus
+        from controltower.registry import get_registry
+        from controltower.grid import get_grid
 
 # Paths
 CONTROLTOWER_ROOT = Path.home() / ".autonomous" / "paradise-city" / "controltower"

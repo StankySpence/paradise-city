@@ -45,7 +45,8 @@ class DirectivePayload:
     source: str
 
     def __post_init__(self):
-        if not re.match(r'^DIR-\d{8}-[a-f0-9]+$', self.id):
+        # Support both lowercase and uppercase hex suffixes
+        if not re.match(r'^DIR-\d{8}-[a-fA-F0-9]+$', self.id):
             raise ValueError(f"Invalid directive ID: {self.id}")
         if len(self.content) > 50000:
             raise ValueError("Directive content too long")

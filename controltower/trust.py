@@ -75,6 +75,7 @@ class TrustRecord:
     success_rate: float
     last_outcome: Optional[str]  # "success" or "failure"
     last_updated: datetime
+    consecutive_failures: int = 0
     # Gap 9.2: Temp agent fields
     lifespan: Optional[AgentLifespan] = None
     parent_id: Optional[str] = None  # Spawner agent ID for inheritance
@@ -684,6 +685,7 @@ class TrustManager:
                     success_rate=row["successes"] / total if total > 0 else 0.0,
                     last_outcome=row["last_outcome"],
                     last_updated=datetime.fromisoformat(row["last_updated"]),
+                    consecutive_failures=row["consecutive_failures"],
                 ))
 
             return records

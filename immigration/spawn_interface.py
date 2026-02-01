@@ -178,12 +178,11 @@ class SpawnManager:
                     "process_id": worker.process_id,
                     "requestor": request.requestor,
                 }
-                event = GridEvent(
+                await grid.publish(
                     topic="immigration.agent.spawned",
                     data=event_data,
                     source="immigration",
                 )
-                await grid.publish(event)
                 logger.debug(f"Published spawn event for {worker.worker_id}")
         except Exception as e:
             logger.warning(f"Failed to publish spawn event: {e}")

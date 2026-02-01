@@ -34,36 +34,47 @@ cloud-all = [
     "google-generativeai>=0.8.0",
 ]
 
-# Individual buildings - install only what you need
+# Individual annexes - install what you need
+# Command Annex
+controltower = []
+
+# Port Annex
+port = []
+customs = []
+immigration = []
+embassy = []
+
+# Factory Annex
 factory = []
-postal = []
-infrastructure = []
+
+# QA Annex
 testtrack = []
 repairshop = []
-academy = []
-controltower = []
-rnd = []
+
+# Commons Annex
+memory = ["cognee[ollama]>=0.1.0"]
 museum = []
-memory = [
-    "cognee[ollama]>=0.1.0",
-]
+locksmith = []
+postal = []
+infrastructure = []
+streetsweeper = []
 
 # Bundles
 core = [
+    "paradise-city[controltower]",
     "paradise-city[factory]",
-    "paradise-city[postal]",
-    "paradise-city[infrastructure]",
+    "paradise-city[port]",
+    "paradise-city[customs]",
+    "paradise-city[immigration]",
 ]
 full = [
-    "paradise-city[factory]",
-    "paradise-city[postal]",
-    "paradise-city[infrastructure]",
+    "paradise-city[core]",
     "paradise-city[testtrack]",
     "paradise-city[repairshop]",
-    "paradise-city[academy]",
-    "paradise-city[controltower]",
-    "paradise-city[rnd]",
-    "paradise-city[museum]",
+    "paradise-city[memory]",
+    "paradise-city[postal]",
+    "paradise-city[infrastructure]",
+    "paradise-city[streetsweeper]",
 ]
 
 # Development
@@ -80,11 +91,14 @@ Repository = "https://github.com/idirectships/paradise-city"
 Issues = "https://github.com/idirectships/paradise-city/issues"
 
 [project.scripts]
-paradise = "paradise_city.cli:main"
-paradise-factory = "paradise_city.factory.daemon:main"
-paradise-dispatch = "paradise_city.infrastructure.dispatch:main"
-paradise-rnd = "paradise_city.rnd.rnd:main"
-paradise-projects = "paradise_city.controltower.projects:main"
+paradise-factory = "factory.daemon:main"
+paradise-dispatch = "infrastructure.dispatch:main"
+paradise-rnd = "rnd.rnd:main"
+paradise-projects = "controltower.projects:main"
+paradise-sweeper = "streetsweeper.__main__:main"
+paradise-memory = "memory.cli:main"
+paradise-port = "port.client:main"
+# Note: swarm, trust, customs use `python -m module` pattern
 
 [build-system]
 requires = ["hatchling"]
@@ -92,17 +106,24 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "factory",
-    "postal",
-    "infrastructure",
-    "testtrack",
-    "repairshop",
-    "academy",
+    "artstudio",
     "controltower",
-    "rnd",
-    "museum",
-    "memory",
     "core",
+    "customs",
+    "embassy",
+    "factory",
+    "immigration",
+    "infrastructure",
+    "locksmith",
+    "memory",
+    "museum",
+    "port",
+    "postal",
+    "repairshop",
+    "rnd",
+    "shared",
+    "streetsweeper",
+    "testtrack",
 ]
 
 [tool.ruff]
