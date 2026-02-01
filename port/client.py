@@ -73,7 +73,7 @@ class PortClient:
     # Default models per tier (can be overridden by Academy config)
     DEFAULT_MODELS = {
         "fast": {"provider": "ollama", "model": "llama3.2:3b"},
-        "balanced": {"provider": "ollama", "model": "llama3.1:8b"},
+        "balanced": {"provider": "ollama", "model": "llama3.2:3b"},
         "powerful": {"provider": "ollama", "model": "nemotron-3-nano"},
         "embedding": {"provider": "ollama", "model": "nomic-embed-text"},
     }

@@ -55,6 +55,8 @@ _claude_adapter = None
 _gemini_adapter = None
 _kiro_adapter = None
 _antigrav_adapter = None
+_mlx_adapter = None
+_grok_adapter = None
 
 
 def get_ollama_adapter(host: str = "http://localhost:11434"):
@@ -110,12 +112,42 @@ def get_antigrav_adapter(host: str = None):
     return _antigrav_adapter
 
 
+def get_mlx_adapter(model_tier: str = "balanced"):
+    """
+    Get or create the MLX adapter singleton.
+
+    MLX provides native Apple Silicon inference using Metal.
+    Only available on macOS with Apple Silicon.
+    """
+    global _mlx_adapter
+    if _mlx_adapter is None:
+        from .mlx import MLXAdapter
+        _mlx_adapter = MLXAdapter(model_tier=model_tier)
+    return _mlx_adapter
+
+
+def get_grok_adapter(api_key: str = None):
+    """
+    Get or create the Grok adapter singleton.
+
+    Grok provides xAI's models with 2M context window,
+    ideal for financial analysis and large documents.
+    """
+    global _grok_adapter
+    if _grok_adapter is None:
+        from .grok import GrokAdapter
+        _grok_adapter = GrokAdapter(api_key=api_key)
+    return _grok_adapter
+
+
 # Eager imports for direct access (optional - users can import from submodules)
 from .ollama import OllamaAdapter
 from .claude import ClaudeAdapter
 from .gemini import GeminiAdapter
 from .kiro import KiroAdapter
 from .antigrav import AntigravAdapter
+from .mlx import MLXAdapter, MLX_AVAILABLE
+from .grok import GrokAdapter
 
 
 __all__ = [
@@ -137,10 +169,15 @@ __all__ = [
     "GeminiAdapter",
     "KiroAdapter",
     "AntigravAdapter",
+    "MLXAdapter",
+    "MLX_AVAILABLE",
+    "GrokAdapter",
     # Lazy getters
     "get_ollama_adapter",
     "get_claude_adapter",
     "get_gemini_adapter",
     "get_kiro_adapter",
     "get_antigrav_adapter",
+    "get_mlx_adapter",
+    "get_grok_adapter",
 ]
