@@ -449,6 +449,7 @@ class DirectiveIssuer:
             "postal",
             "infrastructure",
             "streetsweeper",
+            "jail",
             # Meta-target for self-improvement
             "paradise-city",
         }

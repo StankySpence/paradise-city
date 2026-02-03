@@ -1,0 +1,292 @@
+{
+  "name": "ASSESSMENT_IMPROVEMENTS",
+  "description": "Paradise City improvements from comprehensive assessment correlation (Phase 5 Memory deferred)",
+  "use_case": "Execute 5-phase improvement plan with parallel task execution",
+  "version": "1.1",
+  "created": "2026-02-03",
+  "plan_reference": "thoughts/shared/plans/2026-02-03-assessment-improvements-swarm.md",
+  "excluded_phases": ["memory"],
+  "waves": [
+    {
+      "wave": 1,
+      "description": "Initial parallel tasks - no dependencies",
+      "tasks": [
+        {
+          "id": "1.1",
+          "phase": "observability",
+          "description": "Create observability/__init__.py",
+          "file_locks": ["observability/__init__.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "validation": "python -c \"import observability\""
+        },
+        {
+          "id": "1.2",
+          "phase": "observability",
+          "description": "Create observability/tracer.py with Span, Tracer, get_tracer",
+          "file_locks": ["observability/tracer.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "validation": "python -c \"from observability.tracer import Tracer, Span, get_tracer; t = get_tracer(); t.start_trace(); print('OK')\""
+        },
+        {
+          "id": "1.6",
+          "phase": "observability",
+          "description": "Create traces directory",
+          "file_locks": [],
+          "agent": {"type": "bash"},
+          "command": "mkdir -p ~/.autonomous/paradise-city/traces",
+          "validation": "ls -la ~/.autonomous/paradise-city/traces/"
+        },
+        {
+          "id": "2.1",
+          "phase": "token_budgets",
+          "description": "Add token_budget field to SpawnRequest dataclass",
+          "file_locks": ["immigration/spawn_interface.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "validation": "python -c \"from immigration.spawn_interface import SpawnRequest; print('token_budget' in SpawnRequest.__dataclass_fields__)\""
+        },
+        {
+          "id": "2.2",
+          "phase": "token_budgets",
+          "description": "Create 002_token_usage.sql migration",
+          "file_locks": ["controltower/governor/migrations/002_token_usage.sql"],
+          "agent": {"provider": "claude", "model": "haiku"},
+          "validation": "ls /Users/dru/DEV/paradise-city/controltower/governor/migrations/002_token_usage.sql"
+        },
+        {
+          "id": "4.1",
+          "phase": "model_routing",
+          "description": "Add workflow_phases section to component_routing.yaml",
+          "file_locks": ["customs/config/component_routing.yaml"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "validation": "grep -l \"workflow_phases\" /Users/dru/DEV/paradise-city/customs/config/component_routing.yaml"
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "description": "Second wave - depends on Wave 1",
+      "tasks": [
+        {
+          "id": "1.3",
+          "phase": "observability",
+          "description": "Create observability/exporter.py with TraceExporter",
+          "file_locks": ["observability/exporter.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["1.2"],
+          "validation": "python -c \"from observability.exporter import TraceExporter; e = TraceExporter(); print(e.output_dir)\""
+        },
+        {
+          "id": "2.3",
+          "phase": "token_budgets",
+          "description": "Add check_token_budget, record_token_usage methods to Governor",
+          "file_locks": ["controltower/governor/governor.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["2.2"],
+          "validation": "python -c \"from controltower.governor.governor import Governor; print(hasattr(Governor, 'check_token_budget'))\""
+        },
+        {
+          "id": "2.5",
+          "phase": "token_budgets",
+          "description": "Run token_usage migration",
+          "file_locks": [],
+          "agent": {"type": "bash"},
+          "depends_on": ["2.2"],
+          "command": "sqlite3 ~/.autonomous/paradise-city/governor/governor.db < /Users/dru/DEV/paradise-city/controltower/governor/migrations/002_token_usage.sql",
+          "validation": "sqlite3 ~/.autonomous/paradise-city/governor/governor.db \".schema token_usage\""
+        },
+        {
+          "id": "4.2",
+          "phase": "model_routing",
+          "description": "Add model_registry section to component_routing.yaml",
+          "file_locks": ["customs/config/component_routing.yaml"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.1"],
+          "validation": "grep -l \"model_registry\" /Users/dru/DEV/paradise-city/customs/config/component_routing.yaml"
+        },
+        {
+          "id": "4.3",
+          "phase": "model_routing",
+          "description": "Add workflow_phase parameter to TierRouter.route()",
+          "file_locks": ["customs/routing.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.1"],
+          "validation": "python -c \"from customs.routing import get_routing_result; r = get_routing_result('factory', workflow_phase='planning'); print(r.tier)\""
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "description": "Third wave - Port and Governor instrumentation",
+      "tasks": [
+        {
+          "id": "1.4",
+          "phase": "observability",
+          "description": "Instrument Port client with tracing",
+          "file_locks": ["port/client.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["1.1", "1.2", "1.3"],
+          "validation": "grep -l \"get_tracer\" /Users/dru/DEV/paradise-city/port/client.py"
+        },
+        {
+          "id": "1.5",
+          "phase": "observability",
+          "description": "Instrument Governor with tracing",
+          "file_locks": ["controltower/governor/governor.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["1.1", "1.2", "1.3", "2.3"],
+          "validation": "grep -l \"get_tracer\" /Users/dru/DEV/paradise-city/controltower/governor/governor.py"
+        },
+        {
+          "id": "2.4",
+          "phase": "token_budgets",
+          "description": "Wire token check into spawn_interface request_spawn",
+          "file_locks": ["immigration/spawn_interface.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["2.1", "2.3"],
+          "validation": "grep -l \"check_token_budget\" /Users/dru/DEV/paradise-city/immigration/spawn_interface.py"
+        },
+        {
+          "id": "4.4",
+          "phase": "model_routing",
+          "description": "Add get_model_for_tier method to TierRouter",
+          "file_locks": ["customs/routing.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.2", "4.3"],
+          "validation": "python -c \"from customs.routing import get_router; r = get_router(); print(r.get_model_for_tier('powerful'))\""
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "description": "Fourth wave - Circuit breakers and routing continuation",
+      "tasks": [
+        {
+          "id": "3.1",
+          "phase": "circuit_breakers",
+          "description": "Add circuit breaker imports to Port client",
+          "file_locks": ["port/client.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["1.4"],
+          "validation": "grep -l \"CircuitBreaker\" /Users/dru/DEV/paradise-city/port/client.py"
+        },
+        {
+          "id": "3.2",
+          "phase": "circuit_breakers",
+          "description": "Create get_provider_breaker function in Port client",
+          "file_locks": ["port/client.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["3.1"],
+          "validation": "python -c \"from port.client import get_provider_breaker; print(get_provider_breaker('ollama').name)\""
+        },
+        {
+          "id": "4.5",
+          "phase": "model_routing",
+          "description": "Add resolve_model_alias method to TierRouter",
+          "file_locks": ["customs/routing.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.4"],
+          "validation": "python -c \"from customs.routing import get_router; r = get_router(); print(r.resolve_model_alias('opus'))\""
+        },
+        {
+          "id": "4.6",
+          "phase": "model_routing",
+          "description": "Add workflow_phase field to SpawnRequest",
+          "file_locks": ["immigration/spawn_interface.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["2.4"],
+          "validation": "python -c \"from immigration.spawn_interface import SpawnRequest; print('workflow_phase' in SpawnRequest.__dataclass_fields__)\""
+        }
+      ]
+    },
+    {
+      "wave": 5,
+      "description": "Fifth wave - Health checks and final wiring",
+      "tasks": [
+        {
+          "id": "3.3",
+          "phase": "circuit_breakers",
+          "description": "Wrap provider calls with circuit breaker",
+          "file_locks": ["port/client.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["3.2"],
+          "validation": "grep -l \"_execute_with_fallback\" /Users/dru/DEV/paradise-city/port/client.py"
+        },
+        {
+          "id": "3.4",
+          "phase": "circuit_breakers",
+          "description": "Add get_circuit_status function",
+          "file_locks": ["port/client.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["3.2"],
+          "validation": "python -c \"from port.client import get_circuit_status; print(type(get_circuit_status()))\""
+        },
+        {
+          "id": "4.7",
+          "phase": "model_routing",
+          "description": "Add _detect_workflow_phase function",
+          "file_locks": ["immigration/spawn_interface.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.6"],
+          "validation": "python -c \"from immigration.spawn_interface import _detect_workflow_phase; print(_detect_workflow_phase('create a plan'))\""
+        }
+      ]
+    },
+    {
+      "wave": 6,
+      "description": "Sixth wave - Final wiring and health checks",
+      "tasks": [
+        {
+          "id": "3.5",
+          "phase": "circuit_breakers",
+          "description": "Create circuit breaker health check",
+          "file_locks": ["streetsweeper/checks/circuit_breakers.py"],
+          "agent": {"provider": "claude", "model": "haiku"},
+          "depends_on": ["3.4"],
+          "validation": "python -c \"from streetsweeper.checks.circuit_breakers import check_circuit_breakers; print('OK')\""
+        },
+        {
+          "id": "3.6",
+          "phase": "circuit_breakers",
+          "description": "Register circuit breaker health check in sweeper",
+          "file_locks": ["streetsweeper/checks/__init__.py"],
+          "agent": {"provider": "claude", "model": "haiku"},
+          "depends_on": ["3.5"],
+          "validation": "grep -l \"circuit_breakers\" /Users/dru/DEV/paradise-city/streetsweeper/checks/__init__.py"
+        },
+        {
+          "id": "4.8",
+          "phase": "model_routing",
+          "description": "Wire workflow phase routing into request_spawn",
+          "file_locks": ["immigration/spawn_interface.py"],
+          "agent": {"provider": "claude", "model": "sonnet"},
+          "depends_on": ["4.5", "4.7"],
+          "validation": "grep -l \"get_model_for_tier\" /Users/dru/DEV/paradise-city/immigration/spawn_interface.py"
+        }
+      ]
+    },
+    {
+      "wave": 7,
+      "description": "Documentation - after all implementation",
+      "tasks": [
+        {
+          "id": "6.1",
+          "phase": "documentation",
+          "description": "Add Assessment Correlation section to CLAUDE.md",
+          "file_locks": ["CLAUDE.md"],
+          "agent": {"provider": "gemini", "model": "gemini-2.0-flash"},
+          "depends_on": ["3.6", "4.8"],
+          "validation": "grep -l \"Assessment Correlation\" /Users/dru/DEV/paradise-city/CLAUDE.md"
+        }
+      ]
+    }
+  ],
+  "completion_policy": "all_required",
+  "timeout_seconds": 600,
+  "final_validation": [
+    "python -c \"from observability import Tracer, TraceExporter; print('Observability OK')\"",
+    "python -c \"from immigration.spawn_interface import SpawnRequest; assert 'token_budget' in SpawnRequest.__dataclass_fields__; assert 'workflow_phase' in SpawnRequest.__dataclass_fields__; print('SpawnRequest OK')\"",
+    "python -c \"from customs.routing import get_router; r = get_router(); assert r.get_model_for_tier('powerful'); print('Routing OK')\"",
+    "python -c \"from port.client import get_provider_breaker, get_circuit_status; print('Circuit Breakers OK')\"",
+    "grep -q 'Assessment Correlation' /Users/dru/DEV/paradise-city/CLAUDE.md && echo 'Docs OK'"
+  ]
+}

@@ -1,22 +1,25 @@
 # Model Tiers Configuration
 # Maps capability tiers to specific models, with fallback chains
 
-version: "1.0"
-description: "Abstract capability tiers resolved to concrete models"
+version: "2.0"
+description: "Abstract capability tiers resolved to concrete models - Cerebras default"
 
 # Tier Definitions
 # Each tier represents a capability level, not a specific model
 tiers:
   # FAST: Quick responses, low cost, simple tasks
+  # Cerebras provides ultra-fast inference (~2000+ tokens/sec)
   fast:
     description: "Quick, low-cost responses for simple tasks"
     max_cost_per_1k: 0.001
     max_latency_ms: 2000
     models:
       primary:
-        provider: ollama
-        model: llama3.2:3b
+        provider: cerebras
+        model: llama-3.1-8b
       fallback:
+        - provider: ollama
+          model: llama3.2:3b
         - provider: ollama
           model: deepseek-r1:1.5b
         - provider: gemini
@@ -25,15 +28,18 @@ tiers:
           model: claude-haiku
 
   # BALANCED: Good quality, reasonable cost
+  # Cerebras Llama 3.3 70B - excellent quality at unprecedented speed
   balanced:
     description: "Balance of quality and cost for typical tasks"
     max_cost_per_1k: 0.005
     max_latency_ms: 10000
     models:
       primary:
-        provider: ollama
-        model: nemotron-3-nano
+        provider: cerebras
+        model: llama-3.3-70b
       fallback:
+        - provider: ollama
+          model: nemotron-3-nano
         - provider: ollama
           model: codellama:7b
         - provider: gemini
@@ -42,6 +48,7 @@ tiers:
           model: claude-haiku
 
   # POWERFUL: High quality, complex reasoning
+  # Keep Claude for most complex tasks, but Cerebras Llama 4 Scout as option
   powerful:
     description: "Maximum capability for complex tasks"
     max_cost_per_1k: 0.02
@@ -51,6 +58,10 @@ tiers:
         provider: claude
         model: claude-sonnet
       fallback:
+        - provider: cerebras
+          model: llama-4-scout-17b-16e-instruct
+        - provider: cerebras
+          model: llama-3.3-70b
         - provider: ollama
           model: nemotron-3-nano
         - provider: claude

@@ -75,6 +75,7 @@ BUILDINGS: List[str] = [
     "postal",        # Human-in-the-loop output, Slack bots
     "infrastructure", # Agent briefings, dispatch board
     "streetsweeper", # Health monitoring: checks, sweeps, alerts
+    "jail",          # Container isolation for untrusted workloads
 ]
 
 # Deprecated buildings (migrated or absorbed)
@@ -108,6 +109,7 @@ BUILDING_DESCRIPTIONS: Dict[str, str] = {
     "postal": "Human-in-the-loop output, Slack bots per building",
     "infrastructure": "Agent briefings, dispatch board",
     "streetsweeper": "Health monitoring and system checks (Paradise City only)",
+    "jail": "Container isolation for untrusted workloads",
 }
 
 # =============================================================================

@@ -16,6 +16,14 @@ from .security import (
     sanitize_input,
     ALLOWED_BASES,
 )
+from .rate_limiter import (
+    RateLimiter,
+    RateLimitConfig,
+    check_rate_limit,
+    get_limiter,
+    get_rate_limit_status,
+    reset_rate_limit,
+)
 from .terminology import (
     STATIONS,
     STATION_ALIASES,
@@ -56,6 +64,13 @@ __all__ = [
     "secure_db_permissions",
     "sanitize_input",
     "ALLOWED_BASES",
+    # Rate Limiting
+    "RateLimiter",
+    "RateLimitConfig",
+    "check_rate_limit",
+    "get_limiter",
+    "get_rate_limit_status",
+    "reset_rate_limit",
     # Terminology (single source of truth)
     "STATIONS",
     "STATION_ALIASES",

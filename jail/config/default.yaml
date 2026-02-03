@@ -1,0 +1,23 @@
+name: default
+description: Maximum restriction - localhost only, minimal resources
+
+allowed:
+  - host: localhost
+    port: 11434
+    description: Ollama API
+  - host: 127.0.0.1
+    port: 11434
+    description: Ollama API local
+
+blocked:
+  - 0.0.0.0/0
+
+default: deny
+
+resource_limits:
+  memory: 1G
+  memory_swap: 1G
+  cpus: 0.5
+  cpu_shares: 512
+  pids_limit: 50
+  disk_quota: 2G

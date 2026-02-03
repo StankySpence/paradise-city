@@ -1,0 +1,109 @@
+# =============================================================================
+# Research Network Policy (Extended Access)
+# =============================================================================
+# Includes search APIs, documentation, package registries
+# Last Updated: 2026-02-03
+# =============================================================================
+
+name: research
+description: Extended network for research - includes search APIs, documentation, package registries
+
+allowed:
+  # --- Local Services ---
+  - host: localhost
+    port: 11434
+    description: Ollama API
+  - host: 127.0.0.1
+    port: 11434
+    description: Ollama API local
+  - host: localhost
+    port: 8100
+    description: Local MCP services
+  - host: localhost
+    port: 5432
+    description: Local PostgreSQL
+  - host: localhost
+    port: 6379
+    description: Local Redis
+
+  # --- AI Providers ---
+  - api.anthropic.com
+  - api.openai.com
+  - generativelanguage.googleapis.com
+  - api.groq.com
+  - api.together.xyz
+  - api.fireworks.ai
+
+  # --- Communication ---
+  - slack.com
+  - "*.slack.com"
+  - hooks.slack.com
+
+  # --- Productivity Tools ---
+  - api.notion.com
+  - api.linear.app
+
+  # --- Observability ---
+  - api.smith.langchain.com
+  - "*.langfuse.com"
+  - api.helicone.ai
+  - "*.datadoghq.com"
+  - api.braintrust.dev
+
+  # --- Version Control (API ONLY) ---
+  - api.github.com
+  - raw.githubusercontent.com
+
+  # --- Research APIs ---
+  - api.perplexity.ai
+  - api.firecrawl.dev
+  - r.jina.ai
+  - api.tavily.com
+  - api.exa.ai
+  - api.serper.dev
+
+  # --- Documentation Sites ---
+  - docs.python.org
+  - docs.anthropic.com
+  - platform.openai.com
+  - developer.mozilla.org
+
+  # --- Package Registries (READ-ONLY) ---
+  - pypi.org
+  - registry.npmjs.org
+  - crates.io
+
+blocked:
+  # --- Private Networks ---
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10
+
+  # --- Messaging (exfiltration risk) ---
+  - signal.org
+  - "*.signal.org"
+  - whatsapp.com
+  - "*.whatsapp.com"
+  - telegram.org
+  - "*.telegram.org"
+  - discord.com
+  - "*.discord.com"
+
+  # --- Competitors ---
+  - clawhub.ai
+  - "*.clawhub.ai"
+
+  # --- Full GitHub/GitLab (API only) ---
+  - github.com
+  - gitlab.com
+
+default: deny
+
+resource_limits:
+  memory: 8G
+  memory_swap: 8G
+  cpus: 4
+  cpu_shares: 2048
+  pids_limit: 200
+  disk_quota: 20G

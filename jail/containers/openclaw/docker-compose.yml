@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  openclaw-mayor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openclaw-mayor
+    restart: unless-stopped
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OLLAMA_HOST=http://host.docker.internal:11434
+      - SUGGESTIONS_API_URL=http://host.docker.internal:8100
+      - OPENCLAW_SUGGESTIONS_SECRET=${OPENCLAW_SUGGESTIONS_SECRET}
+      - MAYOR_MODE=true
+      # GitHub token with limited write access (NO merge permissions)
+      # Create at: github.com/settings/tokens with scopes:
+      #   - repo (read/write to feature branches only - main/master protected)
+      #   - issues (read/write)
+      #   - pull_requests (read/write, but NO merge capability)
+      # Branch protection rules on main/master enforce human-only merges
+      - GITHUB_TOKEN=${GITHUB_TOKEN_READONLY:-}
+      # NOTE: Merges to main/master require human approval via branch protection
+    volumes:
+      - mayor-data:/app/data
+      - /dev/null:/root/.claude/projects:ro  # No access to projects
+    mem_limit: 4g
+    cpus: 2
+    networks:
+      - jail-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  mayor-data:
+
+networks:
+  jail-network:
+    driver: bridge

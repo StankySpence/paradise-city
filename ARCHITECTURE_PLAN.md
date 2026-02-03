@@ -103,6 +103,7 @@ Test Track and Repair Shop stay separate but work as a pair. Iteration is their 
 | **Locksmith** | Credentials, secrets |
 | **Postal** | Human-facing output (reports, approvals, notifications) |
 | **Infrastructure** | Dispatch board, briefings, outcomes |
+| **Jail** | Container isolation for untrusted workloads (OpenClaw Mayor) |
 
 ---
 

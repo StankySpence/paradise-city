@@ -15,6 +15,7 @@ from . import terminology       # Kitchen -> Factory term checker
 from . import cartography       # Building diagram generation
 from . import execution_pipeline  # Phase 6: Factory → Immigration pipeline
 from . import data_flow           # Phase 6: Completion → Feedback → Trust → Memory
+from . import jail_health         # Jail building health checks
 
 __all__ = [
     "buildings",
@@ -28,4 +29,5 @@ __all__ = [
     "cartography",
     "execution_pipeline",
     "data_flow",
+    "jail_health",
 ]

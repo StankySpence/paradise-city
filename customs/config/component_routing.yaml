@@ -151,3 +151,37 @@ sensitivity_overrides:
   restricted:
     max_tier: fast
     require_local: true
+
+# Workflow Phase → Tier Mapping
+# Key insight: Planning requires complex reasoning, execution does not
+workflow_phases:
+  planning:
+    tier: powerful
+    description: "Creating plans, architecture decisions, complex reasoning"
+    tasks:
+      - create_plan
+      - architect
+      - design
+      - decide
+      - synthesize
+      - research_deep
+
+  execution:
+    tier: balanced
+    description: "Following established plans, implementation"
+    tasks:
+      - implement
+      - execute_plan
+      - code
+      - refactor
+      - test
+      - fix
+
+  validation:
+    tier: fast
+    description: "Checking, validating, formatting"
+    tasks:
+      - validate
+      - lint
+      - format
+      - verify
