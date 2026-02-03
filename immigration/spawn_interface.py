@@ -44,6 +44,21 @@ except ImportError:
     GRID_AVAILABLE = False
     get_grid = None
 
+# Import Governor for token budget checks
+try:
+    from controltower.governor.governor import Governor
+    _governor: Optional["Governor"] = None
+
+    def _get_governor() -> "Governor":
+        global _governor
+        if _governor is None:
+            _governor = Governor()
+        return _governor
+    GOVERNOR_AVAILABLE = True
+except ImportError:
+    GOVERNOR_AVAILABLE = False
+    _get_governor = None
+
 logger = logging.getLogger(__name__)
 
 # Paths for spawn tracking
@@ -61,6 +76,52 @@ class SpawnRequest:
     timeout_minutes: int = 30
     context: dict = field(default_factory=dict)
     requestor: str = "factory"  # Which building requested the spawn
+    token_budget: Optional[int] = None  # Max tokens for this spawn (None = unlimited)
+    workflow_phase: Optional[str] = None  # planning, execution, validation
+
+
+# Workflow phase detection keywords
+_PLANNING_KEYWORDS = [
+    "plan", "architect", "design", "decide", "synthesize", "research",
+    "strategy", "analyze requirements", "define", "scope"
+]
+_VALIDATION_KEYWORDS = [
+    "validate", "verify", "lint", "format", "check", "test", "review"
+]
+_EXECUTION_KEYWORDS = [
+    "implement", "execute", "code", "refactor", "fix", "build", "create"
+]
+
+
+def _detect_workflow_phase(description: str) -> str:
+    """
+    Detect workflow phase from task description keywords.
+
+    Args:
+        description: Task description to analyze
+
+    Returns:
+        Detected phase: 'planning', 'execution', or 'validation'
+    """
+    desc_lower = description.lower()
+
+    # Check planning keywords first (highest tier)
+    for keyword in _PLANNING_KEYWORDS:
+        if keyword in desc_lower:
+            return "planning"
+
+    # Check validation keywords (lowest tier)
+    for keyword in _VALIDATION_KEYWORDS:
+        if keyword in desc_lower:
+            return "validation"
+
+    # Check execution keywords
+    for keyword in _EXECUTION_KEYWORDS:
+        if keyword in desc_lower:
+            return "execution"
+
+    # Default to execution (balanced tier)
+    return "execution"
 
 
 @dataclass
@@ -108,6 +169,24 @@ class SpawnManager:
             SpawnResult indicating success/failure
         """
         logger.info(f"Spawn request: ticket={request.ticket_id} building={request.building}")
+
+        # Auto-detect workflow phase if not provided
+        workflow_phase = request.workflow_phase
+        if not workflow_phase:
+            workflow_phase = _detect_workflow_phase(request.description)
+            logger.debug(f"Auto-detected workflow phase: {workflow_phase}")
+
+        # Check token budget if specified
+        if GOVERNOR_AVAILABLE and request.token_budget is not None:
+            governor = _get_governor()
+            allowed, message, tokens_used = governor.check_token_budget(
+                ticket_id=request.ticket_id,
+                token_budget=request.token_budget,
+            )
+            if not allowed:
+                logger.warning(f"Token budget check failed: {message}")
+                return SpawnResult(success=False, error=message)
+            logger.debug(f"Token budget check passed: {message}")
 
         # Verify building charter exists
         try:

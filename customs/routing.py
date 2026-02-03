@@ -238,6 +238,44 @@ class TierRouter:
         human_facing = self.config.get("human_facing", {})
         return human_facing.get("require_tier", "powerful")
 
+    def get_tier_for_phase(self, workflow_phase: str) -> str:
+        """
+        Get the tier for a workflow phase.
+
+        Args:
+            workflow_phase: Workflow phase name (planning, execution, validation)
+
+        Returns:
+            Tier name for the phase
+        """
+        workflow_phases = self.config.get("workflow_phases", {})
+        phase_config = workflow_phases.get(workflow_phase, {})
+        return phase_config.get("tier", "balanced")
+
+    def resolve_model_alias(self, alias: str) -> str:
+        """
+        Resolve a model alias to full model name.
+
+        Args:
+            alias: Model alias (e.g., 'opus', 'sonnet', 'haiku')
+
+        Returns:
+            Full model name or original alias if not found
+        """
+        model_registry = self.config.get("model_registry", {})
+
+        # Check direct mapping
+        if alias in model_registry:
+            return model_registry[alias]
+
+        # Check aliases section
+        aliases = model_registry.get("aliases", {})
+        if alias in aliases:
+            return aliases[alias]
+
+        # Return as-is if not found
+        return alias
+
 
 # Singleton instance
 _router: Optional[TierRouter] = None

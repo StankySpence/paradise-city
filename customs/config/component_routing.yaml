@@ -185,3 +185,37 @@ workflow_phases:
       - lint
       - format
       - verify
+
+# Model Registry
+# Maps model aliases to full provider/model identifiers
+model_registry:
+  # Primary aliases used by SpawnRequest
+  aliases:
+    haiku: "anthropic/claude-3-haiku"
+    sonnet: "anthropic/claude-sonnet-4-20250514"
+    opus: "anthropic/claude-opus-4-20250514"
+    # Local models
+    llama: "ollama/llama3.2:3b"
+    codellama: "ollama/codellama:7b"
+    nemotron: "ollama/nemotron-3-nano"
+    deepseek: "ollama/deepseek-r1:1.5b"
+    # Embedding models
+    nomic: "ollama/nomic-embed-text"
+
+  # Tier → Default Model mapping
+  tier_defaults:
+    fast: "ollama/llama3.2:3b"
+    balanced: "anthropic/claude-sonnet-4-20250514"
+    powerful: "anthropic/claude-opus-4-20250514"
+    embedding: "ollama/nomic-embed-text"
+
+  # Fallback chain when primary fails
+  fallbacks:
+    "anthropic/claude-opus-4-20250514":
+      - "anthropic/claude-sonnet-4-20250514"
+      - "ollama/nemotron-3-nano"
+    "anthropic/claude-sonnet-4-20250514":
+      - "ollama/nemotron-3-nano"
+      - "ollama/llama3.2:3b"
+    "ollama/llama3.2:3b":
+      - "ollama/deepseek-r1:1.5b"

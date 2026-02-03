@@ -604,3 +604,112 @@ class Governor:
             gate.state = GateState.OPEN
 
         self._save_state()
+
+    def check_token_budget(
+        self,
+        ticket_id: str,
+        token_budget: Optional[int],
+    ) -> tuple[bool, str, int]:
+        """
+        Check if token budget allows spawn.
+
+        Args:
+            ticket_id: Ticket requesting tokens
+            token_budget: Max tokens allowed (None = unlimited)
+
+        Returns:
+            (allowed, message, tokens_used) tuple
+        """
+        if token_budget is None:
+            return True, "No token budget limit", 0
+
+        # Query token usage from database
+        tokens_used = self._get_tokens_used(ticket_id)
+
+        if tokens_used >= token_budget:
+            return (
+                False,
+                f"Token budget exhausted: {tokens_used}/{token_budget} tokens used",
+                tokens_used,
+            )
+
+        remaining = token_budget - tokens_used
+        return (
+            True,
+            f"Token budget OK: {tokens_used}/{token_budget} used, {remaining} remaining",
+            tokens_used,
+        )
+
+    def record_token_usage(
+        self,
+        ticket_id: str,
+        tokens_in: int,
+        tokens_out: int,
+        model: str,
+    ) -> None:
+        """
+        Record token usage after completion.
+
+        Args:
+            ticket_id: Ticket that used tokens
+            tokens_in: Input tokens consumed
+            tokens_out: Output tokens generated
+            model: Model that was used
+        """
+        import sqlite3
+
+        db_path = self.data_dir / "governor.db"
+        conn = sqlite3.connect(db_path)
+        try:
+            cursor = conn.cursor()
+            # Ensure table exists
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS token_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ticket_id TEXT NOT NULL,
+                    tokens_in INTEGER NOT NULL,
+                    tokens_out INTEGER NOT NULL,
+                    model TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                )
+            """)
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_token_usage_ticket ON token_usage(ticket_id)"
+            )
+            # Insert record
+            cursor.execute(
+                """
+                INSERT INTO token_usage (ticket_id, tokens_in, tokens_out, model, timestamp)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (ticket_id, tokens_in, tokens_out, model, datetime.now().isoformat()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _get_tokens_used(self, ticket_id: str) -> int:
+        """Get total tokens used for a ticket."""
+        import sqlite3
+
+        db_path = self.data_dir / "governor.db"
+        if not db_path.exists():
+            return 0
+
+        conn = sqlite3.connect(db_path)
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT COALESCE(SUM(tokens_in + tokens_out), 0)
+                FROM token_usage
+                WHERE ticket_id = ?
+                """,
+                (ticket_id,),
+            )
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except sqlite3.OperationalError:
+            return 0  # Table doesn't exist yet
+        finally:
+            conn.close()
