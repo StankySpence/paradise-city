@@ -16,7 +16,6 @@ from museum.cartographer_base import (
 # Core buildings
 from museum.cartographers.controltower_cartographer import ControlTowerCartographer
 from museum.cartographers.factory_cartographer import FactoryCartographer
-from museum.cartographers.academy_cartographer import AcademyCartographer
 from museum.cartographers.rnd_cartographer import RnDCartographer
 from museum.cartographers.testtrack_cartographer import ValidationTrackCartographer
 from museum.cartographers.repairshop_cartographer import RepairShopCartographer
@@ -49,7 +48,6 @@ _CARTOGRAPHER_MAP: dict[str, type[CartographerBase]] = {
     # Core buildings
     "controltower": ControlTowerCartographer,
     "factory": FactoryCartographer,
-    "academy": AcademyCartographer,
     "rnd": RnDCartographer,
     "testtrack": ValidationTrackCartographer,
     "validation_track": ValidationTrackCartographer,
@@ -113,7 +111,6 @@ __all__ = [
     # Core buildings
     "ControlTowerCartographer",
     "FactoryCartographer",
-    "AcademyCartographer",
     "RnDCartographer",
     "ValidationTrackCartographer",
     "TestTrackCartographer",  # Alias

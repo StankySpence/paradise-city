@@ -26,33 +26,41 @@ CITY_LAYOUT = {
     "controltower": Building("City Hall", "CITY", 30, 0, status="complete"),
     "factory": Building("Factory", "KTCH", 10, 8, status="complete"),
     "postal": Building("Postal", "POST", 30, 8, status="complete"),
-    "academy": Building("Academy", "ACAD", 50, 8, status="complete"),
+    "customs": Building("Customs", "CUST", 50, 8, status="complete"),
     "testtrack": Building("Test Track", "TEST", 10, 16, status="complete"),
     "repairshop": Building("Repair Shop", "REPR", 30, 16, status="complete"),
     "port": Building("Port", "PORT", 50, 16, status="complete"),
-    "library": Building("Library", "LIBR", 10, 24, status="complete"),
-    "lab": Building("Lab", "LAB", 30, 24, status="complete"),
+    "immigration": Building("Immigration", "IMMG", 10, 24, status="complete"),
+    "embassy": Building("Embassy", "EMBS", 30, 24, status="complete"),
     "museum": Building("Museum", "MUSM", 50, 24, status="complete"),
     "infrastructure": Building("Infrastructure", "INFR", 30, 32, status="complete"),
     "locksmith": Building("Locksmith", "LOCK", 70, 16, status="complete"),
+    "memory": Building("Memory", "MEM", 70, 24, status="complete"),
+    "rnd": Building("R&D", "RND", 10, 32, status="complete"),
+    "streetsweeper": Building("Street Sweeper", "SWPR", 50, 32, status="complete"),
 }
 
-# Connections between buildings
+# Connections between buildings (V3 Architecture)
 CONNECTIONS = [
+    # Command Annex
     ("controltower", "factory"),
     ("controltower", "postal"),
-    ("controltower", "academy"),
+    ("controltower", "infrastructure"),
+    # Factory Annex
     ("factory", "postal"),
     ("factory", "testtrack"),
-    ("postal", "academy"),
-    ("postal", "repairshop"),
     ("testtrack", "repairshop"),
-    ("academy", "port"),
-    ("port", "library"),
-    ("library", "lab"),
-    ("lab", "museum"),
+    # Port Annex
+    ("port", "customs"),
+    ("customs", "immigration"),
+    ("immigration", "embassy"),
+    # Commons Annex
+    ("postal", "memory"),
+    ("memory", "museum"),
     ("museum", "infrastructure"),
-    ("infrastructure", "postal"),
+    ("infrastructure", "rnd"),
+    ("rnd", "streetsweeper"),
+    ("postal", "repairshop"),
 ]
 
 

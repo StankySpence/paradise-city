@@ -13,22 +13,29 @@ USAGE:
 
 from typing import Optional
 
-# Valid routes between buildings
+# Valid routes between buildings (V3 Architecture)
 # Key: source building, Value: list of valid destinations
 VALID_ROUTES: dict[str, list[str]] = {
-    "factory": ["testtrack", "repairshop", "library", "lab", "controltower"],
+    # Factory Annex
+    "factory": ["testtrack", "repairshop", "rnd", "controltower", "immigration"],
+    # QA Annex
     "testtrack": ["factory", "repairshop"],
     "repairshop": ["factory", "testtrack"],
-    "library": ["factory", "lab", "controltower"],
-    "lab": ["factory", "library"],
-    "controltower": ["factory", "library", "academy", "port"],
-    "academy": ["controltower", "factory"],
-    "port": ["controltower", "factory"],
+    # Command Annex
+    "controltower": ["factory", "rnd", "immigration", "port", "customs"],
+    # Port Annex
+    "port": ["controltower", "factory", "customs", "embassy"],
+    "customs": ["controltower", "factory", "immigration"],
+    "immigration": ["controltower", "factory", "customs"],
+    "embassy": ["port", "controltower"],
+    # Commons Annex
     "locksmith": ["factory", "controltower"],  # Credential management
-    "museum": ["factory", "library"],  # Historical artifacts
-    "memory": ["factory", "library", "controltower"],  # Memory building
+    "museum": ["factory", "rnd"],  # Historical artifacts
+    "memory": ["factory", "rnd", "controltower"],  # Memory building
     "streetsweeper": ["controltower", "factory"],  # Health monitoring
     "rnd": ["factory", "controltower"],  # R&D unified building
+    "postal": ["controltower", "factory"],  # Communication
+    "infrastructure": ["controltower", "factory"],  # Dispatch, briefings
 }
 
 # Buildings that can send/receive from anywhere (wildcards)

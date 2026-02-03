@@ -88,7 +88,11 @@ class DispatchBoard:
         self.buildings = [
             # Command Annex
             "controltower",
-            "academy",
+            # Port Annex
+            "port",
+            "customs",
+            "immigration",
+            "embassy",
             # Factory Annex
             "factory",
             "rnd",
@@ -100,6 +104,7 @@ class DispatchBoard:
             "museum",
             "postal",
             "infrastructure",
+            "streetsweeper",
         ]
 
     def status(self, building: Optional[str] = None) -> dict:

@@ -277,14 +277,14 @@ class TestControlTowerPostalIntegration:
 
 
 # =============================================================================
-# Academy -> Memory Integration Tests
+# Customs -> Memory Integration Tests (V3: replaces Academy)
 # =============================================================================
 
 
-class TestAcademyMemoryIntegration:
-    """Test Academy's integration with Memory for routing feedback."""
+class TestCustomsMemoryIntegration:
+    """Test Customs integration with Memory for routing feedback (V3: replaces Academy)."""
 
-    def test_academy_integration_module_imports(self):
+    def test_customs_integration_module_imports(self):
         """Verify customs.integration module can be imported."""
         from customs import integration
 

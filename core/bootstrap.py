@@ -7,8 +7,8 @@ Addresses Gap 6.1: First Agent Bootstrap
 
 The bootstrap sequence:
 1. Create core state directories
-2. Initialize Control Tower Director (hardcoded, no Academy routing)
-3. Director initializes Academy, Factory, then other buildings
+2. Initialize Control Tower Director (hardcoded, no external routing)
+3. Director initializes Immigration, Factory, then other buildings
 4. After bootstrap, normal spawning resumes
 
 USAGE:
@@ -36,14 +36,15 @@ import logging
 STATE_ROOT = Path.home() / ".autonomous" / "paradise-city"
 BOOTSTRAP_STATE_FILE = STATE_ROOT / "bootstrap_state.json"
 
-# Required directories for Paradise City operation
+# Required directories for Paradise City operation (V3 Architecture)
 REQUIRED_DIRECTORIES = [
     STATE_ROOT / "controltower" / "decisions",
     STATE_ROOT / "controltower" / "directives",
     STATE_ROOT / "factory" / "tickets",
     STATE_ROOT / "factory" / "health",
-    STATE_ROOT / "academy" / "catalog",
-    STATE_ROOT / "academy" / "preambles",
+    STATE_ROOT / "immigration" / "agents",
+    STATE_ROOT / "immigration" / "charters",
+    STATE_ROOT / "customs" / "routing",
     STATE_ROOT / "postal" / "inbox",
     STATE_ROOT / "postal" / "outbox",
     STATE_ROOT / "memory",
@@ -52,11 +53,12 @@ REQUIRED_DIRECTORIES = [
     STATE_ROOT / "schemas",
 ]
 
-# Buildings to initialize in order (dependencies matter)
+# Buildings to initialize in order (dependencies matter) - V3 Architecture
 BUILDING_INIT_ORDER = [
     "controltower",  # Must be first - manages everything
     "governor",      # Budget management
-    "academy",       # Agent assembly
+    "immigration",   # Agent assembly (replaces academy)
+    "customs",       # Tier routing
     "factory",       # Work execution
     "memory",        # Knowledge storage
     "postal",        # Communication
@@ -70,7 +72,7 @@ class BootstrapPhase(Enum):
     NOT_STARTED = "not_started"
     DIRECTORIES_CREATED = "directories_created"
     CONTROL_TOWER_READY = "control_tower_ready"
-    ACADEMY_READY = "academy_ready"
+    IMMIGRATION_READY = "immigration_ready"  # V3: replaces academy_ready
     FACTORY_READY = "factory_ready"
     ALL_BUILDINGS_READY = "all_buildings_ready"
     COMPLETE = "complete"
@@ -184,10 +186,10 @@ class Bootstrap:
             self.state.buildings_initialized.append("controltower")
             self._save_state()
 
-            # Phase 3: Initialize Academy
-            self._init_academy()
-            self.state.phase = BootstrapPhase.ACADEMY_READY
-            self.state.buildings_initialized.append("academy")
+            # Phase 3: Initialize Immigration (V3: replaces Academy)
+            self._init_immigration()
+            self.state.phase = BootstrapPhase.IMMIGRATION_READY
+            self.state.buildings_initialized.append("immigration")
             self._save_state()
 
             # Phase 4: Initialize Factory
@@ -261,22 +263,22 @@ class Bootstrap:
 
         self.logger.info("Control Tower ready.")
 
-    def _init_academy(self):
-        """Initialize Academy for agent assembly."""
-        self.logger.info("Initializing Academy...")
+    def _init_immigration(self):
+        """Initialize Immigration for agent assembly (V3: replaces Academy)."""
+        self.logger.info("Initializing Immigration...")
 
-        academy_root = STATE_ROOT / "academy"
+        immigration_root = STATE_ROOT / "immigration"
 
-        # Initialize catalog database
-        catalog_db = academy_root / "catalog.db"
-        if not catalog_db.exists():
-            self._init_sqlite_db(catalog_db, "catalog")
+        # Initialize agent registry database
+        registry_db = immigration_root / "agent_registry.db"
+        if not registry_db.exists():
+            self._init_sqlite_db(registry_db, "agent_registry")
 
-        # Create default mode tiers config if missing
-        config_dir = academy_root / "config"
-        config_dir.mkdir(parents=True, exist_ok=True)
+        # Create agents and charters directories
+        (immigration_root / "agents").mkdir(parents=True, exist_ok=True)
+        (immigration_root / "charters").mkdir(parents=True, exist_ok=True)
 
-        self.logger.info("Academy ready.")
+        self.logger.info("Immigration ready.")
 
     def _init_factory(self):
         """Initialize Factory for work execution."""
@@ -309,6 +311,8 @@ class Bootstrap:
         # Each building may have specific initialization
         if building == "governor":
             self._init_governor(building_root)
+        elif building == "customs":
+            self._init_customs(building_root)
         elif building == "memory":
             self._init_memory(building_root)
         elif building == "postal":
@@ -332,6 +336,11 @@ class Bootstrap:
                 "last_reset": datetime.now(timezone.utc).isoformat(),
             }, indent=2))
 
+    def _init_customs(self, root: Path):
+        """Initialize Customs for tier routing."""
+        # Create routing config
+        (root / "routing").mkdir(parents=True, exist_ok=True)
+
     def _init_memory(self, root: Path):
         """Initialize Memory (Cognee) storage."""
         # Memory uses Cognee, minimal init needed
@@ -349,7 +358,7 @@ class Bootstrap:
                 "routes": [
                     {"from": "factory", "to": "controltower", "type": "report"},
                     {"from": "factory", "to": "repairshop", "type": "escalation"},
-                    {"from": "academy", "to": "factory", "type": "agent"},
+                    {"from": "immigration", "to": "factory", "type": "agent"},
                     {"from": "rnd", "to": "factory", "type": "research"},
                     {"from": "streetsweeper", "to": "controltower", "type": "health"},
                 ]

@@ -185,11 +185,11 @@ class LearningLoop:
                     "Consider documenting best practices."
                 )
         
-        # Check for buildings with no outcomes
+        # Check for buildings with no outcomes (V3 architecture)
         all_buildings = {
-            "factory", "postal", "testtrack", "repairshop", "academy",
-            "controltower", "port", "library", "lab", "museum",
-            "infrastructure", "locksmith"
+            "factory", "postal", "testtrack", "repairshop",
+            "controltower", "port", "customs", "immigration", "embassy",
+            "rnd", "museum", "infrastructure", "locksmith", "memory", "streetsweeper"
         }
         recorded_buildings = {p["building"] for p in patterns}
         missing = all_buildings - recorded_buildings

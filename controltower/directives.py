@@ -435,7 +435,11 @@ class DirectiveIssuer:
         valid_targets = {
             # Command Annex
             "controltower",
-            "academy",
+            # Port Annex
+            "port",
+            "customs",
+            "immigration",
+            "embassy",
             # Factory Annex
             "factory",
             "rnd",

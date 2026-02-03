@@ -213,40 +213,26 @@ def test_controltower() -> BuildingTestReport:
 
 
 # =============================================================================
-# ACADEMY TESTS
+# IMMIGRATION TESTS (Port Annex - replaces Academy)
 # =============================================================================
 
-def test_academy() -> BuildingTestReport:
-    """Test Academy functionality."""
+def test_immigration() -> BuildingTestReport:
+    """Test Immigration functionality (V3 - replaces Academy)."""
     report = BuildingTestReport(
-        building="academy",
+        building="immigration",
         timestamp=datetime.now().isoformat(),
     )
 
-    # 1. SwarmEngine (now in Immigration)
+    # 1. SwarmEngine
     def test_swarm():
         from immigration.swarm_engine import SwarmEngine
         se = SwarmEngine()
         profiles = se.list_profiles()
         return True, f"Profiles: {profiles}"
 
-    report.add(run_test("SwarmEngine.list_profiles()", "academy", test_swarm))
+    report.add(run_test("SwarmEngine.list_profiles()", "immigration", test_swarm))
 
-    # 2. Router - now in customs.router
-    def test_router():
-        from customs.router import ModelRouter
-        router = ModelRouter()
-        # Check what methods exist
-        methods = [m for m in dir(router) if not m.startswith('_') and callable(getattr(router, m))]
-        # Try to use the router
-        if hasattr(router, 'route'):
-            result = router.route('test task')
-            return True, f"Routed task, methods: {methods[:5]}"
-        return False, f"No route method. Available: {methods}"
-
-    report.add(run_test("ModelRouter.route()", "academy", test_router))
-
-    # 3. Assembly - now in Immigration
+    # 2. Assembly
     def test_assembly():
         import immigration.assembly as asm
         exports = [x for x in dir(asm) if not x.startswith('_')]
@@ -254,9 +240,35 @@ def test_academy() -> BuildingTestReport:
             return True, f"assemble_agent available"
         return False, f"No assemble_agent. Exports: {exports[:10]}"
 
-    report.add(run_test("assembly module", "academy", test_assembly))
+    report.add(run_test("assembly module", "immigration", test_assembly))
 
-    # 4. Tier Routing - now in Customs
+    return report
+
+
+# =============================================================================
+# CUSTOMS TESTS (Port Annex)
+# =============================================================================
+
+def test_customs() -> BuildingTestReport:
+    """Test Customs functionality (V3 - tier routing)."""
+    report = BuildingTestReport(
+        building="customs",
+        timestamp=datetime.now().isoformat(),
+    )
+
+    # 1. Router
+    def test_router():
+        from customs.router import ModelRouter
+        router = ModelRouter()
+        methods = [m for m in dir(router) if not m.startswith('_') and callable(getattr(router, m))]
+        if hasattr(router, 'route'):
+            result = router.route('test task')
+            return True, f"Routed task, methods: {methods[:5]}"
+        return False, f"No route method. Available: {methods}"
+
+    report.add(run_test("ModelRouter.route()", "customs", test_router))
+
+    # 2. Tier Routing
     def test_tier_routing():
         import customs.routing as tr
         exports = [x for x in dir(tr) if not x.startswith('_')]
@@ -264,7 +276,7 @@ def test_academy() -> BuildingTestReport:
             return True, f"route_to_tier/route_task available"
         return False, f"No route_to_tier/route_task. Exports: {exports[:10]}"
 
-    report.add(run_test("tier_routing module", "academy", test_tier_routing))
+    report.add(run_test("tier_routing module", "customs", test_tier_routing))
 
     return report
 
@@ -673,7 +685,8 @@ def test_streetsweeper() -> BuildingTestReport:
 
 BUILDING_TESTS = {
     "controltower": test_controltower,
-    "academy": test_academy,
+    "immigration": test_immigration,  # V3: replaces academy
+    "customs": test_customs,  # V3: tier routing
     "factory": test_factory,
     "rnd": test_rnd,
     "testtrack": test_testtrack,
