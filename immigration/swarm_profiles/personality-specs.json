@@ -1,0 +1,341 @@
+{
+  "name": "PERSONALITY_SPECS",
+  "description": "Implement personality spec library and board of directors protocol",
+  "use_case": "Execute Sprints 15-20 with parallel swarm coordination across 5 waves",
+  "modes": [79, 43, 41, 80, 42],
+  "agent_mix": {
+    "claude": 0.8,
+    "gemini": 0.2
+  },
+  "waves": [
+    {
+      "name": "wave-1-foundations",
+      "description": "Schema, base patterns, and all role specs - no dependencies",
+      "parallel": true,
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "schema_architect",
+          "task_id": "15.1",
+          "focus": "Create PersonalitySpec, Behavior, Pattern, Standard dataclasses",
+          "file_locks": ["core/schemas/personality_spec.py", "core/schemas/__init__.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "pattern_librarian",
+          "task_id": "15.4",
+          "focus": "Create universal base patterns all agents inherit",
+          "file_locks": ["core/patterns/base.md", "core/patterns/__init__.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "senior_engineer_spec",
+          "task_id": "16.1",
+          "focus": "Create full Senior Engineer personality spec (reference implementation)",
+          "file_locks": ["personalities/roles/senior-engineer.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "marketing_spec",
+          "task_id": "16.2",
+          "focus": "Create Marketing personality - audience-aware, metrics-driven",
+          "file_locks": ["personalities/roles/marketing.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 42,
+          "role": "sales_spec",
+          "task_id": "16.3",
+          "focus": "Create Sales personality - relationship-focused, objection-handling",
+          "file_locks": ["personalities/roles/sales.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 80,
+          "role": "frontend_design_spec",
+          "task_id": "16.4",
+          "focus": "Create Frontend/Design personality - UX-focused, accessibility-aware",
+          "file_locks": ["personalities/roles/frontend-design.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "researcher_spec",
+          "task_id": "16.5",
+          "focus": "Create Researcher personality - thorough, citation-heavy",
+          "file_locks": ["personalities/roles/researcher.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "mode": 41,
+          "role": "product_spec",
+          "task_id": "16.6",
+          "focus": "Create Product personality - prioritization, user-story framing",
+          "file_locks": ["personalities/roles/product.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "mode": 42,
+          "role": "finance_spec",
+          "task_id": "16.7",
+          "focus": "Create Finance personality - numbers-driven, risk-aware",
+          "file_locks": ["personalities/roles/finance.md"]
+        }
+      ]
+    },
+    {
+      "name": "wave-2-parser-loader",
+      "description": "Parser for enhanced charters, enforcement logic, role loader",
+      "parallel": true,
+      "depends_on": ["wave-1-foundations"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "charter_parser",
+          "task_id": "15.2",
+          "focus": "Parse <behavior>, <pattern>, <standard> XML-like sections from CHARTER.md",
+          "file_locks": ["immigration/charter_v2.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "spec_documentation",
+          "task_id": "15.3",
+          "focus": "Document personality spec format with examples",
+          "file_locks": ["docs/PERSONALITY_SPEC_FORMAT.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "enforcement_logic",
+          "task_id": "15.5",
+          "focus": "Implement adaptive blocking (critical → warning → safe practice)",
+          "file_locks": ["core/enforcement.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "role_loader",
+          "task_id": "16.8",
+          "focus": "Load roles by name, list available roles",
+          "file_locks": ["personalities/loader.py", "personalities/__init__.py"]
+        }
+      ]
+    },
+    {
+      "name": "wave-3-charters",
+      "description": "Enhance building CHARTERs with full personality specs",
+      "parallel": true,
+      "depends_on": ["wave-2-parser-loader"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "controltower_charter",
+          "task_id": "17.1",
+          "focus": "Add full personality spec to Control Tower CHARTER",
+          "file_locks": ["controltower/CHARTER.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "factory_charter",
+          "task_id": "17.2",
+          "focus": "Add full personality spec to Factory CHARTER",
+          "file_locks": ["factory/CHARTER.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "immigration_charter",
+          "task_id": "17.3",
+          "focus": "Create Immigration CHARTER with agent capabilities expert personality",
+          "file_locks": ["immigration/CHARTER.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 42,
+          "role": "testtrack_charter",
+          "task_id": "17.4",
+          "focus": "Create Test Track CHARTER with QA engineer personality",
+          "file_locks": ["testtrack/CHARTER.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "mode": 80,
+          "role": "memory_charter",
+          "task_id": "17.5",
+          "focus": "Create Memory CHARTER with archivist personality",
+          "file_locks": ["memory/CHARTER.md"]
+        }
+      ]
+    },
+    {
+      "name": "wave-4-integration",
+      "description": "Update charter loader and implement Board of Directors",
+      "parallel": false,
+      "depends_on": ["wave-3-charters"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "charter_loader_update",
+          "task_id": "17.6",
+          "focus": "Update charter.py to use v2 parser with fallback for old format",
+          "file_locks": ["immigration/charter.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "board_implementation",
+          "task_ids": ["18.1", "18.2", "18.3", "18.4", "18.5", "18.6"],
+          "focus": "Implement Board of Directors - composition rules, convening, synthesis",
+          "file_locks": ["controltower/board.py", "controltower/board_rules.yaml"]
+        }
+      ]
+    },
+    {
+      "name": "wave-5-training-droids",
+      "description": "Training ground and droid integration",
+      "parallel": true,
+      "depends_on": ["wave-4-integration"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "training_ground",
+          "task_ids": ["19.1", "19.2", "19.3", "19.4", "19.5", "19.6"],
+          "focus": "Create training directory, proposal workflow, override tracking",
+          "file_locks": ["training/", "training/submit.py", "training/approve.py", "training/PROPOSAL_FORMAT.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "droid_integration",
+          "task_ids": ["20.1", "20.2", "20.3", "20.4", "20.5"],
+          "focus": "Package personalities for standalone droid use, HTTP board participation",
+          "file_locks": ["personalities/standalone.py", "personalities/droid_template.md", "docs/DROID_INTEGRATION.md"]
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "15.2": ["15.1"],
+    "15.3": ["15.1"],
+    "15.5": ["15.1"],
+    "16.8": ["16.1", "16.2", "16.3", "16.4", "16.5", "16.6", "16.7"],
+    "17.1": ["15.2"],
+    "17.2": ["15.2"],
+    "17.3": ["15.2"],
+    "17.4": ["15.2"],
+    "17.5": ["15.2"],
+    "17.6": ["17.1", "17.2", "17.3", "17.4", "17.5"],
+    "18.1": ["16.8", "17.1", "17.2", "17.3", "17.4", "17.5"],
+    "18.2": ["18.1"],
+    "18.3": ["18.2"],
+    "18.4": ["18.3"],
+    "18.5": ["18.4"],
+    "18.6": ["18.5"],
+    "19.1": ["15.5"],
+    "19.4": ["18.6"],
+    "20.1": ["16.8"]
+  },
+  "completion_policy": "all_waves_required",
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.7,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 600,
+  "validation_commands": [
+    "python -c \"from core.schemas.personality_spec import PersonalitySpec; print('Schema OK')\"",
+    "python -c \"from personalities.loader import list_roles; print(f'Roles: {list_roles()}')\"",
+    "python -c \"from immigration.charter_v2 import parse_enhanced_charter; print('Parser OK')\"",
+    "python -c \"from controltower.board import Board; print('Board OK')\"",
+    "python -c \"from core.enforcement import Enforcer; print('Enforcement OK')\"",
+    "test -d training/proposals && test -d training/graduated && echo 'Training dirs OK'",
+    "python -c \"from personalities.standalone import load_for_droid; print('Standalone OK')\"",
+    "pytest personalities/tests/ -v --tb=short || echo 'Tests pending'",
+    "pytest controltower/tests/test_board.py -v --tb=short || echo 'Tests pending'"
+  ],
+  "git_worktree_strategy": {
+    "base_branch": "personality-specs/main",
+    "worktrees": [
+      {
+        "path": "~/DEV/paradise-city-schema",
+        "branch": "personality-specs/schema",
+        "tasks": ["15.1", "15.2", "15.3", "15.5"]
+      },
+      {
+        "path": "~/DEV/paradise-city-roles",
+        "branch": "personality-specs/roles",
+        "tasks": ["16.1", "16.2", "16.3", "16.4", "16.5", "16.6", "16.7", "16.8"]
+      },
+      {
+        "path": "~/DEV/paradise-city-charters",
+        "branch": "personality-specs/charters",
+        "tasks": ["17.1", "17.2", "17.3", "17.4", "17.5", "17.6"]
+      },
+      {
+        "path": "~/DEV/paradise-city-board",
+        "branch": "personality-specs/board",
+        "tasks": ["18.1", "18.2", "18.3", "18.4", "18.5", "18.6", "19.1", "19.2", "19.3", "19.4", "19.5", "19.6", "20.1", "20.2", "20.3", "20.4", "20.5"]
+      }
+    ],
+    "merge_order": [
+      "personality-specs/schema",
+      "personality-specs/roles",
+      "personality-specs/charters",
+      "personality-specs/board"
+    ]
+  }
+}
