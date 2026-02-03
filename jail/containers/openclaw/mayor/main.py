@@ -1,7 +1,7 @@
 """
 OpenClaw Mayor - Main entry point.
 
-Runs the Mayor loop: receive tasks, suggest directives, monitor progress.
+Runs the Mayor loop: receive tasks via Slack, suggest directives, monitor progress.
 Uses Cerebras for ultra-fast LLM inference.
 """
 
@@ -10,6 +10,8 @@ import hashlib
 import hmac
 import logging
 import os
+import signal
+import sys
 import time
 from pathlib import Path
 from typing import Optional
@@ -17,6 +19,13 @@ from typing import Optional
 import httpx
 
 from .cerebras_client import MayorCerebrasClient
+from .message_processor import MessageProcessor
+from .slack_bot import MayorSlackBot
+from .tool_handlers import (
+    TOOL_HANDLERS,
+    set_get_trust_status_handler,
+    set_suggest_directive_handler,
+)
 from .tools import MAYOR_TOOLS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -38,6 +47,9 @@ HTTP_LIMITS = httpx.Limits(
 
 # Module-level client (initialized in main)
 _http_client: Optional[httpx.AsyncClient] = None
+
+# Shutdown flag
+_shutdown_requested = False
 
 
 def get_http_client() -> httpx.AsyncClient:
@@ -127,13 +139,60 @@ async def get_trust_status() -> dict:
     return response.json()
 
 
+# Synchronous wrappers for tool handlers (they need sync interface)
+_event_loop: Optional[asyncio.AbstractEventLoop] = None
+
+
+def _sync_suggest_directive(**kwargs) -> dict:
+    """Sync wrapper for suggest_directive."""
+    if _event_loop is None:
+        return {"status": "error", "reason": "Event loop not initialized"}
+    future = asyncio.run_coroutine_threadsafe(suggest_directive(**kwargs), _event_loop)
+    try:
+        return future.result(timeout=30.0)
+    except Exception as e:
+        return {"status": "error", "reason": str(e)}
+
+
+def _sync_get_trust_status() -> dict:
+    """Sync wrapper for get_trust_status."""
+    if _event_loop is None:
+        return {"trust_level": 0, "trust_label": "Error", "error": "Event loop not initialized"}
+    future = asyncio.run_coroutine_threadsafe(get_trust_status(), _event_loop)
+    try:
+        return future.result(timeout=10.0)
+    except Exception as e:
+        return {"trust_level": 0, "trust_label": "Error", "error": str(e)}
+
+
+def handle_shutdown(signum, frame):
+    """Handle shutdown signals gracefully."""
+    global _shutdown_requested
+    logger.info(f"Received signal {signum}, initiating shutdown...")
+    _shutdown_requested = True
+
+
 async def main():
     """Main Mayor loop."""
+    global _event_loop
+    _event_loop = asyncio.get_running_loop()
+
+    # Set up signal handlers
+    signal.signal(signal.SIGTERM, handle_shutdown)
+    signal.signal(signal.SIGINT, handle_shutdown)
+
     logger.info("OpenClaw Mayor starting...")
 
     # Initialize shared HTTP client for connection pooling
     await init_http_client()
     logger.info("HTTP client initialized with connection pooling")
+
+    # Set up tool handlers with sync wrappers
+    set_suggest_directive_handler(_sync_suggest_directive)
+    set_get_trust_status_handler(_sync_get_trust_status)
+
+    slack_bot: Optional[MayorSlackBot] = None
+    processor: Optional[MessageProcessor] = None
 
     try:
         # Load system prompt (will be used when processing tasks)
@@ -164,19 +223,61 @@ async def main():
             logger.error(f"Failed to initialize Cerebras client: {e}")
             raise
 
+        # Initialize message processor
+        processor = MessageProcessor(cerebras_client)
+        for tool_name, handler in TOOL_HANDLERS.items():
+            processor.register_tool_handler(tool_name, handler)
+        logger.info(f"Message processor initialized with {len(TOOL_HANDLERS)} tool handlers")
+
+        # Initialize Slack bot
+        slack_bot_token = os.environ.get("SLACK_BOT_TOKEN")
+        slack_app_token = os.environ.get("SLACK_APP_TOKEN")
+
+        if slack_bot_token and slack_app_token:
+            def on_message(user_id: str, channel_id: str, message: str) -> str:
+                """Callback for Slack messages."""
+                return processor.process(message, user_id, channel_id)
+
+            slack_bot = MayorSlackBot(on_message_callback=on_message)
+
+            # Health check Slack
+            if slack_bot.health_check():
+                logger.info("Slack health check passed")
+                # Start Slack bot in background thread
+                slack_bot.start(blocking=False)
+                logger.info("Slack bot started (Socket Mode)")
+            else:
+                logger.warning("Slack health check failed - running without Slack")
+                slack_bot = None
+        else:
+            logger.warning("Slack tokens not configured - running without Slack")
+            logger.warning("Set SLACK_BOT_TOKEN and SLACK_APP_TOKEN to enable Slack integration")
+
         logger.info("Mayor ready. Awaiting instructions...")
         logger.info(f"Available tools: {[t['name'] for t in MAYOR_TOOLS]}")
 
-        # Main loop - in production, this would receive work from Slack or other sources
-        # For now, it's a simple loop that can be extended
-        while True:
-            await asyncio.sleep(60)  # Check for work every minute
+        # Main loop - keep alive while Slack bot runs in background
+        while not _shutdown_requested:
+            await asyncio.sleep(60)  # Heartbeat every minute
             logger.debug("Mayor heartbeat - awaiting work")
+
+    except Exception as e:
+        logger.error(f"Fatal error: {e}")
+        raise
     finally:
-        # Cleanup HTTP client on shutdown
+        # Cleanup
+        if slack_bot:
+            slack_bot.stop()
+            logger.info("Slack bot stopped")
+
         await close_http_client()
         logger.info("HTTP client closed")
+        logger.info("Mayor shutdown complete")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Interrupted by user")
+        sys.exit(0)

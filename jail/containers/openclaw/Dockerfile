@@ -12,7 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --no-cache-dir \
     cerebras-cloud-sdk \
     httpx \
-    pydantic
+    pydantic \
+    slack-bolt \
+    slack-sdk
 
 # Create non-root user for security
 RUN useradd -m -s /bin/bash mayor
