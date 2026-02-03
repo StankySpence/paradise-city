@@ -16,6 +16,9 @@ from . import cartography       # Building diagram generation
 from . import execution_pipeline  # Phase 6: Factory → Immigration pipeline
 from . import data_flow           # Phase 6: Completion → Feedback → Trust → Memory
 from . import jail_health         # Jail building health checks
+from . import circuit_breakers    # Circuit breaker status
+from . import token_budget        # Governor token budget
+from . import traces              # Trace file health
 
 __all__ = [
     "buildings",
@@ -30,4 +33,7 @@ __all__ = [
     "execution_pipeline",
     "data_flow",
     "jail_health",
+    "circuit_breakers",
+    "token_budget",
+    "traces",
 ]

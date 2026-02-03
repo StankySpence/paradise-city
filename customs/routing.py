@@ -238,6 +238,68 @@ class TierRouter:
         human_facing = self.config.get("human_facing", {})
         return human_facing.get("require_tier", "powerful")
 
+    def get_tier_for_phase(self, workflow_phase: str) -> str:
+        """
+        Get tier for a workflow phase.
+
+        Args:
+            workflow_phase: Phase name (planning, execution, validation, review, other)
+
+        Returns:
+            Tier name appropriate for the phase
+        """
+        # Check workflow_phases in config
+        phases = self.config.get("workflow_phases", {})
+        phase_config = phases.get(workflow_phase)
+
+        if phase_config:
+            return phase_config.get("tier", "balanced")
+
+        # Default mappings for common phases
+        default_mappings = {
+            "planning": "powerful",
+            "execution": "balanced",
+            "validation": "fast",
+            "review": "balanced",
+            "other": "balanced",
+        }
+
+        return default_mappings.get(workflow_phase, "balanced")
+
+    def resolve_model_alias(self, alias: str) -> str:
+        """
+        Resolve a model alias to full model name.
+
+        Args:
+            alias: Model alias (e.g., 'opus', 'sonnet', 'haiku')
+
+        Returns:
+            Full model name or the alias if not found
+        """
+        # Check model_registry in config
+        registry = self.config.get("model_registry", {})
+        if alias in registry:
+            return registry[alias]
+
+        # Default model aliases (Claude models)
+        default_aliases = {
+            "haiku": "claude-3-haiku-20240307",
+            "sonnet": "claude-sonnet-4-20250514",
+            "opus": "claude-opus-4-20250514",
+            # Cerebras
+            "cerebras-8b": "llama-3.1-8b",
+            "cerebras-70b": "llama-3.3-70b",
+            "cerebras-scout": "llama-4-scout-17b-16e-instruct",
+            # Gemini
+            "gemini-flash": "gemini-1.5-flash",
+            "gemini-pro": "gemini-1.5-pro",
+            # Ollama
+            "ollama-fast": "llama3.2:3b",
+            "ollama-balanced": "nemotron-3-nano",
+        }
+
+        return default_aliases.get(alias, alias)
+
 
 # Singleton instance
 _router: Optional[TierRouter] = None
