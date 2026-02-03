@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install OpenClaw and dependencies
 RUN pip install --no-cache-dir \
-    anthropic \
+    cerebras-cloud-sdk \
     httpx \
     pydantic
 

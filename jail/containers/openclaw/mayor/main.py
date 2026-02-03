@@ -2,6 +2,7 @@
 OpenClaw Mayor - Main entry point.
 
 Runs the Mayor loop: receive tasks, suggest directives, monitor progress.
+Uses Cerebras for ultra-fast LLM inference.
 """
 
 import asyncio
@@ -13,8 +14,10 @@ import time
 from pathlib import Path
 from typing import Optional
 
-import anthropic
 import httpx
+
+from .cerebras_client import MayorCerebrasClient
+from .tools import MAYOR_TOOLS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -147,10 +150,22 @@ async def main():
         except Exception as e:
             logger.warning(f"Could not fetch trust status: {e}")
 
-        # Initialize Anthropic client (will be used when processing tasks)
-        _client = anthropic.Anthropic()  # noqa: F841
+        # Initialize Cerebras client for LLM calls
+        try:
+            cerebras_client = MayorCerebrasClient()
+            logger.info(f"Cerebras client initialized (model: {cerebras_client.model})")
+
+            # Verify Cerebras is working
+            if cerebras_client.health_check():
+                logger.info("Cerebras health check passed")
+            else:
+                logger.warning("Cerebras health check failed - may have connectivity issues")
+        except Exception as e:
+            logger.error(f"Failed to initialize Cerebras client: {e}")
+            raise
 
         logger.info("Mayor ready. Awaiting instructions...")
+        logger.info(f"Available tools: {[t['name'] for t in MAYOR_TOOLS]}")
 
         # Main loop - in production, this would receive work from Slack or other sources
         # For now, it's a simple loop that can be extended
