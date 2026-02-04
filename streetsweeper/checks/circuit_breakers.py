@@ -1,18 +1,14 @@
 """
 Street Sweeper Check: Circuit Breakers
 
-Monitors circuit breaker states across providers:
-- Warns on OPEN breakers (provider failures)
-- Reports HALF_OPEN breakers (recovery in progress)
-- Tracks total rejections and failures
+Monitors circuit breaker states for all providers:
+- Warns on OPEN breakers (provider is down)
+- Reports half-open breakers (recovery in progress)
+- Shows failure counts and recovery times
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
-
-# Import circuit breaker utilities
-from jail.circuit_breaker.breaker import list_breakers, CircuitState
 
 
 @dataclass
@@ -27,100 +23,107 @@ class CheckResult:
 
 def check_circuit_breakers() -> list[CheckResult]:
     """
-    Check status of all circuit breakers.
+    Check circuit breaker states from Port client.
 
     Returns:
-        List of CheckResult for each breaker + summary
+        List of CheckResults for each circuit breaker
     """
     results = []
-    breakers = list_breakers()
 
-    if not breakers:
-        results.append(
-            CheckResult(
-                name="circuit_breakers.status",
-                status="pass",
-                message="No circuit breakers registered",
-            )
-        )
-        return results
+    try:
+        from port.client import get_circuit_status
 
-    open_count = 0
-    half_open_count = 0
-    total_failures = 0
-    total_rejections = 0
+        breaker_status = get_circuit_status()
 
-    for breaker in breakers:
-        total_failures += breaker.total_failures
-        total_rejections += breaker.total_rejected
-
-        if breaker.state == CircuitState.OPEN:
-            open_count += 1
+        if not breaker_status:
             results.append(
                 CheckResult(
-                    name=f"circuit_breakers.{breaker.name}",
-                    status="fail",
-                    message=f"Circuit OPEN - {breaker.total_failures} failures, {breaker.total_rejected} rejected",
-                    details=breaker.to_dict(),
+                    name="circuit_breakers.count",
+                    status="pass",
+                    message="No circuit breakers initialized yet",
                 )
             )
-        elif breaker.state == CircuitState.HALF_OPEN:
-            half_open_count += 1
-            results.append(
-                CheckResult(
-                    name=f"circuit_breakers.{breaker.name}",
-                    status="warn",
-                    message=f"Circuit HALF_OPEN - testing recovery ({breaker.success_count} successes)",
-                    details=breaker.to_dict(),
-                )
-            )
-        else:
-            # CLOSED - normal operation
-            if breaker.failure_count > 0:
+            return results
+
+        open_count = 0
+        half_open_count = 0
+
+        for provider, status in breaker_status.items():
+            state = status.get("state", "unknown")
+            failure_count = status.get("failure_count", 0)
+
+            if state == "open":
+                open_count += 1
                 results.append(
                     CheckResult(
-                        name=f"circuit_breakers.{breaker.name}",
+                        name=f"circuit_breakers.{provider}",
+                        status="fail",
+                        message=f"Circuit OPEN for {provider} ({failure_count} failures)",
+                        details=status,
+                    )
+                )
+            elif state == "half_open":
+                half_open_count += 1
+                results.append(
+                    CheckResult(
+                        name=f"circuit_breakers.{provider}",
                         status="warn",
-                        message=f"Circuit closed but has {breaker.failure_count} recent failures",
-                        details=breaker.to_dict(),
+                        message=f"Circuit HALF-OPEN for {provider} (recovering)",
+                        details=status,
                     )
                 )
             else:
                 results.append(
                     CheckResult(
-                        name=f"circuit_breakers.{breaker.name}",
+                        name=f"circuit_breakers.{provider}",
                         status="pass",
-                        message="Circuit healthy",
-                        details=breaker.to_dict(),
+                        message=f"Circuit CLOSED for {provider}",
+                        details=status,
                     )
                 )
 
-    # Summary result
-    if open_count > 0:
-        summary_status = "fail"
-        summary_msg = f"{open_count} circuit(s) OPEN - provider failures detected"
-    elif half_open_count > 0:
-        summary_status = "warn"
-        summary_msg = f"{half_open_count} circuit(s) recovering"
-    else:
-        summary_status = "pass"
-        summary_msg = f"All {len(breakers)} circuits healthy"
+        # Summary check
+        if open_count > 0:
+            results.append(
+                CheckResult(
+                    name="circuit_breakers.summary",
+                    status="fail",
+                    message=f"{open_count} circuit(s) OPEN - providers unavailable",
+                )
+            )
+        elif half_open_count > 0:
+            results.append(
+                CheckResult(
+                    name="circuit_breakers.summary",
+                    status="warn",
+                    message=f"{half_open_count} circuit(s) recovering",
+                )
+            )
+        else:
+            results.append(
+                CheckResult(
+                    name="circuit_breakers.summary",
+                    status="pass",
+                    message="All circuits healthy",
+                )
+            )
 
-    results.insert(
-        0,
-        CheckResult(
-            name="circuit_breakers.summary",
-            status=summary_status,
-            message=summary_msg,
-            details={
-                "total_breakers": len(breakers),
-                "open": open_count,
-                "half_open": half_open_count,
-                "total_failures": total_failures,
-                "total_rejections": total_rejections,
-            },
-        ),
-    )
+    except ImportError:
+        results.append(
+            CheckResult(
+                name="circuit_breakers.import",
+                status="warn",
+                message="Port client not available - circuit breaker check skipped",
+            )
+        )
+    except Exception as e:
+        results.append(
+            CheckResult(
+                name="circuit_breakers.error",
+                status="fail",
+                message=f"Circuit breaker check failed: {e}",
+            )
+        )
 
     return results
 

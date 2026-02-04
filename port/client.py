@@ -28,21 +28,14 @@ from typing import Optional
 
 import aiohttp
 
+from jail.circuit_breaker.breaker import CircuitBreaker, CircuitBreakerOpen
 from observability import get_tracer, TraceExporter
-from jail.circuit_breaker.breaker import CircuitBreaker, CircuitBreakerOpen, list_breakers
 
 logger = logging.getLogger(__name__)
 
-# Module-level exporter for trace persistence
-_exporter: Optional[TraceExporter] = None
-
-
-def _get_exporter() -> TraceExporter:
-    """Get or create singleton trace exporter."""
-    global _exporter
-    if _exporter is None:
-        _exporter = TraceExporter()
-    return _exporter
+# Singleton tracer and exporter for observability
+_tracer = get_tracer()
+_exporter = TraceExporter()
 
 
 @dataclass
@@ -115,6 +108,9 @@ class PortClient:
         "powerful": "llama-4-scout-17b-16e-instruct",
     }
 
+    # Circuit breakers per provider for failure isolation
+    _breakers: dict[str, CircuitBreaker] = {}
+
     def __init__(
         self,
         session: Optional[aiohttp.ClientSession] = None,
@@ -136,19 +132,15 @@ class PortClient:
         self._anthropic_client = None
         self._gemini_configured = False
         self._cerebras_client = None
-        # Circuit breakers per provider
-        self._breakers: dict[str, CircuitBreaker] = {}
+
+    async def _get_session(self) -> aiohttp.ClientSession:
+        """Get or create aiohttp session."""
+        if self._session is None:
+            self._session = aiohttp.ClientSession()
+        return self._session
 
     def get_provider_breaker(self, provider: str) -> CircuitBreaker:
-        """
-        Get or create a circuit breaker for the specified provider.
-
-        Args:
-            provider: Provider name (e.g., 'ollama', 'anthropic', 'gemini', 'cerebras')
-
-        Returns:
-            CircuitBreaker instance for the provider
-        """
+        """Get or create circuit breaker for a provider."""
         if provider not in self._breakers:
             self._breakers[provider] = CircuitBreaker(
                 name=f"port-{provider}",
@@ -157,12 +149,6 @@ class PortClient:
                 timeout_seconds=60,
             )
         return self._breakers[provider]
-
-    async def _get_session(self) -> aiohttp.ClientSession:
-        """Get or create aiohttp session."""
-        if self._session is None:
-            self._session = aiohttp.ClientSession()
-        return self._session
 
     async def close(self):
         """Close the session if we own it."""
@@ -321,10 +307,11 @@ class PortClient:
                         max_tokens=max_tokens,
                         **kwargs,
                     )
-                except CircuitBreakerOpen:
+                except CircuitBreakerOpen as e:
+                    # Circuit is open, fail fast to cloud
                     if not self._cloud_enabled:
                         raise
-                    logger.warning(f"Ollama circuit breaker open, falling back to cloud")
+                    logger.warning(f"Circuit breaker open for Ollama ({e}), falling back to cloud")
                 except aiohttp.ClientConnectorError:
                     if not self._cloud_enabled:
                         raise
@@ -476,6 +463,11 @@ class PortClient:
                     max_tokens=max_tokens,
                     **kwargs,
                 )
+            except CircuitBreakerOpen as e:
+                # Circuit is open, fail fast to cloud
+                if not self._cloud_enabled:
+                    raise
+                logger.warning(f"Circuit breaker open for Ollama ({e}), falling back to cloud")
             except (aiohttp.ClientError, ConnectionError) as e:
                 if not self._cloud_enabled:
                     raise
@@ -588,19 +580,17 @@ class PortClient:
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
-        """Call Ollama generate endpoint with tracing and circuit breaker."""
-        tracer = get_tracer()
-        exporter = _get_exporter()
+        """Call Ollama generate endpoint."""
+        session = await self._get_session()
         breaker = self.get_provider_breaker("ollama")
 
-        with tracer.span("ollama.generate", {
-            "model": model,
-            "tier": tier,
-            "provider": "ollama",
-            "max_tokens": max_tokens,
-        }) as span:
-            with breaker:
-                session = await self._get_session()
+        with breaker:
+            with _tracer.span("ollama.generate", {
+                "model": model,
+                "tier": tier,
+                "max_tokens": max_tokens,
+                "prompt_length": len(prompt),
+            }) as span:
                 start = datetime.now()
 
                 payload = {
@@ -624,27 +614,27 @@ class PortClient:
 
                 latency = (datetime.now() - start).total_seconds() * 1000
 
-                # Add span attributes for response
+                # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)
                 tokens_out = data.get("eval_count", 0)
                 span.set_attribute("tokens_in", tokens_in)
                 span.set_attribute("tokens_out", tokens_out)
                 span.set_attribute("latency_ms", latency)
-                span.add_event("completion_received")
+                span.add_event("completion_success")
 
-            # Export span after successful completion
-            exporter.export_single(span)
+                # Export trace
+                _exporter.export_single(span)
 
-            return PortResponse(
-                content=data.get("response", ""),
-                model=model,
-                provider="ollama",
-                tier=tier,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-                latency_ms=latency,
-                raw=data,
-            )
+                return PortResponse(
+                    content=data.get("response", ""),
+                    model=model,
+                    provider="ollama",
+                    tier=tier,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    latency_ms=latency,
+                    raw=data,
+                )
 
     async def _ollama_chat(
         self,
@@ -655,20 +645,17 @@ class PortClient:
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
-        """Call Ollama chat endpoint with tracing and circuit breaker."""
-        tracer = get_tracer()
-        exporter = _get_exporter()
+        """Call Ollama chat endpoint."""
+        session = await self._get_session()
         breaker = self.get_provider_breaker("ollama")
 
-        with tracer.span("ollama.chat", {
-            "model": model,
-            "tier": tier,
-            "provider": "ollama",
-            "message_count": len(messages),
-            "max_tokens": max_tokens,
-        }) as span:
-            with breaker:
-                session = await self._get_session()
+        with breaker:
+            with _tracer.span("ollama.chat", {
+                "model": model,
+                "tier": tier,
+                "max_tokens": max_tokens,
+                "message_count": len(messages),
+            }) as span:
                 start = datetime.now()
 
                 payload = {
@@ -690,27 +677,27 @@ class PortClient:
 
                 latency = (datetime.now() - start).total_seconds() * 1000
 
-                # Add span attributes for response
+                # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)
                 tokens_out = data.get("eval_count", 0)
                 span.set_attribute("tokens_in", tokens_in)
                 span.set_attribute("tokens_out", tokens_out)
                 span.set_attribute("latency_ms", latency)
-                span.add_event("chat_response_received")
+                span.add_event("chat_success")
 
-            # Export span after successful completion
-            exporter.export_single(span)
+                # Export trace
+                _exporter.export_single(span)
 
-            return PortResponse(
-                content=data.get("message", {}).get("content", ""),
-                model=model,
-                provider="ollama",
-                tier=tier,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-                latency_ms=latency,
-                raw=data,
-            )
+                return PortResponse(
+                    content=data.get("message", {}).get("content", ""),
+                    model=model,
+                    provider="ollama",
+                    tier=tier,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    latency_ms=latency,
+                    raw=data,
+                )
 
     async def _ollama_embed(
         self,
@@ -1195,34 +1182,29 @@ class PortClient:
 _client: Optional[PortClient] = None
 
 
+def get_circuit_status() -> dict[str, dict]:
+    """Get status of all circuit breakers."""
+    client = get_client()
+    status = {}
+    for provider, breaker in client._breakers.items():
+        stats = breaker.stats()
+        status[provider] = {
+            "state": stats.state.value,
+            "failure_count": stats.failure_count,
+            "success_count": stats.success_count,
+            "total_failures": stats.total_failures,
+            "total_successes": stats.total_successes,
+            "total_rejected": stats.total_rejected,
+        }
+    return status
+
+
 def get_client() -> PortClient:
     """Get or create singleton client."""
     global _client
     if _client is None:
         _client = PortClient()
     return _client
-
-
-def get_circuit_status() -> dict[str, dict]:
-    """
-    Get status of all circuit breakers across providers.
-
-    Returns:
-        Dictionary mapping breaker names to their stats
-    """
-    result = {}
-    # Get breakers from singleton client if it exists
-    if _client is not None:
-        for provider, breaker in _client._breakers.items():
-            stats = breaker.stats()
-            result[stats.name] = stats.to_dict()
-
-    # Also check for any persisted breakers from disk
-    for stats in list_breakers():
-        if stats.name not in result:
-            result[stats.name] = stats.to_dict()
-
-    return result
 
 
 async def complete(

@@ -1,22 +1,17 @@
 """
 Street Sweeper Check: Traces
 
-Monitors trace file health:
-- Warns on excessive trace accumulation
-- Reports trace file sizes
-- Optionally cleans up old traces
+Monitors trace file accumulation and health:
+- Checks trace directory exists
+- Reports trace file count and size
+- Cleans up stale trace files (older than 7 days)
 """
 
+import os
 from dataclasses import dataclass
-from pathlib import Path
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Optional
-
-# Trace storage location
-TRACES_DIR = Path.home() / ".autonomous" / "paradise-city" / "traces"
-MAX_TRACE_FILES = 30  # Warn if more than this many files
-MAX_TRACE_SIZE_MB = 50  # Warn if total size exceeds this
-STALE_DAYS = 7  # Traces older than this are considered stale
 
 
 @dataclass
@@ -29,140 +24,141 @@ class CheckResult:
     details: Optional[dict] = None
 
 
-def check_traces(cleanup_stale: bool = False) -> list[CheckResult]:
-    """
-    Check trace file health.
+TRACES_DIR = Path.home() / ".autonomous" / "paradise-city" / "traces"
+STALE_DAYS = 7  # Files older than this are considered stale
+MAX_FILES_WARN = 100  # Warn if more than this many files
+MAX_FILES_FAIL = 500  # Fail if more than this many files
 
-    Args:
-        cleanup_stale: If True, remove trace files older than STALE_DAYS
+
+def check_traces() -> list[CheckResult]:
+    """
+    Check trace file health and cleanup stale files.
 
     Returns:
-        List of CheckResult for trace health
+        List of CheckResults for trace status
     """
     results = []
 
+    # Check directory exists
     if not TRACES_DIR.exists():
         results.append(
             CheckResult(
                 name="traces.directory",
                 status="pass",
-                message="Traces directory not created yet (no traces)",
+                message="Traces directory not created yet (no traces recorded)",
             )
         )
         return results
 
-    # Gather trace file stats
-    trace_files = list(TRACES_DIR.glob("*.jsonl"))
-    total_size_bytes = sum(f.stat().st_size for f in trace_files)
-    total_size_mb = total_size_bytes / (1024 * 1024)
+    try:
+        # Count files and calculate total size
+        trace_files = list(TRACES_DIR.glob("*.jsonl"))
+        file_count = len(trace_files)
+        total_size = sum(f.stat().st_size for f in trace_files)
 
-    # Count stale files
-    cutoff = datetime.now() - timedelta(days=STALE_DAYS)
-    stale_files = [f for f in trace_files if datetime.fromtimestamp(f.stat().st_mtime) < cutoff]
+        # Report file count
+        if file_count >= MAX_FILES_FAIL:
+            status = "fail"
+            message = f"Too many trace files: {file_count} (cleanup needed)"
+        elif file_count >= MAX_FILES_WARN:
+            status = "warn"
+            message = f"Many trace files: {file_count}"
+        else:
+            status = "pass"
+            message = f"Trace files: {file_count}"
 
-    # File count check
-    if len(trace_files) > MAX_TRACE_FILES:
         results.append(
             CheckResult(
                 name="traces.count",
-                status="warn",
-                message=f"{len(trace_files)} trace files (consider cleanup)",
-                details={"count": len(trace_files), "max": MAX_TRACE_FILES},
-            )
-        )
-    else:
-        results.append(
-            CheckResult(
-                name="traces.count",
-                status="pass",
-                message=f"{len(trace_files)} trace files",
-                details={"count": len(trace_files), "max": MAX_TRACE_FILES},
+                status=status,
+                message=message,
+                details={"file_count": file_count, "total_size_mb": round(total_size / 1024 / 1024, 2)},
             )
         )
 
-    # Size check
-    if total_size_mb > MAX_TRACE_SIZE_MB:
+        # Report total size
+        size_mb = total_size / 1024 / 1024
+        if size_mb > 100:
+            status = "warn"
+            message = f"Trace files: {size_mb:.1f} MB (consider cleanup)"
+        else:
+            status = "pass"
+            message = f"Trace files: {size_mb:.1f} MB"
+
         results.append(
             CheckResult(
                 name="traces.size",
-                status="warn",
-                message=f"Traces using {total_size_mb:.1f}MB (limit: {MAX_TRACE_SIZE_MB}MB)",
-                details={"size_mb": round(total_size_mb, 2), "max_mb": MAX_TRACE_SIZE_MB},
-            )
-        )
-    else:
-        results.append(
-            CheckResult(
-                name="traces.size",
-                status="pass",
-                message=f"Traces using {total_size_mb:.1f}MB",
-                details={"size_mb": round(total_size_mb, 2), "max_mb": MAX_TRACE_SIZE_MB},
+                status=status,
+                message=message,
             )
         )
 
-    # Stale files check
-    if stale_files:
-        if cleanup_stale:
-            # Clean up stale files
+        # Find and optionally cleanup stale files
+        cutoff = datetime.now() - timedelta(days=STALE_DAYS)
+        stale_files = []
+        for f in trace_files:
+            mtime = datetime.fromtimestamp(f.stat().st_mtime)
+            if mtime < cutoff:
+                stale_files.append(f)
+
+        if stale_files:
+            # Cleanup stale files
             for f in stale_files:
-                f.unlink()
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+
             results.append(
                 CheckResult(
-                    name="traces.stale",
+                    name="traces.cleanup",
                     status="pass",
-                    message=f"Cleaned up {len(stale_files)} stale trace files",
-                    details={"cleaned": len(stale_files)},
+                    message=f"Cleaned up {len(stale_files)} stale trace files (>{STALE_DAYS} days old)",
                 )
             )
         else:
             results.append(
                 CheckResult(
                     name="traces.stale",
-                    status="warn",
-                    message=f"{len(stale_files)} trace files older than {STALE_DAYS} days",
-                    details={"stale_count": len(stale_files), "stale_days": STALE_DAYS},
+                    status="pass",
+                    message="No stale trace files found",
                 )
             )
-    else:
+
+        # Check for recent traces (activity indicator)
+        recent_cutoff = datetime.now() - timedelta(hours=24)
+        recent_files = [f for f in trace_files if datetime.fromtimestamp(f.stat().st_mtime) > recent_cutoff]
+
+        if recent_files:
+            results.append(
+                CheckResult(
+                    name="traces.recent",
+                    status="pass",
+                    message=f"{len(recent_files)} trace(s) in last 24h (system active)",
+                )
+            )
+        else:
+            results.append(
+                CheckResult(
+                    name="traces.recent",
+                    status="pass",
+                    message="No recent traces (system may be idle)",
+                )
+            )
+
+    except Exception as e:
         results.append(
             CheckResult(
-                name="traces.stale",
-                status="pass",
-                message="No stale trace files",
+                name="traces.error",
+                status="fail",
+                message=f"Traces check failed: {e}",
             )
         )
-
-    # Summary
-    overall_status = "pass"
-    if any(r.status == "warn" for r in results):
-        overall_status = "warn"
-    if any(r.status == "fail" for r in results):
-        overall_status = "fail"
-
-    results.insert(
-        0,
-        CheckResult(
-            name="traces.summary",
-            status=overall_status,
-            message=f"{len(trace_files)} files, {total_size_mb:.1f}MB total",
-            details={
-                "file_count": len(trace_files),
-                "total_size_mb": round(total_size_mb, 2),
-                "stale_count": len(stale_files),
-            },
-        ),
-    )
 
     return results
 
 
 if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description="Check trace file health")
-    parser.add_argument("--cleanup", action="store_true", help="Clean up stale traces")
-    args = parser.parse_args()
-
-    for result in check_traces(cleanup_stale=args.cleanup):
+    for result in check_traces():
         icon = {"pass": "✓", "warn": "⚠", "fail": "✗"}[result.status]
         print(f"{icon} {result.name}: {result.message}")

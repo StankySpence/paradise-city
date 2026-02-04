@@ -1,25 +1,16 @@
 """
 Street Sweeper Check: Token Budget
 
-Monitors Governor token budget state:
-- Warns on budget pressure levels
-- Tracks per-building quotas
-- Reports gate states
+Monitors token budget usage and warns on exhaustion:
+- Checks tickets approaching budget limits
+- Reports overall token usage trends
+- Warns when tickets are blocked by budget
 """
 
+import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
-
-# Import Governor
-try:
-    from controltower.governor.governor import Governor, PressureLevel, GateState
-
-    GOVERNOR_AVAILABLE = True
-except ImportError:
-    GOVERNOR_AVAILABLE = False
-    Governor = None
-    PressureLevel = None
-    GateState = None
 
 
 @dataclass
@@ -32,123 +23,135 @@ class CheckResult:
     details: Optional[dict] = None
 
 
+GOVERNOR_DB = Path.home() / ".autonomous" / "paradise-city" / "governor" / "governor.db"
+
+
 def check_token_budget() -> list[CheckResult]:
     """
-    Check token budget status from Governor.
+    Check token budget usage from Governor database.
 
     Returns:
-        List of CheckResult for budget health
+        List of CheckResults for token budget status
     """
     results = []
 
-    if not GOVERNOR_AVAILABLE:
+    if not GOVERNOR_DB.exists():
         results.append(
             CheckResult(
-                name="token_budget.status",
-                status="warn",
-                message="Governor not available - budget tracking disabled",
+                name="token_budget.db",
+                status="pass",
+                message="No token usage recorded yet (DB not created)",
             )
         )
         return results
 
     try:
-        governor = Governor()
-        status = governor.status()
+        conn = sqlite3.connect(GOVERNOR_DB)
+        cursor = conn.cursor()
 
-        # Overall budget status
-        remaining_pct = status["remaining_percent"]
-        pressure = status["pressure"]
+        # Check if table exists
+        cursor.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage'"
+        )
+        if not cursor.fetchone():
+            results.append(
+                CheckResult(
+                    name="token_budget.table",
+                    status="pass",
+                    message="Token usage table not created yet",
+                )
+            )
+            conn.close()
+            return results
 
-        if pressure == "critical":
-            budget_status = "fail"
-            budget_msg = f"CRITICAL: Only ${status['remaining']:.2f} remaining ({remaining_pct:.1f}%)"
-        elif pressure == "high":
-            budget_status = "warn"
-            budget_msg = f"HIGH pressure: ${status['remaining']:.2f} remaining ({remaining_pct:.1f}%)"
-        elif pressure == "medium":
-            budget_status = "warn"
-            budget_msg = f"MEDIUM pressure: ${status['remaining']:.2f} remaining ({remaining_pct:.1f}%)"
-        else:
-            budget_status = "pass"
-            budget_msg = f"Budget healthy: ${status['remaining']:.2f} remaining ({remaining_pct:.1f}%)"
+        # Get total token usage
+        cursor.execute(
+            "SELECT COUNT(*), SUM(tokens_in + tokens_out) FROM token_usage"
+        )
+        row = cursor.fetchone()
+        record_count = row[0] or 0
+        total_tokens = row[1] or 0
 
         results.append(
             CheckResult(
-                name="token_budget.overall",
-                status=budget_status,
-                message=budget_msg,
-                details={
-                    "total": status["total_budget"],
-                    "spent": status["spent"],
-                    "remaining": status["remaining"],
-                    "remaining_percent": remaining_pct,
-                    "pressure": pressure,
-                    "checkpoints": status["checkpoints"],
-                },
+                name="token_budget.total",
+                status="pass",
+                message=f"Total usage: {total_tokens:,} tokens across {record_count} records",
+                details={"record_count": record_count, "total_tokens": total_tokens},
             )
         )
 
-        # Check gate states
-        closed_gates = []
-        throttled_gates = []
+        # Get usage by ticket (top 5)
+        cursor.execute(
+            """
+            SELECT ticket_id, SUM(tokens_in + tokens_out) as total
+            FROM token_usage
+            GROUP BY ticket_id
+            ORDER BY total DESC
+            LIMIT 5
+            """
+        )
+        top_tickets = cursor.fetchall()
 
-        for building, gate_info in status.get("gates", {}).items():
-            gate_state = gate_info.get("state", "open")
-            if gate_state == "closed":
-                closed_gates.append(building)
-            elif gate_state == "throttle":
-                throttled_gates.append(building)
-
-        if closed_gates:
+        if top_tickets:
+            details = {ticket_id: tokens for ticket_id, tokens in top_tickets}
+            top_ticket = top_tickets[0]
             results.append(
                 CheckResult(
-                    name="token_budget.gates",
-                    status="fail",
-                    message=f"Gates CLOSED for: {', '.join(closed_gates)}",
-                    details={"closed": closed_gates, "throttled": throttled_gates},
-                )
-            )
-        elif throttled_gates:
-            results.append(
-                CheckResult(
-                    name="token_budget.gates",
-                    status="warn",
-                    message=f"Gates THROTTLED for: {', '.join(throttled_gates)}",
-                    details={"closed": closed_gates, "throttled": throttled_gates},
-                )
-            )
-        else:
-            results.append(
-                CheckResult(
-                    name="token_budget.gates",
+                    name="token_budget.top_usage",
                     status="pass",
-                    message="All gates open",
+                    message=f"Top ticket: {top_ticket[0]} ({top_ticket[1]:,} tokens)",
+                    details=details,
                 )
             )
 
-        # Check for buildings nearing quota
-        for building, gate_info in status.get("gates", {}).items():
-            quota_pct = gate_info.get("quota_percent", 0)
-            spent = gate_info.get("spent", 0)
-            if quota_pct > 0:
-                quota_dollars = status["total_budget"] * (quota_pct / 100)
-                if quota_dollars > 0:
-                    used_pct = (spent / quota_dollars) * 100
-                    if used_pct >= 90:
-                        results.append(
-                            CheckResult(
-                                name=f"token_budget.quota.{building}",
-                                status="warn",
-                                message=f"{building} at {used_pct:.0f}% of quota (${spent:.2f}/${quota_dollars:.2f})",
-                            )
-                        )
+        # Check for recent high usage (last hour)
+        cursor.execute(
+            """
+            SELECT COUNT(*), SUM(tokens_in + tokens_out)
+            FROM token_usage
+            WHERE timestamp > datetime('now', '-1 hour')
+            """
+        )
+        row = cursor.fetchone()
+        recent_count = row[0] or 0
+        recent_tokens = row[1] or 0
 
+        if recent_tokens > 100000:  # 100k tokens in last hour
+            status = "warn"
+            message = f"High recent usage: {recent_tokens:,} tokens in last hour"
+        elif recent_tokens > 500000:  # 500k tokens in last hour
+            status = "fail"
+            message = f"Very high usage: {recent_tokens:,} tokens in last hour"
+        else:
+            status = "pass"
+            message = f"Recent usage: {recent_tokens:,} tokens ({recent_count} calls)"
+
+        results.append(
+            CheckResult(
+                name="token_budget.recent",
+                status=status,
+                message=message,
+                details={"recent_count": recent_count, "recent_tokens": recent_tokens},
+            )
+        )
+
+        conn.close()
+
+    except sqlite3.OperationalError as e:
+        results.append(
+            CheckResult(
+                name="token_budget.error",
+                status="warn",
+                message=f"Token budget DB error: {e}",
+            )
+        )
     except Exception as e:
         results.append(
             CheckResult(
-                name="token_budget.status",
+                name="token_budget.error",
                 status="fail",
-                message=f"Failed to check Governor: {e}",
+                message=f"Token budget check failed: {e}",
             )
         )
 

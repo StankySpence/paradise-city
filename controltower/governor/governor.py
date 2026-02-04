@@ -605,100 +605,111 @@ class Governor:
 
         self._save_state()
 
-    # =========================================================================
-    # Token Budget Methods (for immigration spawn interface)
-    # =========================================================================
-
     def check_token_budget(
         self,
-        building: str,
+        ticket_id: str,
         token_budget: Optional[int],
-        model: str = "sonnet",
-    ) -> tuple[bool, str]:
+    ) -> tuple[bool, str, int]:
         """
         Check if token budget allows spawn.
 
         Args:
-            building: Building requesting spawn
-            token_budget: Optional token budget limit
-            model: Model to use (for cost estimation)
+            ticket_id: Ticket requesting tokens
+            token_budget: Max tokens allowed (None = unlimited)
 
         Returns:
-            (allowed, message) tuple
+            (allowed, message, tokens_used) tuple
         """
         if token_budget is None:
-            return True, "No token budget specified"
+            return True, "No token budget limit", 0
 
-        # Estimate cost based on model and token budget
-        estimated_cost = self._estimate_token_cost(token_budget, model)
+        # Query token usage from database
+        tokens_used = self._get_tokens_used(ticket_id)
 
-        # Check against building quota and overall budget
-        gate = self.gates.get(building, self.gates["other"])
-        quota = self.budget.total_budget * (gate.quota_percent / 100)
-        building_remaining = quota - gate.spent
-
-        if estimated_cost > self.budget.remaining:
-            return False, (
-                f"Token budget ${estimated_cost:.4f} exceeds remaining "
-                f"budget ${self.budget.remaining:.2f}"
+        if tokens_used >= token_budget:
+            return (
+                False,
+                f"Token budget exhausted: {tokens_used}/{token_budget} tokens used",
+                tokens_used,
             )
 
-        if estimated_cost > building_remaining:
-            return False, (
-                f"Token budget ${estimated_cost:.4f} exceeds {building} "
-                f"quota remaining ${building_remaining:.2f}"
-            )
-
-        return True, f"Token budget approved: ~${estimated_cost:.4f}"
+        remaining = token_budget - tokens_used
+        return (
+            True,
+            f"Token budget OK: {tokens_used}/{token_budget} used, {remaining} remaining",
+            tokens_used,
+        )
 
     def record_token_usage(
         self,
-        building: str,
+        ticket_id: str,
         tokens_in: int,
         tokens_out: int,
         model: str,
-        agent_id: Optional[str] = None,
-    ) -> float:
+    ) -> None:
         """
         Record token usage after completion.
 
         Args:
-            building: Building that used tokens
+            ticket_id: Ticket that used tokens
             tokens_in: Input tokens consumed
             tokens_out: Output tokens generated
             model: Model that was used
-            agent_id: Optional agent identifier
-
-        Returns:
-            Actual cost recorded
         """
-        actual_cost = self._calculate_token_cost(tokens_in, tokens_out, model)
-        self.record_spend(building, actual_cost, f"tokens:{model}:{agent_id or 'unknown'}")
-        return actual_cost
+        import sqlite3
 
-    def _estimate_token_cost(self, token_budget: int, model: str) -> float:
-        """Estimate cost for a token budget (assuming 50% input, 50% output)."""
-        input_tokens = token_budget // 2
-        output_tokens = token_budget // 2
-        return self._calculate_token_cost(input_tokens, output_tokens, model)
+        db_path = self.data_dir / "governor.db"
+        conn = sqlite3.connect(db_path)
+        try:
+            cursor = conn.cursor()
+            # Ensure table exists
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS token_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ticket_id TEXT NOT NULL,
+                    tokens_in INTEGER NOT NULL,
+                    tokens_out INTEGER NOT NULL,
+                    model TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                )
+            """)
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_token_usage_ticket ON token_usage(ticket_id)"
+            )
+            # Insert record
+            cursor.execute(
+                """
+                INSERT INTO token_usage (ticket_id, tokens_in, tokens_out, model, timestamp)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (ticket_id, tokens_in, tokens_out, model, datetime.now().isoformat()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
-    def _calculate_token_cost(self, tokens_in: int, tokens_out: int, model: str) -> float:
-        """Calculate cost based on token usage and model."""
-        # Pricing per 1M tokens (as of 2026)
-        pricing = {
-            # Claude models
-            "haiku": {"input": 0.25, "output": 1.25},
-            "sonnet": {"input": 3.0, "output": 15.0},
-            "opus": {"input": 15.0, "output": 75.0},
-            # Cerebras models
-            "llama-3.1-8b": {"input": 0.10, "output": 0.10},
-            "llama-3.3-70b": {"input": 0.85, "output": 1.20},
-            "llama-4-scout-17b-16e-instruct": {"input": 0.20, "output": 0.60},
-            # Gemini models
-            "gemini-1.5-flash": {"input": 0.075, "output": 0.30},
-            "gemini-1.5-pro": {"input": 1.25, "output": 5.00},
-            # Local models (free)
-            "ollama": {"input": 0.0, "output": 0.0},
-        }
-        rates = pricing.get(model, pricing["sonnet"])
-        return (tokens_in * rates["input"] + tokens_out * rates["output"]) / 1_000_000
+    def _get_tokens_used(self, ticket_id: str) -> int:
+        """Get total tokens used for a ticket."""
+        import sqlite3
+
+        db_path = self.data_dir / "governor.db"
+        if not db_path.exists():
+            return 0
+
+        conn = sqlite3.connect(db_path)
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT COALESCE(SUM(tokens_in + tokens_out), 0)
+                FROM token_usage
+                WHERE ticket_id = ?
+                """,
+                (ticket_id,),
+            )
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except sqlite3.OperationalError:
+            return 0  # Table doesn't exist yet
+        finally:
+            conn.close()
