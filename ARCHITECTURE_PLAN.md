@@ -103,6 +103,7 @@ Test Track and Repair Shop stay separate but work as a pair. Iteration is their 
 | **Locksmith** | Credentials, secrets |
 | **Postal** | Human-facing output (reports, approvals, notifications) |
 | **Infrastructure** | Dispatch board, briefings, outcomes |
+| **Jail** | Container isolation for untrusted workloads (OpenClaw Mayor) |
 
 ---
 
@@ -2275,6 +2276,539 @@ When new models are released:
 2. **Run tier tests** - Verify quality thresholds still work
 3. **Monitor** - Watch for regressions in feedback data
 4. **No code changes required** - Pure config update
+
+---
+
+### SPRINT 15: Personality Spec Schema & Parser
+**Goal:** Define the personality spec format and parse it from CHARTER.md files.
+**Demo:** Load enhanced Factory CHARTER.md, see structured PersonalitySpec object.
+
+#### Task 15.1: Create PersonalitySpec dataclasses
+- **File**: `core/schemas/personality_spec.py` (new)
+- **Change**: Define `PersonalitySpec`, `Behavior`, `Pattern`, `Standard` dataclasses
+- **Validation**:
+  ```bash
+  python -c "from core.schemas.personality_spec import PersonalitySpec; print('OK')"
+  ```
+
+#### Task 15.2: Create enhanced charter parser
+- **File**: `immigration/charter_v2.py` (new)
+- **Change**: Parse `<behavior>`, `<pattern>`, `<standard>` XML-like sections from CHARTER.md
+- **Validation**:
+  ```bash
+  python -c "
+  from immigration.charter_v2 import parse_enhanced_charter
+  spec = parse_enhanced_charter('factory/CHARTER.md')
+  print(f'Behaviors: {len(spec.behaviors)}')
+  "
+  ```
+
+#### Task 15.3: Document personality spec format
+- **File**: `docs/PERSONALITY_SPEC_FORMAT.md` (new)
+- **Change**: Full specification with examples
+- **Validation**:
+  ```bash
+  test -f docs/PERSONALITY_SPEC_FORMAT.md && grep -q "behavior" docs/PERSONALITY_SPEC_FORMAT.md
+  ```
+
+#### Task 15.4: Create base patterns library
+- **File**: `core/patterns/base.md` (new)
+- **Change**: Universal patterns all agents inherit (test-first, checkpoint-before-risk, etc.)
+- **Validation**:
+  ```bash
+  grep -q "test_first" core/patterns/base.md
+  ```
+
+#### Task 15.5: Add priority level enforcement logic
+- **File**: `core/enforcement.py` (new)
+- **Change**: Implement adaptive blocking (critical → warning → safe practice)
+- **Validation**:
+  ```bash
+  python -c "
+  from core.enforcement import Enforcer
+  e = Enforcer()
+  result = e.check_behavior('critical_behavior', violated=True)
+  print(f'Blocked: {result.blocked}')
+  "
+  ```
+
+### Sprint 15 Complete When:
+- [ ] `PersonalitySpec` dataclass exists with all fields
+- [ ] Parser extracts behaviors, patterns, standards from CHARTER.md
+- [ ] Base patterns library exists
+- [ ] Enforcement logic handles priority levels
+
+---
+
+### SPRINT 16: Role Archetype Library
+**Goal:** Create personality specs for business function experts.
+**Demo:** Load "senior-engineer" role, see full personality spec.
+
+#### Task 16.1: Create Senior Engineer spec (reference implementation)
+- **File**: `personalities/roles/senior-engineer.md` (new)
+- **Change**: Full personality spec based on provided example
+- **Validation**:
+  ```bash
+  python -c "
+  from immigration.charter_v2 import parse_enhanced_charter
+  spec = parse_enhanced_charter('personalities/roles/senior-engineer.md')
+  print(f'Behaviors: {len(spec.behaviors)}, Patterns: {len(spec.patterns)}')
+  "
+  ```
+
+#### Task 16.2: Create Marketing spec
+- **File**: `personalities/roles/marketing.md` (new)
+- **Change**: Audience-aware, metrics-driven personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.3: Create Sales spec
+- **File**: `personalities/roles/sales.md` (new)
+- **Change**: Relationship-focused, objection-handling personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.4: Create Frontend/Design spec
+- **File**: `personalities/roles/frontend-design.md` (new)
+- **Change**: UX-focused, accessibility-aware personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.5: Create Researcher spec
+- **File**: `personalities/roles/researcher.md` (new)
+- **Change**: Thorough, citation-heavy, uncertainty-surfacing personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.6: Create Product spec
+- **File**: `personalities/roles/product.md` (new)
+- **Change**: Prioritization, user-story framing personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.7: Create Finance spec
+- **File**: `personalities/roles/finance.md` (new)
+- **Change**: Numbers-driven, risk-aware personality
+- **Validation**: Parser loads successfully
+
+#### Task 16.8: Create role loader
+- **File**: `personalities/loader.py` (new)
+- **Change**: Load roles by name, list available roles
+- **Validation**:
+  ```bash
+  python -c "
+  from personalities.loader import load_role, list_roles
+  print(list_roles())
+  spec = load_role('senior-engineer')
+  print(spec.role)
+  "
+  ```
+
+### Sprint 16 Complete When:
+- [ ] 7 role specs exist (senior-engineer, marketing, sales, frontend-design, researcher, product, finance)
+- [ ] All specs parse successfully
+- [ ] Role loader can list and load any role
+
+---
+
+### SPRINT 17: Annex Representative Specs
+**Goal:** Enhance existing building CHARTERs with full personality specs.
+**Demo:** Load Factory CHARTER.md, see deep personality (not just responsibilities).
+
+#### Task 17.1: Enhance Control Tower CHARTER
+- **File**: `controltower/CHARTER.md`
+- **Change**: Add full personality spec (behaviors, patterns, voice, growth)
+- **Validation**: Parser extracts PersonalitySpec with >3 behaviors
+
+#### Task 17.2: Enhance Factory CHARTER
+- **File**: `factory/CHARTER.md`
+- **Change**: Add full personality spec
+- **Validation**: Parser extracts PersonalitySpec
+
+#### Task 17.3: Enhance Immigration CHARTER (or create)
+- **File**: `immigration/CHARTER.md` (new or enhance)
+- **Change**: Agent capabilities expert personality
+- **Validation**: Parser extracts PersonalitySpec
+
+#### Task 17.4: Enhance Test Track CHARTER (or create)
+- **File**: `testtrack/CHARTER.md` (new or enhance)
+- **Change**: QA engineer personality
+- **Validation**: Parser extracts PersonalitySpec
+
+#### Task 17.5: Enhance Memory CHARTER (or create)
+- **File**: `memory/CHARTER.md` (new or enhance)
+- **Change**: Archivist personality
+- **Validation**: Parser extracts PersonalitySpec
+
+#### Task 17.6: Update charter loader to use v2 parser
+- **File**: `immigration/charter.py`
+- **Change**: Use enhanced parser, fall back to basic for old format
+- **Validation**:
+  ```bash
+  python -c "
+  from immigration.charter import load_charter
+  charter = load_charter('factory')
+  print(f'Has personality: {hasattr(charter, \"personality\")}')
+  "
+  ```
+
+### Sprint 17 Complete When:
+- [ ] 5 annex representatives have full personality specs
+- [ ] Charter loader handles both old and new format
+- [ ] Factory agents receive full personality in system prompt
+
+---
+
+### SPRINT 18: Board of Directors Protocol
+**Goal:** Control Tower can convene a board for collaborative planning.
+**Demo:** Submit task, see board members contribute domain expertise.
+
+#### Task 18.1: Define board composition rules
+- **File**: `controltower/board_rules.yaml` (new)
+- **Change**: Map task types to required roles + annexes
+- **Validation**:
+  ```bash
+  python -c "
+  import yaml
+  with open('controltower/board_rules.yaml') as f:
+      rules = yaml.safe_load(f)
+  print(rules['task_types']['landing_page'])
+  "
+  ```
+
+#### Task 18.2: Create Board class
+- **File**: `controltower/board.py` (new)
+- **Change**: Convene, consult, synthesize board input
+- **Validation**:
+  ```bash
+  python -c "
+  from controltower.board import Board
+  b = Board()
+  members = b.convene_for_task('landing_page')
+  print(f'Convened: {[m.role for m in members]}')
+  "
+  ```
+
+#### Task 18.3: Define contribution format
+- **File**: `controltower/board.py`
+- **Change**: Structured format for each board member's input
+- **Validation**:
+  ```bash
+  python -c "
+  from controltower.board import ContributionFormat
+  print(ContributionFormat.template())
+  "
+  ```
+
+#### Task 18.4: Implement plan synthesis
+- **File**: `controltower/board.py`
+- **Change**: Combine board contributions into unified plan
+- **Validation**:
+  ```bash
+  python -c "
+  from controltower.board import Board
+  b = Board()
+  plan = b.synthesize_plan([...contributions...])
+  print(plan.summary())
+  "
+  ```
+
+#### Task 18.5: Add dependency validation
+- **File**: `controltower/board.py`
+- **Change**: Mayor validates feasibility (credits, APIs, dependencies)
+- **Validation**:
+  ```bash
+  python -c "
+  from controltower.board import Board
+  b = Board()
+  validation = b.validate_plan(plan)
+  print(f'Feasible: {validation.feasible}')
+  "
+  ```
+
+#### Task 18.6: Wire board to planner
+- **File**: `controltower/planner.py`
+- **Change**: Complex tasks trigger board convening before planning
+- **Validation**:
+  ```bash
+  python -c "
+  from controltower.planner import Planner
+  p = Planner()
+  # Complex task should convene board
+  "
+  ```
+
+### Sprint 18 Complete When:
+- [ ] Board composition rules exist
+- [ ] Board can convene appropriate members for task type
+- [ ] Contributions follow structured format
+- [ ] Plan synthesis combines board input
+- [ ] Mayor validates feasibility
+
+---
+
+### SPRINT 19: Training Ground
+**Goal:** Agents can propose personality improvements, humans approve.
+**Demo:** Agent proposes new pattern, lands in training/proposals/, gets approved.
+
+#### Task 19.1: Create training directory structure
+- **File**: `training/` directory (new)
+- **Change**: Create proposals/, graduated/, rejected/ subdirs
+- **Validation**:
+  ```bash
+  test -d training/proposals && test -d training/graduated && test -d training/rejected
+  ```
+
+#### Task 19.2: Create proposal format
+- **File**: `training/PROPOSAL_FORMAT.md` (new)
+- **Change**: Template for personality change proposals
+- **Validation**:
+  ```bash
+  grep -q "Evidence" training/PROPOSAL_FORMAT.md
+  ```
+
+#### Task 19.3: Create proposal submission logic
+- **File**: `training/submit.py` (new)
+- **Change**: Agent submits proposal, lands in proposals/
+- **Validation**:
+  ```bash
+  python -c "
+  from training.submit import submit_proposal
+  result = submit_proposal('factory', 'Add retry pattern', evidence=[...])
+  print(f'Submitted: {result.path}')
+  "
+  ```
+
+#### Task 19.4: Integrate with charter evolution
+- **File**: `controltower/charter_evolution.py`
+- **Change**: Auto-detected patterns become proposals
+- **Validation**: Pattern detection creates proposal file
+
+#### Task 19.5: Add override tracking for adaptive blocking
+- **File**: `core/enforcement.py`
+- **Change**: Track human overrides, demote after 3x
+- **Validation**:
+  ```bash
+  python -c "
+  from core.enforcement import Enforcer
+  e = Enforcer()
+  e.record_override('behavior_x')
+  e.record_override('behavior_x')
+  e.record_override('behavior_x')
+  print(f'Priority: {e.get_priority(\"behavior_x\")}')  # Should be 'warning'
+  "
+  ```
+
+#### Task 19.6: Add approval workflow
+- **File**: `training/approve.py` (new)
+- **Change**: Move approved proposals to graduated/, apply to CHARTER
+- **Validation**:
+  ```bash
+  python -c "
+  from training.approve import approve_proposal
+  result = approve_proposal('training/proposals/factory_2026-02-03_retry.md')
+  print(f'Graduated: {result.graduated_path}')
+  "
+  ```
+
+### Sprint 19 Complete When:
+- [ ] Training directory structure exists
+- [ ] Agents can submit proposals
+- [ ] Override tracking demotes critical → warning → safe
+- [ ] Approved proposals graduate and apply
+
+---
+
+### SPRINT 20: Droid Integration
+**Goal:** Personality specs work for standalone droids outside Paradise City.
+**Demo:** Droid loads role spec, operates without PC infrastructure.
+
+#### Task 20.1: Package personalities as standalone
+- **File**: `personalities/standalone.py` (new)
+- **Change**: Load personalities without PC dependencies
+- **Validation**:
+  ```bash
+  python -c "
+  from personalities.standalone import load_for_droid
+  spec = load_for_droid('senior-engineer')
+  print(spec.to_system_prompt())
+  "
+  ```
+
+#### Task 20.2: Create droid CHARTER template
+- **File**: `personalities/droid_template.md` (new)
+- **Change**: Template for droid-specific configs
+- **Validation**: Template exists with all required sections
+
+#### Task 20.3: Document droid loading
+- **File**: `docs/DROID_INTEGRATION.md` (new)
+- **Change**: How droids load and apply personality specs
+- **Validation**: Docs exist
+
+#### Task 20.4: Test standalone role loading
+- **Validation**:
+  ```bash
+  python -c "
+  from personalities.standalone import load_for_droid
+  spec = load_for_droid('researcher')
+  assert len(spec.behaviors) > 0
+  print('Standalone loading works')
+  "
+  ```
+
+#### Task 20.5: Test droid reporting to PC board
+- **Validation**:
+  ```bash
+  python -c "
+  from personalities.standalone import DroidBoardClient
+  client = DroidBoardClient('http://pc-server:8000')
+  contribution = client.contribute('task-123', {...})
+  print('Remote board participation works')
+  "
+  ```
+
+### Sprint 20 Complete When:
+- [ ] Personalities load without PC dependencies
+- [ ] Droid template exists
+- [ ] Documentation complete
+- [ ] Standalone tests pass
+- [ ] Remote board participation possible
+
+---
+
+## Swarm Execution Strategy (Sprints 15-20)
+
+### Parallel Work Streams (Git Worktrees)
+
+```
+main (Sprints 1-14 complete)
+    ├── stream-a/personality-schema  ← Sprint 15 (core/schemas/, immigration/charter_v2.py)
+    ├── stream-b/role-library        ← Sprint 16 (personalities/roles/)
+    ├── stream-c/annex-charters      ← Sprint 17 (*/CHARTER.md files)
+    └── stream-d/docs                ← Docs only (docs/)
+```
+
+### Wave Analysis
+
+**Wave 1 (Parallel - No Dependencies)**
+
+| Task | File Lock | Agent Type |
+|------|-----------|------------|
+| 15.1 PersonalitySpec dataclass | `core/schemas/personality_spec.py` | senior-engineer |
+| 15.4 Base patterns library | `core/patterns/base.md` | researcher |
+| 16.1 Senior Engineer spec | `personalities/roles/senior-engineer.md` | senior-engineer |
+| 16.2 Marketing spec | `personalities/roles/marketing.md` | marketing |
+| 16.3 Sales spec | `personalities/roles/sales.md` | sales |
+| 16.4 Frontend/Design spec | `personalities/roles/frontend-design.md` | frontend-design |
+| 16.5 Researcher spec | `personalities/roles/researcher.md` | researcher |
+| 16.6 Product spec | `personalities/roles/product.md` | product |
+| 16.7 Finance spec | `personalities/roles/finance.md` | finance |
+
+**Wave 2 (Depends on Wave 1: schema exists)**
+
+| Task | File Lock | Depends On |
+|------|-----------|------------|
+| 15.2 Enhanced charter parser | `immigration/charter_v2.py` | 15.1 |
+| 15.3 Spec format docs | `docs/PERSONALITY_SPEC_FORMAT.md` | 15.1 |
+| 15.5 Enforcement logic | `core/enforcement.py` | 15.1 |
+| 16.8 Role loader | `personalities/loader.py` | 16.1-16.7 |
+
+**Wave 3 (Depends on Wave 2: parser exists)**
+
+| Task | File Lock | Depends On |
+|------|-----------|------------|
+| 17.1 Control Tower CHARTER | `controltower/CHARTER.md` | 15.2 |
+| 17.2 Factory CHARTER | `factory/CHARTER.md` | 15.2 |
+| 17.3 Immigration CHARTER | `immigration/CHARTER.md` | 15.2 |
+| 17.4 Test Track CHARTER | `testtrack/CHARTER.md` | 15.2 |
+| 17.5 Memory CHARTER | `memory/CHARTER.md` | 15.2 |
+
+**Wave 4 (Depends on Wave 3: charters enhanced)**
+
+| Task | File Lock | Depends On |
+|------|-----------|------------|
+| 17.6 Update charter loader | `immigration/charter.py` | 17.1-17.5 |
+| 18.1 Board composition rules | `controltower/board_rules.yaml` | 16.8, 17.1-17.5 |
+| 18.2-18.6 Board implementation | `controltower/board.py` | 18.1 |
+
+**Wave 5 (Depends on Wave 4: board exists)**
+
+| Task | File Lock | Depends On |
+|------|-----------|------------|
+| 19.1-19.6 Training Ground | `training/` | 15.5, 18.* |
+| 20.1-20.5 Droid Integration | `personalities/standalone.py` | 16.8 |
+
+### Dependency Graph
+
+```
+Wave 1 (9 tasks parallel):
+  15.1 ──┬──→ 15.2 ──→ 17.1-17.5 ──→ 17.6 ──→ 18.* ──→ 19.*
+  15.4 ──┤          (5 parallel)      │
+  16.1 ──┼──→ 16.8 ────────────────────┴──→ 18.1
+  16.2 ──┤                                      │
+  16.3 ──┤                                      ↓
+  16.4 ──┤                               20.1-20.5
+  16.5 ──┤
+  16.6 ──┤
+  16.7 ──┘
+```
+
+### Git Worktree Commands
+
+```bash
+# From paradise-city directory (after Sprint 14 complete)
+git checkout -b personality-specs/main
+
+# Create parallel worktrees
+git worktree add ~/DEV/paradise-city-schema personality-specs/schema
+git worktree add ~/DEV/paradise-city-roles personality-specs/roles
+git worktree add ~/DEV/paradise-city-charters personality-specs/charters
+git worktree add ~/DEV/paradise-city-board personality-specs/board
+
+# Assign to agents:
+# - schema worktree: Tasks 15.1, 15.2, 15.3, 15.5
+# - roles worktree: Tasks 16.1-16.8
+# - charters worktree: Tasks 17.1-17.6
+# - board worktree: Tasks 18.1-18.6, 19.*, 20.*
+
+# Merge order (respects dependencies):
+git checkout personality-specs/main
+git merge personality-specs/schema --no-ff -m "feat: personality spec schema"
+git merge personality-specs/roles --no-ff -m "feat: role archetype library"
+git merge personality-specs/charters --no-ff -m "feat: enhanced building charters"
+git merge personality-specs/board --no-ff -m "feat: board of directors protocol"
+
+# Cleanup
+git worktree remove ~/DEV/paradise-city-schema
+git worktree remove ~/DEV/paradise-city-roles
+git worktree remove ~/DEV/paradise-city-charters
+git worktree remove ~/DEV/paradise-city-board
+```
+
+---
+
+## Sprint Summary (All 20 Sprints)
+
+| Sprint | Goal | Key Deliverable |
+|--------|------|-----------------|
+| 1 | Governor Integration Foundation | Governor in Control Tower, CLI working |
+| 2 | Work Registry | Conflict detection prevents parallel waste |
+| 3 | Wire Factory to Governor | Cost tracking on main execution path |
+| 4 | Wire Remaining Buildings | All token-burning buildings tracked |
+| 5 | Factory Rename (Phase 1) | Factory structure, shim |
+| 6 | Factory Rename (Phase 2) | All imports updated |
+| 7 | Street Sweeper Foundation | Quick/Standard sweeps working |
+| 8 | Street Sweeper Deep Analysis | Balanced-tier integration for analysis |
+| 9 | Street Sweeper Auto-Repair | Powerful-tier reviewed auto-fixes |
+| 10 | R&D Unification | Library + Lab merged |
+| 11 | Model Router | Tier-based routing (fast/balanced/powerful) |
+| 12 | Feedback Loop Closure | Outcomes improve routing |
+| 13 | Trust Ladder Integration | Automatic trust adjustment |
+| 14 | Cleanup and Documentation | Remove deprecated, update docs |
+| **15** | **Personality Spec Schema** | **PersonalitySpec dataclass, parser** |
+| **16** | **Role Archetype Library** | **7 role specs (engineer, marketing, etc.)** |
+| **17** | **Annex Representative Specs** | **5 building CHARTERs enhanced** |
+| **18** | **Board of Directors Protocol** | **Collaborative planning workflow** |
+| **19** | **Training Ground** | **Agent self-improvement proposals** |
+| **20** | **Droid Integration** | **Standalone personality loading** |
+
+**Total:** 20 sprints, ~131 atomic tasks
+**Sprints 15-20:** 36 tasks across 5 waves, ~60% faster with swarm execution
 
 ---
 

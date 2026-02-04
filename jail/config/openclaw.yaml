@@ -1,0 +1,102 @@
+# =============================================================================
+# OpenClaw Network Policy (AI Agent Operations)
+# =============================================================================
+# Based on OWASP Top 10 for LLM Applications (2025)
+# Last Updated: 2026-02-03
+# =============================================================================
+
+name: openclaw
+description: AI agent operations - Slack, AI providers, productivity tools, observability
+
+allowed:
+  # --- Local Services ---
+  - host: localhost
+    port: 11434
+    description: Ollama API
+  - host: 127.0.0.1
+    port: 11434
+    description: Ollama API local
+  - host: localhost
+    port: 8100
+    description: Local MCP services
+  - host: localhost
+    port: 5432
+    description: Local PostgreSQL
+  - host: localhost
+    port: 6379
+    description: Local Redis
+
+  # --- AI Providers ---
+  - api.anthropic.com
+  - api.openai.com
+  - generativelanguage.googleapis.com
+  - api.groq.com
+  - api.together.xyz
+  - api.fireworks.ai
+
+  # --- Communication ---
+  - slack.com
+  - "*.slack.com"
+  - hooks.slack.com
+
+  # --- Productivity Tools ---
+  - api.notion.com
+  - api.linear.app
+
+  # --- Observability (per FinOps research) ---
+  - api.smith.langchain.com
+  - "*.langfuse.com"
+  - api.helicone.ai
+  - "*.datadoghq.com"
+  - api.braintrust.dev
+
+  # --- Version Control (API ONLY - not full github.com) ---
+  - api.github.com
+  - raw.githubusercontent.com
+
+blocked:
+  # --- Private Networks (prevent lateral movement) ---
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10  # CGNAT / Tailscale
+
+  # --- Competitors ---
+  - clawhub.ai
+  - "*.clawhub.ai"
+
+  # --- Messaging (exfiltration risk) ---
+  - signal.org
+  - "*.signal.org"
+  - whatsapp.com
+  - "*.whatsapp.com"
+  - telegram.org
+  - "*.telegram.org"
+  - discord.com
+  - "*.discord.com"
+
+  # --- Social Media ---
+  - twitter.com
+  - x.com
+  - facebook.com
+  - instagram.com
+  - tiktok.com
+
+  # --- Email (use Slack/Notion instead) ---
+  - mail.google.com
+  - outlook.com
+
+  # --- Full GitHub/GitLab (use api.github.com only) ---
+  - github.com
+  - gitlab.com
+  - bitbucket.org
+
+default: deny
+
+resource_limits:
+  memory: 4G
+  memory_swap: 4G
+  cpus: 2
+  cpu_shares: 1024
+  pids_limit: 100
+  disk_quota: 10G

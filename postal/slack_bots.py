@@ -43,17 +43,17 @@ from slack_sdk.errors import SlackApiError
 # SLACK CHANNEL STRUCTURE (mirrors architecture):
 #   #paradise-city     - Main system channel (city-wide alerts, cross-annex coordination)
 #   #control-tower     - Command center (monitors EVERYTHING, escalations, strategic decisions)
-#   #command-annex     - Command Annex group chat (Control Tower, Academy)
+#   #command-annex     - Command Annex group chat (Control Tower)
 #   #factory-annex     - Factory Annex group chat (Factory, R&D)
 #   #qa-annex          - QA Annex group chat (Test Track, Repair Shop)
 #   #commons-annex     - Commons Annex group chat (Memory, Museum, Locksmith, Postal, Infrastructure, Street Sweeper)
 #
-# 4 Annexes, 13 Buildings:
-# - Command Annex: Control Tower, Academy
+# 5 Annexes, 15 Buildings (V3 Architecture):
+# - Command Annex: Control Tower
+# - Port Annex: Port, Customs, Immigration, Embassy
 # - Factory Annex: Factory, R&D
 # - QA Annex: Test Track, Repair Shop
 # - Commons Annex: Memory, Museum, Locksmith, Postal, Infrastructure, Street Sweeper
-# - Port (External API router - lives in Commons but routes externally)
 
 # Channel assignments by annex
 ANNEX_CHANNELS = {
@@ -79,14 +79,42 @@ BUILDING_CONFIGS = {
         "annex": "command",
         "purpose": "Decisions, directives, planner, feedback, trust, Governor, Grid",
     },
-    "academy": {
-        "name": "Academy",
+    # === PORT ANNEX (LLM Interface - replaces Academy) ===
+    "port": {
+        "name": "Port",
+        "emoji": ":anchor:",
+        "default_channel": ANNEX_CHANNELS["external"],
+        "annex_channel": ANNEX_CHANNELS["external"],
+        "env_var": "SLACK_BOT_PORT",
+        "annex": "port",
+        "purpose": "LLM transport layer for Ollama and cloud providers",
+    },
+    "customs": {
+        "name": "Customs",
+        "emoji": ":passport_control:",
+        "default_channel": ANNEX_CHANNELS["external"],
+        "annex_channel": ANNEX_CHANNELS["external"],
+        "env_var": "SLACK_BOT_CUSTOMS",
+        "annex": "port",
+        "purpose": "Tier routing, policy enforcement, model validation",
+    },
+    "immigration": {
+        "name": "Immigration",
         "emoji": ":mortar_board:",
-        "default_channel": ANNEX_CHANNELS["command"],
-        "annex_channel": ANNEX_CHANNELS["command"],
-        "env_var": "SLACK_BOT_ACADEMY",
-        "annex": "command",
-        "purpose": "Reasoning modes, agent assembly, tier routing, swarm engine",
+        "default_channel": ANNEX_CHANNELS["external"],
+        "annex_channel": ANNEX_CHANNELS["external"],
+        "env_var": "SLACK_BOT_IMMIGRATION",
+        "annex": "port",
+        "purpose": "Agent assembly, skill tree, swarm engine, charters",
+    },
+    "embassy": {
+        "name": "Embassy",
+        "emoji": ":classical_building:",
+        "default_channel": ANNEX_CHANNELS["external"],
+        "annex_channel": ANNEX_CHANNELS["external"],
+        "env_var": "SLACK_BOT_EMBASSY",
+        "annex": "port",
+        "purpose": "Provider adapters for Claude, Gemini, OpenAI, Ollama",
     },
     # === FACTORY ANNEX (Building) ===
     "factory": {

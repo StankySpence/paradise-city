@@ -394,7 +394,7 @@ def main():
     # add
     add_parser = subparsers.add_parser("add", help="Add a memory")
     add_parser.add_argument("content", help="Memory content")
-    add_parser.add_argument("--source", "-s", help="Source (e.g., factory, academy)")
+    add_parser.add_argument("--source", "-s", help="Source (e.g., factory, immigration)")
     add_parser.add_argument("--building", "-b", help="Building name")
     add_parser.add_argument("--context", "-c", help="Context JSON for retrieval matching")
     add_parser.set_defaults(func=cmd_add)

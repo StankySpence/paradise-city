@@ -44,7 +44,57 @@ except ImportError:
     GRID_AVAILABLE = False
     get_grid = None
 
+# Import Governor for token budget checks
+try:
+    from controltower.governor.governor import Governor
+    GOVERNOR_AVAILABLE = True
+except ImportError:
+    GOVERNOR_AVAILABLE = False
+    Governor = None
+
 logger = logging.getLogger(__name__)
+
+
+def _detect_workflow_phase(description: str) -> str:
+    """
+    Detect workflow phase from task description.
+
+    Args:
+        description: Task description
+
+    Returns:
+        Workflow phase: 'planning', 'execution', 'review', or 'other'
+    """
+    desc_lower = description.lower()
+
+    # Planning phase keywords
+    planning_keywords = [
+        "plan", "design", "architect", "strategy", "spec", "proposal",
+        "outline", "structure", "approach", "roadmap", "blueprint"
+    ]
+    for kw in planning_keywords:
+        if kw in desc_lower:
+            return "planning"
+
+    # Review phase keywords
+    review_keywords = [
+        "review", "audit", "check", "verify", "validate", "test",
+        "analyze", "assess", "evaluate", "inspect"
+    ]
+    for kw in review_keywords:
+        if kw in desc_lower:
+            return "review"
+
+    # Execution phase keywords (default for implementation tasks)
+    execution_keywords = [
+        "implement", "build", "create", "fix", "update", "add",
+        "refactor", "modify", "change", "develop", "write", "code"
+    ]
+    for kw in execution_keywords:
+        if kw in desc_lower:
+            return "execution"
+
+    return "other"
 
 # Paths for spawn tracking
 SPAWN_STATE_DIR = Path.home() / ".autonomous" / "paradise-city" / "immigration" / "spawns"
@@ -61,6 +111,8 @@ class SpawnRequest:
     timeout_minutes: int = 30
     context: dict = field(default_factory=dict)
     requestor: str = "factory"  # Which building requested the spawn
+    token_budget: Optional[int] = None  # Optional token limit for this spawn
+    workflow_phase: Optional[str] = None  # Optional workflow phase for tier routing
 
 
 @dataclass
@@ -108,6 +160,27 @@ class SpawnManager:
             SpawnResult indicating success/failure
         """
         logger.info(f"Spawn request: ticket={request.ticket_id} building={request.building}")
+
+        # Auto-detect workflow phase if not provided
+        if not request.workflow_phase:
+            request.workflow_phase = _detect_workflow_phase(request.description)
+            logger.debug(f"Detected workflow phase: {request.workflow_phase}")
+
+        # Check token budget with Governor
+        if GOVERNOR_AVAILABLE and request.token_budget:
+            try:
+                governor = Governor()
+                allowed, message = governor.check_token_budget(
+                    building=request.building,
+                    token_budget=request.token_budget,
+                    model=request.model,
+                )
+                if not allowed:
+                    logger.warning(f"Token budget check failed: {message}")
+                    return SpawnResult(success=False, error=message)
+                logger.info(f"Token budget check passed: {message}")
+            except Exception as e:
+                logger.warning(f"Failed to check token budget: {e}")
 
         # Verify building charter exists
         try:

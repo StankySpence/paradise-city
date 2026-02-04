@@ -28,7 +28,21 @@ from typing import Optional
 
 import aiohttp
 
+from observability import get_tracer, TraceExporter
+from jail.circuit_breaker.breaker import CircuitBreaker, CircuitBreakerOpen, list_breakers
+
 logger = logging.getLogger(__name__)
+
+# Module-level exporter for trace persistence
+_exporter: Optional[TraceExporter] = None
+
+
+def _get_exporter() -> TraceExporter:
+    """Get or create singleton trace exporter."""
+    global _exporter
+    if _exporter is None:
+        _exporter = TraceExporter()
+    return _exporter
 
 
 @dataclass
@@ -57,6 +71,9 @@ class PortResponse:
         if self.provider == "gemini":
             # Using Pro pricing as default
             return (self.tokens_in * 1.25 + self.tokens_out * 5.0) / 1_000_000
+        if self.provider == "cerebras":
+            # Using llama-3.3-70b pricing as default
+            return (self.tokens_in * 0.85 + self.tokens_out * 1.20) / 1_000_000
         return 0.0
 
 
@@ -91,6 +108,13 @@ class PortClient:
         "powerful": "gemini-1.5-pro",
     }
 
+    # Cerebras models by tier (ultra-fast inference)
+    CEREBRAS_MODELS = {
+        "fast": "llama-3.1-8b",
+        "balanced": "llama-3.3-70b",
+        "powerful": "llama-4-scout-17b-16e-instruct",
+    }
+
     def __init__(
         self,
         session: Optional[aiohttp.ClientSession] = None,
@@ -111,6 +135,28 @@ class PortClient:
         self._preferred_cloud = preferred_cloud
         self._anthropic_client = None
         self._gemini_configured = False
+        self._cerebras_client = None
+        # Circuit breakers per provider
+        self._breakers: dict[str, CircuitBreaker] = {}
+
+    def get_provider_breaker(self, provider: str) -> CircuitBreaker:
+        """
+        Get or create a circuit breaker for the specified provider.
+
+        Args:
+            provider: Provider name (e.g., 'ollama', 'anthropic', 'gemini', 'cerebras')
+
+        Returns:
+            CircuitBreaker instance for the provider
+        """
+        if provider not in self._breakers:
+            self._breakers[provider] = CircuitBreaker(
+                name=f"port-{provider}",
+                failure_threshold=3,
+                success_threshold=2,
+                timeout_seconds=60,
+            )
+        return self._breakers[provider]
 
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get or create aiohttp session."""
@@ -154,6 +200,23 @@ class PortClient:
                     "google-generativeai library not installed. "
                     "Install with: uv add google-generativeai"
                 )
+
+    def _get_cerebras_client(self):
+        """Lazy load Cerebras client."""
+        if self._cerebras_client is None:
+            try:
+                from cerebras.cloud.sdk import Cerebras
+
+                api_key = os.getenv("CEREBRAS_API_KEY")
+                if not api_key:
+                    raise ValueError("CEREBRAS_API_KEY not set")
+                self._cerebras_client = Cerebras(api_key=api_key)
+            except ImportError:
+                raise ImportError(
+                    "cerebras-cloud-sdk not installed. "
+                    "Install with: uv pip install cerebras-cloud-sdk"
+                )
+        return self._cerebras_client
 
     def _check_governor_budget(self, estimated_cost: float) -> bool:
         """Check with Governor if budget is available for cloud call."""
@@ -230,7 +293,22 @@ class PortClient:
         """
         provider, model = self._resolve_model(tier)
 
-        # Try Ollama first unless forced to cloud
+        # Cerebras is the primary provider for fast/balanced tiers
+        if provider == "cerebras":
+            try:
+                return await self._cerebras_generate(
+                    prompt=prompt,
+                    tier=tier,
+                    system=system,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **kwargs,
+                )
+            except (ImportError, ValueError, RuntimeError) as e:
+                logger.warning(f"Cerebras unavailable ({e}), falling back to Ollama")
+                provider = "ollama"  # Fall through to Ollama
+
+        # Try Ollama if configured or as fallback
         if provider == "ollama" and not force_cloud:
             try:
                 try:
@@ -243,10 +321,14 @@ class PortClient:
                         max_tokens=max_tokens,
                         **kwargs,
                     )
+                except CircuitBreakerOpen:
+                    if not self._cloud_enabled:
+                        raise
+                    logger.warning(f"Ollama circuit breaker open, falling back to cloud")
                 except aiohttp.ClientConnectorError:
                     if not self._cloud_enabled:
                         raise
-                    
+
                     fallback_tier = self._get_fallback_tier(tier)
                     if not fallback_tier:
                         logger.warning(f"Ollama failed for {tier}, no fallback tier available")
@@ -289,6 +371,20 @@ class PortClient:
         **kwargs,
     ) -> PortResponse:
         """Route to appropriate cloud provider."""
+        # Try Cerebras first for fast/balanced tiers (ultra-fast inference)
+        if tier in ("fast", "balanced"):
+            try:
+                return await self._cerebras_generate(
+                    prompt=prompt,
+                    tier=tier,
+                    system=system,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **kwargs,
+                )
+            except (ImportError, ValueError, RuntimeError) as e:
+                logger.warning(f"Cerebras unavailable ({e}), trying other cloud providers")
+
         if self._preferred_cloud == "gemini":
             try:
                 return await self._gemini_generate(
@@ -355,7 +451,21 @@ class PortClient:
         """
         provider, model = self._resolve_model(tier)
 
-        # Try Ollama first unless forced to cloud
+        # Cerebras is the primary provider for fast/balanced tiers
+        if provider == "cerebras":
+            try:
+                return await self._cerebras_chat(
+                    messages=messages,
+                    tier=tier,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **kwargs,
+                )
+            except (ImportError, ValueError, RuntimeError) as e:
+                logger.warning(f"Cerebras unavailable ({e}), falling back to Ollama")
+                provider = "ollama"  # Fall through to Ollama
+
+        # Try Ollama if configured or as fallback
         if provider == "ollama" and not force_cloud:
             try:
                 return await self._ollama_chat(
@@ -392,6 +502,19 @@ class PortClient:
         **kwargs,
     ) -> PortResponse:
         """Route chat to appropriate cloud provider."""
+        # Try Cerebras first for fast/balanced tiers (ultra-fast inference)
+        if tier in ("fast", "balanced"):
+            try:
+                return await self._cerebras_chat(
+                    messages=messages,
+                    tier=tier,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **kwargs,
+                )
+            except (ImportError, ValueError, RuntimeError) as e:
+                logger.warning(f"Cerebras unavailable ({e}), trying other cloud providers")
+
         if self._preferred_cloud == "gemini":
             try:
                 return await self._gemini_chat(
@@ -465,41 +588,63 @@ class PortClient:
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
-        """Call Ollama generate endpoint."""
-        session = await self._get_session()
-        start = datetime.now()
+        """Call Ollama generate endpoint with tracing and circuit breaker."""
+        tracer = get_tracer()
+        exporter = _get_exporter()
+        breaker = self.get_provider_breaker("ollama")
 
-        payload = {
+        with tracer.span("ollama.generate", {
             "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {
-                "temperature": temperature,
-                "num_predict": max_tokens,
-            },
-        }
-        if system:
-            payload["system"] = system
+            "tier": tier,
+            "provider": "ollama",
+            "max_tokens": max_tokens,
+        }) as span:
+            with breaker:
+                session = await self._get_session()
+                start = datetime.now()
 
-        async with session.post(
-            f"{self.OLLAMA_URL}/api/generate",
-            json=payload,
-        ) as resp:
-            resp.raise_for_status()
-            data = await resp.json()
+                payload = {
+                    "model": model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {
+                        "temperature": temperature,
+                        "num_predict": max_tokens,
+                    },
+                }
+                if system:
+                    payload["system"] = system
 
-        latency = (datetime.now() - start).total_seconds() * 1000
+                async with session.post(
+                    f"{self.OLLAMA_URL}/api/generate",
+                    json=payload,
+                ) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
 
-        return PortResponse(
-            content=data.get("response", ""),
-            model=model,
-            provider="ollama",
-            tier=tier,
-            tokens_in=data.get("prompt_eval_count", 0),
-            tokens_out=data.get("eval_count", 0),
-            latency_ms=latency,
-            raw=data,
-        )
+                latency = (datetime.now() - start).total_seconds() * 1000
+
+                # Add span attributes for response
+                tokens_in = data.get("prompt_eval_count", 0)
+                tokens_out = data.get("eval_count", 0)
+                span.set_attribute("tokens_in", tokens_in)
+                span.set_attribute("tokens_out", tokens_out)
+                span.set_attribute("latency_ms", latency)
+                span.add_event("completion_received")
+
+            # Export span after successful completion
+            exporter.export_single(span)
+
+            return PortResponse(
+                content=data.get("response", ""),
+                model=model,
+                provider="ollama",
+                tier=tier,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+                latency_ms=latency,
+                raw=data,
+            )
 
     async def _ollama_chat(
         self,
@@ -510,39 +655,62 @@ class PortClient:
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
-        """Call Ollama chat endpoint."""
-        session = await self._get_session()
-        start = datetime.now()
+        """Call Ollama chat endpoint with tracing and circuit breaker."""
+        tracer = get_tracer()
+        exporter = _get_exporter()
+        breaker = self.get_provider_breaker("ollama")
 
-        payload = {
+        with tracer.span("ollama.chat", {
             "model": model,
-            "messages": messages,
-            "stream": False,
-            "options": {
-                "temperature": temperature,
-                "num_predict": max_tokens,
-            },
-        }
+            "tier": tier,
+            "provider": "ollama",
+            "message_count": len(messages),
+            "max_tokens": max_tokens,
+        }) as span:
+            with breaker:
+                session = await self._get_session()
+                start = datetime.now()
 
-        async with session.post(
-            f"{self.OLLAMA_URL}/api/chat",
-            json=payload,
-        ) as resp:
-            resp.raise_for_status()
-            data = await resp.json()
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "stream": False,
+                    "options": {
+                        "temperature": temperature,
+                        "num_predict": max_tokens,
+                    },
+                }
 
-        latency = (datetime.now() - start).total_seconds() * 1000
+                async with session.post(
+                    f"{self.OLLAMA_URL}/api/chat",
+                    json=payload,
+                ) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
 
-        return PortResponse(
-            content=data.get("message", {}).get("content", ""),
-            model=model,
-            provider="ollama",
-            tier=tier,
-            tokens_in=data.get("prompt_eval_count", 0),
-            tokens_out=data.get("eval_count", 0),
-            latency_ms=latency,
-            raw=data,
-        )
+                latency = (datetime.now() - start).total_seconds() * 1000
+
+                # Add span attributes for response
+                tokens_in = data.get("prompt_eval_count", 0)
+                tokens_out = data.get("eval_count", 0)
+                span.set_attribute("tokens_in", tokens_in)
+                span.set_attribute("tokens_out", tokens_out)
+                span.set_attribute("latency_ms", latency)
+                span.add_event("chat_response_received")
+
+            # Export span after successful completion
+            exporter.export_single(span)
+
+            return PortResponse(
+                content=data.get("message", {}).get("content", ""),
+                model=model,
+                provider="ollama",
+                tier=tier,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+                latency_ms=latency,
+                raw=data,
+            )
 
     async def _ollama_embed(
         self,
@@ -877,6 +1045,148 @@ class PortClient:
         rates = pricing.get(model, pricing["gemini-1.5-pro"])
         return (input_tokens * rates["input"] + output_tokens * rates["output"]) / 1_000_000
 
+    # =========================================================================
+    # Cerebras Implementation (Ultra-fast inference)
+    # =========================================================================
+
+    async def _cerebras_generate(
+        self,
+        prompt: str,
+        tier: str,
+        system: Optional[str] = None,
+        temperature: float = 0.7,
+        max_tokens: int = 2048,
+        **kwargs,
+    ) -> PortResponse:
+        """Call Cerebras API for completion."""
+        model = self.CEREBRAS_MODELS.get(tier, self.CEREBRAS_MODELS["balanced"])
+
+        # Estimate cost and check budget
+        estimated_cost = self._estimate_cerebras_cost(len(prompt), max_tokens, model)
+        if not self._check_governor_budget(estimated_cost):
+            raise ValueError(f"Insufficient budget for cloud call (est: ${estimated_cost:.4f})")
+
+        client = self._get_cerebras_client()
+        start = datetime.now()
+
+        # Build messages for Cerebras (OpenAI-compatible)
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+
+        # Run sync client in executor for async compatibility
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None,
+            lambda: client.chat.completions.create(
+                model=model,
+                messages=messages,
+                max_completion_tokens=max_tokens,
+                temperature=temperature,
+            ),
+        )
+
+        latency = (datetime.now() - start).total_seconds() * 1000
+
+        content = ""
+        if response.choices:
+            content = response.choices[0].message.content or ""
+
+        tokens_in = response.usage.prompt_tokens if response.usage else 0
+        tokens_out = response.usage.completion_tokens if response.usage else 0
+        actual_cost = self._calculate_cerebras_cost(tokens_in, tokens_out, model)
+
+        self._report_governor_spend(actual_cost, f"cerebras/{model}")
+
+        return PortResponse(
+            content=content,
+            model=model,
+            provider="cerebras",
+            tier=tier,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=latency,
+            is_fallback=False,  # Cerebras is primary, not fallback
+            raw={"model": model, "usage": {"input_tokens": tokens_in, "output_tokens": tokens_out}},
+        )
+
+    async def _cerebras_chat(
+        self,
+        messages: list[dict],
+        tier: str,
+        temperature: float = 0.7,
+        max_tokens: int = 2048,
+        **kwargs,
+    ) -> PortResponse:
+        """Call Cerebras API for chat."""
+        model = self.CEREBRAS_MODELS.get(tier, self.CEREBRAS_MODELS["balanced"])
+
+        # Extract system message if present, build chat messages
+        chat_messages = []
+        for msg in messages:
+            chat_messages.append({"role": msg["role"], "content": msg["content"]})
+
+        total_input = sum(len(m.get("content", "")) for m in messages)
+        estimated_cost = self._estimate_cerebras_cost(total_input, max_tokens, model)
+        if not self._check_governor_budget(estimated_cost):
+            raise ValueError(f"Insufficient budget for cloud call (est: ${estimated_cost:.4f})")
+
+        client = self._get_cerebras_client()
+        start = datetime.now()
+
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None,
+            lambda: client.chat.completions.create(
+                model=model,
+                messages=chat_messages,
+                max_completion_tokens=max_tokens,
+                temperature=temperature,
+            ),
+        )
+
+        latency = (datetime.now() - start).total_seconds() * 1000
+
+        content = ""
+        if response.choices:
+            content = response.choices[0].message.content or ""
+
+        tokens_in = response.usage.prompt_tokens if response.usage else 0
+        tokens_out = response.usage.completion_tokens if response.usage else 0
+        actual_cost = self._calculate_cerebras_cost(tokens_in, tokens_out, model)
+
+        self._report_governor_spend(actual_cost, f"cerebras/{model}")
+
+        return PortResponse(
+            content=content,
+            model=model,
+            provider="cerebras",
+            tier=tier,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=latency,
+            is_fallback=False,
+            raw={"model": model, "usage": {"input_tokens": tokens_in, "output_tokens": tokens_out}},
+        )
+
+    def _estimate_cerebras_cost(self, input_chars: int, max_output: int, model: str) -> float:
+        """Estimate cost for Cerebras call."""
+        est_input_tokens = input_chars // 4
+        est_output_tokens = max_output // 2
+        return self._calculate_cerebras_cost(est_input_tokens, est_output_tokens, model)
+
+    def _calculate_cerebras_cost(self, input_tokens: int, output_tokens: int, model: str) -> float:
+        """Calculate actual cost for Cerebras call."""
+        # Pricing per 1M tokens (as of 2026)
+        pricing = {
+            "llama-3.1-8b": {"input": 0.10, "output": 0.10},
+            "llama-3.3-70b": {"input": 0.85, "output": 1.20},
+            "llama-4-scout-17b-16e-instruct": {"input": 0.20, "output": 0.60},
+        }
+        rates = pricing.get(model, pricing["llama-3.3-70b"])
+        return (input_tokens * rates["input"] + output_tokens * rates["output"]) / 1_000_000
+
 
 # =============================================================================
 # Singleton and Convenience Functions
@@ -891,6 +1201,28 @@ def get_client() -> PortClient:
     if _client is None:
         _client = PortClient()
     return _client
+
+
+def get_circuit_status() -> dict[str, dict]:
+    """
+    Get status of all circuit breakers across providers.
+
+    Returns:
+        Dictionary mapping breaker names to their stats
+    """
+    result = {}
+    # Get breakers from singleton client if it exists
+    if _client is not None:
+        for provider, breaker in _client._breakers.items():
+            stats = breaker.stats()
+            result[stats.name] = stats.to_dict()
+
+    # Also check for any persisted breakers from disk
+    for stats in list_breakers():
+        if stats.name not in result:
+            result[stats.name] = stats.to_dict()
+
+    return result
 
 
 async def complete(

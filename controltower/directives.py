@@ -435,7 +435,11 @@ class DirectiveIssuer:
         valid_targets = {
             # Command Annex
             "controltower",
-            "academy",
+            # Port Annex
+            "port",
+            "customs",
+            "immigration",
+            "embassy",
             # Factory Annex
             "factory",
             "rnd",
@@ -449,6 +453,7 @@ class DirectiveIssuer:
             "postal",
             "infrastructure",
             "streetsweeper",
+            "jail",
             # Meta-target for self-improvement
             "paradise-city",
         }

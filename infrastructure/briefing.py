@@ -33,8 +33,24 @@ BUILDING_SOURCES = {
         "decisions_db": PARADISE_CITY_ROOT / "controltower" / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },
-    "academy": {
-        "state_dir": PARADISE_CITY_ROOT / "academy",
+    # Port Annex (replaces academy in V3)
+    "immigration": {
+        "state_dir": PARADISE_CITY_ROOT / "immigration",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "customs": {
+        "state_dir": PARADISE_CITY_ROOT / "customs",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "port": {
+        "state_dir": PARADISE_CITY_ROOT / "port",
+        "decisions_db": FACTORY_ROOT / "decisions.db",
+        "patterns_db": FACTORY_ROOT / "patterns.db",
+    },
+    "embassy": {
+        "state_dir": PARADISE_CITY_ROOT / "embassy",
         "decisions_db": FACTORY_ROOT / "decisions.db",
         "patterns_db": FACTORY_ROOT / "patterns.db",
     },

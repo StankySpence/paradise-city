@@ -1,0 +1,32 @@
+# =============================================================================
+# Minimal Network Policy (Sandboxed Code Execution)
+# =============================================================================
+# Maximum restriction - localhost only
+# Last Updated: 2026-02-03
+# =============================================================================
+
+name: minimal
+description: Maximum restriction - localhost only, for sandboxed code execution
+
+allowed:
+  # --- Local Services Only ---
+  - host: localhost
+    port: 11434
+    description: Ollama API
+  - host: 127.0.0.1
+    port: 11434
+    description: Ollama API local
+
+blocked:
+  # Block everything external
+  - 0.0.0.0/0
+
+default: deny
+
+resource_limits:
+  memory: 512M
+  memory_swap: 512M
+  cpus: 0.25
+  cpu_shares: 256
+  pids_limit: 20
+  disk_quota: 1G

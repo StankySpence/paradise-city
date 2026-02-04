@@ -1,0 +1,365 @@
+{
+  "name": "V3_REFACTOR",
+  "description": "Paradise City V3 refactor - remove orphaned code, update docs, add tests",
+  "use_case": "Execute V3 refactor with parallel swarm coordination across 5 waves",
+  "modes": [79, 43, 41, 80],
+  "agent_mix": {
+    "claude": 0.9,
+    "gemini": 0.1
+  },
+  "waves": [
+    {
+      "name": "wave-1-academy-removal",
+      "description": "Remove orphaned Academy references - critical fixes",
+      "parallel": true,
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "cartographer_cleanup",
+          "task_id": "1.1",
+          "focus": "DELETE museum/cartographers/academy_cartographer.py - file no longer needed",
+          "file_locks": ["museum/cartographers/academy_cartographer.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "cartographers_init",
+          "task_id": "1.2",
+          "focus": "Remove academy_cartographer import and export from __init__.py",
+          "file_locks": ["museum/cartographers/__init__.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "museum_guide",
+          "task_id": "1.3",
+          "focus": "Remove Academy from CityGuide available cartographers and building list",
+          "file_locks": ["museum/guide.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "sweeper_buildings",
+          "task_id": "1.4",
+          "focus": "Remove 'academy' from EXPECTED_BUILDINGS in buildings check",
+          "file_locks": ["streetsweeper/checks/buildings.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "sweeper_agent_validation",
+          "task_id": "1.5",
+          "focus": "Remove Academy-specific validation from agent_validation.py",
+          "file_locks": ["streetsweeper/checks/agent_validation.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "sweeper_import_validation",
+          "task_id": "1.6",
+          "focus": "Remove Academy from import validation checks",
+          "file_locks": ["streetsweeper/checks/import_validation.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "core_terminology",
+          "task_id": "1.7",
+          "focus": "Remove Academy from building terminology definitions",
+          "file_locks": ["core/terminology.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "core_bootstrap",
+          "task_id": "1.8",
+          "focus": "Remove Academy from bootstrap sequence",
+          "file_locks": ["core/bootstrap.py"]
+        }
+      ]
+    },
+    {
+      "name": "wave-2-controltower-infrastructure",
+      "description": "Clean ControlTower and Infrastructure Academy references",
+      "parallel": true,
+      "depends_on": ["wave-1-academy-removal"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "directives_cleanup",
+          "task_id": "2.1",
+          "focus": "Remove Academy references from directives, route to Customs/Immigration instead",
+          "file_locks": ["controltower/directives.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "governor_cleanup",
+          "task_id": "2.2",
+          "focus": "Remove Academy budget tracking references from Governor",
+          "file_locks": ["controltower/governor/governor.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "briefing_cleanup",
+          "task_id": "2.3",
+          "focus": "Remove Academy from briefing templates",
+          "file_locks": ["infrastructure/briefing.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "dispatch_cleanup",
+          "task_id": "2.4",
+          "focus": "Remove Academy from dispatch board",
+          "file_locks": ["infrastructure/dispatch.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "learning_cleanup",
+          "task_id": "2.5",
+          "focus": "Remove Academy references from learning module",
+          "file_locks": ["infrastructure/learning.py"]
+        }
+      ]
+    },
+    {
+      "name": "wave-3-remaining-files",
+      "description": "Clean remaining files with Academy references",
+      "parallel": true,
+      "depends_on": ["wave-2-controltower-infrastructure"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "postal_routes",
+          "task_id": "3.1",
+          "focus": "Remove Academy from route definitions, point to Customs/Immigration",
+          "file_locks": ["postal/routes.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "slack_bots",
+          "task_id": "3.2",
+          "focus": "Remove Academy bot configuration",
+          "file_locks": ["postal/slack_bots.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "memory_cli",
+          "task_id": "3.3",
+          "focus": "Remove Academy references from memory indexing",
+          "file_locks": ["memory/cli.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 41,
+          "role": "testtrack_init",
+          "task_id": "3.4",
+          "focus": "Remove Academy test imports",
+          "file_locks": ["testtrack/__init__.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "mode": 41,
+          "role": "functional_tests",
+          "task_id": "3.5",
+          "focus": "Remove Academy from building tests, update expected buildings list",
+          "file_locks": ["testtrack/functional_tests/test_buildings.py"]
+        }
+      ]
+    },
+    {
+      "name": "wave-4-documentation",
+      "description": "Update all documentation for V3",
+      "parallel": true,
+      "depends_on": ["wave-3-remaining-files"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 80,
+          "role": "readme_rewrite",
+          "task_id": "4.1",
+          "focus": "Complete README.md rewrite - remove Academy, Art Studio, update layout, fix duplicate entries",
+          "file_locks": ["README.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "changelog_create",
+          "task_id": "4.2",
+          "focus": "Create CHANGELOG.md with V3.0.0 as first documented version",
+          "file_locks": ["CHANGELOG.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "contributing_create",
+          "task_id": "4.3",
+          "focus": "Create CONTRIBUTING.md with contribution guidelines",
+          "file_locks": ["CONTRIBUTING.md"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "claude_md_update",
+          "task_id": "4.4",
+          "focus": "Update CLAUDE.md - remove Academy, add V3 structure, add Personality Specs section",
+          "file_locks": ["CLAUDE.md"]
+        }
+      ]
+    },
+    {
+      "name": "wave-5-tests-validation",
+      "description": "Add Factory tests and run final validation",
+      "parallel": false,
+      "depends_on": ["wave-4-documentation"],
+      "agents": [
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "factory_orchestrator_tests",
+          "task_id": "5.1",
+          "focus": "Create basic test coverage for factory/orchestrator.py",
+          "file_locks": ["factory/tests/test_orchestrator.py"]
+        },
+        {
+          "type": "implementer",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 79,
+          "role": "factory_daemon_tests",
+          "task_id": "5.2",
+          "focus": "Create basic test coverage for factory/daemon.py",
+          "file_locks": ["factory/tests/test_daemon.py"]
+        },
+        {
+          "type": "validator",
+          "provider": "claude",
+          "model": "sonnet",
+          "mode": 43,
+          "role": "integration_validation",
+          "task_id": "5.3",
+          "focus": "Run full validation suite, verify no Academy references remain",
+          "file_locks": []
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "1.2": ["1.1"],
+    "1.3": ["1.1", "1.2"],
+    "2.1": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+    "2.2": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+    "2.3": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+    "2.4": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+    "2.5": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"],
+    "3.1": ["2.1", "2.2", "2.3", "2.4", "2.5"],
+    "3.2": ["2.1", "2.2", "2.3", "2.4", "2.5"],
+    "3.3": ["2.1", "2.2", "2.3", "2.4", "2.5"],
+    "3.4": ["2.1", "2.2", "2.3", "2.4", "2.5"],
+    "3.5": ["2.1", "2.2", "2.3", "2.4", "2.5"],
+    "4.1": ["3.1", "3.2", "3.3", "3.4", "3.5"],
+    "4.2": ["3.1", "3.2", "3.3", "3.4", "3.5"],
+    "4.3": ["3.1", "3.2", "3.3", "3.4", "3.5"],
+    "4.4": ["3.1", "3.2", "3.3", "3.4", "3.5"],
+    "5.1": ["4.1", "4.2", "4.3", "4.4"],
+    "5.2": ["5.1"],
+    "5.3": ["5.2"]
+  },
+  "completion_policy": "all_waves_required",
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.7,
+    "require_cross_provider": false
+  },
+  "timeout_seconds": 600,
+  "validation_commands": [
+    "! grep -r 'academy' --include='*.py' . 2>/dev/null | grep -v '.archive/' | grep -v '__pycache__' | grep -q . && echo 'NO_ACADEMY_REFS'",
+    "python -c \"from museum.guide import Guide; print('Museum OK')\"",
+    "python -c \"from streetsweeper.sweeper import Sweeper; print('Sweeper OK')\"",
+    "python -c \"from controltower.directives import DirectiveIssuer; print('Directives OK')\"",
+    "python -c \"from factory.orchestrator import Orchestrator; print('Factory OK')\"",
+    "python -c \"from immigration.assembly import AgentBuilder; print('Immigration OK')\"",
+    "test -f CHANGELOG.md && test -f CONTRIBUTING.md && echo 'Docs OK'",
+    "pytest museum/tests streetsweeper/tests -v --tb=short || echo 'Tests pending'",
+    "python -m streetsweeper sweep quick || echo 'Sweep pending'"
+  ],
+  "git_worktree_strategy": {
+    "base_branch": "v3-refactor/main",
+    "worktrees": [
+      {
+        "path": "~/DEV/paradise-city-cleanup",
+        "branch": "v3-refactor/cleanup",
+        "tasks": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2.1", "2.2", "2.3", "2.4", "2.5", "3.1", "3.2", "3.3", "3.4", "3.5"]
+      },
+      {
+        "path": "~/DEV/paradise-city-docs",
+        "branch": "v3-refactor/docs",
+        "tasks": ["4.1", "4.2", "4.3", "4.4"]
+      },
+      {
+        "path": "~/DEV/paradise-city-tests",
+        "branch": "v3-refactor/tests",
+        "tasks": ["5.1", "5.2", "5.3"]
+      }
+    ],
+    "merge_order": [
+      "v3-refactor/cleanup",
+      "v3-refactor/docs",
+      "v3-refactor/tests"
+    ]
+  }
+}

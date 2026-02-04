@@ -14,7 +14,7 @@ Usage:
     # Feedback for learning loop
     from testtrack import FeedbackRecorder, TestFeedback
     recorder = FeedbackRecorder()
-    recorder.record(TestFeedback("my_test", "academy", True, "ollama", 100.0))
+    recorder.record(TestFeedback("my_test", "factory", True, "ollama", 100.0))
 """
 
 from .core import TestRunner, TestCase, TestCase as TestResult, TestStatus

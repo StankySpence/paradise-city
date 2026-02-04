@@ -48,11 +48,19 @@ Paradise City implements defense-in-depth security for multi-agent orchestration
 │  │ TimeKeeper          - Task duration tracking                          │ │
 │  └───────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
-│  Layer 5: AGENT ISOLATION (Planned)                                         │
+│  Layer 5: AGENT ISOLATION                                                   │
 │  ┌───────────────────────────────────────────────────────────────────────┐ │
 │  │ CHARTER.md          - Building-scoped capabilities                    │ │
 │  │ Credential Scoping  - Per-building API access                         │ │
 │  │ Swarm Coordination  - Resource locking, message passing               │ │
+│  └───────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+│  Layer 6: CONTAINER ISOLATION (Jail)                                        │
+│  ┌───────────────────────────────────────────────────────────────────────┐ │
+│  │ Jail                - Docker container isolation for untrusted code   │ │
+│  │ Network Firewall    - pf-based whitelist-only network access          │ │
+│  │ Circuit Breaker     - Automatic failure isolation                     │ │
+│  │ Emergency Quarantine - Immediate container pause with state preserve  │ │
 │  └───────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘

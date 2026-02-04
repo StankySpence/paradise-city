@@ -151,3 +151,58 @@ sensitivity_overrides:
   restricted:
     max_tier: fast
     require_local: true
+
+# Workflow Phase → Tier Mapping
+# Key insight: Planning requires complex reasoning, execution does not
+workflow_phases:
+  planning:
+    tier: powerful
+    description: "Creating plans, architecture decisions, complex reasoning"
+    tasks:
+      - create_plan
+      - architect
+      - design
+      - decide
+      - synthesize
+      - research_deep
+
+  execution:
+    tier: balanced
+    description: "Following established plans, implementation"
+    tasks:
+      - implement
+      - execute_plan
+      - code
+      - refactor
+      - test
+      - fix
+
+  validation:
+    tier: fast
+    description: "Checking, validating, formatting"
+    tasks:
+      - validate
+      - lint
+      - format
+      - verify
+
+# Model Registry - Alias to full model name mappings
+model_registry:
+  # Claude models
+  haiku: "claude-3-haiku-20240307"
+  sonnet: "claude-sonnet-4-20250514"
+  opus: "claude-opus-4-20250514"
+
+  # Cerebras models
+  cerebras-8b: "llama-3.1-8b"
+  cerebras-70b: "llama-3.3-70b"
+  cerebras-scout: "llama-4-scout-17b-16e-instruct"
+
+  # Gemini models
+  gemini-flash: "gemini-1.5-flash"
+  gemini-pro: "gemini-1.5-pro"
+
+  # Ollama models (local)
+  ollama-fast: "llama3.2:3b"
+  ollama-balanced: "nemotron-3-nano"
+  ollama-nano: "deepseek-r1:1.5b"
