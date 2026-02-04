@@ -14,6 +14,21 @@ import yaml
 # Lazy Governor import for budget-aware routing
 _governor = None
 
+# Lazy TrustManager import for trust-aware routing
+_trust_manager = None
+
+
+def get_trust_manager():
+    """Lazily load TrustManager (graceful if unavailable)."""
+    global _trust_manager
+    if _trust_manager is None:
+        try:
+            from controltower.trust import TrustLevel, get_trust_manager as _get_tm
+            _trust_manager = (_get_tm(), TrustLevel)
+        except ImportError:
+            _trust_manager = (None, None)
+    return _trust_manager
+
 
 def get_governor():
     """Lazily load Governor (graceful if unavailable)."""
@@ -69,6 +84,7 @@ class TierRouter:
         task_type: Optional[str] = None,
         sensitivity: str = "public",
         respect_budget: bool = True,
+        agent_id: Optional[str] = None,
     ) -> RoutingResult:
         """
         Route a component/task to appropriate tier.
@@ -141,6 +157,10 @@ class TierRouter:
         # Apply budget-based tier adjustment if enabled
         if respect_budget:
             result = self._apply_budget_constraint(result)
+
+        # Apply trust-based tier constraint if agent specified
+        if agent_id:
+            result = self._apply_trust_constraint(result, agent_id)
 
         return result
 
@@ -219,6 +239,54 @@ class TierRouter:
                         reason=f"{result.reason} (downgraded: MEDIUM pressure, non-essential)",
                         budget_adjusted=True,
                     )
+
+        except Exception:
+            pass  # Graceful degradation
+
+        return result
+
+    def _apply_trust_constraint(
+        self, result: RoutingResult, agent_id: Optional[str] = None
+    ) -> RoutingResult:
+        """
+        Apply trust-based tier selection.
+
+        Higher trust agents get access to more powerful tiers.
+        Lower trust agents are constrained to safer, faster tiers.
+        """
+        if not agent_id:
+            return result  # No agent specified, no trust constraint
+
+        manager, TrustLevel = get_trust_manager()
+        if manager is None or TrustLevel is None:
+            return result  # TrustManager not available, no constraint
+
+        try:
+            level = manager.get_level(agent_id)
+            tier_order = ["fast", "balanced", "powerful"]
+
+            # Determine max allowed tier based on trust level
+            if level >= TrustLevel.L2:
+                max_tier = "powerful"  # High trust: full access
+            elif level >= TrustLevel.L1:
+                max_tier = "balanced"  # Medium trust: no powerful
+            else:
+                max_tier = "fast"  # Low trust (L0): fast only
+
+            # Apply constraint if current tier exceeds trust allowance
+            try:
+                current_idx = tier_order.index(result.tier)
+                max_idx = tier_order.index(max_tier)
+                if current_idx > max_idx:
+                    return RoutingResult(
+                        tier=max_tier,
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (trust-limited: {level.name} → {max_tier})",
+                        budget_adjusted=result.budget_adjusted,
+                    )
+            except ValueError:
+                pass  # Unknown tier, don't constrain
 
         except Exception:
             pass  # Graceful degradation
@@ -362,6 +430,34 @@ def get_routing_result(
 
 # Alias for backwards compatibility and intuitive naming
 route_to_tier = route_task
+
+
+def route_with_trust(agent_id: str, task_complexity: str = "balanced") -> str:
+    """
+    Route based on agent trust level.
+
+    Convenience function that determines tier based on trust alone.
+
+    Args:
+        agent_id: Agent identifier
+        task_complexity: Hint for fallback (unused when trust available)
+
+    Returns:
+        Tier name (fast, balanced, powerful)
+    """
+    manager, TrustLevel = get_trust_manager()
+    if manager is None or TrustLevel is None:
+        return "balanced"  # Default when trust unavailable
+
+    try:
+        level = manager.get_level(agent_id)
+        if level >= TrustLevel.L2:
+            return "powerful"
+        elif level >= TrustLevel.L1:
+            return "balanced"
+        return "fast"
+    except Exception:
+        return "balanced"  # Graceful degradation
 
 
 if __name__ == "__main__":
