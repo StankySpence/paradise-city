@@ -42,20 +42,25 @@ except ImportError:
 # Factory modules - support both package and standalone usage
 try:
     from .dashboard import get_full_status
-    from .escalation import EscalationAction, EscalationEngine
     from .heartbeat import HeartbeatManager
     from .heat import HeatManager
     from .orchestrator import PLATES_DIR, TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from .passes import PassManager, PassStatus
-    from .trust import TrustManager
 except ImportError:
     from dashboard import get_full_status
-    from escalation import EscalationAction, EscalationEngine
     from heartbeat import HeartbeatManager
     from heat import HeatManager
     from orchestrator import TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from passes import PassManager
-    from trust import TrustManager
+
+# Escalation and Trust from Control Tower (canonical location)
+try:
+    from controltower.escalation import EscalationAction, EscalationEngine
+    from controltower.trust import TrustManager
+except ImportError:
+    EscalationAction = None
+    EscalationEngine = None
+    TrustManager = None
 
 # Control Tower integration (lazy load)
 _ct_trust_manager = None
@@ -728,6 +733,8 @@ class FactoryDaemon:
             result = request_spawn_sync(request)
 
             if result.success:
+                # Shadow Worker Integration: spawn parallel shadow for P0/P1 tickets
+                self._maybe_spawn_shadow(ticket, station, result.worker_id)
                 # Update ticket with worker info
                 ticket.metadata = ticket.metadata or {}
                 ticket.metadata["worker_id"] = result.worker_id
@@ -755,6 +762,39 @@ class FactoryDaemon:
         except Exception as e:
             self.logger.error(f"Error spawning agent for ticket {ticket.id}: {e}")
             return None
+
+    def _maybe_spawn_shadow(self, ticket: Ticket, station: str, primary_worker_id: str):
+        """
+        Spawn shadow worker if ticket qualifies for parallel verification.
+
+        Shadow workers run the same task independently to catch lazy implementations.
+        Triggered for: P0 always, P1 always, P2 20% sample.
+        """
+        try:
+            from testtrack.shadow import get_shadow_manager
+
+            shadow_mgr = get_shadow_manager()
+            # Pass ticket as dict for should_shadow (expects dict with 'priority' key)
+            ticket_dict = ticket.to_dict() if hasattr(ticket, 'to_dict') else {"priority": str(ticket.priority)}
+            if not shadow_mgr.should_shadow(ticket_dict):
+                return  # Not selected for shadowing
+
+            # Assign and start shadow
+            shadow_id = shadow_mgr.assign_shadow(
+                ticket_id=ticket.id,
+                primary_worker_id=primary_worker_id,
+                building=station,
+            )
+
+            if shadow_id:
+                shadow_mgr.start_shadow(shadow_id)
+                self.logger.info(f"Shadow worker {shadow_id} spawned for ticket {ticket.id}")
+
+        except ImportError:
+            pass  # Shadow module not available
+        except Exception as e:
+            self.logger.warning(f"Shadow spawn failed for {ticket.id}: {e}")
+            # Non-blocking: primary continues even if shadow fails
 
     def check_passes(self) -> int:
         """Check for timed-out passes, escalate to dispatcher."""

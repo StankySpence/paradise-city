@@ -394,6 +394,9 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         except ImportError:
             pass  # Memory not available
 
+        # Capture trajectory narrative for execution storytelling
+        self._capture_trajectory(ctx, success, summary, error, duration_seconds)
+
         # Create shift handoff if there's notable progress
         if summary:
             self.shift_change.create_handoff(
@@ -454,3 +457,59 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             except Exception:
                 # Skip if memory doesn't exist or review fails
                 pass
+
+    def _capture_trajectory(
+        self,
+        ctx: SpawnContext,
+        success: bool,
+        summary: str,
+        error: Optional[str],
+        duration_seconds: float,
+    ):
+        """
+        Capture trajectory narrative for execution storytelling.
+
+        Records HOW work was done, not just WHAT was learned.
+        Stored in ~/.autonomous/paradise-city/trajectories/
+        """
+        try:
+            from infrastructure.trajectory import get_recorder
+
+            recorder = get_recorder()
+
+            # Start trajectory for this ticket
+            traj_id = recorder.start(ticket_id=ctx.ticket_id)
+
+            # Add execution chapter with summary as main event
+            recorder.add_chapter(traj_id, "Execution")
+            recorder.add_event(
+                traj_id,
+                action="complete" if success else "fail",
+                description=summary or "Task executed",
+                outcome="success" if success else error,
+                confidence=1.0 if success else 0.5,
+            )
+
+            # Extract key learnings
+            key_learnings = []
+            if success and summary:
+                key_learnings.append(f"Completed: {summary[:200]}")
+            if error:
+                key_learnings.append(f"Issue: {error[:200]}")
+
+            # Complete trajectory with retrospective
+            retrospective = (
+                f"Task {'succeeded' if success else 'failed'} in {duration_seconds:.1f}s. "
+                f"Building: {ctx.building}. Agent: {ctx.agent_id}."
+            )
+            recorder.complete(
+                traj_id,
+                retrospective=retrospective,
+                key_learnings=key_learnings,
+                confidence=1.0 if success else 0.5,
+            )
+
+        except ImportError:
+            pass  # Trajectory module not available
+        except Exception:
+            pass  # Graceful degradation - don't fail ticket on trajectory error
