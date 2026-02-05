@@ -1,16 +1,35 @@
 #!/usr/bin/env python3
 """
-Human Escalation System (Gaps 8.1, 8.2)
+Human Notification Escalation System (Postal Building)
 
-Gap 8.1: Escalation Channel Failure
-- Define notification paths for reaching humans
-- Multiple channels with fallback
-- Channel health monitoring
+PURPOSE:
+    This module handles HUMAN NOTIFICATION escalation - getting a human's attention
+    when the system needs approval, input, or intervention. It manages delivery
+    channels (Slack, email, desktop notifications, terminal bells) and handles
+    timeout/retry logic when humans don't respond.
 
-Gap 8.2: Human Response Timeout
-- What happens when human doesn't respond
-- Escalation ladder with increasing urgency
-- Auto-delegation policies
+BOUNDARY CLARIFICATION:
+    - postal/escalation.py (THIS FILE): Human NOTIFICATION escalation
+      Delivers messages to humans via Slack, email, desktop notifications, etc.
+      Handles: "How do we reach the human and what if they don't respond?"
+
+    - controltower/escalation.py: Work/TICKET escalation
+      Routes tickets to higher-priority queues or more capable agents.
+      Handles: "This ticket needs more attention or a different agent."
+
+    These are SEPARATE concerns. Postal delivers messages; ControlTower routes work.
+
+GAP COVERAGE:
+    Gap 8.1 (Channel Failure): Multiple notification channels with fallback
+    Gap 8.2 (Response Timeout): Timeout handling with auto-delegation policies
+
+KEY CLASSES:
+    - EscalationManager: Main interface for creating/managing escalations
+    - EscalationRequest: Data class representing a request for human attention
+    - ChannelNotifier: Handles notification delivery through various channels
+    - EscalationChannel: Enum of available channels (Slack, email, desktop, etc.)
+    - EscalationUrgency: Urgency levels (low, normal, high, critical)
+    - AutoDelegationPolicy: What to do on timeout (wait, retry, auto-approve, etc.)
 
 USAGE:
     from postal.escalation import EscalationManager, EscalationRequest

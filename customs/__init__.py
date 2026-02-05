@@ -20,9 +20,10 @@ Paradise City.
 
 Usage:
     from customs import TierRouter, route_task, get_routing_result, RoutingResult
-    from customs import get_model, ModelSpec, ModelResolver
+    from customs import get_model, ModelSpec, ModelResolver, CommunicationStyle
     from customs import is_model_available, check_availability
     from customs import ModeSelector, store_routing_outcome, query_routing_history
+    from customs import route_with_style
 """
 
 # Tier Routing
@@ -34,10 +35,12 @@ from .routing import (
     get_router,
     reset_router,
     route_to_tier,
+    route_with_style,
 )
 
 # Model Resolution
 from .models import (
+    CommunicationStyle,
     ModelSpec,
     ModelResolver,
     get_model,
@@ -108,7 +111,9 @@ __all__ = [
     "get_router",
     "reset_router",
     "route_to_tier",
+    "route_with_style",
     # Models
+    "CommunicationStyle",
     "ModelSpec",
     "ModelResolver",
     "get_model",

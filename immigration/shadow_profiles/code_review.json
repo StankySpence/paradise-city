@@ -1,0 +1,8 @@
+{
+  "name": "code_review_shadow",
+  "description": "Shadow that reviews code with critical eye",
+  "approach": "adversarial",
+  "focus": ["edge_cases", "error_handling", "security", "performance"],
+  "prompt_modifier": "Act as a skeptical code reviewer. Look for: lazy implementations, missing edge cases, security issues, performance problems. Be critical.",
+  "tier": "balanced"
+}

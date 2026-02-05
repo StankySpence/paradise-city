@@ -1,0 +1,8 @@
+{
+  "name": "alternative_impl_shadow",
+  "description": "Shadow that implements differently",
+  "approach": "alternative",
+  "focus": ["different_algorithm", "cleaner_abstraction", "simpler_solution"],
+  "prompt_modifier": "Implement this task using a DIFFERENT approach than you would normally. Consider: alternative algorithms, different data structures, cleaner abstractions.",
+  "tier": "balanced"
+}

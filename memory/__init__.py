@@ -35,10 +35,34 @@ Legacy API (v1 compatibility):
 # v2 API (recommended)
 from memory.v2 import Memory
 
-# v1 API (legacy compatibility)
-from memory.memory import CogneeMemory
+# v1 API (legacy compatibility) - DEPRECATED
+import warnings
+
+def __getattr__(name):
+    """Lazy imports with deprecation warnings for v1 API."""
+    if name == "CogneeMemory":
+        warnings.warn(
+            "CogneeMemory is deprecated. Use memory.v2.Memory instead.",
+            DeprecationWarning,
+            stacklevel=2
+        )
+        # Import from archive for backward compat
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent.parent / ".archive" / "memory"))
+        from memory import CogneeMemory
+        return CogneeMemory
+    elif name == "ResilientMemory":
+        from memory.resilience import ResilientMemory
+        return ResilientMemory
+    elif name == "MemoryStatus":
+        from memory.resilience import MemoryStatus
+        return MemoryStatus
+    elif name == "WriteStatus":
+        from memory.resilience import WriteStatus
+        return WriteStatus
+    raise AttributeError(f"module 'memory' has no attribute '{name}'")
+
 from memory.config import get_config, check_ollama
-from memory.resilience import ResilientMemory, MemoryStatus, WriteStatus
 
 # Core v2 types
 from memory.core.entry import MemoryEntry, MemoryState

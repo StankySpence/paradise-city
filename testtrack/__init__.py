@@ -15,10 +15,16 @@ Usage:
     from testtrack import FeedbackRecorder, TestFeedback
     recorder = FeedbackRecorder()
     recorder.record(TestFeedback("my_test", "factory", True, "ollama", 100.0))
+
+    # Shadow workers for parallel verification
+    from testtrack import ShadowManager, get_shadow_manager
+    manager = get_shadow_manager()
+    shadow_id = manager.assign_shadow("TKT-001", "original output")
 """
 
 from .core import TestRunner, TestCase, TestCase as TestResult, TestStatus
 from .feedback import FeedbackRecorder, TestFeedback
+from .shadow import ShadowManager, ShadowTask, ShadowStatus, get_shadow_manager
 
 __version__ = "0.2.0"
 __all__ = [
@@ -28,4 +34,8 @@ __all__ = [
     "TestStatus",
     "FeedbackRecorder",
     "TestFeedback",
+    "ShadowManager",
+    "ShadowTask",
+    "ShadowStatus",
+    "get_shadow_manager",
 ]

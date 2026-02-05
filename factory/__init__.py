@@ -33,7 +33,7 @@ except ImportError:
     FactoryDaemon = None
 
 try:
-    from factory.escalation import EscalationEngine, EscalationType, EscalationAction
+    from controltower.escalation import EscalationEngine, EscalationType, EscalationAction
 except ImportError:
     EscalationEngine = None
     EscalationType = None

@@ -327,13 +327,13 @@ class ResilientMemory:
         self._cognee_memory = None
 
     def _get_cognee_memory(self):
-        """Lazy load CogneeMemory."""
+        """Lazy load Memory v2."""
         if self._cognee_memory is None:
             try:
-                from memory.memory import CogneeMemory
-                self._cognee_memory = CogneeMemory()
+                from memory.v2 import Memory
+                self._cognee_memory = Memory()
             except Exception as e:
-                self.logger.warning(f"Failed to initialize CogneeMemory: {e}")
+                self.logger.warning(f"Failed to initialize Memory v2: {e}")
                 self._cognee_available = False
         return self._cognee_memory
 

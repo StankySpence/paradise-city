@@ -11,6 +11,8 @@ from typing import Optional
 
 import yaml
 
+from customs.models import CommunicationStyle
+
 # Lazy Governor import for budget-aware routing
 _governor = None
 
@@ -35,6 +37,8 @@ class RoutingResult:
     task_type: Optional[str]
     reason: str
     budget_adjusted: bool = False  # True if tier was lowered due to budget
+    style: Optional[CommunicationStyle] = None  # Communication style
+    style_adjusted: bool = False  # True if tier/provider was adjusted for style
 
 
 class TierRouter:
@@ -69,6 +73,8 @@ class TierRouter:
         task_type: Optional[str] = None,
         sensitivity: str = "public",
         respect_budget: bool = True,
+        agent_id: Optional[str] = None,
+        style: Optional[CommunicationStyle] = None,
     ) -> RoutingResult:
         """
         Route a component/task to appropriate tier.
@@ -78,6 +84,8 @@ class TierRouter:
             task_type: Optional specific task type
             sensitivity: Data sensitivity level
             respect_budget: If True, may downgrade tier based on Governor budget
+            agent_id: Optional agent identifier for trust-based routing
+            style: Optional communication style for provider preference
 
         Returns:
             RoutingResult with tier and reasoning
@@ -92,6 +100,9 @@ class TierRouter:
         # Get component config
         building_config = self.config.get("buildings", {}).get(component)
 
+        tier = None
+        reason = None
+
         if building_config:
             # Check for task-specific override
             if task_type:
@@ -99,44 +110,38 @@ class TierRouter:
                 if task_type in task_overrides:
                     tier = task_overrides[task_type]
                     tier = self._apply_max_tier(tier, max_tier)
-                    return RoutingResult(
-                        tier=tier,
-                        component=component,
-                        task_type=task_type,
-                        reason=f"Task override: {component}.{task_type}",
-                    )
+                    reason = f"Task override: {component}.{task_type}"
 
             # Use building default
-            tier = building_config.get("default_tier", "balanced")
-            tier = self._apply_max_tier(tier, max_tier)
-            return RoutingResult(
-                tier=tier,
-                component=component,
-                task_type=task_type,
-                reason=f"Building default: {component}",
-            )
+            if tier is None:
+                tier = building_config.get("default_tier", "balanced")
+                tier = self._apply_max_tier(tier, max_tier)
+                reason = f"Building default: {component}"
 
         # Check global task types
-        if task_type:
+        if tier is None and task_type:
             task_types = self.config.get("task_types", {})
             if task_type in task_types:
                 tier = task_types[task_type]
                 tier = self._apply_max_tier(tier, max_tier)
-                return RoutingResult(
-                    tier=tier,
-                    component=component,
-                    task_type=task_type,
-                    reason=f"Task type default: {task_type}",
-                )
+                reason = f"Task type default: {task_type}"
 
         # Fallback to balanced
-        tier = self._apply_max_tier("balanced", max_tier)
+        if tier is None:
+            tier = self._apply_max_tier("balanced", max_tier)
+            reason = "Default fallback"
+
         result = RoutingResult(
             tier=tier,
             component=component,
             task_type=task_type,
-            reason="Default fallback",
+            reason=reason,
+            style=style,
         )
+
+        # Apply style-based tier adjustment
+        if style:
+            result = self._apply_style_constraint(result)
 
         # Apply budget-based tier adjustment if enabled
         if respect_budget:
@@ -170,6 +175,71 @@ class TierRouter:
             pass
 
         return tier
+
+    def _apply_style_constraint(self, result: RoutingResult) -> RoutingResult:
+        """
+        Apply communication style-based tier selection.
+
+        Maps styles to tier preferences:
+        - COMMUNICATIVE: prefer powerful (Claude is good at explaining)
+        - DEEP_FOCUS: prefer fast/local (no interruptions, steady work)
+        - RAPID_ITERATION: prefer fast (quick feedback loops)
+        - ANALYTICAL: prefer powerful (thorough analysis)
+        """
+        if not result.style:
+            return result
+
+        style = result.style
+        current_tier = result.tier
+        tier_order = ["fast", "balanced", "powerful"]
+
+        # Style-to-tier preference mapping
+        style_preferences = {
+            CommunicationStyle.COMMUNICATIVE: "powerful",  # Claude excels at explanation
+            CommunicationStyle.DEEP_FOCUS: "fast",         # Local/Ollama for uninterrupted work
+            CommunicationStyle.RAPID_ITERATION: "fast",    # Speed over depth
+            CommunicationStyle.ANALYTICAL: "powerful",     # Thorough analysis
+        }
+
+        preferred_tier = style_preferences.get(style)
+        if not preferred_tier or preferred_tier == current_tier:
+            return result
+
+        # Only adjust if it makes sense (don't downgrade ANALYTICAL from powerful)
+        try:
+            current_idx = tier_order.index(current_tier)
+            preferred_idx = tier_order.index(preferred_tier)
+
+            # For DEEP_FOCUS and RAPID_ITERATION, allow downgrade to fast
+            if style in (CommunicationStyle.DEEP_FOCUS, CommunicationStyle.RAPID_ITERATION):
+                if current_idx > preferred_idx:
+                    return RoutingResult(
+                        tier=preferred_tier,
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (style: {style.value} → {preferred_tier})",
+                        budget_adjusted=result.budget_adjusted,
+                        style=style,
+                        style_adjusted=True,
+                    )
+
+            # For COMMUNICATIVE and ANALYTICAL, allow upgrade to powerful
+            if style in (CommunicationStyle.COMMUNICATIVE, CommunicationStyle.ANALYTICAL):
+                if current_idx < preferred_idx:
+                    return RoutingResult(
+                        tier=preferred_tier,
+                        component=result.component,
+                        task_type=result.task_type,
+                        reason=f"{result.reason} (style: {style.value} → {preferred_tier})",
+                        budget_adjusted=result.budget_adjusted,
+                        style=style,
+                        style_adjusted=True,
+                    )
+
+        except ValueError:
+            pass  # Unknown tier, don't adjust
+
+        return result
 
     def _apply_budget_constraint(self, result: RoutingResult) -> RoutingResult:
         """
@@ -299,6 +369,7 @@ def route_task(
     component: str,
     task_type: Optional[str] = None,
     sensitivity: str = "public",
+    style: Optional[CommunicationStyle] = None,
 ) -> str:
     """
     Route a task to appropriate tier.
@@ -309,11 +380,12 @@ def route_task(
         component: Building or component name
         task_type: Optional task type
         sensitivity: Data sensitivity level
+        style: Optional communication style for tier preference
 
     Returns:
         Tier name (fast, balanced, powerful)
     """
-    result = get_router().route(component, task_type, sensitivity)
+    result = get_router().route(component, task_type, sensitivity, style=style)
     return result.tier
 
 
@@ -321,6 +393,7 @@ def get_routing_result(
     component: str,
     task_type: Optional[str] = None,
     sensitivity: str = "public",
+    style: Optional[CommunicationStyle] = None,
 ) -> RoutingResult:
     """
     Get full routing result with reasoning.
@@ -329,15 +402,72 @@ def get_routing_result(
         component: Building or component name
         task_type: Optional task type
         sensitivity: Data sensitivity level
+        style: Optional communication style for tier preference
 
     Returns:
         RoutingResult with tier and reasoning
     """
-    return get_router().route(component, task_type, sensitivity)
+    return get_router().route(component, task_type, sensitivity, style=style)
 
 
 # Alias for backwards compatibility and intuitive naming
 route_to_tier = route_task
+
+
+def route_with_trust(agent_id: str, task_complexity: str = "balanced") -> str:
+    """
+    Route based on agent trust level.
+
+    Convenience function that determines tier based on trust alone.
+
+    Args:
+        agent_id: Agent identifier
+        task_complexity: Hint for fallback (unused when trust available)
+
+    Returns:
+        Tier name (fast, balanced, powerful)
+    """
+    manager, TrustLevel = get_trust_manager()
+    if manager is None or TrustLevel is None:
+        return "balanced"  # Default when trust unavailable
+
+    try:
+        level = manager.get_level(agent_id)
+        if level >= TrustLevel.L2:
+            return "powerful"
+        elif level >= TrustLevel.L1:
+            return "balanced"
+        return "fast"
+    except Exception:
+        return "balanced"  # Graceful degradation
+
+
+def route_with_style(
+    component: str,
+    style: CommunicationStyle,
+    task_type: Optional[str] = None,
+    sensitivity: str = "public",
+) -> RoutingResult:
+    """
+    Route with communication style preference.
+
+    Convenience function that routes with style-aware tier selection.
+
+    Args:
+        component: Building or component name
+        style: Communication style preference
+        task_type: Optional task type
+        sensitivity: Data sensitivity level
+
+    Returns:
+        RoutingResult with style-adjusted tier
+    """
+    return get_router().route(
+        component=component,
+        task_type=task_type,
+        sensitivity=sensitivity,
+        style=style,
+    )
 
 
 if __name__ == "__main__":
@@ -347,11 +477,20 @@ if __name__ == "__main__":
     parser.add_argument("component", help="Component/building name")
     parser.add_argument("--task", "-t", help="Task type")
     parser.add_argument("--sensitivity", "-s", default="public", help="Sensitivity")
+    parser.add_argument(
+        "--style",
+        choices=["communicative", "deep_focus", "rapid_iteration", "analytical"],
+        help="Communication style preference",
+    )
 
     args = parser.parse_args()
 
-    result = get_routing_result(args.component, args.task, args.sensitivity)
+    style = CommunicationStyle(args.style) if args.style else None
+    result = get_routing_result(args.component, args.task, args.sensitivity, style=style)
     print(f"Component: {result.component}")
     print(f"Task: {result.task_type or 'default'}")
     print(f"Tier: {result.tier}")
     print(f"Reason: {result.reason}")
+    if result.style:
+        print(f"Style: {result.style.value}")
+        print(f"Style adjusted: {result.style_adjusted}")

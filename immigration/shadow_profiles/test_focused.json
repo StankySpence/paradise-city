@@ -1,0 +1,8 @@
+{
+  "name": "test_focused_shadow",
+  "description": "Shadow that focuses on testability",
+  "approach": "test_first",
+  "focus": ["test_coverage", "edge_cases", "mock_boundaries"],
+  "prompt_modifier": "Before implementing, write comprehensive tests. Focus on edge cases, error conditions, and boundary testing.",
+  "tier": "fast"
+}

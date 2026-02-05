@@ -8,18 +8,18 @@ Usage:
     python memory/cartographer.py
 """
 
-from memory.memory import CogneeMemory
+from memory.v2 import Memory
 
 
 def generate_map() -> str:
     """Generate ASCII map of the Memory building."""
     # Get current stats
     try:
-        memory = CogneeMemory()
+        memory = Memory()
         stats = memory.stats()
-        total = stats.get("total_memories", 0)
-        sources = stats.get("sources", {})
-        avg_quality = stats.get("avg_quality", 0)
+        total = stats.get("total", 0)
+        sources = stats.get("by_source", {})
+        avg_quality = stats.get("retention_rate", 0)
     except Exception:
         total = 0
         sources = {}

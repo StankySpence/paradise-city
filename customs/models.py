@@ -7,9 +7,18 @@ provider/model combinations based on config and availability.
 """
 
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Optional
 import yaml
+
+
+class CommunicationStyle(str, Enum):
+    """Agent communication style for task matching."""
+    COMMUNICATIVE = "communicative"    # Good for coordination, interruptible
+    DEEP_FOCUS = "deep_focus"          # Heads-down implementation
+    RAPID_ITERATION = "rapid_iteration"  # Fast feedback loops
+    ANALYTICAL = "analytical"          # Careful analysis, thorough
 
 
 @dataclass
@@ -19,6 +28,7 @@ class ModelSpec:
     model: str
     tier: str
     is_fallback: bool = False
+    style: Optional[CommunicationStyle] = None  # Communication style hint
 
 
 class ModelResolver:

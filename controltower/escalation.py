@@ -1,16 +1,39 @@
 #!/usr/bin/env python3
 """
-Control Tower Escalation Engine
+Control Tower Escalation Engine - WORK/TICKET ESCALATION
 
-Handles escalation logic for work items across all buildings:
-- Exceed time thresholds
-- Exceed cost thresholds
-- Are blocked too long
-- Have too many retries
-- Match priority escalation rules
+This module handles WORK ITEM and TICKET escalation when thresholds are breached.
+It is responsible for detecting when tickets need intervention and deciding what
+action to take (spawn helper, reassign, abort, etc.).
 
-This module enforces escalation policy at the Control Tower level,
-receiving escalation requests from Factory and other buildings.
+NOT FOR HUMAN NOTIFICATION:
+    Human notification (Slack alerts, approval requests, etc.) is handled by
+    postal/escalation.py. This module focuses on work routing decisions.
+    When this module triggers ESCALATE_HUMAN, it creates a request file that
+    Postal picks up for delivery.
+
+WHEN TICKETS GET ESCALATED:
+    - Time exceeded: Ticket running longer than threshold (default 10 min)
+    - Cost exceeded: Ticket cost exceeds budget (default $0.50)
+    - Turns exceeded: Too many LLM turns (default 20)
+    - Retries exceeded: Too many failed attempts (default 3)
+    - Blocked too long: Ticket stuck in blocked state
+    - Deadlock: Circular dependency detected
+    - Stale worker: Worker heartbeat missing
+    - Pass timeout: Inter-building pass request timed out
+
+KEY CLASSES:
+    - EscalationEngine: Main class that checks tickets and executes actions
+    - EscalationType: Enum of violation types (TIME_EXCEEDED, COST_EXCEEDED, etc.)
+    - EscalationAction: Enum of responses (NOTIFY, SPAWN_HELPER, REASSIGN,
+                        ESCALATE_HUMAN, ABORT, RETRY)
+    - EscalationRule: Defines trigger -> action mappings with thresholds
+    - Escalation: A triggered escalation event record
+
+DATA FLOW:
+    Factory/Radar detects issue -> check_ticket() or check_factory_tickets()
+    -> Matches against EscalationRules -> Creates Escalation event
+    -> execute_action() writes request files -> Orchestrator/Postal picks up
 
 Usage:
     python escalation.py check --ticket-id abc123
