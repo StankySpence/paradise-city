@@ -48,7 +48,7 @@ Background process that:
 | `escalation.py` | Failure handling and escalation |
 | `heat.py` | Load monitoring |
 | `passes.py` | Worker access control |
-| `lifecycle.py` | Full agent lifecycle orchestration (planned) |
+| `lifecycle.py` | Full agent lifecycle orchestration (active) |
 
 ## Integration
 
@@ -56,6 +56,8 @@ Background process that:
 - **To Test Track:** Completed work for verification
 - **To Repair Shop:** Failed tasks for debugging
 - **From Governor:** Budget approval for spawns
+- **From Immigration:** Agent assembly, swarm coordination, skill trees
+- **Via Lifecycle:** `run_swarm_with_lifecycle()` triggers feedback, trust, memory, trajectory, shift handoff per agent
 
 ## CLI
 
@@ -234,11 +236,24 @@ python factory/orchestrator.py status | grep PENDING | head -10
 
 ---
 
+## Lifecycle Integration
+
+`factory/lifecycle.py` orchestrates the full agent lifecycle, triggered by `immigration.swarm_engine.run_swarm_with_lifecycle()`:
+
+| Step | System | Action |
+|------|--------|--------|
+| 1 | `prepare_spawn()` | Load charter + memory context + shift context |
+| 2 | `record_completion()` | Triggers 7 subsystems per agent: |
+| 2a | agent_registry | Record agent stats |
+| 2b | feedback | Record model/tier success rates |
+| 2c | grid → trust | Publish trust update via Grid |
+| 2d | memory.add() | Store pattern (success) or pitfall (failure) |
+| 2e | memory.review() | FSRS-6 reinforcement of injected memories |
+| 2f | trajectory | Capture execution narrative |
+| 2g | shift_change | Create handoff for next agent |
+
 ## Future Enhancements
 
 - WebSocket-based live dashboard
 - Distributed worker pools
 - Cross-machine coordination
-- Charter-based agent isolation
-- Memory integration for context
-- Shift change protocol for session continuity

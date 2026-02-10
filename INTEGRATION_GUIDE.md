@@ -102,6 +102,46 @@ Museum (archives for future reference)
 
 ---
 
+## 5. Swarm Lifecycle Flow (Claude Bridge)
+
+```
+SwarmEngine.run_swarm() or run_swarm_with_lifecycle()
+    ↓
+For each agent (parallel via asyncio.gather):
+    ↓
+PRE-SPAWN:
+  Governor.request_spawn() → Budget gate
+  Watchdog.register_spawn() → Orphan detection
+  Charter injection → Agent identity scoping
+    ↓
+EXECUTE:
+  "claude"        → Port API (force_cloud=True)
+  "claude-native" → Claude Code CLI subprocess
+  "ollama"        → OllamaAdapter (local, FREE)
+    ↓
+POST-SPAWN:
+  Governor.record_spend() + record_token_usage()
+  Watchdog.record_completion()
+  TimeKeeper.record_completion()
+  Customs.store_routing_outcome()
+    ↓
+LIFECYCLE (via run_swarm_with_lifecycle only):
+  LifecycleOrchestrator.prepare_spawn()
+  LifecycleOrchestrator.record_completion() →
+    agent_registry, feedback, grid→trust,
+    memory, FSRS-6 review, trajectory, shift_change
+```
+
+**Key Files:**
+- `immigration/swarm_engine.py` - Swarm coordination + Claude bridge
+- `factory/lifecycle.py` - Lifecycle orchestrator (7 subsystems)
+- `port/client.py` - LLM transport (Anthropic SDK)
+- `controltower/governor/governor.py` - Budget management
+- `immigration/watchdog.py` - Orphan detection
+- `customs/integration.py` - Routing outcome storage
+
+---
+
 ## Building Integration Matrix
 
 | Building | Sends To | Receives From | Communication Type |
@@ -111,8 +151,8 @@ Museum (archives for future reference)
 | **Postal** | All | All | Handoffs, messages |
 | **Test Track** | Factory, Repair Shop | Factory, Postal | Test results, failures |
 | **Repair Shop** | Factory, Test Track | Factory, Test Track | Fixes, diagnostics |
-| **Academy** | Port | Control Tower | Mode selection, agent assembly |
-| **Port** | Library, Academy | Academy, Library | Model routing, LLM requests |
+| **Immigration** | Factory, Port, Customs | Control Tower, Factory | Agent assembly, swarm coordination, skill trees |
+| **Port** | Immigration, Library | Immigration, Library | Model routing, LLM requests |
 | **Library** | Factory, Lab | Control Tower, Port | Research synthesis |
 | **Lab** | Factory | Library | Improvement discoveries |
 | **Museum** | All (maps) | All (via Postal) | Map artifacts |
@@ -412,4 +452,4 @@ def test_factory_to_testtrack():
 
 ---
 
-**Last Updated:** 2026-01-23
+**Last Updated:** 2026-02-05

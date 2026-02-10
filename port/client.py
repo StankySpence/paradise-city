@@ -90,9 +90,19 @@ class PortClient:
 
     # Cloud model mappings by tier
     ANTHROPIC_MODELS = {
-        "fast": "claude-3-haiku-20240307",
-        "balanced": "claude-sonnet-4-20250514",
-        "powerful": "claude-opus-4-20250514",
+        "fast": "claude-haiku-4-5-20251001",
+        "balanced": "claude-sonnet-4-5-20250929",
+        "powerful": "claude-opus-4-6",
+    }
+
+    # Tier-based temperature defaults
+    # fast: low temp for deterministic, quick answers
+    # balanced: moderate for general-purpose tasks
+    # powerful: excluded — adaptive thinking controls this
+    TIER_TEMPERATURES = {
+        "fast": 0.3,
+        "balanced": 0.5,
+        "powerful": 0.0,  # unused when thinking is on
     }
 
     GEMINI_MODELS = {
@@ -731,7 +741,7 @@ class PortClient:
         prompt: str,
         tier: str,
         system: Optional[str] = None,
-        temperature: float = 0.7,
+        temperature: Optional[float] = None,
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
@@ -749,25 +759,39 @@ class PortClient:
         # Build messages for Anthropic format
         messages = [{"role": "user", "content": prompt}]
 
+        # Build API call kwargs
+        api_kwargs = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system or "You are a helpful assistant.",
+            "messages": messages,
+        }
+
+        # Enable adaptive thinking for powerful tier (Opus 4.6)
+        use_thinking = kwargs.get("use_thinking", tier == "powerful")
+        if use_thinking:
+            api_kwargs["thinking"] = {"type": "adaptive"}
+        else:
+            # Use caller's temperature if provided, otherwise tier default
+            temp = temperature if temperature is not None else self.TIER_TEMPERATURES.get(tier, 0.5)
+            api_kwargs["temperature"] = temp
+
         # Run sync client in executor for async compatibility
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(
             None,
-            lambda: client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                system=system or "You are a helpful assistant.",
-                messages=messages,
-                temperature=temperature,
-            ),
+            lambda: client.messages.create(**api_kwargs),
         )
 
         latency = (datetime.now() - start).total_seconds() * 1000
 
-        # Extract content
+        # Extract content (skip thinking blocks)
         content = ""
         if response.content:
-            content = response.content[0].text
+            for block in response.content:
+                if block.type == "text":
+                    content = block.text
+                    break
 
         # Calculate actual cost
         tokens_in = response.usage.input_tokens
@@ -793,7 +817,7 @@ class PortClient:
         self,
         messages: list[dict],
         tier: str,
-        temperature: float = 0.7,
+        temperature: Optional[float] = None,
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
@@ -818,23 +842,38 @@ class PortClient:
         client = self._get_anthropic_client()
         start = datetime.now()
 
+        # Build API call kwargs
+        api_kwargs = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": chat_messages,
+        }
+
+        # Enable adaptive thinking for powerful tier (Opus 4.6)
+        use_thinking = kwargs.get("use_thinking", tier == "powerful")
+        if use_thinking:
+            api_kwargs["thinking"] = {"type": "adaptive"}
+        else:
+            # Use caller's temperature if provided, otherwise tier default
+            temp = temperature if temperature is not None else self.TIER_TEMPERATURES.get(tier, 0.5)
+            api_kwargs["temperature"] = temp
+
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(
             None,
-            lambda: client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                system=system,
-                messages=chat_messages,
-                temperature=temperature,
-            ),
+            lambda: client.messages.create(**api_kwargs),
         )
 
         latency = (datetime.now() - start).total_seconds() * 1000
 
+        # Extract content (skip thinking blocks)
         content = ""
         if response.content:
-            content = response.content[0].text
+            for block in response.content:
+                if block.type == "text":
+                    content = block.text
+                    break
 
         tokens_in = response.usage.input_tokens
         tokens_out = response.usage.output_tokens
@@ -866,11 +905,11 @@ class PortClient:
         """Calculate actual cost for Anthropic call."""
         # Pricing per 1M tokens (as of 2025)
         pricing = {
-            "claude-3-haiku-20240307": {"input": 0.25, "output": 1.25},
-            "claude-sonnet-4-20250514": {"input": 3.0, "output": 15.0},
-            "claude-opus-4-20250514": {"input": 15.0, "output": 75.0},
+            "claude-haiku-4-5-20251001": {"input": 0.80, "output": 4.0},
+            "claude-sonnet-4-5-20250929": {"input": 3.0, "output": 15.0},
+            "claude-opus-4-6": {"input": 15.0, "output": 75.0},
         }
-        rates = pricing.get(model, pricing["claude-sonnet-4-20250514"])
+        rates = pricing.get(model, pricing["claude-sonnet-4-5-20250929"])
         return (input_tokens * rates["input"] + output_tokens * rates["output"]) / 1_000_000
 
     # =========================================================================

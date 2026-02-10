@@ -207,16 +207,38 @@ Generates detailed plans for Factory:
 
 ## Multi-Agent Swarms
 
-Control Tower launches reasoning swarms that combine multiple agents (Claude, Gemini, Kiro) with different reasoning modes:
+Control Tower launches reasoning swarms that combine multiple agents with different reasoning modes and providers:
 
-| Profile | Modes | Use Case |
-|---------|-------|----------|
-| **AUDIT** | 79, 41, 43, 80 | "What's wrong with this?" |
-| **IDEATION** | 14, 13, 17, 59 | "What features should we add?" |
-| **DECISION** | 45, 11, 49, 46 | "Should we do X or Y?" |
-| **POSTMORTEM** | 39, 37, 40, 73 | "Why did this fail?" |
-| **STRATEGY** | 55, 43, 42, 63 | "What's our competitive move?" |
-| **RISK** | 79, 49, 20, 50 | "What could go wrong?" |
+| Profile | Modes | Providers | Use Case |
+|---------|-------|-----------|----------|
+| **AUDIT** | 79, 41, 43, 80 | ollama | "What's wrong with this?" |
+| **AUDIT_NATIVE** | 79, 43 | claude-native, claude | Deep audit with file access |
+| **IDEATION** | 14, 13, 17, 59 | ollama | "What features should we add?" |
+| **DECISION** | 45, 11, 49, 46 | ollama | "Should we do X or Y?" |
+| **POSTMORTEM** | 39, 37, 40, 73 | ollama | "Why did this fail?" |
+| **STRATEGY** | 55, 43, 42, 63 | ollama | "What's our competitive move?" |
+| **RISK** | 79, 49, 20, 50 | ollama | "What could go wrong?" |
+
+### Swarm Providers
+
+| Provider | Backend | Cost | Use Case |
+|----------|---------|------|----------|
+| `ollama` | OllamaAdapter (local) | FREE | Quick local analysis |
+| `claude` | Port API (Anthropic SDK) | Governor-tracked | Cloud analysis, budget-gated |
+| `claude-native` | Claude Code CLI subprocess | Estimated from pricing table | Full agent capability with file access |
+
+### Governor Integration (Swarm)
+
+Governor gates every Claude swarm spawn:
+1. `Governor.request_spawn(building, cost_estimate, provider)` — pre-flight budget check
+2. `Governor.record_spend(building, cost)` — post-completion cost recording
+3. `Governor.record_token_usage(ticket_id, tokens_in, tokens_out, model)` — token tracking
+
+### TimeKeeper Integration (Swarm)
+
+TimeKeeper tracks duration for every swarm agent:
+- `TimeKeeper.record_completion(task_id, task_type, building, started, completed, success)`
+- Feeds estimation model for future swarm planning
 
 ## Integration
 

@@ -189,7 +189,7 @@ fn spec_anthropic() -> ProviderSpec {
         health_check: Some(HealthCheckSpec {
             method: "api_call".into(),
             endpoint: Some("https://api.anthropic.com/v1/messages".into()),
-            test_payload: Some(r#"{"model":"claude-3-haiku-20240307","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}"#.into()),
+            test_payload: Some(r#"{"model":"claude-haiku-4-5-20251001","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}"#.into()),
             success_codes: Some(vec![200]),
             auth_header: Some("x-api-key".into()),
             auth_prefix: None,

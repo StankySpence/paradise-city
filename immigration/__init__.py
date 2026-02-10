@@ -88,6 +88,8 @@ from .swarm_engine import (
     SwarmResult,
     run_swarm,
     run_swarm_async,
+    run_swarm_with_lifecycle,
+    run_swarm_with_lifecycle_async,
     spawn_agents,
 )
 
@@ -132,6 +134,8 @@ __all__ = [
     "spawn_agents",
     "run_swarm",
     "run_swarm_async",
+    "run_swarm_with_lifecycle",
+    "run_swarm_with_lifecycle_async",
     # Staffing
     "StaffingManager",
     "StaffingRoster",

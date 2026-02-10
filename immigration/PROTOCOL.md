@@ -88,10 +88,44 @@ python -m immigration.registry status              # Show agent status
 | Profile | Purpose | Agents |
 |---------|---------|--------|
 | `audit.json` | Critical analysis | 4 (adversarial, diagnostic, systems, debiasing) |
+| `audit_native.json` | Deep audit with Claude Code native agents | 2 (code-auditor, architecture-reviewer) |
 | `security_hardening.json` | Security fixes in parallel | 4 (security_utilities, shell_fix, testtrack_fix, docs) |
 | `charter_implementation.json` | Create CHARTER.md files | 4 (loader, factory, rnd, controltower) |
 | `decision.json` | Multi-perspective decisions | 4 |
 | `risk.json` | Risk assessment | 4 |
+
+---
+
+## Swarm Providers
+
+| Provider | Backend | Cost Tracking | Use Case |
+|----------|---------|---------------|----------|
+| `ollama` | OllamaAdapter (local) | Free | Quick local analysis |
+| `claude` | Port API (Anthropic SDK) | Governor-tracked | Cloud analysis, budget-gated |
+| `claude-native` | Claude Code CLI subprocess | Estimated from pricing table | Full agent capability with file access |
+| `gemini` | Antigrav adapter (placeholder) | TBD | Cross-provider synthesis |
+
+### Integration Points (per spawn)
+
+**Pre-spawn:**
+1. `Governor.request_spawn()` — Budget gate
+2. `Watchdog.register_spawn()` — Orphan detection
+
+**Post-spawn:**
+3. `Governor.record_spend()` — Cost tracking
+4. `Governor.record_token_usage()` — Token tracking
+5. `Watchdog.record_completion()` — Clear orphan alert
+6. `TimeKeeper.record_completion()` — Duration learning
+7. `Customs.store_routing_outcome()` — Routing memory
+
+**Lifecycle (via `run_swarm_with_lifecycle()`):**
+8. `agent_registry.record_completion()` — Agent stats
+9. `feedback.record_outcome()` — Model/tier success rates
+10. `grid.publish_sync()` — Trust updates
+11. `memory.add()` — Pattern/pitfall storage
+12. `memory.review()` — FSRS-6 reinforcement
+13. `_capture_trajectory()` — Execution narrative
+14. `shift_change.create_handoff()` — Shift handoff
 
 ---
 

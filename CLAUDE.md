@@ -137,6 +137,14 @@ The underlying `factory/spawner.py` is internal implementation (deprecated for d
 | **powerful** | Complex/Human-facing | Claude Sonnet/Opus |
 | **embedding** | Vector embeddings | Ollama nomic |
 
+### Swarm Providers
+| Provider | Backend | Budget |
+|----------|---------|--------|
+| `ollama` | Local OllamaAdapter | Free |
+| `claude` | Port API (Anthropic SDK) | Governor-tracked |
+| `claude-native` | Claude Code CLI subprocess | Estimated |
+| `gemini` | Antigrav adapter | TBD |
+
 ### Self-Improvement Flow
 ```
 Control Tower (directive + plan) --> Factory (execute) --> Test Track (verify) --> Complete
@@ -222,6 +230,8 @@ python -m streetsweeper sweep deep        # Deep analysis
 python -m immigration.swarm_engine list       # List profiles
 python -m immigration.swarm_engine info audit # Show profile details
 python -m immigration.swarm_engine run audit  # Run swarm
+python -m immigration.swarm_engine run audit --lifecycle  # Run with full lifecycle integration
+python -m immigration.swarm_engine run audit_native  # Run with Claude Code native agents
 ```
 
 ### Port Client
@@ -328,6 +338,7 @@ For parallel execution, use swarm profiles in `immigration/swarm_profiles/`:
 | Profile | Purpose |
 |---------|---------|
 | `audit.json` | Critical analysis of code/architecture |
+| `audit_native.json` | Deep audit with Claude Code native agents |
 | `security_hardening.json` | Security fixes with file locks |
 | `charter_implementation.json` | Create CHARTER.md files in parallel |
 | `decision.json` | Multi-perspective decision making |
