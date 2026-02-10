@@ -65,6 +65,8 @@ except ImportError:
 # Control Tower integration (lazy load)
 _ct_trust_manager = None
 _work_registry = None
+_memory_instance = None
+_reflection_agent = None
 
 
 def get_ct_trust_manager():
@@ -89,6 +91,30 @@ def get_work_registry():
         except ImportError:
             _work_registry = None
     return _work_registry
+
+def get_memory():
+    """Get Memory v2 for FSRS-6 review."""
+    global _memory_instance
+    if _memory_instance is None:
+        try:
+            from memory.v2 import Memory
+            _memory_instance = Memory()
+        except ImportError:
+            _memory_instance = None
+    return _memory_instance
+
+
+def get_reflection_agent():
+    """Get ReflectionAgent for periodic self-improvement."""
+    global _reflection_agent
+    if _reflection_agent is None:
+        try:
+            from controltower.reflection import ReflectionAgent
+            _reflection_agent = ReflectionAgent()
+        except ImportError:
+            _reflection_agent = None
+    return _reflection_agent
+
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
@@ -143,6 +169,9 @@ DAEMON_PID_FILE = FACTORY_ROOT / "daemon.pid"
 DAEMON_LOG_FILE = FACTORY_ROOT / "daemon.log"
 DAEMON_STATUS_FILE = FACTORY_ROOT / "daemon_status.json"
 TICK_INTERVAL = 10  # seconds
+REFLECTION_INTERVAL = 360  # ticks (~1 hour at 10s/tick)
+MEMORY_REVIEW_BATCH = 5  # Max memories to review per tick
+MIN_DUE_FOR_REFLECTION = 3  # Minimum due memories to trigger reflection
 
 
 def setup_logging() -> logging.Logger:
@@ -207,6 +236,8 @@ class FactoryDaemon:
             "workers_terminated": 0,
             "trust_changes": 0,
             "directives_processed": 0,
+            "memories_reviewed": 0,
+            "reflections_triggered": 0,
         }
 
     def start(self, test_mode: bool = False):
@@ -285,7 +316,13 @@ class FactoryDaemon:
             # 7. Check trust promotions
             trust_count = self.check_trust()
 
-            # 8. Update dashboard
+            # 8. Review due memories (FSRS-6)
+            memory_count = self.review_memories()
+
+            # 9. Check if reflection is due
+            reflection_count = self.check_reflection()
+
+            # 10. Update dashboard
             self.update_dashboard()
 
             elapsed = (datetime.now() - tick_start).total_seconds()
@@ -293,7 +330,7 @@ class FactoryDaemon:
                 f"Tick {self.ticks + 1} complete in {elapsed:.2f}s: "
                 f"directives={directives_count}, tickets={tickets_count}, passes={passes_count}, "
                 f"heartbeats={heartbeat_count}, escalations={escalation_count}, "
-                f"trust={trust_count}"
+                f"trust={trust_count}, memories={memory_count}, reflections={reflection_count}"
             )
 
         except Exception as e:
@@ -1040,6 +1077,88 @@ class FactoryDaemon:
 
         except Exception as e:
             self.logger.warning(f"Error updating dashboard: {e}")
+
+    def review_memories(self) -> int:
+        """Review FSRS-6 due memories — lightweight, runs every tick."""
+        memory = get_memory()
+        if not memory:
+            return 0
+
+        try:
+            due = memory.get_due(limit=MEMORY_REVIEW_BATCH)
+            if not due:
+                return 0
+
+            reviewed = 0
+            for mem in due:
+                try:
+                    memory.review(mem["id"], rating=3)  # Good = reinforce
+                    reviewed += 1
+                except Exception:
+                    pass
+
+            if reviewed > 0:
+                self.stats["memories_reviewed"] += reviewed
+                self.logger.debug(f"Reviewed {reviewed} due memories")
+
+            return reviewed
+
+        except Exception as e:
+            self.logger.warning(f"Memory review error: {e}")
+            return 0
+
+    def check_reflection(self) -> int:
+        """Trigger periodic reflection — expensive, runs every REFLECTION_INTERVAL ticks."""
+        # Only check on interval boundary
+        if self.ticks == 0 or (self.ticks + 1) % REFLECTION_INTERVAL != 0:
+            return 0
+
+        agent = get_reflection_agent()
+        if not agent:
+            return 0
+
+        try:
+            # Check if there's enough context to make reflection worthwhile
+            memory = get_memory()
+            due_count = 0
+            if memory:
+                try:
+                    due = memory.get_due(limit=50)
+                    due_count = len(due) if due else 0
+                except Exception:
+                    pass
+
+            if due_count < MIN_DUE_FOR_REFLECTION:
+                self.logger.debug(
+                    f"Skipping reflection: only {due_count} due memories "
+                    f"(need {MIN_DUE_FOR_REFLECTION})"
+                )
+                return 0
+
+            # Run reflection asynchronously
+            import asyncio
+            self.logger.info(
+                f"Triggering periodic reflection ({due_count} due memories)"
+            )
+
+            try:
+                loop = asyncio.get_event_loop()
+                if loop.is_running():
+                    # Already in async context — schedule as task
+                    asyncio.ensure_future(agent.reflect(depth=1))
+                else:
+                    loop.run_until_complete(agent.reflect(depth=1))
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                loop.run_until_complete(agent.reflect(depth=1))
+
+            self.stats["reflections_triggered"] += 1
+            return 1
+
+        except Exception as e:
+            self.logger.warning(f"Reflection trigger error: {e}")
+            return 0
 
     def stop(self):
         """Graceful shutdown."""
