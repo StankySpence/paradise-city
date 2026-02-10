@@ -1,0 +1,50 @@
+{
+  "name": "REFLECTION",
+  "description": "Autonomous reflection using REFLECTIVE cluster modes (51-60)",
+  "use_case": "Self-improvement through memory review, pattern analysis, and metacognition",
+  "modes": [51, 52, 53, 54],
+  "agent_mix": {
+    "ollama": 1.0
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 51,
+      "role": "self-assessor",
+      "focus": "Evaluate recent performance and identify growth areas"
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 52,
+      "role": "lesson-extractor",
+      "focus": "Extract actionable lessons from recent experiences"
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 53,
+      "role": "mistake-analyst",
+      "focus": "Analyze mistakes without blame and find root causes"
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 54,
+      "role": "success-replicator",
+      "focus": "Identify what worked well and how to replicate it"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 2,
+    "consensus_threshold": 0.3,
+    "require_cross_provider": false
+  },
+  "completion_policy": "best_effort",
+  "timeout_seconds": 120
+}

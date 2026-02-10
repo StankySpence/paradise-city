@@ -1,0 +1,35 @@
+{
+  "name": "AUDIT_NATIVE",
+  "description": "Deep audit with Claude Code native agents (file access + tools)",
+  "use_case": "Code audit requiring file system access and tool execution",
+  "modes": [79, 43],
+  "agent_mix": {
+    "claude-native": 0.5,
+    "claude": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude-native",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "code-auditor",
+      "focus": "Read source files and find security vulnerabilities"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "architecture-reviewer",
+      "focus": "Analyze design patterns and anti-patterns"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 1,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": false
+  },
+  "completion_policy": "best_effort",
+  "timeout_seconds": 180
+}
