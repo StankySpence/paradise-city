@@ -27,26 +27,28 @@ from factory.orchestrator import (
     HEALTH_DIR,
 )
 
+# Catch TypeError alongside ImportError — Python 3.9 can't evaluate
+# the 3.10+ union syntax (Type | None) used in some downstream modules.
 try:
     from factory.daemon import FactoryDaemon as FactoryDaemon
-except ImportError:
+except (ImportError, TypeError):
     FactoryDaemon = None
 
 try:
     from controltower.escalation import EscalationEngine, EscalationType, EscalationAction
-except ImportError:
+except (ImportError, TypeError):
     EscalationEngine = None
     EscalationType = None
     EscalationAction = None
 
 try:
     from factory.heat import HeatMonitor
-except ImportError:
+except (ImportError, TypeError):
     HeatMonitor = None
 
 try:
     from factory.passes import PassManager, WorkerPass
-except ImportError:
+except (ImportError, TypeError):
     PassManager = None
     WorkerPass = None
 
@@ -57,7 +59,7 @@ try:
         ReviewDecision,
         get_supervisor,
     )
-except ImportError:
+except (ImportError, TypeError):
     FactorySupervisor = None
     SupervisorReview = None
     ReviewDecision = None
@@ -65,7 +67,7 @@ except ImportError:
 
 try:
     from factory.protocol import STATION_MAP, HEAT_LEVEL_MAP
-except ImportError:
+except (ImportError, TypeError):
     STATION_MAP = None
     HEAT_LEVEL_MAP = None
 
