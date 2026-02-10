@@ -99,6 +99,7 @@ class Spawner:
     Integrates with:
     - Immigration for agent lifecycle
     - Building charters for context
+    - Infrastructure briefing for pre-spawn context
     - TimeKeeper for duration tracking
     - Heartbeat monitoring for health
     """
@@ -112,8 +113,41 @@ class Spawner:
                 stacklevel=2
             )
         self.active_workers: dict[str, SpawnedWorker] = {}
+        self._briefing_assembler = None
         ACTIVE_WORKERS.mkdir(parents=True, exist_ok=True)
         self._load_active_workers()
+
+    @property
+    def briefing_assembler(self):
+        """Lazy-load BriefingAssembler from infrastructure."""
+        if self._briefing_assembler is None:
+            try:
+                from infrastructure.briefing import BriefingAssembler
+                self._briefing_assembler = BriefingAssembler()
+            except ImportError:
+                pass
+        return self._briefing_assembler
+
+    def _assemble_briefing(self, building: str, ticket_data: dict) -> str:
+        """Assemble a real briefing from infrastructure, fallback to default."""
+        if self.briefing_assembler is None:
+            return "Standard briefing"
+
+        try:
+            task_context = {
+                "ticket_id": ticket_data.get("id", "unknown"),
+                "description": ticket_data.get("description", ""),
+                "priority": ticket_data.get("priority", "P2"),
+            }
+            packet = self.briefing_assembler.assemble(
+                agent_type="worker",
+                building=building,
+                task_context=task_context,
+                max_tokens=500,
+            )
+            return self.briefing_assembler.to_prompt(packet)
+        except Exception:
+            return "Standard briefing"
 
     def _load_active_workers(self):
         """Load active workers from disk."""
@@ -333,7 +367,7 @@ Report completion when done.
             ticket_id=validated.id,
             ticket_description=validated.description,
             priority=validated.priority,
-            briefing="Standard briefing"  # TODO: integrate actual briefing
+            briefing=self._assemble_briefing(building, ticket_data)
         )
 
         # Create worker prompt
