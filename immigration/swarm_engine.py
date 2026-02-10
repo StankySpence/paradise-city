@@ -73,6 +73,10 @@ class SwarmAgent:
     error: Optional[str] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    # Cost/token tracking from port response
+    cost: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
 
     @property
     def duration_seconds(self) -> Optional[float]:
@@ -555,6 +559,11 @@ class SwarmEngine:
             actual_cost = self._estimate_claude_cost(
                 agent.model, response.tokens_in, response.tokens_out
             )
+
+            # Store cost/token data on agent for lifecycle tracking
+            agent.cost = actual_cost
+            agent.tokens_in = response.tokens_in
+            agent.tokens_out = response.tokens_out
 
             # Post-spawn: cost + tokens + watchdog + timekeeper + customs
             self._post_spawn(
@@ -1087,6 +1096,10 @@ async def run_swarm_with_lifecycle_async(
                         briefing=f"Swarm agent: {agent.role} ({agent.provider}/{agent.model})",
                     )
 
+                    # Set model/provider on spawn context for feedback tracking
+                    ctx.model = agent.model
+                    ctx.provider = agent.provider
+
                     # Record completion (triggers all 7 subsystems)
                     lifecycle.record_completion(
                         ctx=ctx,
@@ -1094,6 +1107,11 @@ async def run_swarm_with_lifecycle_async(
                         summary=agent.result[:500] if agent.result else f"Agent {agent.role} {agent.status.value}",
                         error=agent.error,
                         duration_seconds=agent.duration_seconds or 0.0,
+                        cost=agent.cost,
+                        tokens_in=agent.tokens_in,
+                        tokens_out=agent.tokens_out,
+                        model=agent.model,
+                        provider=agent.provider,
                     )
                 except Exception:
                     pass  # Graceful degradation per-agent

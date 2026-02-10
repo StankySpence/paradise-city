@@ -21,6 +21,10 @@ class SpawnContext:
     working_memory: list = field(default_factory=list)
     working_memory_message: str = ""
     _injected_memory_ids: list = field(default_factory=list)
+    # Model/cost tracking
+    model: str = ""
+    provider: str = ""
+    tier: str = "balanced"
 
 @dataclass
 class CompletionResult:
@@ -32,6 +36,12 @@ class CompletionResult:
     summary: str
     error: Optional[str] = None
     duration_seconds: float = 0.0
+    # Actual cost/token data from port response
+    cost: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    model: str = ""
+    provider: str = ""
 
 class LifecycleOrchestrator:
     """
@@ -310,6 +320,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         summary: str,
         error: Optional[str] = None,
         duration_seconds: float = 0.0,
+        cost: float = 0.0,
+        tokens_in: int = 0,
+        tokens_out: int = 0,
+        model: str = "",
+        provider: str = "",
     ) -> CompletionResult:
         """
         Record agent completion with feedback and learning.
@@ -320,10 +335,20 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             summary: Summary of what was accomplished
             error: Error message if failed
             duration_seconds: How long the task took
+            cost: Actual cost in USD from port response
+            tokens_in: Input tokens consumed
+            tokens_out: Output tokens generated
+            model: Model used (e.g. "sonnet-4", "nemotron-3-nano")
+            provider: Provider used (e.g. "claude", "ollama", "gemini")
 
         Returns:
             CompletionResult with recorded data
         """
+        # Use actual model/provider from args, fall back to spawn context, then defaults
+        actual_model = model or ctx.model or "unknown"
+        actual_provider = provider or ctx.provider or "unknown"
+        actual_tier = ctx.tier or "balanced"
+
         # Record to agent registry
         self.agent_registry.record_completion(ctx.agent_id, success)
 
@@ -333,12 +358,12 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                 self.feedback.record_outcome(
                     task_id=ctx.ticket_id,
                     building=ctx.building,
-                    task_type="ticket",  # Could be more specific based on ticket metadata
-                    model="sonnet",  # TODO: get actual model from spawn context
-                    provider="claude",
-                    tier="balanced",
+                    task_type="ticket",
+                    model=actual_model,
+                    provider=actual_provider,
+                    tier=actual_tier,
                     success=success,
-                    cost=0.0,  # TODO: track actual costs
+                    cost=cost,
                     duration_seconds=duration_seconds,
                     error=error,
                 )
@@ -417,6 +442,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             summary=summary,
             error=error,
             duration_seconds=duration_seconds,
+            cost=cost,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            model=actual_model,
+            provider=actual_provider,
         )
 
     def _reinforce_memories(self, memory, injected_ids: list, success: bool):
