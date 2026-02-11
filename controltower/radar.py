@@ -33,7 +33,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 # Auto-archive configuration
 DIRECTIVE_ARCHIVE_DAYS = int(os.environ.get("RADAR_DIRECTIVE_ARCHIVE_DAYS", "7"))
@@ -139,6 +139,9 @@ class Radar:
         self.scan_count = 0
         self.last_scan: Optional[ScanResult] = None
 
+        # Metric history tracking: {metric_name: [(timestamp, value), ...]}
+        self._metric_history: dict[str, list[tuple[datetime, float]]] = {}
+
         # Lazy-loaded components
         self._directive_issuer: Optional[DirectiveIssuer] = None
         self._registry = None
@@ -215,10 +218,15 @@ class Radar:
         if result.has_issues:
             self._take_actions(result)
 
-        # 6. Publish scan result to Grid
+        # 6. Record key metrics
+        self.record_metric("pending_directives", float(result.pending_directives))
+        self.record_metric("pending_tickets", float(result.pending_tickets))
+        self.record_metric("orphaned_work", float(result.orphaned_work))
+
+        # 7. Publish scan result to Grid
         self._publish_scan(result)
 
-        # 7. Save state
+        # 8. Save state
         self._save_state(result)
 
         self.last_scan = result
@@ -467,6 +475,193 @@ class Radar:
         """Handle shutdown signals."""
         self.logger.info(f"Received signal {signum}, shutting down...")
         self.running = False
+
+    def record_metric(self, name: str, value: float):
+        """
+        Record a metric value with timestamp.
+
+        Maintains a rolling history of up to 1000 entries per metric.
+
+        Args:
+            name: Metric name
+            value: Metric value
+        """
+        if name not in self._metric_history:
+            self._metric_history[name] = []
+
+        self._metric_history[name].append((datetime.now(), value))
+
+        # Trim to last 1000 entries
+        if len(self._metric_history[name]) > 1000:
+            self._metric_history[name] = self._metric_history[name][-1000:]
+
+    def _calculate_trends(self, metric_name: str, window_hours: float = 24) -> dict:
+        """
+        Calculate trend via linear regression on recent metric values.
+
+        Args:
+            metric_name: Name of metric to analyze
+            window_hours: Hours of history to consider (default: 24)
+
+        Returns:
+            Dict with metric, slope, direction, and sample count
+        """
+        try:
+            if metric_name not in self._metric_history:
+                return {
+                    "metric": metric_name,
+                    "slope": 0.0,
+                    "direction": "stable",
+                    "samples": 0
+                }
+
+            # Filter to window
+            now = datetime.now()
+            cutoff = now - timedelta(hours=window_hours)
+            data = [(ts, val) for ts, val in self._metric_history[metric_name] if ts >= cutoff]
+
+            if len(data) < 2:
+                return {
+                    "metric": metric_name,
+                    "slope": 0.0,
+                    "direction": "stable",
+                    "samples": len(data)
+                }
+
+            # Convert timestamps to numeric (seconds since first point)
+            first_ts = data[0][0]
+            x_vals = [(ts - first_ts).total_seconds() for ts, _ in data]
+            y_vals = [val for _, val in data]
+
+            # Linear regression: slope = (n*sum_xy - sum_x*sum_y) / (n*sum_xx - sum_x^2)
+            n = len(data)
+            sum_x = sum(x_vals)
+            sum_y = sum(y_vals)
+            sum_xy = sum(x * y for x, y in zip(x_vals, y_vals))
+            sum_xx = sum(x * x for x in x_vals)
+
+            denominator = n * sum_xx - sum_x * sum_x
+            if abs(denominator) < 1e-10:  # Avoid division by zero
+                slope = 0.0
+            else:
+                slope = (n * sum_xy - sum_x * sum_y) / denominator
+
+            # Determine direction
+            mean_y = sum_y / n if n > 0 else 0.0
+            threshold = 0.01 * abs(mean_y) if abs(mean_y) > 0.01 else 0.01
+
+            if abs(slope) < threshold:
+                direction = "stable"
+            elif slope > 0:
+                direction = "increasing"
+            else:
+                direction = "decreasing"
+
+            return {
+                "metric": metric_name,
+                "slope": slope,
+                "direction": direction,
+                "samples": n
+            }
+
+        except Exception as e:
+            self.logger.debug(f"Error calculating trends for {metric_name}: {e}")
+            return {
+                "metric": metric_name,
+                "slope": 0.0,
+                "direction": "stable",
+                "samples": 0
+            }
+
+    def _detect_drift(self, metric_name: str) -> Union[dict, None]:
+        """
+        Detect metric drift using CUSUM algorithm.
+
+        Compares recent values against baseline (first half) to detect shifts.
+
+        Args:
+            metric_name: Name of metric to analyze
+
+        Returns:
+            Dict with drift info or None if no drift detected
+        """
+        try:
+            if metric_name not in self._metric_history:
+                return None
+
+            data = self._metric_history[metric_name]
+            if len(data) < 10:  # Need at least 10 samples
+                return None
+
+            # Split into baseline (first half) and monitoring (second half)
+            split_idx = len(data) // 2
+            baseline_vals = [val for _, val in data[:split_idx]]
+            monitor_vals = [val for _, val in data[split_idx:]]
+
+            # Calculate baseline statistics
+            baseline_mean = sum(baseline_vals) / len(baseline_vals)
+            baseline_variance = sum((x - baseline_mean) ** 2 for x in baseline_vals) / len(baseline_vals)
+            baseline_std = baseline_variance ** 0.5
+
+            if baseline_std < 1e-10:  # Avoid division by zero for constant metrics
+                return None
+
+            # CUSUM: track cumulative deviation from baseline
+            cumulative_sum = 0.0
+            max_cusum = 0.0
+            min_cusum = 0.0
+
+            for val in monitor_vals:
+                deviation = (val - baseline_mean) / baseline_std
+                cumulative_sum += deviation
+                max_cusum = max(max_cusum, cumulative_sum)
+                min_cusum = min(min_cusum, cumulative_sum)
+
+            # Threshold: 3 standard deviations
+            threshold = 3.0
+
+            if max_cusum > threshold:
+                return {
+                    "metric": metric_name,
+                    "drift_detected": True,
+                    "direction": "up",
+                    "magnitude": max_cusum
+                }
+            elif min_cusum < -threshold:
+                return {
+                    "metric": metric_name,
+                    "drift_detected": True,
+                    "direction": "down",
+                    "magnitude": abs(min_cusum)
+                }
+
+            return None
+
+        except Exception as e:
+            self.logger.debug(f"Error detecting drift for {metric_name}: {e}")
+            return None
+
+    def get_trends(self) -> dict:
+        """
+        Get trend analysis for all tracked metrics.
+
+        Returns:
+            Dict mapping metric names to trend info
+        """
+        trends = {}
+        for metric_name in self._metric_history.keys():
+            try:
+                trends[metric_name] = self._calculate_trends(metric_name)
+            except Exception as e:
+                self.logger.debug(f"Error getting trends for {metric_name}: {e}")
+                trends[metric_name] = {
+                    "metric": metric_name,
+                    "slope": 0.0,
+                    "direction": "stable",
+                    "samples": 0,
+                    "error": str(e)
+                }
+        return trends
 
     def _cleanup(self):
         """Cleanup on shutdown."""

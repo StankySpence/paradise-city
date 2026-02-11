@@ -329,6 +329,189 @@ class Feedback:
                 "avg_duration": row[3] or 0.0,
             }
 
+    def detect_patterns(self, window_days: int = 7) -> list[dict]:
+        """
+        Detect recurring failure patterns in recent outcomes.
+
+        Scans the outcomes table for repeated failures in the last N days
+        and groups them by building and error pattern.
+
+        Args:
+            window_days: Number of days to look back (default: 7)
+
+        Returns:
+            List of dicts with recurring failure patterns (top 5):
+            [
+                {
+                    "building": "factory",
+                    "error_pattern": "timeout",
+                    "count": 12,
+                    "first_seen": "2026-02-03T10:00:00Z",
+                    "last_seen": "2026-02-10T15:30:00Z"
+                }
+            ]
+        """
+        cutoff = datetime.now(timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).timestamp() - (window_days * 86400)
+        cutoff_iso = datetime.fromtimestamp(cutoff, tz=timezone.utc).isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute("""
+                SELECT
+                    building,
+                    error,
+                    COUNT(*) as count,
+                    MIN(timestamp) as first_seen,
+                    MAX(timestamp) as last_seen
+                FROM outcomes
+                WHERE error IS NOT NULL
+                  AND timestamp >= ?
+                GROUP BY building, error
+                ORDER BY count DESC
+                LIMIT 5
+            """, (cutoff_iso,))
+
+            return [
+                {
+                    "building": row[0],
+                    "error_pattern": row[1],
+                    "count": row[2],
+                    "first_seen": row[3],
+                    "last_seen": row[4],
+                }
+                for row in cursor.fetchall()
+            ]
+
+    def get_routing_adjustments(self) -> list[dict]:
+        """
+        Get routing adjustments as JSON-serializable dicts.
+
+        Wrapper around get_recommended_adjustments() that converts
+        RoutingAdjustment dataclasses to dicts for JSON serialization.
+
+        Returns:
+            List of dicts with routing adjustment recommendations:
+            [
+                {
+                    "task_type": "code_analysis",
+                    "current_model": "haiku",
+                    "recommended_model": "sonnet",
+                    "reason": "High failure rate (65.0%)",
+                    "confidence": 0.8
+                }
+            ]
+        """
+        adjustments = self.get_recommended_adjustments()
+        return [
+            {
+                "task_type": adj.task_type,
+                "current_model": adj.current_model,
+                "recommended_model": adj.recommended_model,
+                "reason": adj.reason,
+                "confidence": adj.confidence,
+            }
+            for adj in adjustments
+        ]
+
+    def get_building_health(self, building: str) -> dict:
+        """
+        Get health summary for a specific building.
+
+        Analyzes outcomes for the building and computes health metrics
+        including success rate, cost, duration, recent failures, and trend.
+
+        Args:
+            building: Building name (e.g., "factory", "controltower")
+
+        Returns:
+            Dict with health metrics:
+            {
+                "total_tasks": 150,
+                "success_rate": 0.92,
+                "avg_cost": 0.045,
+                "avg_duration": 12.5,
+                "recent_failures": [
+                    {"task_id": "TKT-123", "error": "timeout", "timestamp": "..."}
+                ],
+                "trend": "improving"  # or "stable", "degrading"
+            }
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            # Overall stats for building
+            cursor = conn.execute("""
+                SELECT
+                    COUNT(*) as total,
+                    SUM(success) as successes,
+                    AVG(cost) as avg_cost,
+                    AVG(duration_seconds) as avg_duration
+                FROM outcomes
+                WHERE building = ?
+            """, (building,))
+            row = cursor.fetchone()
+
+            total_tasks = row[0] or 0
+            successes = row[1] or 0
+            success_rate = (successes / total_tasks) if total_tasks > 0 else 0.0
+            avg_cost = row[2] or 0.0
+            avg_duration = row[3] or 0.0
+
+            # Recent failures (last 5)
+            cursor = conn.execute("""
+                SELECT task_id, error, timestamp
+                FROM outcomes
+                WHERE building = ?
+                  AND success = 0
+                ORDER BY timestamp DESC
+                LIMIT 5
+            """, (building,))
+
+            recent_failures = [
+                {
+                    "task_id": row[0],
+                    "error": row[1],
+                    "timestamp": row[2],
+                }
+                for row in cursor.fetchall()
+            ]
+
+            # Trend: compare last 10 vs previous 10
+            cursor = conn.execute("""
+                SELECT success
+                FROM outcomes
+                WHERE building = ?
+                ORDER BY timestamp DESC
+                LIMIT 20
+            """, (building,))
+
+            outcomes = [row[0] for row in cursor.fetchall()]
+
+            if len(outcomes) >= 20:
+                last_10 = sum(outcomes[:10]) / 10
+                prev_10 = sum(outcomes[10:20]) / 10
+
+                if last_10 > prev_10 + 0.1:
+                    trend = "improving"
+                elif last_10 < prev_10 - 0.1:
+                    trend = "degrading"
+                else:
+                    trend = "stable"
+            elif len(outcomes) >= 10:
+                # Not enough history, check if recent is good
+                last_10 = sum(outcomes[:10]) / 10
+                trend = "stable" if last_10 >= 0.7 else "degrading"
+            else:
+                trend = "stable"  # Not enough data
+
+            return {
+                "total_tasks": total_tasks,
+                "success_rate": success_rate,
+                "avg_cost": avg_cost,
+                "avg_duration": avg_duration,
+                "recent_failures": recent_failures,
+                "trend": trend,
+            }
+
 
 # Singleton instance
 _feedback: Optional[Feedback] = None
@@ -363,6 +546,14 @@ if __name__ == "__main__":
 
     # adjustments command
     subparsers.add_parser("adjustments", help="Show recommended adjustments")
+
+    # patterns command
+    patterns_parser = subparsers.add_parser("patterns", help="Detect recurring failure patterns")
+    patterns_parser.add_argument("--days", type=int, default=7, help="Window in days")
+
+    # health command
+    health_parser = subparsers.add_parser("health", help="Show building health")
+    health_parser.add_argument("building", help="Building name")
 
     # record command
     record_parser = subparsers.add_parser("record", help="Record an outcome")
@@ -407,6 +598,31 @@ if __name__ == "__main__":
                 print(f"    Reason: {adj.reason} (confidence: {adj.confidence:.0%})")
         else:
             print("No adjustments recommended")
+
+    elif args.command == "patterns":
+        patterns = feedback.detect_patterns(window_days=args.days)
+        if patterns:
+            print(f"Recurring Failure Patterns (last {args.days} days):")
+            for pattern in patterns:
+                print(f"  {pattern['building']}: {pattern['error_pattern']}")
+                print(f"    Count: {pattern['count']}, First: {pattern['first_seen']}, Last: {pattern['last_seen']}")
+        else:
+            print("No recurring patterns detected")
+
+    elif args.command == "health":
+        health = feedback.get_building_health(args.building)
+        print(f"Building Health: {args.building}")
+        print(f"  Total Tasks: {health['total_tasks']}")
+        print(f"  Success Rate: {health['success_rate']:.1%}")
+        print(f"  Avg Cost: ${health['avg_cost']:.4f}")
+        print(f"  Avg Duration: {health['avg_duration']:.1f}s")
+        print(f"  Trend: {health['trend']}")
+        if health['recent_failures']:
+            print(f"  Recent Failures ({len(health['recent_failures'])}):")
+            for failure in health['recent_failures']:
+                print(f"    - {failure['task_id']}: {failure['error']}")
+        else:
+            print("  No recent failures")
 
     elif args.command == "record":
         feedback.record_outcome(

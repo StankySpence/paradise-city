@@ -573,8 +573,21 @@ class PortClient:
 
         if provider == "ollama":
             return await self._ollama_embed(text, model)
+        elif provider == "anthropic":
+            # Anthropic doesn't offer embeddings — fall back to Ollama
+            logger.info("Anthropic has no embedding API; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
+        elif provider == "gemini":
+            # Gemini embedding fallback to Ollama (native Gemini embed TBD)
+            logger.info("Gemini embedding not yet wired; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
         else:
-            raise NotImplementedError(f"Provider '{provider}' not implemented")
+            # Unknown provider — try Ollama as last resort
+            logger.warning(f"Unknown embed provider '{provider}'; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
 
     # =========================================================================
     # Ollama Implementation

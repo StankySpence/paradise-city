@@ -130,13 +130,27 @@ class MLXAdapter:
         return self._model, self._tokenizer
 
     def _format_prompt(self, prompt: str, system: str = None) -> str:
-        """Format prompt for Llama-style models."""
+        """Format prompt using model's chat template when available."""
+        if self._tokenizer is not None and hasattr(self._tokenizer, "apply_chat_template"):
+            messages = []
+            if system:
+                messages.append({"role": "system", "content": system})
+            messages.append({"role": "user", "content": prompt})
+            try:
+                return self._tokenizer.apply_chat_template(
+                    messages, tokenize=False, add_generation_prompt=True
+                )
+            except Exception:
+                pass  # Fall through to manual formatting
+
+        # Llama 3 instruct format fallback
         parts = []
+        parts.append("<|begin_of_text|>")
         if system:
-            parts.append(f"<|system|>\n{system}</s>")
-        parts.append(f"<|user|>\n{prompt}</s>")
-        parts.append("<|assistant|>\n")
-        return "\n".join(parts)
+            parts.append(f"<|start_header_id|>system<|end_header_id|>\n\n{system}<|eot_id|>")
+        parts.append(f"<|start_header_id|>user<|end_header_id|>\n\n{prompt}<|eot_id|>")
+        parts.append("<|start_header_id|>assistant<|end_header_id|>\n\n")
+        return "".join(parts)
 
     def query(
         self,

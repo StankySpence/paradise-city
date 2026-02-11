@@ -335,14 +335,54 @@ class ChannelNotifier:
             return False
 
     def _notify_email(self, request: EscalationRequest, config: dict) -> bool:
-        """Send email notification (placeholder - requires config)."""
-        # This would integrate with an email service
-        # For now, log that email would be sent
-        self.logger.info(f"EMAIL would be sent: {request.reason}")
-        return False  # Not implemented
+        """Send email notification via SMTP."""
+        import smtplib
+        from email.mime.text import MIMEText
+        from email.mime.multipart import MIMEMultipart
+
+        smtp_host = config.get("smtp_host", "")
+        smtp_port = config.get("smtp_port", 587)
+        smtp_user = config.get("smtp_user", "")
+        smtp_pass = config.get("smtp_pass", "")
+        from_addr = config.get("from", smtp_user)
+        to_addr = config.get("to", "")
+
+        if not all([smtp_host, smtp_user, smtp_pass, to_addr]):
+            self.logger.warning(
+                "Email not configured (need smtp_host, smtp_user, smtp_pass, to). "
+                "Set in escalation channel config."
+            )
+            return False
+
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = f"[Paradise City] {request.urgency.value.upper()}: {request.reason[:80]}"
+            msg["From"] = from_addr
+            msg["To"] = to_addr
+
+            body = (
+                f"Escalation: {request.reason}\n"
+                f"Urgency: {request.urgency.value}\n"
+                f"Source: {request.source_building}\n"
+                f"Escalation ID: {request.escalation_id}\n"
+                f"Time: {request.created_at.isoformat()}\n\n"
+                f"Context:\n{json.dumps(request.context, indent=2, default=str)}"
+            )
+            msg.attach(MIMEText(body, "plain"))
+
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                server.starttls()
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+
+            self.logger.info(f"Email sent to {to_addr}: {request.reason[:60]}")
+            return True
+        except Exception as e:
+            self.logger.error(f"Email send failed: {e}")
+            return False
 
     def _notify_slack(self, request: EscalationRequest, config: dict) -> bool:
-        """Send Slack notification with approval buttons."""
+        """Send Slack notification with approval buttons and track for reactions."""
         try:
             from .slack_channel import SlackChannel
 
@@ -365,6 +405,45 @@ class ChannelNotifier:
 
             if ts:
                 self.logger.info(f"Slack notification sent: {ts}")
+
+                # Wire to approval watcher for reaction-based tracking
+                try:
+                    from .approval_watcher import get_watcher
+
+                    watcher = get_watcher()
+                    if watcher.enabled:
+                        # Resolve channel name to ID if needed
+                        channel_id = channel
+                        if channel.startswith("#"):
+                            try:
+                                channels = slack.list_channels()
+                                for c in channels:
+                                    if c["name"] == channel.lstrip("#"):
+                                        channel_id = c["id"]
+                                        break
+                            except Exception:
+                                pass  # Use channel name as-is
+
+                        timeout_minutes = max(1, request.timeout_seconds // 60)
+                        watcher.track_approval(
+                            message_ts=ts,
+                            channel=channel_id,
+                            escalation_id=request.escalation_id,
+                            timeout_minutes=timeout_minutes,
+                            context={
+                                "urgency": request.urgency.value,
+                                "source": request.source_building,
+                                "reason": request.reason,
+                            },
+                        )
+                        self.logger.info(
+                            f"Approval tracking started: {request.escalation_id}"
+                        )
+                except ImportError:
+                    self.logger.debug("approval_watcher not available")
+                except Exception as e:
+                    self.logger.warning(f"Failed to start approval tracking: {e}")
+
                 return True
             return False
 
@@ -725,13 +804,75 @@ class EscalationManager:
 
         return None
 
+    def check_approval_responses(self) -> list[dict]:
+        """
+        Check approval watcher for Slack reaction responses and resolve escalations.
+
+        Returns:
+            List of resolved escalation dicts
+        """
+        resolved = []
+        try:
+            from .approval_watcher import get_watcher
+
+            watcher = get_watcher()
+            if not watcher.enabled:
+                return resolved
+
+            responses = watcher.check_pending()
+            for resp in responses:
+                request = self._load_request(resp.escalation_id)
+                if request is None or request.status != EscalationStatus.PENDING:
+                    continue
+
+                # Map approval decision to escalation response
+                from .approval_watcher import ApprovalDecision
+
+                if resp.decision == ApprovalDecision.APPROVED:
+                    action = "approved"
+                elif resp.decision == ApprovalDecision.DENIED:
+                    action = "denied"
+                elif resp.decision == ApprovalDecision.DEFERRED:
+                    # Extend timeout, don't resolve yet
+                    request.timeout_at = datetime.now(timezone.utc) + timedelta(seconds=1800)
+                    self._save_request(request)
+                    self.logger.info(f"Escalation {resp.escalation_id} deferred, timeout extended")
+                    continue
+                elif resp.decision == ApprovalDecision.TIMEOUT:
+                    # Let the normal timeout handler deal with it
+                    continue
+                else:
+                    action = resp.decision.value
+
+                response_data = {
+                    "action": action,
+                    "responder": resp.responder,
+                    "comment": resp.comment,
+                    "via": "slack_reaction",
+                }
+
+                self.respond(resp.escalation_id, response_data, responder=resp.responder or "slack_user")
+                resolved.append(response_data | {"escalation_id": resp.escalation_id})
+                self.logger.info(f"Escalation {resp.escalation_id} resolved via Slack: {action}")
+
+        except ImportError:
+            pass
+        except Exception as e:
+            self.logger.warning(f"Error checking approval responses: {e}")
+
+        return resolved
+
     def check_all_timeouts(self) -> list[EscalationRequest]:
         """
         Check all pending escalations for timeouts and auto-delegate.
+        Also checks Slack approval watcher for reaction-based responses.
 
         Returns:
             List of escalations that were auto-delegated
         """
+        # First, check for Slack reaction responses
+        self.check_approval_responses()
+
         delegated = []
 
         for f in self.escalation_dir.glob("ESC-*.json"):

@@ -197,6 +197,35 @@ class TimeKeeperDB:
                 for row in rows
             ]
 
+    def get_timings_by_building(self, task_type: str, building: str,
+                                 success_only: bool = True,
+                                 limit: int = 50) -> list[TaskTiming]:
+        """Get historical timings for a task type filtered by building."""
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            query = """
+                SELECT * FROM task_timings
+                WHERE task_type = ? AND building = ?
+            """
+            if success_only:
+                query += " AND success = 1"
+            query += " ORDER BY completed_at DESC LIMIT ?"
+
+            rows = conn.execute(query, (task_type, building, limit)).fetchall()
+            return [
+                TaskTiming(
+                    task_id=row["task_id"],
+                    task_type=row["task_type"],
+                    building=row["building"],
+                    started_at=datetime.fromisoformat(row["started_at"]),
+                    completed_at=datetime.fromisoformat(row["completed_at"]),
+                    duration_seconds=row["duration_seconds"],
+                    success=bool(row["success"]),
+                    complexity=row["complexity"] or "medium",
+                )
+                for row in rows
+            ]
+
     def get_all_task_types(self) -> list[str]:
         """Get all distinct task types."""
         with sqlite3.connect(self.db_path) as conn:
@@ -396,6 +425,44 @@ class TimeKeeper:
             std_dev=std,
         )
 
+    def estimate_duration(self, task_type: str, building: str = None) -> Optional[TimeEstimate]:
+        """
+        Enhanced estimate that can filter by building.
+
+        If building is provided, only uses timings from that building.
+        Falls back to all-building estimate if building-specific data is insufficient.
+        """
+        if building:
+            # Try building-specific estimate
+            building_timings = self.db.get_timings_by_building(
+                task_type, building, success_only=True, limit=50
+            )
+
+            if len(building_timings) >= MIN_SAMPLES_FOR_ESTIMATE:
+                durations = [t.duration_seconds for t in building_timings]
+
+                avg = statistics.mean(durations)
+                std = statistics.stdev(durations) if len(durations) > 1 else 0
+                min_d = min(durations)
+                max_d = max(durations)
+
+                sample_factor = min(len(durations) / 20, 1.0)
+                variance_factor = max(0, 1 - (std / avg)) if avg > 0 else 0
+                confidence = (sample_factor * 0.6) + (variance_factor * 0.4)
+
+                return TimeEstimate(
+                    task_type=task_type,
+                    estimated_seconds=avg,
+                    confidence=confidence,
+                    sample_count=len(durations),
+                    min_seconds=min_d,
+                    max_seconds=max_d,
+                    std_dev=std,
+                )
+
+        # Fallback to all-building estimate
+        return self.estimate(task_type)
+
     def get_all_estimates(self) -> dict[str, TimeEstimate]:
         """Get estimates for all known task types."""
         estimates = {}
@@ -404,6 +471,192 @@ class TimeKeeper:
             if est:
                 estimates[task_type] = est
         return estimates
+
+    def get_overdue_tasks(self, threshold_multiplier: float = 2.0) -> list[dict]:
+        """
+        Check factory tickets for overdue tasks.
+
+        For each in-progress task:
+        - Estimate expected duration using estimate()
+        - If actual elapsed > threshold_multiplier * estimate, flag as overdue
+
+        Returns list of dicts:
+        [{"task_id": str, "task_type": str, "elapsed_seconds": float,
+          "estimated_seconds": float, "overdue_factor": float}]
+        """
+        tickets_dir = Path.home() / ".autonomous" / "factory" / "tickets"
+        if not tickets_dir.exists():
+            return []
+
+        overdue = []
+        now = self.now()
+
+        for ticket_file in tickets_dir.glob("*.json"):
+            try:
+                ticket_data = json.loads(ticket_file.read_text())
+                status = ticket_data.get("status", "")
+
+                # Only check in-progress tasks
+                if status != "in_progress":
+                    continue
+
+                task_id = ticket_data.get("id", "")
+                task_type = ticket_data.get("task_type", "")
+                created_at_str = ticket_data.get("created_at", "")
+
+                if not task_type or not created_at_str:
+                    continue
+
+                # Calculate elapsed time
+                created_at = datetime.fromisoformat(created_at_str)
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=self.tz)
+                elapsed_seconds = (now - created_at).total_seconds()
+
+                # Get estimate for this task type
+                estimate = self.estimate(task_type)
+                if not estimate:
+                    # No estimate available, can't determine if overdue
+                    continue
+
+                estimated_seconds = estimate.estimated_seconds
+                threshold = estimated_seconds * threshold_multiplier
+
+                # Check if overdue
+                if elapsed_seconds > threshold:
+                    overdue_factor = elapsed_seconds / estimated_seconds
+                    overdue.append({
+                        "task_id": task_id,
+                        "task_type": task_type,
+                        "elapsed_seconds": elapsed_seconds,
+                        "estimated_seconds": estimated_seconds,
+                        "overdue_factor": overdue_factor,
+                    })
+
+            except Exception as e:
+                self.logger.debug(f"Error checking ticket {ticket_file.name}: {e}")
+                continue
+
+        return overdue
+
+    def get_efficiency_report(self, building: str = None) -> dict:
+        """
+        Get efficiency report for a building or all buildings.
+
+        Returns:
+        {
+            "building": building or "all",
+            "total_tasks": int,
+            "avg_duration": float,
+            "success_rate": float,
+            "fastest_task": {"task_type": str, "duration": float},
+            "slowest_task": {"task_type": str, "duration": float},
+            "tasks_by_complexity": {"low": int, "medium": int, "high": int},
+        }
+        """
+        with sqlite3.connect(self.db.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+
+            # Build query
+            if building:
+                where_clause = "WHERE building = ?"
+                params = [building]
+            else:
+                where_clause = ""
+                params = []
+
+            # Total tasks
+            query = f"SELECT COUNT(*) FROM task_timings {where_clause}"
+            total_tasks = conn.execute(query, params).fetchone()[0]
+
+            if total_tasks == 0:
+                return {
+                    "building": building or "all",
+                    "total_tasks": 0,
+                    "avg_duration": 0.0,
+                    "success_rate": 0.0,
+                    "fastest_task": None,
+                    "slowest_task": None,
+                    "tasks_by_complexity": {"low": 0, "medium": 0, "high": 0},
+                }
+
+            # Average duration (successful tasks only)
+            query = f"""
+                SELECT AVG(duration_seconds)
+                FROM task_timings
+                {where_clause}
+                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+            """
+            avg_duration = conn.execute(query, params).fetchone()[0] or 0.0
+
+            # Success rate
+            query = f"""
+                SELECT COUNT(*) FROM task_timings
+                {where_clause}
+                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+            """
+            successful_tasks = conn.execute(query, params).fetchone()[0]
+            success_rate = successful_tasks / total_tasks if total_tasks > 0 else 0.0
+
+            # Fastest task (by average duration for each task type)
+            query = f"""
+                SELECT task_type, AVG(duration_seconds) as avg_duration
+                FROM task_timings
+                {where_clause}
+                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                GROUP BY task_type
+                ORDER BY avg_duration ASC
+                LIMIT 1
+            """
+            fastest_row = conn.execute(query, params).fetchone()
+            fastest_task = None
+            if fastest_row:
+                fastest_task = {
+                    "task_type": fastest_row["task_type"],
+                    "duration": fastest_row["avg_duration"]
+                }
+
+            # Slowest task (by average duration for each task type)
+            query = f"""
+                SELECT task_type, AVG(duration_seconds) as avg_duration
+                FROM task_timings
+                {where_clause}
+                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                GROUP BY task_type
+                ORDER BY avg_duration DESC
+                LIMIT 1
+            """
+            slowest_row = conn.execute(query, params).fetchone()
+            slowest_task = None
+            if slowest_row:
+                slowest_task = {
+                    "task_type": slowest_row["task_type"],
+                    "duration": slowest_row["avg_duration"]
+                }
+
+            # Tasks by complexity
+            query = f"""
+                SELECT complexity, COUNT(*) as count
+                FROM task_timings
+                {where_clause}
+                GROUP BY complexity
+            """
+            complexity_rows = conn.execute(query, params).fetchall()
+            tasks_by_complexity = {"low": 0, "medium": 0, "high": 0}
+            for row in complexity_rows:
+                comp = row["complexity"] or "medium"
+                if comp in tasks_by_complexity:
+                    tasks_by_complexity[comp] = row["count"]
+
+            return {
+                "building": building or "all",
+                "total_tasks": total_tasks,
+                "avg_duration": avg_duration,
+                "success_rate": success_rate,
+                "fastest_task": fastest_task,
+                "slowest_task": slowest_task,
+                "tasks_by_complexity": tasks_by_complexity,
+            }
 
     def sync_from_feedback(self) -> int:
         """

@@ -253,6 +253,67 @@ class GrokAdapter:
                 except json.JSONDecodeError:
                     continue
 
+    def chat(
+        self,
+        messages: list[dict],
+        model: str = None,
+        temperature: float = 0.7,
+        max_tokens: int = 4096,
+    ) -> str:
+        """
+        Multi-turn chat with Grok.
+
+        Args:
+            messages: List of {"role": "...", "content": "..."} dicts
+            model: Model name (default: grok-4.1)
+            temperature: Sampling temperature
+            max_tokens: Maximum tokens to generate
+
+        Returns:
+            Model response text
+        """
+        if not self.api_key:
+            raise RuntimeError("XAI_API_KEY not configured")
+
+        model = model or self.DEFAULT_MODEL
+        start_time = time.time()
+
+        try:
+            response = self.client.post(
+                f"{self.API_BASE}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            content = data["choices"][0]["message"]["content"]
+            usage = data.get("usage", {})
+
+            elapsed = time.time() - start_time
+            audit_log("grok_chat", {
+                "model": model,
+                "message_count": len(messages),
+                "tokens_in": usage.get("prompt_tokens", 0),
+                "tokens_out": usage.get("completion_tokens", 0),
+                "elapsed_ms": int(elapsed * 1000),
+            })
+
+            return content
+
+        except httpx.HTTPStatusError as e:
+            raise RuntimeError(f"Grok API error: {e.response.status_code} - {e.response.text}")
+        except httpx.HTTPError as e:
+            raise RuntimeError(f"Grok request failed: {e}")
+
     def health(self) -> dict:
         """
         Check Grok API availability.

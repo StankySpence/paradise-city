@@ -223,14 +223,45 @@ class SwarmLauncher:
 
     def _execute_agent(self, agent: SwarmAgent, context: dict, profile: str) -> str:
         """
-        Execute an agent's reasoning.
+        Execute an agent's reasoning via Port client.
 
-        Placeholder implementation - actual execution would invoke Ollama/Claude/etc.
+        Routes through Ollama (fast tier) by default. Falls back to
+        canned response if Port is unavailable.
         """
-        # This would be replaced with actual AI invocation
+        import asyncio
+
+        prompt = self._build_agent_prompt(agent, context, profile)
+
+        try:
+            from port.client import complete
+
+            loop = asyncio.new_event_loop()
+            try:
+                response = loop.run_until_complete(
+                    complete(prompt, tier="fast", max_tokens=1024)
+                )
+                return response.content
+            finally:
+                loop.close()
+        except Exception as e:
+            # Graceful degradation — return structured stub if AI unavailable
+            return (
+                f"[Mode {agent.mode_id}] Analysis of {context.get('target', 'unknown')}: "
+                f"Reasoning perspective from {agent.agent_type} agent. "
+                f"(AI unavailable: {e})"
+            )
+
+    def _build_agent_prompt(self, agent: SwarmAgent, context: dict, profile: str) -> str:
+        """Build a reasoning prompt for a swarm agent."""
+        target = context.get("target", "unknown")
+        detail = context.get("detail", "")
         return (
-            f"[Mode {agent.mode_id}] Analysis of {context.get('target', 'unknown')}: "
-            f"Reasoning perspective from {agent.agent_type} agent."
+            f"You are a {agent.agent_type} agent in a multi-perspective swarm "
+            f"(profile: {profile}, mode: {agent.mode_id}).\n\n"
+            f"Analyze the following target: {target}\n"
+            f"{f'Additional context: {detail}' if detail else ''}\n\n"
+            f"Provide your analysis from the perspective of a {agent.agent_type}. "
+            f"Be specific, concise, and actionable."
         )
 
     def aggregate(self, swarm_id: str) -> str:
@@ -285,12 +316,39 @@ class SwarmLauncher:
 
     def _synthesize(self, results: list[str], prompt: str, context: dict) -> str:
         """
-        Synthesize multiple agent results.
+        Synthesize multiple agent results via AI.
 
-        Placeholder implementation - actual would invoke AI for synthesis.
+        Falls back to structured concatenation if AI unavailable.
         """
-        combined = "\n\n".join(f"- {r}" for r in results)
-        return f"Synthesis for {context.get('target', 'unknown')}:\n\n{prompt}\n\n{combined}"
+        import asyncio
+
+        target = context.get("target", "unknown")
+        numbered = "\n".join(f"{i+1}. {r}" for i, r in enumerate(results))
+        synthesis_input = (
+            f"{prompt}\n\n"
+            f"Target: {target}\n\n"
+            f"Agent perspectives ({len(results)} total):\n{numbered}\n\n"
+            f"Provide a unified synthesis that:\n"
+            f"- Identifies consensus points\n"
+            f"- Highlights key disagreements\n"
+            f"- Recommends concrete next steps"
+        )
+
+        try:
+            from port.client import complete
+
+            loop = asyncio.new_event_loop()
+            try:
+                response = loop.run_until_complete(
+                    complete(synthesis_input, tier="fast", max_tokens=1536)
+                )
+                return response.content
+            finally:
+                loop.close()
+        except Exception:
+            # Structured fallback if AI unavailable
+            combined = "\n\n".join(f"- {r}" for r in results)
+            return f"Synthesis for {target}:\n\n{prompt}\n\n{combined}"
 
     def status(self, swarm_id: str) -> Optional[Swarm]:
         """Get swarm status."""

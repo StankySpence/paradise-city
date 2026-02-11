@@ -11,6 +11,8 @@ The Control Tower's planning process:
 Minimum 3 iterations, maximum 5 before execution.
 """
 
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -41,10 +43,7 @@ def get_planner() -> "Planner":
     """Get or create singleton planner."""
     global _planner
     if _planner is None:
-        # For now, we don't have a Planner class, just the Protocol
-        # This is a placeholder for the actual Planner implementation
-        # which manages ExecutionPlans. Acknowledging this gap.
-        pass
+        _planner = Planner()
     return _planner
 
 
@@ -52,6 +51,331 @@ def reset_planner() -> None:
     """Reset singleton planner."""
     global _planner
     _planner = None
+
+
+class Planner:
+    """
+    Manages ExecutionPlans through the planning loop.
+
+    Owns the lifecycle: create → iterate → review → fire → track.
+    Stores active plans in PLANS_DIR and provides lookup/listing.
+    """
+
+    def __init__(self, plans_dir: Optional[Path] = None):
+        self.plans_dir = plans_dir or PLANS_DIR
+        self.plans_dir.mkdir(parents=True, exist_ok=True)
+        self._active_plans: dict[str, "ExecutionPlan"] = {}
+
+    def create(
+        self,
+        directive: str,
+        restaurant: str = "",
+        cuisine: str = "",
+    ) -> "ExecutionPlan":
+        """Create a new plan and track it."""
+        plan = create_plan(directive, restaurant, cuisine)
+        self._active_plans[plan.id] = plan
+        return plan
+
+    def get(self, plan_id: str) -> Optional["ExecutionPlan"]:
+        """Get a tracked plan by ID."""
+        return self._active_plans.get(plan_id)
+
+    def iterate(
+        self,
+        plan_id: str,
+        changes: list[str],
+        reviewer_notes: str = "",
+    ) -> Optional["PlanIteration"]:
+        """Add an iteration to a plan."""
+        plan = self.get(plan_id)
+        if plan is None:
+            return None
+        return plan.add_iteration(changes, reviewer_notes)
+
+    def review(self, plan_id: str, notes: str = "") -> Optional[dict]:
+        """Review a plan and return approval result."""
+        plan = self.get(plan_id)
+        if plan is None:
+            return None
+        return review_plan(plan, notes)
+
+    def fire(self, plan_id: str) -> bool:
+        """Fire a plan for execution."""
+        plan = self.get(plan_id)
+        if plan is None:
+            return False
+        result = fire_plan(plan)
+        if result:
+            # Move from active to persisted
+            plan.save()
+        return result
+
+    def list_active(self) -> list["ExecutionPlan"]:
+        """List all active (non-completed) plans."""
+        return [
+            p for p in self._active_plans.values()
+            if p.status not in (PlanStatus.COMPLETED, PlanStatus.REJECTED)
+        ]
+
+    def list_all(self) -> list["ExecutionPlan"]:
+        """List all tracked plans."""
+        return list(self._active_plans.values())
+
+    def complete(self, plan_id: str) -> bool:
+        """Mark a plan as completed."""
+        plan = self.get(plan_id)
+        if plan is None:
+            return False
+        plan.status = PlanStatus.COMPLETED
+        plan.save()
+        return True
+
+    def discard(self, plan_id: str) -> bool:
+        """Discard/reject a plan."""
+        plan = self.get(plan_id)
+        if plan is None:
+            return False
+        plan.status = PlanStatus.REJECTED
+        plan.save()
+        return True
+
+    def _build_dependency_graph(self, steps: list) -> dict:
+        """
+        Build a dependency graph from plan steps.
+
+        Args:
+            steps: List of steps (dict or dataclass with 'id' and optional 'depends_on' fields)
+
+        Returns:
+            Adjacency list: {step_id: [list of step_ids it depends on]}
+        """
+        graph = {}
+
+        for step in steps:
+            # Handle both dict and dataclass inputs
+            if isinstance(step, dict):
+                step_id = step.get("id", "")
+                depends_on = step.get("depends_on", [])
+            else:
+                step_id = getattr(step, "id", "")
+                depends_on = getattr(step, "depends_on", [])
+
+            # Normalize depends_on to list
+            if depends_on is None:
+                depends_on = []
+            elif isinstance(depends_on, str):
+                depends_on = [depends_on]
+
+            graph[step_id] = depends_on
+
+        return graph
+
+    def _detect_circular_deps(self, graph: dict) -> list[list[str]]:
+        """
+        Detect circular dependencies using DFS-based cycle detection.
+
+        Args:
+            graph: Adjacency list {step_id: [dependencies]}
+
+        Returns:
+            List of cycles found (each cycle is a list of step IDs)
+        """
+        cycles = []
+        visited = set()
+        rec_stack = set()
+        path = []
+
+        def dfs(node: str) -> bool:
+            """
+            DFS helper that returns True if cycle detected.
+            Uses rec_stack to track current path for cycle detection.
+            """
+            if node in rec_stack:
+                # Found cycle - extract it from path
+                cycle_start = path.index(node)
+                cycle = path[cycle_start:] + [node]
+                cycles.append(cycle)
+                return True
+
+            if node in visited:
+                return False
+
+            visited.add(node)
+            rec_stack.add(node)
+            path.append(node)
+
+            # Visit all dependencies
+            for dep in graph.get(node, []):
+                if dep in graph:  # Only follow if dependency exists
+                    dfs(dep)
+
+            path.pop()
+            rec_stack.remove(node)
+            return False
+
+        # Check all nodes
+        for node in graph:
+            if node not in visited:
+                dfs(node)
+
+        return cycles
+
+    def get_critical_path(self, plan_id: Optional[str] = None) -> list[str]:
+        """
+        Compute the critical path through the dependency graph.
+        The critical path is the longest path through the DAG.
+
+        Args:
+            plan_id: Plan ID to analyze (uses latest if None)
+
+        Returns:
+            Ordered list of step IDs on the critical path
+        """
+        # Get plan
+        if plan_id:
+            plan = self.get(plan_id)
+        else:
+            active = self.list_active()
+            plan = active[-1] if active else None
+
+        if not plan or not plan.phases:
+            return []
+
+        # Build graph from phases (treating phases as steps)
+        steps = []
+        for i, phase in enumerate(plan.phases):
+            step = {
+                "id": phase.get("id", f"phase-{i}"),
+                "depends_on": phase.get("depends_on", []),
+                "duration": phase.get("estimated_duration", 1)
+            }
+            steps.append(step)
+
+        graph = self._build_dependency_graph(steps)
+
+        # Build duration map
+        duration_map = {}
+        for step in steps:
+            duration_map[step["id"]] = step["duration"]
+
+        # Topological sort with longest path calculation
+        in_degree = {node: 0 for node in graph}
+        for node in graph:
+            for dep in graph[node]:
+                if dep in in_degree:
+                    in_degree[dep] += 1
+
+        # Distance map (longest distance to each node)
+        dist = {node: 0 for node in graph}
+        predecessor = {node: None for node in graph}
+
+        # Queue of nodes with no incoming edges
+        queue = [node for node in in_degree if in_degree[node] == 0]
+
+        while queue:
+            node = queue.pop(0)
+            node_duration = duration_map.get(node, 1)
+
+            # Update distances for all nodes that depend on this one
+            for next_node in graph:
+                if node in graph[next_node]:
+                    new_dist = dist[node] + node_duration
+                    if new_dist > dist[next_node]:
+                        dist[next_node] = new_dist
+                        predecessor[next_node] = node
+
+                    in_degree[next_node] -= 1
+                    if in_degree[next_node] == 0:
+                        queue.append(next_node)
+
+        # Find node with maximum distance (end of critical path)
+        if not dist:
+            return []
+
+        max_node = max(dist, key=dist.get)
+
+        # Reconstruct path from end to start
+        path = []
+        current = max_node
+        while current is not None:
+            path.append(current)
+            current = predecessor[current]
+
+        path.reverse()
+        return path
+
+    def validate_plan_deps(self, plan_id: Optional[str] = None) -> dict:
+        """
+        Validate the dependency graph of a plan.
+
+        Args:
+            plan_id: Plan ID to validate (uses latest if None)
+
+        Returns:
+            {
+                "valid": bool,
+                "cycles": [...],
+                "orphaned_deps": [...],
+                "critical_path": [...]
+            }
+        """
+        # Get plan
+        if plan_id:
+            plan = self.get(plan_id)
+        else:
+            active = self.list_active()
+            plan = active[-1] if active else None
+
+        if not plan or not plan.phases:
+            return {
+                "valid": True,
+                "cycles": [],
+                "orphaned_deps": [],
+                "critical_path": []
+            }
+
+        # Build steps from phases
+        steps = []
+        step_ids = set()
+        for i, phase in enumerate(plan.phases):
+            step_id = phase.get("id", f"phase-{i}")
+            step_ids.add(step_id)
+            steps.append({
+                "id": step_id,
+                "depends_on": phase.get("depends_on", [])
+            })
+
+        # Build graph
+        graph = self._build_dependency_graph(steps)
+
+        # Detect cycles
+        cycles = self._detect_circular_deps(graph)
+
+        # Find orphaned dependencies (dependencies on non-existent steps)
+        orphaned_deps = []
+        for step_id, deps in graph.items():
+            for dep in deps:
+                if dep not in step_ids:
+                    orphaned_deps.append({
+                        "step": step_id,
+                        "missing_dep": dep
+                    })
+
+        # Get critical path (only if valid)
+        critical_path = []
+        if not cycles and not orphaned_deps:
+            critical_path = self.get_critical_path(plan_id)
+
+        # Plan is valid if no cycles and no orphaned deps
+        valid = len(cycles) == 0 and len(orphaned_deps) == 0
+
+        return {
+            "valid": valid,
+            "cycles": cycles,
+            "orphaned_deps": orphaned_deps,
+            "critical_path": critical_path
+        }
 
 
 class PlanStatus(Enum):

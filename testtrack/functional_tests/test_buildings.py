@@ -335,14 +335,13 @@ def test_factory() -> BuildingTestReport:
 
     report.add(run_test("FactoryDaemon.tick()", "factory", test_daemon))
 
-    # 5. Spawner
+    # 5. Spawner (via Immigration spawn_interface)
     def test_spawner():
-        from factory.spawner import Spawner
-        spawner = Spawner()
-        status = spawner.status()
-        return status["claude_available"], f"Claude available: {status['claude_available']}, Workers: {status['active_workers']}"
+        from immigration.spawn_interface import get_spawn_status
+        status = get_spawn_status()
+        return status.get("available", False), f"Spawn available: {status.get('available')}, Workers: {status.get('active_workers', 0)}"
 
-    report.add(run_test("Spawner.status()", "factory", test_spawner))
+    report.add(run_test("SpawnInterface.status()", "immigration", test_spawner))
 
     return report
 

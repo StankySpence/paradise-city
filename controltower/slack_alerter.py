@@ -172,9 +172,8 @@ def register_slack_alerts(alert_manager, anomaly_detector=None) -> SlackAlerter:
     if alerter.enabled:
         alert_manager.register_callback(alerter.send_alert)
 
-        # TODO: AnomalyDetector doesn't have callbacks yet
-        # if anomaly_detector:
-        #     anomaly_detector.register_callback(alerter.send_anomaly)
+        if anomaly_detector:
+            anomaly_detector.register_callback(alerter.send_anomaly)
 
     return alerter
 

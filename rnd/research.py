@@ -316,11 +316,8 @@ class Library:
         return False
 
     def _research_via_mcp(self, project: ResearchProject, depth: str = "standard") -> list[dict]:
-        """Execute research via MCP tools. Returns list of note dicts (source, content, timestamp)."""
-        if not self._has_mcp_tools():
-            return []
-        # Placeholder: when MCP integration exists, call it and return notes.
-        # Env hook for tests: LIBRARY_MCP_RESEARCH=1 and LIBRARY_MCP_MOCK_NOTES=1
+        """Execute research via MCP tools or Port client AI. Returns list of note dicts."""
+        # Test mock path
         if os.environ.get("LIBRARY_MCP_MOCK_NOTES") == "1":
             note = {
                 "source": "mcp-mock",
@@ -328,7 +325,39 @@ class Library:
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
             return [note]
-        return []
+
+        # MCP tools available (Perplexity/Nia/Firecrawl)
+        if self._has_mcp_tools():
+            return []  # Would call actual MCP tools here
+
+        # Fallback: use Port client for AI-assisted research
+        try:
+            import asyncio
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from port.client import complete
+
+            prompt = (
+                f"Research the following question and provide key findings:\n\n"
+                f"Question: {project.question}\n\n"
+                f"Context: {json.dumps(project.context, default=str)}\n\n"
+                f"Provide factual, actionable findings with clear recommendations."
+            )
+
+            loop = asyncio.new_event_loop()
+            try:
+                response = loop.run_until_complete(
+                    complete(prompt, tier="fast", max_tokens=1024)
+                )
+                note = {
+                    "source": f"port-ai ({response.model})",
+                    "content": response.content,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                return [note]
+            finally:
+                loop.close()
+        except Exception:
+            return []
 
     def _add_research_note(self, project_id: str, source: str, content: str) -> dict:
         """Internal helper to add a research note (e.g. from MCP results). Delegates to add_note."""
