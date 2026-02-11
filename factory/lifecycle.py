@@ -1,4 +1,7 @@
 """Agent lifecycle orchestrator for Paradise City."""
+from __future__ import annotations
+
+import json
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -62,6 +65,14 @@ class LifecycleOrchestrator:
         self._memory_query_builder = None
         self._memory_formatter = None
         self._metrics_collector = None
+        # Shift tracking
+        self._shift_data = {
+            "completed_tickets": [],
+            "errors": [],
+            "patterns": [],
+            "started_at": datetime.utcnow().isoformat(),
+        }
+        self._shifts_dir = Path.home() / ".autonomous/paradise-city/controltower/shifts"
 
     @property
     def charter_loader(self):
@@ -434,6 +445,9 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                 context_notes=f"Priority: {ctx.priority}",
             )
 
+        # Update shift data for factory-level shift tracking
+        self._update_shift_data(ctx, success, summary, error)
+
         return CompletionResult(
             agent_id=ctx.agent_id,
             ticket_id=ctx.ticket_id,
@@ -543,3 +557,90 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             pass  # Trajectory module not available
         except Exception:
             pass  # Graceful degradation - don't fail ticket on trajectory error
+
+    def _update_shift_data(
+        self,
+        ctx: SpawnContext,
+        success: bool,
+        summary: str,
+        error: Optional[str],
+    ):
+        """
+        Update shift data with completed ticket information.
+
+        Args:
+            ctx: Spawn context for the ticket
+            success: Whether the ticket succeeded
+            summary: Summary of what was accomplished
+            error: Error message if failed
+        """
+        ticket_info = {
+            "ticket_id": ctx.ticket_id,
+            "building": ctx.building,
+            "success": success,
+            "summary": summary,
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+
+        self._shift_data["completed_tickets"].append(ticket_info)
+
+        # Track errors
+        if error:
+            self._shift_data["errors"].append({
+                "ticket_id": ctx.ticket_id,
+                "error": error,
+                "timestamp": datetime.utcnow().isoformat(),
+            })
+
+        # Detect patterns: repeated successes/failures in same building
+        building_completions = [
+            t for t in self._shift_data["completed_tickets"]
+            if t["building"] == ctx.building
+        ]
+
+        if len(building_completions) >= 3:
+            successes = sum(1 for t in building_completions if t["success"])
+            if successes == len(building_completions):
+                pattern = f"{ctx.building}: All {len(building_completions)} tickets succeeded"
+                if pattern not in self._shift_data["patterns"]:
+                    self._shift_data["patterns"].append(pattern)
+            elif successes == 0:
+                pattern = f"{ctx.building}: All {len(building_completions)} tickets failed"
+                if pattern not in self._shift_data["patterns"]:
+                    self._shift_data["patterns"].append(pattern)
+
+    def get_shift_summary(self) -> dict:
+        """
+        Get structured shift handoff summary.
+
+        Returns structured data for shift handoff containing:
+        - completed_tickets: List of ticket records
+        - errors: List of errors encountered
+        - patterns: Detected patterns during shift
+        - started_at: Shift start timestamp
+        - ended_at: Current timestamp
+
+        Returns:
+            dict: Structured shift summary
+        """
+        summary = {
+            "completed_tickets": self._shift_data["completed_tickets"],
+            "errors": self._shift_data["errors"],
+            "patterns": self._shift_data["patterns"],
+            "started_at": self._shift_data["started_at"],
+            "ended_at": datetime.utcnow().isoformat(),
+        }
+
+        # Store shift data to disk
+        try:
+            self._shifts_dir.mkdir(parents=True, exist_ok=True)
+            timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            shift_file = self._shifts_dir / f"shift_{timestamp}.json"
+
+            with open(shift_file, "w") as f:
+                json.dump(summary, f, indent=2)
+        except Exception:
+            # Graceful degradation - return summary even if file write fails
+            pass
+
+        return summary

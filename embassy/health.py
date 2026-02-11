@@ -256,6 +256,14 @@ class ProviderHealthDashboard:
 if __name__ == "__main__":
     import argparse
     import json
+    import sys
+    import os
+
+    # Ensure embassy package can be imported when running as script
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(script_dir)
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
 
     parser = argparse.ArgumentParser(description="Embassy Health Dashboard")
     parser.add_argument(

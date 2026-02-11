@@ -22,6 +22,8 @@ Usage:
 The daemon writes to ~/.autonomous/factory/daemon.log with timestamps.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import logging
@@ -168,10 +170,12 @@ FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 DAEMON_PID_FILE = FACTORY_ROOT / "daemon.pid"
 DAEMON_LOG_FILE = FACTORY_ROOT / "daemon.log"
 DAEMON_STATUS_FILE = FACTORY_ROOT / "daemon_status.json"
+DAEMON_CHECKPOINT_FILE = FACTORY_ROOT / "checkpoint.json"
 TICK_INTERVAL = 10  # seconds
 REFLECTION_INTERVAL = 360  # ticks (~1 hour at 10s/tick)
 MEMORY_REVIEW_BATCH = 5  # Max memories to review per tick
 MIN_DUE_FOR_REFLECTION = 3  # Minimum due memories to trigger reflection
+SHUTDOWN_WORKER_WAIT_SECONDS = 60  # Max time to wait for workers during shutdown
 
 
 def setup_logging() -> logging.Logger:
@@ -225,6 +229,7 @@ class FactoryDaemon:
 
         # State
         self.running = False
+        self._shutdown_flag = False
         self.ticks = 0
         self.start_time: Optional[datetime] = None
 
@@ -243,6 +248,7 @@ class FactoryDaemon:
     def start(self, test_mode: bool = False):
         """Start the daemon loop."""
         self.running = True
+        self._shutdown_flag = False
         self.start_time = datetime.now()
         self.ticks = 0
 
@@ -265,6 +271,11 @@ class FactoryDaemon:
             self.logger.info("Trust subscribed to Grid events")
         except Exception as e:
             self.logger.warning(f"Failed to subscribe Trust to Grid: {e}")
+
+        # Restore checkpoint from previous run if available
+        restored = self._restore_checkpoint()
+        if restored:
+            self.logger.info("Restored daemon state from checkpoint")
 
         # Resume any suspended tickets from previous shutdown (Gap 7.2)
         resumed = self._resume_suspended_tickets()
@@ -1166,9 +1177,185 @@ class FactoryDaemon:
         self.running = False
 
     def _handle_shutdown(self, signum, frame):
-        """Handle shutdown signals."""
-        self.logger.info(f"Received signal {signum}, shutting down...")
+        """
+        Handle shutdown signals (SIGTERM/SIGINT).
+
+        Sets shutdown flag, waits for active workers (max 60s),
+        saves state, and publishes shutdown event to Grid.
+        """
+        self.logger.info(f"Received signal {signum}, initiating graceful shutdown...")
+        self._shutdown_flag = True
         self.stop()
+
+        # Wait for active workers to complete (max SHUTDOWN_WORKER_WAIT_SECONDS)
+        wait_start = time.time()
+        active_workers = self._count_active_workers()
+
+        if active_workers > 0:
+            self.logger.info(f"Waiting for {active_workers} active workers (max {SHUTDOWN_WORKER_WAIT_SECONDS}s)...")
+
+            while time.time() - wait_start < SHUTDOWN_WORKER_WAIT_SECONDS:
+                active_workers = self._count_active_workers()
+                if active_workers == 0:
+                    self.logger.info("All workers completed")
+                    break
+                time.sleep(2)
+
+            if active_workers > 0:
+                self.logger.warning(f"Shutdown timeout: {active_workers} workers still active")
+
+        # Save checkpoint
+        self._save_checkpoint()
+
+        # Publish shutdown event to Grid
+        try:
+            grid = get_grid()
+            if grid:
+                grid.publish_sync("factory.daemon.shutdown", {
+                    "pid": os.getpid(),
+                    "graceful": True,
+                    "active_workers": active_workers,
+                    "ticks_completed": self.ticks,
+                }, source="factory")
+                self.logger.info("Published shutdown event to Grid")
+        except Exception as e:
+            self.logger.warning(f"Failed to publish shutdown event: {e}")
+
+    def _count_active_workers(self) -> int:
+        """Count currently active workers from heartbeat files."""
+        count = 0
+        heartbeat_dir = FACTORY_ROOT / "health"
+
+        if not heartbeat_dir.exists():
+            return 0
+
+        try:
+            for hb_file in heartbeat_dir.glob("*.json"):
+                try:
+                    data = json.loads(hb_file.read_text())
+                    # Check if heartbeat is recent (within 30s)
+                    timestamp = data.get("timestamp")
+                    if timestamp:
+                        hb_time = datetime.fromisoformat(timestamp)
+                        age = (datetime.now() - hb_time).total_seconds()
+                        if age < 30:
+                            count += 1
+                except (json.JSONDecodeError, ValueError):
+                    pass
+        except Exception as e:
+            self.logger.warning(f"Error counting active workers: {e}")
+
+        return count
+
+    def _save_checkpoint(self) -> None:
+        """
+        Save current daemon state to checkpoint file for resume on restart.
+
+        Checkpoint includes:
+        - Active tickets (in-flight work)
+        - Pending queue (not yet started)
+        - Current tick count and stats
+        - Timestamp for staleness detection
+        """
+        try:
+            checkpoint_data = {
+                "timestamp": datetime.now().isoformat(),
+                "ticks": self.ticks,
+                "stats": self.stats,
+                "active_tickets": [],
+                "pending_tickets": [],
+            }
+
+            # Collect active tickets
+            active_dir = TICKETS_DIR / "active"
+            if active_dir.exists():
+                for ticket_file in active_dir.glob("*.json"):
+                    try:
+                        data = json.loads(ticket_file.read_text())
+                        checkpoint_data["active_tickets"].append({
+                            "id": data.get("id"),
+                            "station": data.get("station"),
+                            "priority": data.get("priority"),
+                            "description": data.get("description", "")[:100],
+                        })
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+
+            # Collect pending tickets
+            pending_dir = TICKETS_DIR / "pending"
+            if pending_dir.exists():
+                for ticket_file in pending_dir.glob("*.json"):
+                    try:
+                        data = json.loads(ticket_file.read_text())
+                        checkpoint_data["pending_tickets"].append({
+                            "id": data.get("id"),
+                            "priority": data.get("priority"),
+                            "description": data.get("description", "")[:100],
+                        })
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+
+            # Write checkpoint
+            DAEMON_CHECKPOINT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            DAEMON_CHECKPOINT_FILE.write_text(json.dumps(checkpoint_data, indent=2))
+
+            self.logger.info(
+                f"Saved checkpoint: {len(checkpoint_data['active_tickets'])} active, "
+                f"{len(checkpoint_data['pending_tickets'])} pending"
+            )
+
+        except Exception as e:
+            self.logger.error(f"Failed to save checkpoint: {e}")
+
+    def _restore_checkpoint(self) -> bool:
+        """
+        Restore daemon state from checkpoint file if it exists.
+
+        Returns:
+            True if checkpoint was restored, False otherwise
+        """
+        if not DAEMON_CHECKPOINT_FILE.exists():
+            return False
+
+        try:
+            checkpoint_data = json.loads(DAEMON_CHECKPOINT_FILE.read_text())
+
+            # Check checkpoint age (skip if older than 1 hour)
+            timestamp = checkpoint_data.get("timestamp")
+            if timestamp:
+                checkpoint_time = datetime.fromisoformat(timestamp)
+                age_seconds = (datetime.now() - checkpoint_time).total_seconds()
+                if age_seconds > 3600:  # 1 hour
+                    self.logger.info(f"Checkpoint is {age_seconds:.0f}s old, skipping restore")
+                    DAEMON_CHECKPOINT_FILE.unlink()
+                    return False
+
+            # Restore stats (cumulative across runs)
+            saved_stats = checkpoint_data.get("stats", {})
+            for key, value in saved_stats.items():
+                if key in self.stats:
+                    self.stats[key] = value
+
+            active_count = len(checkpoint_data.get("active_tickets", []))
+            pending_count = len(checkpoint_data.get("pending_tickets", []))
+
+            self.logger.info(
+                f"Restored checkpoint from {timestamp}: "
+                f"{active_count} active, {pending_count} pending"
+            )
+
+            # Delete checkpoint after successful restore
+            DAEMON_CHECKPOINT_FILE.unlink()
+            return True
+
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            self.logger.warning(f"Failed to restore checkpoint: {e}")
+            # Delete corrupt checkpoint
+            try:
+                DAEMON_CHECKPOINT_FILE.unlink()
+            except Exception:
+                pass
+            return False
 
     def _cleanup(self):
         """
@@ -1191,11 +1378,14 @@ class FactoryDaemon:
         # 3. Write shutdown state for resume
         self._write_shutdown_state()
 
-        # 4. Remove PID file
+        # 4. Save checkpoint (duplicate of earlier save, but ensures final state)
+        self._save_checkpoint()
+
+        # 5. Remove PID file
         if DAEMON_PID_FILE.exists():
             DAEMON_PID_FILE.unlink()
 
-        # 5. Final status update
+        # 6. Final status update
         self.update_dashboard()
 
         self.logger.info(f"Factory daemon stopped gracefully. Stats: {self.stats}")

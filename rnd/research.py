@@ -26,15 +26,18 @@ USAGE:
     python library.py archive --project PROJ-001
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List, Dict, Tuple
 import uuid
 
 # =============================================================================
@@ -85,12 +88,12 @@ class ResearchProject:
     id: str
     question: str
     status: ResearchStatus
-    notes: list[dict]  # [{source, content, timestamp}]
+    notes: List[dict]  # [{source, content, timestamp}]
     synthesis: Optional[str]
     created_at: datetime
     completed_at: Optional[datetime] = None
     context: dict = field(default_factory=dict)  # Additional context for the question
-    sources_requested: list[str] = field(default_factory=list)  # Sources to research
+    sources_requested: List[str] = field(default_factory=list)  # Sources to research
 
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
@@ -146,6 +149,10 @@ class Library:
         """
         self.library_dir = Path(library_dir) if library_dir else self.DEFAULT_LIBRARY_DIR
         self._ensure_directories()
+
+        # Caching for LLM results
+        self._cache: Dict[str, Tuple[dict, float]] = {}  # {cache_key: (result, timestamp)}
+        self._cache_ttl: float = 300.0  # 5 minutes default TTL
 
     def _ensure_directories(self) -> None:
         """Create required directories if they don't exist."""
@@ -552,6 +559,155 @@ class Library:
         ])
 
         return "\n".join(lines)
+
+    def _research_via_port(self, question: str, tier: str = "fast") -> str:
+        """
+        Execute research via Port client with tiered model selection.
+
+        Args:
+            question: Research question to analyze
+            tier: Model tier ("fast", "balanced", "powerful")
+
+        Returns:
+            LLM response text, or stub response if Port unavailable
+        """
+        try:
+            # Lazy import to avoid circular dependencies
+            import asyncio
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            from port.client import PortClient
+
+            client = PortClient()
+
+            # Run async complete in sync context
+            loop = asyncio.new_event_loop()
+            try:
+                response = loop.run_until_complete(
+                    client.complete(
+                        prompt=question,
+                        tier=tier,
+                        max_tokens=1024,
+                    )
+                )
+                return response.get("content", "") if isinstance(response, dict) else str(response)
+            finally:
+                loop.close()
+
+        except ImportError:
+            return f"[Port unavailable] Research question: {question}"
+        except Exception as e:
+            return f"[LLM error: {e}] Research question: {question}"
+
+    def _get_cache_key(self, path: str, question: str) -> str:
+        """Generate cache key for codebase research."""
+        return f"{path}::{question}"
+
+    def _get_cached_result(self, cache_key: str) -> Optional[dict]:
+        """Get cached result if still valid (within TTL)."""
+        if cache_key in self._cache:
+            result, timestamp = self._cache[cache_key]
+            if time.time() - timestamp < self._cache_ttl:
+                return result
+            # Expired - remove
+            del self._cache[cache_key]
+        return None
+
+    def _cache_result(self, cache_key: str, result: dict) -> None:
+        """Cache a result with current timestamp."""
+        self._cache[cache_key] = (result, time.time())
+
+    def research_codebase(
+        self,
+        path: str,
+        question: str,
+        tier: str = "balanced",
+    ) -> dict:
+        """
+        Research a codebase by combining file reading with LLM analysis.
+
+        Workflow:
+        1. Read relevant files from the path
+        2. Summarize file contents
+        3. Send to LLM for analysis at specified tier
+        4. Return analysis with sources, tier used, and cache status
+
+        Args:
+            path: Path to codebase directory or file
+            question: Research question about the codebase
+            tier: Model tier for analysis ("fast", "balanced", "powerful")
+                  - "fast": Quick summaries
+                  - "balanced": Standard analysis (default)
+                  - "powerful": Deep synthesis
+
+        Returns:
+            Dict with keys:
+                - answer: LLM analysis result
+                - sources: List of file paths analyzed
+                - tier_used: Model tier used
+                - cached: Whether result was from cache
+        """
+        # Check cache first
+        cache_key = self._get_cache_key(path, question)
+        cached = self._get_cached_result(cache_key)
+        if cached:
+            cached["cached"] = True
+            return cached
+
+        # Read files from path
+        sources: List[str] = []
+        file_contents: List[str] = []
+
+        path_obj = Path(path)
+        if path_obj.is_file():
+            sources.append(str(path_obj))
+            try:
+                file_contents.append(f"File: {path_obj}\n{path_obj.read_text()[:2000]}")
+            except Exception as e:
+                file_contents.append(f"File: {path_obj}\n[Error reading: {e}]")
+        elif path_obj.is_dir():
+            # Read Python files (limit to avoid token overflow)
+            for py_file in list(path_obj.rglob("*.py"))[:10]:
+                sources.append(str(py_file))
+                try:
+                    content = py_file.read_text()[:2000]
+                    file_contents.append(f"File: {py_file}\n{content}")
+                except Exception as e:
+                    file_contents.append(f"File: {py_file}\n[Error reading: {e}]")
+        else:
+            # Path doesn't exist
+            return {
+                "answer": f"Path not found: {path}",
+                "sources": [],
+                "tier_used": tier,
+                "cached": False,
+            }
+
+        # Summarize files
+        summary = "\n\n".join(file_contents) if file_contents else "[No files found]"
+
+        # Build prompt for LLM
+        prompt = f"""Research Question: {question}
+
+Codebase Analysis:
+{summary}
+
+Please analyze the codebase and answer the research question with specific references to the code."""
+
+        # Send to LLM
+        answer = self._research_via_port(prompt, tier=tier)
+
+        # Build result
+        result = {
+            "answer": answer,
+            "sources": sources,
+            "tier_used": tier,
+            "cached": False,
+        }
+
+        # Cache the result
+        self._cache_result(cache_key, result)
+
+        return result
 
     def _on_synthesis_complete(self, project: ResearchProject) -> Optional[str]:
         """
