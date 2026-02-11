@@ -1,250 +1,142 @@
-"""Swarm coordinator for multi-agent parallel execution."""
-from dataclasses import dataclass, field
-from datetime import datetime
-from pathlib import Path
-from typing import Optional
-from threading import Lock
-import json
-import sqlite3
+"""Swarm coordinator for multi-wave parallel execution."""
+from __future__ import annotations
 
-@dataclass
-class ResourceLock:
-    """A resource lock for file-level coordination."""
-    resource: str
-    agent_id: str
-    acquired_at: datetime
-    expires_at: Optional[datetime] = None
+from collections import defaultdict
+from typing import List, Optional
 
-@dataclass
-class AgentMessage:
-    """Message between swarm agents."""
-    from_agent: str
-    to_agent: str
-    message_type: str  # "dependency_complete", "resource_released", "error"
-    content: str
-    timestamp: datetime
 
 class SwarmCoordinator:
     """
-    Coordinate swarm execution with resource locking and messaging.
+    Partition swarm tasks into conflict-free waves based on file locks.
 
-    Prevents file conflicts by tracking which agent owns which files.
+    Two tasks conflict when they share any file lock. The wave planner
+    greedily assigns each task to the first wave where it has no conflicts.
     """
 
-    def __init__(self, swarm_id: str, db_path: Optional[Path] = None):
-        self.swarm_id = swarm_id
-        self.db_path = db_path or Path.home() / ".autonomous" / "paradise-city" / "immigration" / "swarm_state.db"
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = Lock()
-        self._init_db()
+    def __init__(self) -> None:
+        pass
 
-    def _init_db(self) -> None:
-        """Initialize database."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.executescript("""
-                CREATE TABLE IF NOT EXISTS locks (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    swarm_id TEXT NOT NULL,
-                    resource TEXT NOT NULL,
-                    agent_id TEXT NOT NULL,
-                    acquired_at TEXT NOT NULL,
-                    expires_at TEXT,
-                    released INTEGER DEFAULT 0,
-                    UNIQUE(swarm_id, resource, released)
-                );
-
-                CREATE TABLE IF NOT EXISTS messages (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    swarm_id TEXT NOT NULL,
-                    from_agent TEXT NOT NULL,
-                    to_agent TEXT NOT NULL,
-                    message_type TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    timestamp TEXT NOT NULL,
-                    read INTEGER DEFAULT 0
-                );
-
-                CREATE TABLE IF NOT EXISTS dependencies (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    swarm_id TEXT NOT NULL,
-                    task_id TEXT NOT NULL,
-                    depends_on TEXT NOT NULL,
-                    satisfied INTEGER DEFAULT 0
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_locks_swarm ON locks(swarm_id);
-                CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_agent, read);
-            """)
-
-        # Set secure permissions
-        try:
-            from core.security import secure_db_permissions
-            secure_db_permissions(self.db_path)
-        except ImportError:
-            import os
-            os.chmod(self.db_path, 0o600)
-
-    def acquire_lock(self, resource: str, agent_id: str, timeout_seconds: int = 300) -> bool:
+    def plan_waves(
+        self,
+        tasks: List[dict],
+        file_locks: Optional[dict] = None,
+    ) -> List[List[dict]]:
         """
-        Try to acquire a lock on a resource.
+        Partition tasks into conflict-free waves.
 
         Args:
-            resource: Resource path (e.g., "factory/spawner.py")
-            agent_id: Agent requesting the lock
-            timeout_seconds: Lock expiration time
+            tasks: List of task dicts, each with 'name' and 'file_locks' list.
+            file_locks: Optional override mapping task names to file lock lists.
+                        If provided, these override the task's own 'file_locks'.
 
         Returns:
-            True if lock acquired, False if resource is locked by another agent
+            List of waves. Each wave is a list of task dicts that can run
+            in parallel without file lock conflicts.
         """
-        now = datetime.now()
-        expires = datetime.fromtimestamp(now.timestamp() + timeout_seconds)
+        if not tasks:
+            return []
 
-        with self._lock:
-            with sqlite3.connect(self.db_path) as conn:
-                # Check for existing active lock
-                existing = conn.execute("""
-                    SELECT agent_id, expires_at FROM locks
-                    WHERE swarm_id = ? AND resource = ? AND released = 0
-                """, (self.swarm_id, resource)).fetchone()
+        # Build effective file locks per task
+        lock_map: dict[str, set[str]] = {}
+        for task in tasks:
+            name = task["name"]
+            if file_locks and name in file_locks:
+                lock_map[name] = set(file_locks[name])
+            else:
+                lock_map[name] = set(task.get("file_locks", []))
 
-                if existing:
-                    existing_agent, expires_str = existing
-                    if existing_agent == agent_id:
-                        # Already own it
-                        return True
+        # Build conflict graph: for each task, which other tasks conflict
+        conflicts: dict[str, set[str]] = defaultdict(set)
+        task_names = [t["name"] for t in tasks]
+        for i, name_a in enumerate(task_names):
+            for name_b in task_names[i + 1:]:
+                shared = lock_map[name_a] & lock_map[name_b]
+                if shared:
+                    conflicts[name_a].add(name_b)
+                    conflicts[name_b].add(name_a)
 
-                    # Check if expired
-                    if expires_str:
-                        expires_time = datetime.fromisoformat(expires_str)
-                        if now > expires_time:
-                            # Expired, take over
-                            conn.execute("""
-                                UPDATE locks SET released = 1
-                                WHERE swarm_id = ? AND resource = ? AND released = 0
-                            """, (self.swarm_id, resource))
-                        else:
-                            return False  # Still locked
-                    else:
-                        return False  # No expiration, still locked
+        # Greedy wave assignment
+        waves: List[List[dict]] = []
+        assigned: set[str] = set()
 
-                # Acquire lock
-                conn.execute("""
-                    INSERT INTO locks (swarm_id, resource, agent_id, acquired_at, expires_at)
-                    VALUES (?, ?, ?, ?, ?)
-                """, (self.swarm_id, resource, agent_id, now.isoformat(), expires.isoformat()))
+        for task in tasks:
+            name = task["name"]
+            if name in assigned:
+                continue
 
-                return True
+            placed = False
+            for wave in waves:
+                wave_names = {t["name"] for t in wave}
+                if not conflicts[name] & wave_names:
+                    wave.append(task)
+                    placed = True
+                    break
 
-    def release_lock(self, resource: str, agent_id: str) -> None:
-        """Release a lock on a resource."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                UPDATE locks SET released = 1
-                WHERE swarm_id = ? AND resource = ? AND agent_id = ? AND released = 0
-            """, (self.swarm_id, resource, agent_id))
+            if not placed:
+                waves.append([task])
 
-    def send_message(
-        self,
-        from_agent: str,
-        to_agent: str,
-        message_type: str,
-        content: str
-    ) -> None:
-        """Send a message to another agent."""
-        now = datetime.now()
+            assigned.add(name)
 
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                INSERT INTO messages (swarm_id, from_agent, to_agent, message_type, content, timestamp)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (self.swarm_id, from_agent, to_agent, message_type, content, now.isoformat()))
+        return waves
 
-    def get_messages(self, agent_id: str, mark_read: bool = True) -> list[AgentMessage]:
-        """Get unread messages for an agent."""
-        with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute("""
-                SELECT id, from_agent, to_agent, message_type, content, timestamp
-                FROM messages
-                WHERE swarm_id = ? AND to_agent = ? AND read = 0
-                ORDER BY timestamp
-            """, (self.swarm_id, agent_id)).fetchall()
+    def validate_wave_results(self, wave: List[dict]) -> dict:
+        """
+        Validate results of a completed wave.
 
-            if mark_read and rows:
-                ids = [row[0] for row in rows]
-                conn.execute(
-                    f"UPDATE messages SET read = 1 WHERE id IN ({','.join('?' * len(ids))})",
-                    ids
-                )
+        Args:
+            wave: List of task dicts, each expected to have a 'status' field.
 
-        return [
-            AgentMessage(
-                from_agent=row[1],
-                to_agent=row[2],
-                message_type=row[3],
-                content=row[4],
-                timestamp=datetime.fromisoformat(row[5]),
-            )
-            for row in rows
-        ]
+        Returns:
+            Dict with passed, failed, total, and all_passed counts.
+        """
+        total = len(wave)
+        passed = sum(1 for t in wave if t.get("status") == "completed")
+        failed = total - passed
 
-    def broadcast(self, from_agent: str, message_type: str, content: str) -> None:
-        """Broadcast a message to all agents in the swarm."""
-        now = datetime.now()
+        return {
+            "passed": passed,
+            "failed": failed,
+            "total": total,
+            "all_passed": failed == 0,
+        }
 
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                INSERT INTO messages (swarm_id, from_agent, to_agent, message_type, content, timestamp)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (self.swarm_id, from_agent, "*", message_type, content, now.isoformat()))
+    def get_wave_summary(self, waves: List[List[dict]]) -> dict:
+        """
+        Summarize wave structure.
 
-    def register_dependency(self, task_id: str, depends_on: str) -> None:
-        """Register that task_id depends on depends_on."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                INSERT OR IGNORE INTO dependencies (swarm_id, task_id, depends_on)
-                VALUES (?, ?, ?)
-            """, (self.swarm_id, task_id, depends_on))
+        Args:
+            waves: List of waves from plan_waves().
 
-    def mark_complete(self, task_id: str) -> None:
-        """Mark a task as complete, satisfying dependencies."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                UPDATE dependencies SET satisfied = 1
-                WHERE swarm_id = ? AND depends_on = ?
-            """, (self.swarm_id, task_id))
+        Returns:
+            Dict with total_waves, total_tasks, and tasks_per_wave.
+        """
+        return {
+            "total_waves": len(waves),
+            "total_tasks": sum(len(w) for w in waves),
+            "tasks_per_wave": [len(w) for w in waves],
+        }
 
-    def can_start(self, task_id: str) -> bool:
-        """Check if all dependencies for a task are satisfied."""
-        with sqlite3.connect(self.db_path) as conn:
-            unsatisfied = conn.execute("""
-                SELECT COUNT(*) FROM dependencies
-                WHERE swarm_id = ? AND task_id = ? AND satisfied = 0
-            """, (self.swarm_id, task_id)).fetchone()[0]
+    def detect_conflicts(self, tasks: List[dict]) -> List[dict]:
+        """
+        Detect all file lock conflicts between tasks.
 
-        return unsatisfied == 0
+        Args:
+            tasks: List of task dicts, each with 'name' and 'file_locks' list.
 
-    def get_locked_resources(self) -> list[ResourceLock]:
-        """Get all currently locked resources."""
-        with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute("""
-                SELECT resource, agent_id, acquired_at, expires_at
-                FROM locks
-                WHERE swarm_id = ? AND released = 0
-            """, (self.swarm_id,)).fetchall()
+        Returns:
+            List of conflict dicts with task_a, task_b, and shared_files.
+        """
+        conflicts: List[dict] = []
+        for i, task_a in enumerate(tasks):
+            locks_a = set(task_a.get("file_locks", []))
+            for task_b in tasks[i + 1:]:
+                locks_b = set(task_b.get("file_locks", []))
+                shared = locks_a & locks_b
+                if shared:
+                    conflicts.append({
+                        "task_a": task_a["name"],
+                        "task_b": task_b["name"],
+                        "shared_files": sorted(shared),
+                    })
 
-        return [
-            ResourceLock(
-                resource=row[0],
-                agent_id=row[1],
-                acquired_at=datetime.fromisoformat(row[2]),
-                expires_at=datetime.fromisoformat(row[3]) if row[3] else None,
-            )
-            for row in rows
-        ]
-
-    def cleanup(self) -> None:
-        """Clean up all state for this swarm."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("DELETE FROM locks WHERE swarm_id = ?", (self.swarm_id,))
-            conn.execute("DELETE FROM messages WHERE swarm_id = ?", (self.swarm_id,))
-            conn.execute("DELETE FROM dependencies WHERE swarm_id = ?", (self.swarm_id,))
+        return conflicts
