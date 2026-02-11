@@ -8,6 +8,7 @@ Integrates all v2 modules:
 - Hybrid retrieval (BM25 + semantic + RRF)
 - Prospective memory (intentions with triggers)
 - Context matching (encoding specificity)
+- Trajectory ingestion (task execution learnings)
 
 Usage:
     from memory.v2 import Memory
@@ -29,12 +30,19 @@ Usage:
     m.intend("Refactor auth module", due="tomorrow")
     m.intend("Update tests", context={"project": "weed-app"})
     due_intentions = m.check_intentions(context={"project": "weed-app"})
+
+    # Trajectory ingestion
+    m.ingest_from_trajectory("/path/to/trajectory.json")
+    learnings = m.get_trajectory_learnings(building="factory")
 """
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
+import json
 
 from memory.core.storage import Storage
 from memory.core.entry import MemoryEntry, MemoryState
@@ -565,6 +573,169 @@ class Memory:
         entries = self._storage.list_all(limit=100000)
         for entry in entries:
             self._storage.delete(entry.id)
+
+    # =========================================================================
+    # Trajectory Integration
+    # =========================================================================
+
+    def ingest_from_trajectory(self, trajectory_file: str) -> dict[str, Any]:
+        """
+        Ingest learnings from a trajectory JSON file into memory.
+
+        Reads trajectory file, extracts key learnings from events and retrospective,
+        and stores them as memory entries with source="trajectory".
+
+        Args:
+            trajectory_file: Path to trajectory JSON file
+
+        Returns:
+            Dict with ingestion stats: {
+                "trajectory_id": str,
+                "ticket_id": str,
+                "learnings_added": int,
+                "event_learnings": int,
+                "key_learnings": int,
+                "memory_ids": list[str]
+            }
+        """
+        try:
+            with open(trajectory_file, "r") as f:
+                data = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            raise ValueError(f"Failed to load trajectory file: {e}")
+
+        trajectory_id = data.get("trajectory_id", "unknown")
+        ticket_id = data.get("ticket_id", "unknown")
+        chapters = data.get("chapters", [])
+        retrospective = data.get("retrospective")
+        key_learnings = data.get("key_learnings", [])
+
+        memory_ids = []
+        event_count = 0
+
+        # Extract learnings from chapters and events
+        for chapter in chapters:
+            chapter_title = chapter.get("title", "Execution")
+
+            # Process chapter summary if present
+            if chapter.get("summary"):
+                memory_id = self.add(
+                    content=f"[{chapter_title}] {chapter['summary']}",
+                    metadata={
+                        "source": "trajectory",
+                        "trajectory_id": trajectory_id,
+                        "ticket_id": ticket_id,
+                        "chapter": chapter_title,
+                        "type": "chapter_summary",
+                    },
+                )
+                memory_ids.append(memory_id)
+                event_count += 1
+
+            # Process events with outcomes
+            for event in chapter.get("events", []):
+                if event.get("outcome"):
+                    # Only store events with meaningful outcomes
+                    action = event.get("action", "action")
+                    description = event.get("description", "")
+                    outcome = event.get("outcome", "")
+
+                    content = f"[{action}] {description} -> {outcome}"
+
+                    memory_id = self.add(
+                        content=content,
+                        metadata={
+                            "source": "trajectory",
+                            "trajectory_id": trajectory_id,
+                            "ticket_id": ticket_id,
+                            "chapter": chapter_title,
+                            "action": action,
+                            "type": "event_outcome",
+                            "confidence": event.get("confidence", 1.0),
+                        },
+                    )
+                    memory_ids.append(memory_id)
+                    event_count += 1
+
+        # Add retrospective if present
+        if retrospective:
+            memory_id = self.add(
+                content=f"[Retrospective] {retrospective}",
+                metadata={
+                    "source": "trajectory",
+                    "trajectory_id": trajectory_id,
+                    "ticket_id": ticket_id,
+                    "type": "retrospective",
+                },
+            )
+            memory_ids.append(memory_id)
+
+        # Add key learnings
+        key_learning_count = 0
+        for learning in key_learnings:
+            memory_id = self.add(
+                content=learning,
+                metadata={
+                    "source": "trajectory",
+                    "trajectory_id": trajectory_id,
+                    "ticket_id": ticket_id,
+                    "type": "key_learning",
+                },
+            )
+            memory_ids.append(memory_id)
+            key_learning_count += 1
+
+        return {
+            "trajectory_id": trajectory_id,
+            "ticket_id": ticket_id,
+            "learnings_added": len(memory_ids),
+            "event_learnings": event_count,
+            "key_learnings": key_learning_count,
+            "memory_ids": memory_ids,
+        }
+
+    def get_trajectory_learnings(self, building: Optional[str] = None) -> list[dict]:
+        """
+        Get all learnings sourced from trajectories.
+
+        Args:
+            building: Optional filter by building name (from ticket_id)
+
+        Returns:
+            List of trajectory-sourced memories with metadata
+        """
+        # Search for trajectory-sourced memories
+        all_entries = self._storage.list_all(
+            limit=10000,
+            state_filter=[MemoryState.ACTIVE, MemoryState.DORMANT],
+        )
+
+        results = []
+        for entry in all_entries:
+            if entry.metadata.get("source") == "trajectory":
+                # Filter by building if specified
+                if building:
+                    ticket_id = entry.metadata.get("ticket_id", "")
+                    # Ticket IDs are like "TKT-factory-123"
+                    if building not in ticket_id.lower():
+                        continue
+
+                results.append({
+                    "id": entry.id,
+                    "content": entry.content,
+                    "trajectory_id": entry.metadata.get("trajectory_id"),
+                    "ticket_id": entry.metadata.get("ticket_id"),
+                    "chapter": entry.metadata.get("chapter"),
+                    "type": entry.metadata.get("type"),
+                    "confidence": entry.metadata.get("confidence", 1.0),
+                    "created_at": entry.created_at.isoformat(),
+                    "retrievability": entry.retrievability,
+                    "state": entry.state.value,
+                })
+
+        # Sort by creation date (newest first)
+        results.sort(key=lambda x: x["created_at"], reverse=True)
+        return results
 
     def __repr__(self) -> str:
         stats = self.stats()

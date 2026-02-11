@@ -22,9 +22,12 @@ Usage:
     semantic_results = hs.semantic("API patterns")
 """
 
+from __future__ import annotations
+
 import json
+import math
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -306,13 +309,21 @@ class HybridSearch:
         semantic_results = hs.search("how to order API endpoints", mode='semantic')
     """
 
-    def __init__(self, db_path: Optional[Path] = None, rrf_k: int = 60):
+    def __init__(
+        self,
+        db_path: Optional[Path] = None,
+        rrf_k: int = 60,
+        keyword_weight: float = 0.5,
+        semantic_weight: float = 0.5,
+    ):
         """
         Initialize HybridSearch.
 
         Args:
             db_path: Optional database path (defaults to config)
             rrf_k: RRF smoothing constant (default: 60)
+            keyword_weight: Weight for keyword search in blended scoring (0.0-1.0)
+            semantic_weight: Weight for semantic search in blended scoring (0.0-1.0)
         """
         if db_path is None:
             config = get_config()
@@ -320,6 +331,8 @@ class HybridSearch:
 
         self.db_path = Path(db_path)
         self.rrf_k = rrf_k
+        self.keyword_weight = keyword_weight
+        self.semantic_weight = semantic_weight
 
     def search(
         self,
@@ -435,6 +448,144 @@ class HybridSearch:
         )
 
         return fused[:limit]
+
+    def _rerank_results(
+        self,
+        query: str,
+        candidates: list[SearchResult],
+        method: str = "rrf",
+    ) -> list[SearchResult]:
+        """
+        Rerank search results using specified method.
+
+        Implements Reciprocal Rank Fusion (RRF) as default reranking strategy.
+        Can be extended to support other methods like cross-encoder reranking.
+
+        Args:
+            query: Original search query
+            candidates: List of candidate results to rerank
+            method: Reranking method ('rrf', 'relevance', 'hybrid')
+
+        Returns:
+            Reranked list of SearchResult objects
+        """
+        if not candidates:
+            return []
+
+        if method == "rrf":
+            # Use RRF with single result list (maintains original ranking)
+            return reciprocal_rank_fusion([candidates], k=self.rrf_k)
+
+        elif method == "relevance":
+            # Compute relevance scores and rerank
+            scored = []
+            for candidate in candidates:
+                relevance = self._compute_relevance_score(query, candidate.to_dict())
+                scored.append(
+                    SearchResult(
+                        id=candidate.id,
+                        content=candidate.content,
+                        score=relevance,
+                        metadata=candidate.metadata,
+                        source=candidate.source,
+                        entry=candidate.entry,
+                    )
+                )
+            scored.sort(key=lambda x: -x.score)
+            return scored
+
+        elif method == "hybrid":
+            # Blend original scores with relevance scores
+            scored = []
+            for candidate in candidates:
+                relevance = self._compute_relevance_score(query, candidate.to_dict())
+                # Weighted blend of original score and relevance
+                blended_score = (
+                    self.keyword_weight * candidate.score + self.semantic_weight * relevance
+                )
+                scored.append(
+                    SearchResult(
+                        id=candidate.id,
+                        content=candidate.content,
+                        score=blended_score,
+                        metadata=candidate.metadata,
+                        source=candidate.source,
+                        entry=candidate.entry,
+                    )
+                )
+            scored.sort(key=lambda x: -x.score)
+            return scored
+
+        # Unknown method, return as-is
+        return candidates
+
+    def _compute_relevance_score(self, query: str, entry: dict[str, Any]) -> float:
+        """
+        Compute relevance score using TF-IDF + cosine similarity blend.
+
+        Combines:
+        - TF-IDF term matching (keyword relevance)
+        - Cosine similarity (semantic relevance)
+
+        Args:
+            query: Search query
+            entry: Memory entry dictionary with 'content' field
+
+        Returns:
+            Relevance score (0.0-1.0)
+        """
+        content = entry.get("content", "")
+        if not content or not query:
+            return 0.0
+
+        # Tokenize (simple whitespace + lowercase)
+        query_terms = query.lower().split()
+        content_terms = content.lower().split()
+
+        if not query_terms or not content_terms:
+            return 0.0
+
+        # --- Term Overlap Component ---
+        # Percentage of query terms found in content
+        query_set = set(query_terms)
+        content_set = set(content_terms)
+        matched_terms = query_set & content_set
+        term_coverage = len(matched_terms) / len(query_set) if query_set else 0.0
+
+        # --- TF-IDF Component ---
+        # Term frequency in document
+        content_counter = Counter(content_terms)
+        total_terms = len(content_terms)
+
+        # Compute TF-IDF score for matched query terms only
+        tfidf_score = 0.0
+        for term in matched_terms:
+            tf = content_counter[term] / total_terms
+            # Simplified IDF (log of inverse document frequency)
+            # Higher IDF for rarer terms (terms that appear fewer times)
+            idf = math.log(1 + (total_terms / content_counter[term]))
+            tfidf_score += tf * idf
+
+        # Normalize TF-IDF by number of matched terms
+        if matched_terms:
+            tfidf_score /= len(matched_terms)
+            # Scale by coverage (reward matching more query terms)
+            tfidf_score *= term_coverage
+
+        # --- Cosine Similarity Component ---
+        # Jaccard-style similarity (set overlap)
+        if not matched_terms:
+            cosine_sim = 0.0
+        else:
+            # Cosine similarity = overlap / sqrt(|query| * |content|)
+            cosine_sim = len(matched_terms) / math.sqrt(len(query_set) * len(content_set))
+
+        # --- Blend TF-IDF and Cosine ---
+        # TF-IDF weight: 0.6, Cosine weight: 0.4
+        # (keyword match slightly favored over set overlap)
+        relevance = 0.6 * min(tfidf_score, 1.0) + 0.4 * cosine_sim
+
+        return min(relevance, 1.0)
 
     def health(self) -> dict[str, Any]:
         """
