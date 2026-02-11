@@ -19,6 +19,7 @@ from . import jail_health         # Jail building health checks
 from . import circuit_breakers    # Stream A: Circuit breaker monitoring
 from . import token_budget        # Stream A: Token budget tracking
 from . import traces              # Stream A: Trace file management
+from . import deep                # Deep analysis: circular imports, dead code, credential leaks, deprecated APIs
 
 __all__ = [
     "buildings",
@@ -36,4 +37,5 @@ __all__ = [
     "circuit_breakers",
     "token_budget",
     "traces",
+    "deep",
 ]

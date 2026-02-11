@@ -15,10 +15,12 @@ Usage:
     python dispatch.py blocked                   # Blocked items
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -448,6 +450,114 @@ class DispatchBoard:
     def blocked(self) -> list[WorkItem]:
         """Get all blocked work items."""
         return [i for i in self.active() if i.status == "blocked"]
+
+    def get_board_state(self) -> dict:
+        """
+        Get current state of the dispatch board.
+
+        Returns:
+            Dict containing:
+            - active_agents: Dict[building -> count] of active agents by building
+            - pending_tickets: Dict[priority -> list[WorkItem]] of unassigned pending tickets
+            - recent_completions: List[WorkItem] of completed work in last hour
+        """
+        all_items = self.active()
+
+        # Count active agents by building
+        active_agents = {}
+        for building in self.buildings:
+            building_active = [i for i in all_items if i.building == building and i.status == "active"]
+            if building_active:
+                active_agents[building] = len(building_active)
+
+        # Group pending tickets by priority (unassigned only)
+        pending_tickets = {"P0": [], "P1": [], "P2": [], "P3": []}
+        for item in all_items:
+            if item.status == "pending" and not item.assigned_to:
+                if item.priority in pending_tickets:
+                    pending_tickets[item.priority].append(item)
+
+        # Find recent completions (last hour)
+        recent_completions = []
+        one_hour_ago = datetime.now() - timedelta(hours=1)
+
+        # Scan completed directories
+        for runtime in [FACTORY_RUNTIME, PARADISE_RUNTIME / "factory"]:
+            completed_dir = runtime / "tickets" / "completed"
+            if completed_dir.exists():
+                for f in completed_dir.glob("*.json"):
+                    try:
+                        data = json.loads(f.read_text())
+                        completed_at = self._parse_datetime(data.get("completed_at"))
+                        if completed_at and completed_at > one_hour_ago:
+                            item = WorkItem(
+                                id=(data.get("id") or f.stem)[:12],
+                                building="factory",
+                                type="ticket",
+                                status="completed",
+                                priority=data.get("priority", "P2"),
+                                description=data.get("description", data.get("task", ""))[:50],
+                                created_at=self._parse_datetime(data.get("created_at")),
+                                updated_at=completed_at,
+                                assigned_to=data.get("assigned_to", data.get("station")),
+                            )
+                            recent_completions.append(item)
+                    except (json.JSONDecodeError, OSError):
+                        pass
+
+        return {
+            "active_agents": active_agents,
+            "pending_tickets": {k: [item.to_dict() for item in v] for k, v in pending_tickets.items()},
+            "recent_completions": [item.to_dict() for item in recent_completions],
+        }
+
+    def assign_next(self, building: str) -> Optional[dict]:
+        """
+        Pull highest-priority unassigned ticket for a building.
+
+        Args:
+            building: Building name to assign work to
+
+        Returns:
+            Dict with ticket info if found, None if no pending tickets available
+        """
+        all_items = self.active()
+
+        # Get pending tickets for this building (unassigned only)
+        pending = [i for i in all_items if i.building == building and i.status == "pending" and not i.assigned_to]
+
+        if not pending:
+            return None
+
+        # Sort by priority (P0 > P1 > P2 > P3), then by created_at (oldest first)
+        priority_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+        pending.sort(key=lambda x: (priority_order.get(x.priority, 9), x.created_at or datetime.max))
+
+        # Return highest priority ticket
+        next_ticket = pending[0]
+        return next_ticket.to_dict()
+
+    def get_bottlenecks(self) -> list:
+        """
+        Identify buildings with queue depth > 3.
+
+        Returns:
+            List of dicts with building name and queue depth for bottlenecked buildings
+        """
+        all_items = self.active()
+        bottlenecks = []
+
+        for building in self.buildings:
+            # Count pending items for this building
+            pending_count = len([i for i in all_items if i.building == building and i.status == "pending"])
+
+            if pending_count > 3:
+                bottlenecks.append({"building": building, "queue_depth": pending_count})
+
+        # Sort by queue depth (highest first)
+        bottlenecks.sort(key=lambda x: x["queue_depth"], reverse=True)
+
+        return bottlenecks
 
     def write_status(self) -> Path:
         """Write status to output file for dashboard consumption."""

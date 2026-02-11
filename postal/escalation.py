@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 """
 Human Notification Escalation System (Postal Building)
 
@@ -803,6 +805,150 @@ class EscalationManager:
             return {"action": "timed_out", "reason": "no_fallback_handler"}
 
         return None
+
+    def _build_escalation_chain(self, urgency: str) -> list[EscalationChannel]:
+        """
+        Build ordered escalation chain based on urgency.
+
+        Args:
+            urgency: "low", "normal", "high", or "critical"
+
+        Returns:
+            Ordered list of channels: stdout → log → slack → email
+        """
+        # Base chain for all urgencies
+        chain = [
+            EscalationChannel.STDOUT,
+            EscalationChannel.LOG_FILE,
+        ]
+
+        # Add Slack for normal+ urgency
+        if urgency in ("normal", "high", "critical"):
+            chain.append(EscalationChannel.SLACK)
+
+        # Add email for high+ urgency
+        if urgency in ("high", "critical"):
+            chain.append(EscalationChannel.EMAIL)
+
+        return chain
+
+    def escalate_with_chain(
+        self,
+        reason: str,
+        urgency: str,
+        source_building: str,
+        context: Optional[dict] = None,
+    ) -> dict:
+        """
+        Try each channel in escalation chain, stopping on first success.
+
+        Args:
+            reason: Why escalation is needed
+            urgency: "low", "normal", "high", or "critical"
+            source_building: Which building is escalating
+            context: Additional context for human
+
+        Returns:
+            Dict with success status and channel used
+        """
+        urgency_enum = EscalationUrgency(urgency)
+        timeout = self._get_timeout(urgency_enum)
+        now = datetime.now(timezone.utc)
+
+        request = EscalationRequest(
+            escalation_id=self._generate_id(),
+            reason=reason,
+            urgency=urgency_enum,
+            context=context or {},
+            source_building=source_building,
+            source_agent_id=None,
+            created_at=now,
+            timeout_seconds=timeout,
+            timeout_at=now + timedelta(seconds=timeout),
+            auto_delegation_policy=AutoDelegationPolicy.RETRY_ESCALATION,
+        )
+
+        self._save_request(request)
+        self.logger.info(f"Escalation chain created: {request.escalation_id} ({urgency})")
+
+        chain = self._build_escalation_chain(urgency)
+
+        for channel in chain:
+            # Find channel config
+            channel_config = None
+            for cfg in self._channels:
+                if cfg.channel == channel and cfg.enabled:
+                    channel_config = cfg
+                    break
+
+            if channel_config is None:
+                self.logger.debug(f"Channel {channel.value} not configured or disabled")
+                continue
+
+            # Try to notify
+            if self.notifier.notify(channel, request, channel_config.config):
+                request.channels_attempted.append(channel.value)
+                self._save_request(request)
+                self.logger.info(f"Escalation chain succeeded via {channel.value}")
+                return {
+                    "success": True,
+                    "channel": channel.value,
+                    "escalation_id": request.escalation_id,
+                }
+
+        # All channels failed
+        self._save_request(request)
+        self.logger.warning(f"Escalation chain failed for {request.escalation_id}")
+        return {
+            "success": False,
+            "channel": None,
+            "escalation_id": request.escalation_id,
+            "attempted": request.channels_attempted,
+        }
+
+    def get_chain_stats(self) -> dict:
+        """
+        Get statistics on which channels are most used.
+
+        Returns:
+            Dict with channel usage stats
+        """
+        channel_usage = {}
+        total_escalations = 0
+
+        for f in self.escalation_dir.glob("ESC-*.json"):
+            try:
+                data = json.loads(f.read_text())
+                total_escalations += 1
+
+                channels = data.get("channels_attempted", [])
+                for channel in channels:
+                    if channel not in channel_usage:
+                        channel_usage[channel] = 0
+                    channel_usage[channel] += 1
+
+            except Exception:
+                continue
+
+        # Calculate percentages
+        stats = {
+            "total_escalations": total_escalations,
+            "channels": {},
+        }
+
+        for channel, count in channel_usage.items():
+            percentage = (count / total_escalations * 100) if total_escalations > 0 else 0
+            stats["channels"][channel] = {
+                "count": count,
+                "percentage": round(percentage, 2),
+            }
+
+        # Sort by count descending
+        stats["channels"] = dict(
+            sorted(stats["channels"].items(), key=lambda x: x[1]["count"], reverse=True)
+        )
+
+        return stats
 
     def check_approval_responses(self) -> list[dict]:
         """

@@ -31,6 +31,8 @@ USAGE:
     python -m postal.approval_watcher status
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import os
@@ -378,6 +380,213 @@ class ApprovalWatcher:
             "pending": [a.to_dict() for a in self._pending.values()],
             "storage_path": str(self.storage_path),
         }
+
+    def _format_approval_message(self, request: dict, template: str = "default") -> str:
+        """
+        Format approval request message using templates.
+
+        Args:
+            request: Dict with keys: title, description, escalation_id, urgency, context
+            template: Template type (default, budget_approval, deploy_approval, trust_promotion, security_override)
+
+        Returns:
+            Formatted Slack message string
+        """
+        title = request.get("title", "Approval Required")
+        description = request.get("description", "")
+        escalation_id = request.get("escalation_id", "UNKNOWN")
+        urgency = request.get("urgency", "normal")
+        context = request.get("context", {})
+
+        # Base header
+        urgency_emoji = "🔴" if urgency == "urgent" else "🟡" if urgency == "high" else "🟢"
+        header = f"{urgency_emoji} *{title}*\n`{escalation_id}`\n"
+
+        # Template-specific formatting
+        if template == "budget_approval":
+            cost = context.get("cost", "unknown")
+            tier = context.get("tier", "unknown")
+            task = context.get("task", "unknown")
+            return (
+                f"{header}\n"
+                f"💰 *Budget Approval Required*\n"
+                f"• Cost: `${cost}`\n"
+                f"• Tier: `{tier}`\n"
+                f"• Task: {task}\n\n"
+                f"{description}\n\n"
+                f"React: 👍 approve | 👎 deny | ⏸️ defer"
+            )
+
+        elif template == "deploy_approval":
+            target = context.get("target", "unknown")
+            version = context.get("version", "unknown")
+            changes = context.get("changes", [])
+            changes_text = "\n".join([f"  • {c}" for c in changes]) if changes else "  • No changes listed"
+            return (
+                f"{header}\n"
+                f"🚀 *Deployment Approval*\n"
+                f"• Target: `{target}`\n"
+                f"• Version: `{version}`\n"
+                f"• Changes:\n{changes_text}\n\n"
+                f"{description}\n\n"
+                f"React: 👍 approve | 👎 deny | ⏸️ defer"
+            )
+
+        elif template == "trust_promotion":
+            agent_id = context.get("agent_id", "unknown")
+            current_level = context.get("current_level", "unknown")
+            proposed_level = context.get("proposed_level", "unknown")
+            success_rate = context.get("success_rate", "unknown")
+            return (
+                f"{header}\n"
+                f"⬆️ *Trust Level Promotion*\n"
+                f"• Agent: `{agent_id}`\n"
+                f"• Current: L{current_level} → Proposed: L{proposed_level}\n"
+                f"• Success Rate: {success_rate}\n\n"
+                f"{description}\n\n"
+                f"React: 👍 approve | 👎 deny | ⏸️ defer"
+            )
+
+        elif template == "security_override":
+            operation = context.get("operation", "unknown")
+            risk_level = context.get("risk_level", "medium")
+            reason = context.get("reason", "Not specified")
+            return (
+                f"{header}\n"
+                f"🔐 *Security Override Request*\n"
+                f"• Operation: `{operation}`\n"
+                f"• Risk Level: `{risk_level}`\n"
+                f"• Reason: {reason}\n\n"
+                f"{description}\n\n"
+                f"⚠️ *Manual approval required for security-sensitive operation*\n"
+                f"React: 👍 approve | 👎 deny | 💬 comment"
+            )
+
+        else:  # default template
+            return (
+                f"{header}\n"
+                f"{description}\n\n"
+                f"React: 👍 approve | 👎 deny | ⏸️ defer"
+            )
+
+    def get_pending_approvals_summary(self) -> dict:
+        """
+        Get summary of pending approvals grouped by urgency and type.
+
+        Returns:
+            Dict with:
+                - total: Total pending count
+                - by_urgency: Dict of urgency -> count
+                - by_age: Dict of age ranges -> count
+                - oldest: Oldest approval dict (or None)
+                - expiring_soon: List of approvals expiring in < 10 minutes
+        """
+        now = datetime.now(timezone.utc)
+        summary = {
+            "total": len(self._pending),
+            "by_urgency": {"urgent": 0, "high": 0, "normal": 0, "low": 0},
+            "by_age": {"<5min": 0, "5-30min": 0, "30min-1hr": 0, ">1hr": 0},
+            "oldest": None,
+            "expiring_soon": [],
+        }
+
+        oldest_approval = None
+        oldest_age = None
+
+        for approval in self._pending.values():
+            # Age calculation
+            age = now - approval.created_at
+            age_minutes = age.total_seconds() / 60
+
+            if age_minutes < 5:
+                summary["by_age"]["<5min"] += 1
+            elif age_minutes < 30:
+                summary["by_age"]["5-30min"] += 1
+            elif age_minutes < 60:
+                summary["by_age"]["30min-1hr"] += 1
+            else:
+                summary["by_age"][">1hr"] += 1
+
+            # Track oldest
+            if oldest_age is None or age > oldest_age:
+                oldest_age = age
+                oldest_approval = approval
+
+            # Urgency grouping (from context)
+            urgency = approval.context.get("urgency", "normal")
+            if urgency in summary["by_urgency"]:
+                summary["by_urgency"][urgency] += 1
+            else:
+                summary["by_urgency"]["normal"] += 1
+
+            # Expiring soon check
+            if approval.timeout_at:
+                time_remaining = approval.timeout_at - now
+                if time_remaining.total_seconds() / 60 < 10:
+                    summary["expiring_soon"].append({
+                        "escalation_id": approval.escalation_id,
+                        "minutes_remaining": time_remaining.total_seconds() / 60,
+                        "age_minutes": age_minutes,
+                    })
+
+        # Add oldest approval details
+        if oldest_approval:
+            summary["oldest"] = {
+                "escalation_id": oldest_approval.escalation_id,
+                "age_minutes": (now - oldest_approval.created_at).total_seconds() / 60,
+                "channel": oldest_approval.channel,
+            }
+
+        return summary
+
+    def bulk_approve(self, escalation_ids: list, responder: str) -> dict:
+        """
+        Approve multiple pending approvals at once.
+
+        Args:
+            escalation_ids: List of escalation IDs to approve
+            responder: User ID or name performing bulk approval
+
+        Returns:
+            Dict with:
+                - approved: List of successfully approved IDs
+                - not_found: List of IDs that weren't pending
+                - errors: List of {id, error} dicts for failures
+        """
+        result = {
+            "approved": [],
+            "not_found": [],
+            "errors": [],
+        }
+
+        for escalation_id in escalation_ids:
+            if escalation_id not in self._pending:
+                result["not_found"].append(escalation_id)
+                continue
+
+            try:
+                # Remove from pending
+                approval = self._pending[escalation_id]
+                del self._pending[escalation_id]
+                result["approved"].append(escalation_id)
+
+                self.logger.info(
+                    f"Bulk approved {escalation_id} by {responder} "
+                    f"(age: {(datetime.now(timezone.utc) - approval.created_at).total_seconds() / 60:.1f}m)"
+                )
+
+            except Exception as e:
+                result["errors"].append({
+                    "escalation_id": escalation_id,
+                    "error": str(e),
+                })
+                self.logger.error(f"Failed to bulk approve {escalation_id}: {e}")
+
+        # Save updated pending state
+        if result["approved"]:
+            self._save_pending()
+
+        return result
 
 
 # Singleton instance

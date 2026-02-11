@@ -28,6 +28,8 @@ USAGE:
     registry.send("controltower", "#alerts", "System alert!")
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from dataclasses import dataclass
@@ -606,6 +608,101 @@ def get_registry() -> BotRegistry:
 def get_building_bot(building: str) -> Optional[BuildingBot]:
     """Get bot for a specific building."""
     return get_registry().get_bot(building)
+
+
+def get_channel_for_building(building: str) -> str:
+    """
+    Map building name to its Slack channel.
+
+    Args:
+        building: Building name (e.g., "factory", "controltower")
+
+    Returns:
+        Channel name (e.g., "#factory-annex", "#control-tower")
+
+    The channel can be overridden via environment variable:
+        PARADISE_CHANNEL_FACTORY=#custom-factory
+    """
+    building_lower = building.lower()
+
+    # Check for environment variable override
+    env_var = f"PARADISE_CHANNEL_{building_lower.upper()}"
+    env_override = os.environ.get(env_var)
+    if env_override:
+        # Ensure channel starts with #
+        return env_override if env_override.startswith("#") else f"#{env_override}"
+
+    # Get from building config
+    config = BUILDING_CONFIGS.get(building_lower)
+    if config:
+        return config["default_channel"]
+
+    # Fallback to system channel
+    return SYSTEM_CHANNEL
+
+
+def get_channel_config() -> dict[str, str]:
+    """
+    Get all building→channel mappings.
+
+    Returns:
+        Dict mapping building name to channel name
+
+    Example:
+        {
+            "factory": "#factory-annex",
+            "controltower": "#control-tower",
+            ...
+        }
+    """
+    config = {}
+
+    for building in BUILDING_CONFIGS:
+        config[building] = get_channel_for_building(building)
+
+    return config
+
+
+def send_building_notification(
+    building: str,
+    message: str,
+    urgency: str = "normal"
+) -> bool:
+    """
+    Send notification to the correct channel for a building.
+
+    Args:
+        building: Building name (e.g., "factory", "controltower")
+        message: Message text to send
+        urgency: Message urgency level:
+            - "normal": Send to building's default channel
+            - "high": Send to building's annex channel
+            - "critical": Send to #control-tower
+            - "system": Send to #paradise-city
+
+    Returns:
+        True if message was sent successfully, False otherwise
+
+    Example:
+        send_building_notification("factory", "Task completed", urgency="normal")
+        send_building_notification("factory", "Critical failure!", urgency="critical")
+    """
+    registry = get_registry()
+
+    # Determine target channel based on urgency
+    if urgency == "critical":
+        channel = CONTROL_CHANNEL
+    elif urgency == "system":
+        channel = SYSTEM_CHANNEL
+    elif urgency == "high":
+        channel = registry.get_channel_for_message_type(building, "annex")
+    else:  # normal
+        channel = get_channel_for_building(building)
+
+    # Send message
+    ts = registry.send(building, channel, message)
+
+    return ts is not None
 
 
 def main():
