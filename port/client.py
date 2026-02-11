@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 Port Client - Unified LLM API Client
 
@@ -22,9 +23,12 @@ Usage:
 import asyncio
 import logging
 import os
+import statistics
+import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 import aiohttp
 
@@ -143,6 +147,17 @@ class PortClient:
         self._gemini_configured = False
         self._cerebras_client = None
 
+        # Health check cache: (is_healthy, timestamp)
+        self._health_cache: Optional[Tuple[bool, float]] = None
+        self._health_cache_ttl = 60.0  # 60s TTL for health checks
+
+        # Model availability cache: {model: (available, timestamp)}
+        self._model_cache: Dict[str, Tuple[bool, float]] = {}
+        self._model_cache_ttl = 60.0  # 60s TTL for model availability
+
+        # Latency history for statistics
+        self._latency_history: deque = deque(maxlen=100)
+
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get or create aiohttp session."""
         if self._session is None:
@@ -165,6 +180,114 @@ class PortClient:
         if self._owns_session and self._session:
             await self._session.close()
             self._session = None
+
+    async def _health_check_loop(self) -> bool:
+        """
+        Perform health check on Ollama by pinging /api/tags.
+
+        This is a lazy method called on health checks, not a background thread.
+        Results are cached with 60s TTL.
+
+        Returns:
+            bool: True if Ollama is healthy, False otherwise
+        """
+        now = time.time()
+
+        # Check cache first
+        if self._health_cache is not None:
+            is_healthy, cached_at = self._health_cache
+            if now - cached_at < self._health_cache_ttl:
+                return is_healthy
+
+        # Perform health check
+        try:
+            session = await self._get_session()
+            async with session.get(
+                f"{self.OLLAMA_URL}/api/tags",
+                timeout=aiohttp.ClientTimeout(total=5.0)
+            ) as resp:
+                is_healthy = resp.status == 200
+                self._health_cache = (is_healthy, now)
+                return is_healthy
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            self._health_cache = (False, now)
+            return False
+
+    def get_latency_stats(self) -> Dict[str, float]:
+        """
+        Get latency statistics from recent request history.
+
+        Returns p50, p95, p99 percentiles from the last 100 requests.
+
+        Returns:
+            dict: Dictionary with keys 'p50', 'p95', 'p99' in milliseconds.
+                  Returns empty dict if no history available.
+        """
+        if not self._latency_history:
+            return {}
+
+        latencies = list(self._latency_history)
+
+        try:
+            return {
+                "p50": statistics.quantiles(latencies, n=100)[49],  # 50th percentile
+                "p95": statistics.quantiles(latencies, n=100)[94],  # 95th percentile
+                "p99": statistics.quantiles(latencies, n=100)[98],  # 99th percentile
+            }
+        except statistics.StatisticsError:
+            # Not enough data for quantiles, fall back to simpler stats
+            if len(latencies) == 1:
+                val = latencies[0]
+                return {"p50": val, "p95": val, "p99": val}
+            else:
+                latencies_sorted = sorted(latencies)
+                return {
+                    "p50": latencies_sorted[len(latencies_sorted) // 2],
+                    "p95": latencies_sorted[int(len(latencies_sorted) * 0.95)],
+                    "p99": latencies_sorted[int(len(latencies_sorted) * 0.99)],
+                }
+
+    async def _check_model_available(self, model: str) -> bool:
+        """
+        Check if a model is available in Ollama.
+
+        Results are cached for 60s to reduce API calls.
+
+        Args:
+            model: Model name to check
+
+        Returns:
+            bool: True if model is available, False otherwise
+        """
+        now = time.time()
+
+        # Check cache first
+        if model in self._model_cache:
+            available, cached_at = self._model_cache[model]
+            if now - cached_at < self._model_cache_ttl:
+                return available
+
+        # Fetch model list from Ollama
+        try:
+            session = await self._get_session()
+            async with session.get(
+                f"{self.OLLAMA_URL}/api/tags",
+                timeout=aiohttp.ClientTimeout(total=5.0)
+            ) as resp:
+                if resp.status != 200:
+                    self._model_cache[model] = (False, now)
+                    return False
+
+                data = await resp.json()
+                models = data.get("models", [])
+                model_names = {m.get("name", "") for m in models}
+
+                available = model in model_names
+                self._model_cache[model] = (available, now)
+                return available
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            self._model_cache[model] = (False, now)
+            return False
 
     def _get_anthropic_client(self):
         """Lazy load Anthropic client."""
@@ -637,6 +760,9 @@ class PortClient:
 
                 latency = (datetime.now() - start).total_seconds() * 1000
 
+                # Record latency in history
+                self._latency_history.append(latency)
+
                 # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)
                 tokens_out = data.get("eval_count", 0)
@@ -699,6 +825,9 @@ class PortClient:
                     data = await resp.json()
 
                 latency = (datetime.now() - start).total_seconds() * 1000
+
+                # Record latency in history
+                self._latency_history.append(latency)
 
                 # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)

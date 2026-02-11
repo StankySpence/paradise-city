@@ -209,6 +209,139 @@ class OllamaAdapter:
         except httpx.HTTPError as e:
             raise RuntimeError(f"Ollama query failed: {e}")
 
+    def query_json(self, prompt: str, schema: Optional[dict] = None) -> dict:
+        """
+        Query Ollama and parse response as JSON.
+
+        Appends JSON formatting instructions to the prompt, calls the existing
+        query method, and validates/parses the JSON response.
+
+        Args:
+            prompt: The prompt to send
+            schema: Optional JSON schema to include in instructions
+
+        Returns:
+            Parsed JSON response as dict
+
+        Raises:
+            RuntimeError: If Ollama is unavailable or query fails
+            json.JSONDecodeError: If response is not valid JSON
+        """
+        # Append JSON formatting instructions
+        json_prompt = prompt + "\n\nPlease respond with valid JSON only, no additional text."
+        if schema:
+            json_prompt += f"\n\nFollow this JSON schema: {json.dumps(schema)}"
+
+        # Call existing query method
+        response = self.query(json_prompt)
+
+        # Strip markdown code blocks if present
+        response = response.strip()
+        if response.startswith("```json"):
+            response = response[7:]
+        if response.startswith("```"):
+            response = response[3:]
+        if response.endswith("```"):
+            response = response[:-3]
+        response = response.strip()
+
+        # Parse and validate JSON
+        try:
+            return json.loads(response)
+        except json.JSONDecodeError as e:
+            audit_log("ollama_json_parse_failed", {
+                "error": str(e),
+                "response_preview": response[:200],
+            }, level="ERROR")
+            raise
+
+    def query_with_retry(self, prompt: str, max_retries: int = 3) -> str:
+        """
+        Query Ollama with exponential backoff retry on connection errors.
+
+        Retries on connection errors with delays: 0.5s, 1s, 2s.
+
+        Args:
+            prompt: The prompt to send
+            max_retries: Maximum number of retry attempts (default: 3)
+
+        Returns:
+            Model response text
+
+        Raises:
+            RuntimeError: If all retry attempts fail
+        """
+        last_error = None
+        delays = [0.5, 1.0, 2.0]
+
+        for attempt in range(max_retries):
+            try:
+                return self.query(prompt)
+            except (httpx.ConnectError, httpx.TimeoutException) as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    delay = delays[min(attempt, len(delays) - 1)]
+                    audit_log("ollama_retry", {
+                        "attempt": attempt + 1,
+                        "max_retries": max_retries,
+                        "delay_s": delay,
+                        "error": str(e),
+                    }, level="WARNING")
+                    time.sleep(delay)
+                else:
+                    # Final attempt failed
+                    audit_log("ollama_retry_exhausted", {
+                        "attempts": max_retries,
+                        "error": str(e),
+                    }, level="ERROR")
+
+        raise RuntimeError(f"Ollama query failed after {max_retries} retries: {last_error}")
+
+    def get_model_info(self, model_name: str) -> dict:
+        """
+        Get model information from Ollama.
+
+        Queries Ollama's /api/show endpoint to retrieve model metadata
+        including context length and capabilities.
+
+        Args:
+            model_name: Name of the model to query
+
+        Returns:
+            Dict with keys:
+                - context_length: int (model's context window size)
+                - capabilities: dict (model-specific capabilities)
+                - parameters: str (model parameter count, e.g., "7B")
+                - family: str (model family, e.g., "llama")
+
+        Raises:
+            RuntimeError: If Ollama is unavailable or model not found
+        """
+        try:
+            response = self.client.post(
+                f"{self.host}/api/show",
+                json={"name": model_name},
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            # Extract relevant fields
+            model_info = data.get("modelinfo", {})
+            parameters = data.get("parameters", {})
+
+            return {
+                "context_length": model_info.get("num_ctx", 4096),
+                "capabilities": {
+                    "family": model_info.get("general.architecture", "unknown"),
+                    "parameter_size": model_info.get("general.parameter_count", "unknown"),
+                },
+                "parameters": parameters,
+                "family": model_info.get("general.architecture", "unknown"),
+            }
+
+        except httpx.HTTPError as e:
+            raise RuntimeError(f"Failed to get model info for {model_name}: {e}")
+
     def execute_stream(self, prompt: str, model: str = None) -> Iterator[StreamChunk]:
         """
         Stream response chunks from Ollama.

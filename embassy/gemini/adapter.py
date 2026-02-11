@@ -26,12 +26,17 @@ Model Selection:
     - gemini-1.5-flash: Balance of speed and capability
 """
 
+from __future__ import annotations
+
 import argparse
 import asyncio
 import json
 import os
 import sys
 import time
+import urllib.request
+import urllib.error
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generator
@@ -129,15 +134,16 @@ class GeminiAdapter:
         Initialize the Gemini adapter.
 
         Args:
-            api_key: Google AI API key (uses GEMINI_API_KEY env var if None)
+            api_key: Google AI API key (uses GEMINI_API_KEY or GOOGLE_API_KEY env var if None)
             use_port: If True, delegate calls to Port for Governor tracking.
                      Defaults to True for cloud cost management.
         """
-        self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
+        self.api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         self._client = None
         self._genai = None
         self._use_port = use_port
         self._port_client = None
+        self._base_url = "https://generativelanguage.googleapis.com/v1beta/models"
 
     def _get_port_client(self):
         """Get or create the Port client."""
@@ -148,24 +154,74 @@ class GeminiAdapter:
         return self._port_client
 
     def _get_client(self):
-        """Lazy initialization of the Gemini client."""
+        """
+        Lazy initialization of the Gemini client.
+
+        Returns True if client is ready (API key configured).
+        """
         if self._client is None:
             if not self.api_key:
                 raise RuntimeError(
-                    "Gemini API key not configured. Set GEMINI_API_KEY environment variable."
+                    "Gemini API key not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY environment variable."
                 )
-            try:
-                import google.generativeai as genai
+            self._client = True  # Mark as initialized
+        return self._client
 
-                genai.configure(api_key=self.api_key)
-                self._genai = genai
-                self._client = True  # Mark as initialized
-            except ImportError:
-                raise RuntimeError(
-                    "google-generativeai package not installed. "
-                    "Install with: pip install google-generativeai"
-                )
-        return self._genai
+    def _make_request(self, model: str, prompt: str, generation_config: dict = None) -> dict:
+        """
+        Make HTTP request to Gemini API using urllib.
+
+        Args:
+            model: Model name (e.g., "gemini-2.0-flash")
+            prompt: Text prompt
+            generation_config: Optional generation parameters
+
+        Returns:
+            API response dict
+
+        Raises:
+            RuntimeError: If API call fails
+        """
+        if not self.api_key:
+            raise RuntimeError(
+                "Gemini API key not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY environment variable."
+            )
+
+        url = f"{self._base_url}/{model}:generateContent?key={self.api_key}"
+
+        # Build request payload
+        payload = {
+            "contents": [
+                {
+                    "parts": [
+                        {"text": prompt}
+                    ]
+                }
+            ]
+        }
+
+        if generation_config:
+            payload["generationConfig"] = generation_config
+
+        # Make HTTP request
+        data = json.dumps(payload).encode('utf-8')
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={'Content-Type': 'application/json'}
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                result = json.loads(response.read().decode('utf-8'))
+                return result
+        except urllib.error.HTTPError as e:
+            error_body = e.read().decode('utf-8') if e.fp else str(e)
+            raise RuntimeError(f"Gemini API HTTP error {e.code}: {error_body}")
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Gemini API network error: {e.reason}")
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"Gemini API response parsing error: {e}")
 
     def _execute_via_port(self, task: dict) -> dict:
         """
@@ -307,8 +363,21 @@ class GeminiAdapter:
         if self._use_port and not task.get("stream"):
             return self._execute_via_port(task)
 
+        # Check if API key is configured
+        if not self.api_key:
+            # Return stub response indicating API key not configured
+            return {
+                "output": "[Gemini API key not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY environment variable.]",
+                "model": task.get("model", "gemini-2.0-flash"),
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cost": 0.0,
+                "duration_ms": 0,
+                "stub": True,
+            }
+
         # Fall back to direct API for streaming or when Port is disabled
-        genai = self._get_client()
+        self._get_client()
 
         model_name = task.get("model", "gemini-2.0-flash")
 
@@ -323,39 +392,35 @@ class GeminiAdapter:
         # Build generation config
         generation_config = {}
         if "max_tokens" in task:
-            generation_config["max_output_tokens"] = task["max_tokens"]
+            generation_config["maxOutputTokens"] = task["max_tokens"]
         if "temperature" in task:
             generation_config["temperature"] = task["temperature"]
 
         start_time = time.time()
 
         try:
-            model = genai.GenerativeModel(actual_model)
+            # Make API request
+            response = self._make_request(
+                actual_model,
+                prompt,
+                generation_config if generation_config else None
+            )
 
-            if task.get("stream"):
-                # Streaming response
-                response = model.generate_content(
-                    prompt,
-                    generation_config=generation_config if generation_config else None,
-                    stream=True,
-                )
-                output_text = ""
-                for chunk in response:
-                    if chunk.text:
-                        output_text += chunk.text
-            else:
-                # Non-streaming response
-                response = model.generate_content(
-                    prompt,
-                    generation_config=generation_config if generation_config else None,
-                )
-                output_text = response.text
+            # Extract text from response
+            output_text = ""
+            if "candidates" in response and len(response["candidates"]) > 0:
+                candidate = response["candidates"][0]
+                if "content" in candidate and "parts" in candidate["content"]:
+                    for part in candidate["content"]["parts"]:
+                        if "text" in part:
+                            output_text += part["text"]
 
             elapsed_ms = int((time.time() - start_time) * 1000)
 
-            # Estimate tokens (rough: 4 chars per token)
-            input_tokens = len(prompt) // 4
-            output_tokens = len(output_text) // 4
+            # Get token counts from response metadata (if available)
+            usage_metadata = response.get("usageMetadata", {})
+            input_tokens = usage_metadata.get("promptTokenCount", len(prompt) // 4)
+            output_tokens = usage_metadata.get("candidatesTokenCount", len(output_text) // 4)
 
             # Calculate cost
             cost = self._calculate_cost(model_config, input_tokens, output_tokens)
@@ -397,6 +462,9 @@ class GeminiAdapter:
         """
         Execute a task with streaming response.
 
+        Note: Real streaming is not implemented with urllib.
+        This is a simple wrapper around execute() that yields the complete response in chunks.
+
         Args:
             task: Task dict (same as execute())
 
@@ -406,58 +474,18 @@ class GeminiAdapter:
         Returns:
             Final result dict (same as execute())
         """
-        genai = self._get_client()
+        # Execute the full query
+        result = self.execute(task)
 
-        prompt = task.get("prompt")
-        if not prompt:
-            raise ValueError("Task must include 'prompt' field")
+        # Simulate streaming by yielding chunks of the response
+        output_text = result["output"]
+        chunk_size = 100  # Characters per chunk
 
-        model_name = task.get("model", "gemini-2.0-flash")
-        model_config = GEMINI_MODELS.get(model_name)
-        if model_config:
-            actual_model = model_config.name
-        else:
-            actual_model = model_name
-            model_config = GEMINI_MODELS.get("gemini-2.0-flash")
+        for i in range(0, len(output_text), chunk_size):
+            chunk = output_text[i:i + chunk_size]
+            yield chunk
 
-        generation_config = {}
-        if "max_tokens" in task:
-            generation_config["max_output_tokens"] = task["max_tokens"]
-        if "temperature" in task:
-            generation_config["temperature"] = task["temperature"]
-
-        start_time = time.time()
-        output_text = ""
-
-        try:
-            model = genai.GenerativeModel(actual_model)
-            response = model.generate_content(
-                prompt,
-                generation_config=generation_config if generation_config else None,
-                stream=True,
-            )
-
-            for chunk in response:
-                if chunk.text:
-                    output_text += chunk.text
-                    yield chunk.text
-
-            elapsed_ms = int((time.time() - start_time) * 1000)
-            input_tokens = len(prompt) // 4
-            output_tokens = len(output_text) // 4
-            cost = self._calculate_cost(model_config, input_tokens, output_tokens)
-
-            return {
-                "output": output_text,
-                "model": actual_model,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "cost": cost,
-                "duration_ms": elapsed_ms,
-            }
-
-        except Exception as e:
-            raise RuntimeError(f"Gemini streaming failed: {e}")
+        return result
 
     def get_models(self) -> list[str]:
         """
@@ -471,6 +499,21 @@ class GeminiAdapter:
             name
             for name, config in GEMINI_MODELS.items()
             if name == config.name  # Filter out aliases
+        ]
+
+    def list_models(self) -> list[str]:
+        """
+        List available Gemini model names.
+
+        Returns:
+            List of model names (hardcoded list of current Gemini models)
+        """
+        return [
+            "gemini-2.0-flash",
+            "gemini-2.5-pro",
+            "gemini-2.5-flash",
+            "gemini-1.5-pro",
+            "gemini-1.5-flash",
         ]
 
     def estimate_cost(self, task: dict) -> dict:
@@ -535,22 +578,26 @@ class GeminiAdapter:
                 "api_key_configured": False,
                 "models": [],
                 "latency_ms": -1,
-                "error": "GEMINI_API_KEY not configured",
+                "error": "GEMINI_API_KEY or GOOGLE_API_KEY not configured",
             }
 
         try:
-            genai = self._get_client()
+            # Try a simple API call to check connectivity
+            # Use the models list endpoint
+            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={self.api_key}"
 
-            # Try to list models as a health check
-            models = list(genai.list_models())
+            req = urllib.request.Request(url)
+            with urllib.request.urlopen(req, timeout=10) as response:
+                result = json.loads(response.read().decode('utf-8'))
 
             latency_ms = int((time.time() - start_time) * 1000)
 
-            # Filter to generative models
+            # Extract model names from response
+            models = result.get("models", [])
             available_models = [
-                m.name.replace("models/", "")
+                m.get("name", "").replace("models/", "")
                 for m in models
-                if "generateContent" in [method.name for method in m.supported_generation_methods]
+                if "generateContent" in m.get("supportedGenerationMethods", [])
             ]
 
             return {
@@ -561,6 +608,25 @@ class GeminiAdapter:
                 "latency_ms": latency_ms,
             }
 
+        except urllib.error.HTTPError as e:
+            latency_ms = int((time.time() - start_time) * 1000)
+            error_body = e.read().decode('utf-8') if e.fp else str(e)
+            return {
+                "available": False,
+                "api_key_configured": True,
+                "models": [],
+                "latency_ms": latency_ms,
+                "error": f"HTTP {e.code}: {error_body}",
+            }
+        except urllib.error.URLError as e:
+            latency_ms = int((time.time() - start_time) * 1000)
+            return {
+                "available": False,
+                "api_key_configured": True,
+                "models": [],
+                "latency_ms": latency_ms,
+                "error": f"Network error: {e.reason}",
+            }
         except Exception as e:
             latency_ms = int((time.time() - start_time) * 1000)
             return {
@@ -586,10 +652,13 @@ class GeminiAdapter:
         """
         Simple query interface (compatible with OllamaAdapter).
 
+        Makes real HTTP requests to Gemini API using urllib.request.
+        If API key is not configured, returns stub response.
+
         Args:
             prompt: The prompt to send
             model: Model to use (default: gemini-2.0-flash)
-            stream: Whether to stream response
+            stream: Whether to stream response (simulated with urllib)
 
         Returns:
             Model response text
