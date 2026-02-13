@@ -2,6 +2,15 @@
 
 **Last Updated:** 2026-01-27
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 100% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | None |
+
 ## Purpose
 
 Immigration manages the agent workforce of Paradise City. It handles agent assembly, skill management, swarm coordination, and **building-scoped agent isolation via charters**.

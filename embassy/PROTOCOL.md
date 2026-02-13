@@ -1,5 +1,14 @@
 # Embassy Building Protocol
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 85% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | Antigrav/Kiro adapters are experimental (env-var gated). Grok/MLX being standardized to EmbassyAdapter ABC. |
+
 ## Purpose
 
 Embassy manages all connections to external AI providers. It provides a unified interface for communicating with different LLM providers while handling the complexity of provider-specific protocols, authentication, and error handling.

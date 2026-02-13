@@ -21,7 +21,7 @@ Paradise City is organized into **5 Annexes**, each containing related buildings
 | **Port** | LLM transport (Ollama + cloud) | `client.py` |
 | **Customs** | Tier routing, policy, validation | `routing.py`, `models.py`, `integration.py` |
 | **Immigration** | Agent assembly, skill tree, swarm, charters, registry | `assembly.py`, `skill_tree.py`, `swarm_engine.py`, `charter.py`, `agent_registry.py` |
-| **Embassy** | Provider adapters (Claude, Gemini, etc) | `base.py`, `*/adapter.py` |
+| **Embassy** | Provider adapters: ollama, claude, gemini, cerebras, grok, mlx, antigrav (experimental), kiro (experimental). All conform to `EmbassyAdapter` ABC. | `base.py`, `*/adapter.py` |
 
 > **Note:** The `academy/` module is deprecated (archived to `.archive/`). Use `customs/`, `immigration/`, and `embassy/` directly.
 
@@ -45,10 +45,10 @@ Paradise City is organized into **5 Annexes**, each containing related buildings
 |----------|---------|-----------|
 | **Memory** | v2: FSRS-6 decay, smart ingestion, hybrid retrieval, prospective memory | `v2.py`, `core/`, `decay/`, `retrieval/` |
 | **Museum** | Documentation, maps, artifacts | `guide.py`, `curator.py` |
-| **Locksmith** | Credential vault (Rust) | `src/vault/` |
-| **Postal** | Human-in-the-loop output, Slack bots per building | `escalation.py`, `slack_bots.py`, `approval_watcher.py` |
+| **Locksmith** | Credential vault (Rust). Phase 1 complete, Phase 2 (Intelligence) planned. | `src/vault/` |
+| **Postal** | Human-in-the-loop output, Slack bots per building, Grid Bridge for machine-to-human event routing | `escalation.py`, `slack_bots.py`, `approval_watcher.py`, `grid_bridge.py` |
 | **Infrastructure** | Agent briefings, dispatch board, memory context, shift change | `dispatch.py`, `briefing.py`, `memory_context.py`, `shift_change.py` |
-| **Street Sweeper** | Health monitoring, system checks (Paradise City ONLY) | `sweeper.py`, `checks/*.py` |
+| **Street Sweeper** | Health monitoring, system checks (Paradise City ONLY) with remediation support for all checks | `sweeper.py`, `checks/*.py`, `remediation.py` |
 
 ---
 
@@ -60,11 +60,11 @@ Paradise City implements defense-in-depth security. **All 6 hardening sprints co
 | Layer | Component | Purpose | Status |
 |-------|-----------|---------|--------|
 | Input Validation | `core/security.py`, `core/schemas.py` | Path validation, identifier patterns, payload sanitization | ✅ |
-| Credentials | Locksmith | AES-256-GCM vault with macOS Keychain | ✅ |
+| Credentials | Locksmith | AES-256-GCM vault with macOS Keychain (Phase 1 complete, Phase 2 Intelligence planned) | ✅ |
 | Approval | Postal | Human-in-the-loop for sensitive operations | ✅ |
 | Trust | Control Tower | L0-L3 trust ladder for agent autonomy | ✅ |
 | Budget | Governor | Cost tracking, pressure gates, auto-throttle | ✅ |
-| Health | Street Sweeper | 40+ automated checks per session | ✅ |
+| Health | Street Sweeper | 40+ automated checks with remediation support | ✅ |
 | Agent Isolation | Charter System | Building-scoped capabilities via CHARTER.md | ✅ |
 
 ### Charter System
@@ -274,6 +274,7 @@ python -m memory.cli intend "task" --due tomorrow  # Add intention
 python integration_test.py     # Full integration test
 python self_improve_test.py    # Self-improvement verification
 pytest streetsweeper/tests/    # Street Sweeper tests
+pytest factory/tests/          # Factory test suite (orchestrator, lifecycle, daemon)
 ```
 
 ---
@@ -352,4 +353,4 @@ python -m immigration.swarm_engine run charter_implementation
 
 ---
 
-**Last Updated:** 2026-01-27
+**Last Updated:** 2026-02-13

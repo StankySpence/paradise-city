@@ -208,7 +208,9 @@ class AntigravAdapter(EmbassyAdapter):
         Raises:
             NotImplementedError: If ANTIGRAV_ENABLED is not set
         """
+        # Call parent first BEFORE gating check
         super().__init__(use_port=False)
+        # Now check if experimental feature is enabled
         _check_antigrav_enabled()
 
         self.host = host or os.getenv("ANTIGRAV_HOST", "http://localhost:8080")

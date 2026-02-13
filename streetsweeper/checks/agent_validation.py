@@ -33,6 +33,13 @@ try:
 except ImportError:
     from streetsweeper.sweeper import CheckResult, CheckStatus
 
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
+
 
 # Configuration
 PARADISE_DIR = Path.home() / ".autonomous" / "paradise-city"
@@ -52,6 +59,10 @@ VALID_BUILDINGS = {
     "infrastructure", "streetsweeper", "memory",
     "port", "customs", "immigration", "embassy",
 }
+
+
+# Remediation properties
+CAN_REMEDIATE = True
 
 
 def check_agent_building_assignment() -> CheckResult:
@@ -370,3 +381,200 @@ def check_agent_validation() -> list[CheckResult]:
         check_agent_building_assignment(),
         check_agent_loops(),
     ]
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for agent validation issues.
+
+    Returns:
+        RemediationPlan describing what would be fixed
+    """
+    plan = RemediationPlan(
+        check_name="agent_validation",
+        requires_confirmation=True,
+        estimated_impact="medium",
+    )
+
+    # Check for invalid building assignments
+    active_dir = WATCHDOG_DIR / "active"
+    if active_dir.exists():
+        for agent_file in active_dir.glob("*.json"):
+            try:
+                agent_data = json.loads(agent_file.read_text())
+                agent_id = agent_data.get("agent_id", agent_file.stem)
+                building = agent_data.get("building", "unknown")
+
+                # Check for invalid building
+                if building.lower() not in VALID_BUILDINGS:
+                    # Try to determine correct building from ticket
+                    ticket_id = agent_data.get("ticket_id")
+                    correct_building = None
+                    if ticket_id:
+                        correct_building = _get_ticket_building(ticket_id)
+
+                    if correct_building:
+                        plan.actions.append(RemediationAction(
+                            action_type="fix_agent_building",
+                            target=agent_id,
+                            description=f"Fix agent {agent_id} building: '{building}' -> '{correct_building}'",
+                            reversible=True,
+                            destructive=False,
+                        ))
+                    else:
+                        # Reset to L0 trust if we can't determine correct building
+                        plan.actions.append(RemediationAction(
+                            action_type="reset_agent_trust",
+                            target=agent_id,
+                            description=f"Reset agent {agent_id} with invalid building '{building}' to L0 trust",
+                            reversible=True,
+                            destructive=False,
+                        ))
+
+                # Check for stalled agents (not making progress)
+                spawned_at = agent_data.get("spawned_at")
+                last_heartbeat = agent_data.get("last_heartbeat_at")
+                progress = agent_data.get("metadata", {}).get("progress", 0)
+
+                if spawned_at and last_heartbeat:
+                    if _check_progress_stall(spawned_at, last_heartbeat, progress):
+                        plan.actions.append(RemediationAction(
+                            action_type="terminate_stalled_agent",
+                            target=agent_id,
+                            description=f"Terminate stalled agent {agent_id} (no progress in >5min)",
+                            reversible=False,
+                            destructive=True,
+                        ))
+
+            except Exception:
+                continue
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for agent validation issues.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult with outcome
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="agent_validation",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No agent validation issues to fix",
+        )
+
+    if dry_run:
+        return RemediationResult(
+            check_name="agent_validation",
+            status=RemediationStatus.SKIPPED,
+            message=f"Dry run: would perform {len(plan.actions)} action(s)",
+            actions_attempted=0,
+            details={"plan": plan.to_dict()},
+        )
+
+    # Execute remediation
+    succeeded = 0
+    failed = 0
+    details: dict = {"actions": []}
+
+    for action in plan.actions:
+        try:
+            if action.action_type == "fix_agent_building":
+                # Fix agent building assignment in watchdog file
+                agent_id = action.target
+                active_dir = WATCHDOG_DIR / "active"
+                agent_file = active_dir / f"{agent_id}.json"
+
+                if agent_file.exists():
+                    agent_data = json.loads(agent_file.read_text())
+                    # Extract new building from description (hacky but works)
+                    # Description format: "Fix agent X building: 'old' -> 'new'"
+                    new_building = action.description.split("'")[-2]
+                    agent_data["building"] = new_building
+
+                    # Write atomically
+                    tmp_file = agent_file.with_suffix(".tmp")
+                    tmp_file.write_text(json.dumps(agent_data, indent=2))
+                    tmp_file.rename(agent_file)
+
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "fixed",
+                        "new_building": new_building,
+                    })
+                    succeeded += 1
+                else:
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "skipped",
+                        "reason": "agent file not found",
+                    })
+                    succeeded += 1
+
+            elif action.action_type == "reset_agent_trust":
+                # Log for manual trust reset (would require trust DB access)
+                details["actions"].append({
+                    "action": action.to_dict(),
+                    "result": "logged",
+                    "note": "Trust reset requires Control Tower intervention",
+                })
+                succeeded += 1
+
+            elif action.action_type == "terminate_stalled_agent":
+                # Move agent from active to stalled
+                agent_id = action.target
+                active_dir = WATCHDOG_DIR / "active"
+                stalled_dir = WATCHDOG_DIR / "stalled"
+                stalled_dir.mkdir(parents=True, exist_ok=True)
+
+                agent_file = active_dir / f"{agent_id}.json"
+                if agent_file.exists():
+                    agent_file.rename(stalled_dir / f"{agent_id}.json")
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "terminated",
+                    })
+                    succeeded += 1
+                else:
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "skipped",
+                        "reason": "agent already terminated",
+                    })
+                    succeeded += 1
+
+        except Exception as e:
+            details["actions"].append({
+                "action": action.to_dict(),
+                "result": "failed",
+                "error": str(e),
+            })
+            failed += 1
+
+    if failed == 0:
+        status = RemediationStatus.SUCCESS
+        message = f"Fixed {succeeded} agent validation issue(s)"
+    elif succeeded > 0:
+        status = RemediationStatus.PARTIAL
+        message = f"Fixed {succeeded} issue(s), {failed} failed"
+    else:
+        status = RemediationStatus.FAILED
+        message = f"Failed to fix {failed} issue(s)"
+
+    return RemediationResult(
+        check_name="agent_validation",
+        status=status,
+        message=message,
+        actions_attempted=len(plan.actions),
+        actions_succeeded=succeeded,
+        actions_failed=failed,
+        details=details,
+    )

@@ -1,5 +1,14 @@
 # Customs Building Protocol
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 95% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | None |
+
 ## Purpose
 
 Customs is the entry checkpoint for all requests entering Paradise City. Every external request passes through Customs for validation, policy enforcement, and routing decisions before reaching other buildings.

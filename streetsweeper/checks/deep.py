@@ -19,6 +19,12 @@ from pathlib import Path
 from typing import Optional
 
 from ..sweeper import CheckResult, CheckStatus
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -58,6 +64,127 @@ INTERNAL_MODULES = {
     "memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper",
     "core", "shared", "artstudio",
 }
+
+
+# Remediation properties
+CAN_REMEDIATE = False  # Deep analysis findings require human review
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for deep analysis findings.
+
+    Deep analysis findings require human review and decision-making.
+    This returns a plan describing the findings but does not auto-fix.
+
+    Returns:
+        RemediationPlan describing findings that need manual review
+    """
+    plan = RemediationPlan(
+        check_name="deep_analysis",
+        requires_confirmation=True,
+        estimated_impact="high",
+    )
+
+    try:
+        # Run analysis to collect findings
+        results = {
+            "circular_imports": check_circular_imports(),
+            "dead_code": check_dead_code(),
+            "credential_leaks": check_credential_leaks(),
+            "deprecated_apis": check_deprecated_apis(),
+        }
+
+        # Add manual review actions for each category with findings
+        for category, result in results.items():
+            if result.status in (CheckStatus.WARNING, CheckStatus.FAILED):
+                details = result.details or {}
+
+                if category == "circular_imports":
+                    cycles = details.get("cycles", [])
+                    if cycles:
+                        plan.actions.append(RemediationAction(
+                            action_type="manual_review",
+                            target=category,
+                            description=f"Review {len(cycles)} circular import chain(s) - manual refactoring required",
+                            reversible=False,
+                            destructive=False,
+                        ))
+
+                elif category == "dead_code":
+                    unused = details.get("unused", [])
+                    if unused:
+                        plan.actions.append(RemediationAction(
+                            action_type="manual_review",
+                            target=category,
+                            description=f"Review {len(unused)} potentially unused definition(s) - verify before removal",
+                            reversible=False,
+                            destructive=False,
+                        ))
+
+                elif category == "credential_leaks":
+                    findings = details.get("findings", [])
+                    if findings:
+                        plan.actions.append(RemediationAction(
+                            action_type="manual_review",
+                            target=category,
+                            description=f"SECURITY: Review {len(findings)} potential credential leak(s) - immediate action required",
+                            reversible=False,
+                            destructive=False,
+                        ))
+
+                elif category == "deprecated_apis":
+                    findings = details.get("findings", [])
+                    if findings:
+                        plan.actions.append(RemediationAction(
+                            action_type="manual_review",
+                            target=category,
+                            description=f"Review {len(findings)} deprecated API usage(s) - migration recommended",
+                            reversible=False,
+                            destructive=False,
+                        ))
+
+    except Exception as e:
+        plan.actions.append(RemediationAction(
+            action_type="error",
+            target="deep_analysis",
+            description=f"Failed to analyze: {e}",
+            reversible=False,
+            destructive=False,
+        ))
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for deep analysis findings.
+
+    Deep analysis findings require manual review and cannot be auto-fixed.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult indicating manual review is required
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="deep_analysis",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No deep analysis findings to review",
+        )
+
+    # Deep analysis always requires manual review
+    return RemediationResult(
+        check_name="deep_analysis",
+        status=RemediationStatus.SKIPPED,
+        message=f"Manual review required for {len(plan.actions)} finding(s) - see plan details",
+        actions_attempted=0,
+        details={"plan": plan.to_dict()},
+    )
 
 
 def run_deep_analysis() -> dict:

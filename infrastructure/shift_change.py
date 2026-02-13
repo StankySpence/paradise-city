@@ -366,12 +366,28 @@ class ShiftChangeManager:
 
     def _collect_known_issues(self, building: str) -> list:
         """Collect known issues from feedback/trust systems."""
-        # Look for issues in controltower feedback
-        feedback_db = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "feedback.db"
         issues = []
 
-        # TODO: Query feedback.db for recent failures/issues for this building
-        # For now, return empty list as placeholder
+        # Query feedback.db for recent failures/issues
+        try:
+            from controltower.feedback import get_feedback
+            fb = get_feedback()
+
+            # Get recent outcomes for this building (failures only)
+            recent_outcomes = fb.get_outcomes(building=building, success=False, limit=5)
+
+            # Convert to shift-friendly format
+            for outcome in recent_outcomes:
+                issues.append({
+                    "task_id": outcome.task_id,
+                    "error": outcome.error or "Unknown error",
+                    "timestamp": outcome.timestamp.isoformat(),
+                    "model": outcome.model,
+                })
+        except Exception:
+            # Feedback query is best-effort, don't fail on error
+            pass
+
         return issues
 
     def _collect_memory_notes(self, building: str) -> list:

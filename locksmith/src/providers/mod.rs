@@ -655,3 +655,308 @@ fn spec_huggingface() -> ProviderSpec {
         }),
     }
 }
+
+/// Credential metadata for rotation analysis
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CredentialMeta {
+    pub provider: String,
+    pub created_at: String,
+    pub last_rotated: Option<String>,
+    pub access_count: u64,
+}
+
+/// Rotation schedule entry with actionable recommendations
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RotationScheduleEntry {
+    pub provider: String,
+    pub action: String,       // "rotate_now", "rotate_soon", "ok"
+    pub reason: String,
+    pub days_until_due: i64,  // negative = overdue
+}
+
+/// Rotation policy for a specific provider
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RotationPolicy {
+    pub max_age_days: u64,
+    pub rotate_on_anomaly: bool,
+    pub notify_days_before: u64,
+}
+
+impl Default for RotationPolicy {
+    fn default() -> Self {
+        Self {
+            max_age_days: 90,
+            rotate_on_anomaly: true,
+            notify_days_before: 14,
+        }
+    }
+}
+
+/// Rotation advisor that analyzes credential age and usage patterns
+pub struct RotationAdvisor {
+    max_age_days: u64,
+    custom_policies: std::collections::HashMap<String, RotationPolicy>,
+}
+
+impl RotationAdvisor {
+    /// Create a new rotation advisor with default settings
+    pub fn new() -> Self {
+        Self {
+            max_age_days: 90,
+            custom_policies: std::collections::HashMap::new(),
+        }
+    }
+
+    /// Set a custom rotation policy for a specific provider
+    pub fn set_policy(&mut self, provider: &str, policy: RotationPolicy) {
+        self.custom_policies.insert(provider.to_string(), policy);
+    }
+
+    /// Check all credentials and generate rotation schedule
+    pub fn check_all(&self, credentials: &[CredentialMeta]) -> Vec<RotationScheduleEntry> {
+        credentials
+            .iter()
+            .filter_map(|cred| self.check(cred))
+            .collect()
+    }
+
+    /// Check a single credential and return rotation recommendation
+    pub fn check(&self, credential: &CredentialMeta) -> Option<RotationScheduleEntry> {
+        use chrono::{DateTime, Utc};
+
+        // Get policy for this provider (custom or default)
+        let policy = self.custom_policies
+            .get(&credential.provider)
+            .cloned()
+            .unwrap_or_else(|| RotationPolicy {
+                max_age_days: self.max_age_days,
+                ..Default::default()
+            });
+
+        // Parse dates
+        let created_at = match DateTime::parse_from_rfc3339(&credential.created_at) {
+            Ok(dt) => dt.with_timezone(&Utc),
+            Err(_) => return None,
+        };
+
+        let last_rotated = credential.last_rotated.as_ref().and_then(|lr| {
+            DateTime::parse_from_rfc3339(lr)
+                .ok()
+                .map(|dt| dt.with_timezone(&Utc))
+        });
+
+        // Use last_rotated if available, otherwise created_at
+        let reference_date = last_rotated.unwrap_or(created_at);
+        let now = Utc::now();
+        let age_days = (now - reference_date).num_days();
+
+        // Calculate days until rotation due
+        let max_age = policy.max_age_days as i64;
+        let days_until_due = max_age - age_days;
+
+        // Determine action and reason
+        let (action, reason) = if age_days >= max_age {
+            (
+                "rotate_now".to_string(),
+                format!("Credential is {} days old (max: {} days)", age_days, max_age)
+            )
+        } else if days_until_due <= policy.notify_days_before as i64 {
+            (
+                "rotate_soon".to_string(),
+                format!(
+                    "Rotation due in {} days ({}% of max age)",
+                    days_until_due,
+                    (age_days * 100) / max_age
+                )
+            )
+        } else if policy.rotate_on_anomaly && credential.access_count > 1000 && age_days > 30 {
+            // High-use credential should rotate more frequently
+            (
+                "rotate_soon".to_string(),
+                format!(
+                    "High-use credential ({} accesses) should rotate frequently",
+                    credential.access_count
+                )
+            )
+        } else {
+            (
+                "ok".to_string(),
+                format!("Rotation due in {} days", days_until_due)
+            )
+        };
+
+        Some(RotationScheduleEntry {
+            provider: credential.provider.clone(),
+            action,
+            reason,
+            days_until_due,
+        })
+    }
+}
+
+impl Default for RotationAdvisor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod rotation_tests {
+    use super::*;
+
+    #[test]
+    fn test_rotation_advisor_new() {
+        let advisor = RotationAdvisor::new();
+        assert_eq!(advisor.max_age_days, 90);
+        assert!(advisor.custom_policies.is_empty());
+    }
+
+    #[test]
+    fn test_set_custom_policy() {
+        let mut advisor = RotationAdvisor::new();
+        let policy = RotationPolicy {
+            max_age_days: 30,
+            rotate_on_anomaly: false,
+            notify_days_before: 7,
+        };
+
+        advisor.set_policy("github", policy.clone());
+        assert_eq!(advisor.custom_policies.get("github").unwrap().max_age_days, 30);
+    }
+
+    #[test]
+    fn test_check_overdue_credential() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        // Create a credential that's 100 days old (overdue for 90-day policy)
+        let old_date = (Utc::now() - Duration::days(100)).to_rfc3339();
+        let cred = CredentialMeta {
+            provider: "github".to_string(),
+            created_at: old_date,
+            last_rotated: None,
+            access_count: 50,
+        };
+
+        let result = advisor.check(&cred);
+        assert!(result.is_some());
+        let entry = result.unwrap();
+        assert_eq!(entry.action, "rotate_now");
+        assert!(entry.days_until_due < 0);
+    }
+
+    #[test]
+    fn test_check_soon_credential() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        // Create a credential that's 80 days old (10 days until due)
+        let recent_date = (Utc::now() - Duration::days(80)).to_rfc3339();
+        let cred = CredentialMeta {
+            provider: "anthropic".to_string(),
+            created_at: recent_date,
+            last_rotated: None,
+            access_count: 25,
+        };
+
+        let result = advisor.check(&cred);
+        assert!(result.is_some());
+        let entry = result.unwrap();
+        assert_eq!(entry.action, "rotate_soon");
+        assert!(entry.days_until_due > 0 && entry.days_until_due <= 14);
+    }
+
+    #[test]
+    fn test_check_ok_credential() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        // Create a credential that's 30 days old (60 days until due)
+        let recent_date = (Utc::now() - Duration::days(30)).to_rfc3339();
+        let cred = CredentialMeta {
+            provider: "openai".to_string(),
+            created_at: recent_date,
+            last_rotated: None,
+            access_count: 10,
+        };
+
+        let result = advisor.check(&cred);
+        assert!(result.is_some());
+        let entry = result.unwrap();
+        assert_eq!(entry.action, "ok");
+        assert!(entry.days_until_due > 14);
+    }
+
+    #[test]
+    fn test_check_high_use_anomaly() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        // Create a credential with high access count
+        let date = (Utc::now() - Duration::days(40)).to_rfc3339();
+        let cred = CredentialMeta {
+            provider: "stripe".to_string(),
+            created_at: date,
+            last_rotated: None,
+            access_count: 1500, // High use
+        };
+
+        let result = advisor.check(&cred);
+        assert!(result.is_some());
+        let entry = result.unwrap();
+        assert_eq!(entry.action, "rotate_soon");
+        assert!(entry.reason.contains("High-use"));
+    }
+
+    #[test]
+    fn test_check_all_credentials() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        let credentials = vec![
+            CredentialMeta {
+                provider: "github".to_string(),
+                created_at: (Utc::now() - Duration::days(100)).to_rfc3339(),
+                last_rotated: None,
+                access_count: 50,
+            },
+            CredentialMeta {
+                provider: "anthropic".to_string(),
+                created_at: (Utc::now() - Duration::days(30)).to_rfc3339(),
+                last_rotated: None,
+                access_count: 25,
+            },
+        ];
+
+        let schedule = advisor.check_all(&credentials);
+        assert_eq!(schedule.len(), 2);
+        assert!(schedule.iter().any(|e| e.action == "rotate_now"));
+        assert!(schedule.iter().any(|e| e.action == "ok"));
+    }
+
+    #[test]
+    fn test_last_rotated_takes_precedence() {
+        use chrono::{Duration, Utc};
+
+        let advisor = RotationAdvisor::new();
+
+        // Created 200 days ago but rotated 20 days ago
+        let cred = CredentialMeta {
+            provider: "aws".to_string(),
+            created_at: (Utc::now() - Duration::days(200)).to_rfc3339(),
+            last_rotated: Some((Utc::now() - Duration::days(20)).to_rfc3339()),
+            access_count: 100,
+        };
+
+        let result = advisor.check(&cred);
+        assert!(result.is_some());
+        let entry = result.unwrap();
+        assert_eq!(entry.action, "ok");
+        assert!(entry.days_until_due > 60); // Should be ~70 days
+    }
+}

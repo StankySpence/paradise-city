@@ -9,6 +9,12 @@ import ast
 import time
 from pathlib import Path
 from ..sweeper import CheckResult, CheckStatus
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -45,6 +51,11 @@ STANDALONE_FALLBACKS = {
     "cartographer_base", "dashboard", "heartbeat", "heat", "passes",
     "security",
 }
+
+
+# Remediation properties
+# Import fixes require code changes - cannot auto-remediate
+CAN_REMEDIATE = False
 
 
 def check_import_validation() -> CheckResult:
@@ -131,3 +142,102 @@ def _can_import(module_name: str) -> bool:
         return True
     except ImportError:
         return False
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for import validation issues.
+
+    Note: Import fixes require code changes and cannot be auto-fixed.
+    This plan will list findings for manual review.
+
+    Returns:
+        RemediationPlan describing what needs manual review
+    """
+    plan = RemediationPlan(
+        check_name="import_validation",
+        requires_confirmation=True,
+        estimated_impact="medium",
+    )
+
+    broken_imports = []
+    for py_file in PARADISE_ROOT.rglob("*.py"):
+        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/"]):
+            continue
+
+        try:
+            content = py_file.read_text()
+            tree = ast.parse(content)
+
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if not _can_import(alias.name):
+                            broken_imports.append({
+                                "file": str(py_file),
+                                "line": node.lineno,
+                                "module": alias.name,
+                                "type": "import",
+                            })
+                elif isinstance(node, ast.ImportFrom):
+                    if node.level > 0:
+                        continue
+                    if node.module and not _can_import(node.module):
+                        broken_imports.append({
+                            "file": str(py_file),
+                            "line": node.lineno,
+                            "module": node.module,
+                            "type": "from_import",
+                        })
+        except Exception:
+            continue
+
+    # Create actions for each broken import (for manual review)
+    for imp in broken_imports:
+        plan.actions.append(RemediationAction(
+            action_type="manual_import_fix",
+            target=f"{Path(imp['file']).name}:{imp['line']}",
+            description=f"Fix broken import '{imp['module']}' at {Path(imp['file']).name}:{imp['line']}",
+            reversible=True,
+            destructive=False,
+        ))
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for import validation issues.
+
+    Note: Import fixes cannot be automated - they require code changes
+    and understanding of the intended functionality.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult indicating manual action required
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="import_validation",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No broken imports found",
+        )
+
+    # Even in non-dry-run mode, we cannot auto-fix imports
+    # Return a result that indicates manual review is needed
+    return RemediationResult(
+        check_name="import_validation",
+        status=RemediationStatus.SKIPPED,
+        message=f"Manual review required: {len(plan.actions)} broken import(s) need code fixes",
+        actions_attempted=len(plan.actions),
+        actions_succeeded=0,
+        actions_failed=0,
+        details={
+            "plan": plan.to_dict(),
+            "reason": "Import fixes require code changes and understanding of intended functionality",
+        },
+    )

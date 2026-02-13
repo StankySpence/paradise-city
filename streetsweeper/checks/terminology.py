@@ -9,6 +9,12 @@ import re
 import time
 from pathlib import Path
 from ..sweeper import CheckResult, CheckStatus
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -32,6 +38,11 @@ SKIP_FILES = {
     "CLAUDE.md",
     "kitchen.py",  # Legacy file being renamed
 }
+
+
+# Remediation properties
+# Terminology fixes require human judgment - cannot auto-remediate
+CAN_REMEDIATE = False
 
 
 def check_terminology() -> CheckResult:
@@ -100,4 +111,105 @@ def check_terminology() -> CheckResult:
         message=f"No deprecated terms in {checked_files} files",
         details={"checked_files": checked_files},
         duration_ms=duration_ms,
+    )
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for terminology issues.
+
+    Note: Terminology fixes require human judgment and cannot be auto-fixed.
+    This plan will list findings for manual review.
+
+    Returns:
+        RemediationPlan describing what needs manual review
+    """
+    plan = RemediationPlan(
+        check_name="terminology",
+        requires_confirmation=True,
+        estimated_impact="low",
+    )
+
+    violations = []
+    for py_file in PARADISE_ROOT.rglob("*.py"):
+        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv"]):
+            continue
+        if py_file.name in SKIP_FILES:
+            continue
+
+        try:
+            content = py_file.read_text()
+
+            for old_term, new_term in DEPRECATED_TERMS.items():
+                pattern = rf'\b{old_term}\b'
+                matches = list(re.finditer(pattern, content, re.IGNORECASE))
+
+                for match in matches:
+                    # Skip if it's in a comment explaining the deprecation
+                    line_start = content.rfind('\n', 0, match.start()) + 1
+                    line_end = content.find('\n', match.end())
+                    line = content[line_start:line_end if line_end != -1 else len(content)]
+
+                    if "deprecated" in line.lower() or "was:" in line.lower() or "->" in line:
+                        continue
+
+                    line_num = content[:match.start()].count('\n') + 1
+                    violations.append({
+                        "file": str(py_file),
+                        "line": line_num,
+                        "old_term": old_term,
+                        "new_term": new_term,
+                    })
+
+        except Exception:
+            continue
+
+    # Create actions for each violation (for manual review)
+    for v in violations:
+        plan.actions.append(RemediationAction(
+            action_type="manual_terminology_fix",
+            target=f"{Path(v['file']).name}:{v['line']}",
+            description=f"Review '{v['old_term']}' -> '{v['new_term']}' at {Path(v['file']).name}:{v['line']}",
+            reversible=True,
+            destructive=False,
+        ))
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for terminology issues.
+
+    Note: Terminology fixes cannot be automated - they require human review
+    to ensure context-appropriate replacements.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult indicating manual action required
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="terminology",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No terminology issues found",
+        )
+
+    # Even in non-dry-run mode, we cannot auto-fix terminology
+    # Return a result that indicates manual review is needed
+    return RemediationResult(
+        check_name="terminology",
+        status=RemediationStatus.SKIPPED,
+        message=f"Manual review required: {len(plan.actions)} terminology issue(s) need human judgment",
+        actions_attempted=len(plan.actions),
+        actions_succeeded=0,
+        actions_failed=0,
+        details={
+            "plan": plan.to_dict(),
+            "reason": "Terminology fixes require human review to ensure context-appropriate replacements",
+        },
     )

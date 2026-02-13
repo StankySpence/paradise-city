@@ -91,9 +91,9 @@ class CartographerBase(ABC):
         """
         Send artifact to Museum via Postal.
 
-        For now, writes to local file. Will integrate with Postal later.
+        Writes to local file (primary) and publishes Grid event (best-effort).
         """
-        # TODO: Integrate with Postal for actual message passing
+        # Primary: Write to local file
         museum_inbox = Path.home() / ".autonomous" / "paradise-city" / "museum" / "inbox"
         museum_inbox.mkdir(parents=True, exist_ok=True)
 
@@ -101,6 +101,21 @@ class CartographerBase(ABC):
         filepath = museum_inbox / filename
 
         filepath.write_text(json.dumps(artifact.to_dict(), indent=2))
+
+        # Best-effort: Publish Grid notification
+        try:
+            from controltower.grid import Grid
+            grid = Grid()
+            grid.publish_sync("museum.artifact.created", {
+                "building": artifact.building,
+                "type": artifact.type,
+                "name": artifact.name,
+                "path": str(filepath),
+            }, source="museum")
+        except Exception:
+            # Grid notification is best-effort, don't fail on error
+            pass
+
         return True
 
     # ─────────────────────────────────────────────────────────────────────────

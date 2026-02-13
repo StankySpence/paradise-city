@@ -4,6 +4,15 @@
 
 **Scope:** Paradise City bugs ONLY. External project bugs go to the appropriate building (Factory for tickets, Repair Shop for debugging workflows).
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 80% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | 9 checks still missing CAN_REMEDIATE remediation support (being added in Sprint 1-2). |
+
 ---
 
 ## Responsibilities

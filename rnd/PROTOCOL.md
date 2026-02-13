@@ -2,6 +2,15 @@
 
 **Purpose:** Unified Research and Development building combining Library (research) and Lab (experiments).
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 100% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | None |
+
 ---
 
 ## Responsibilities
