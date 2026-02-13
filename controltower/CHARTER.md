@@ -24,6 +24,8 @@ Control Tower is Paradise City's brain - the command center where directives are
 - Operate Governor (budget tracking and cost limits)
 - Run Radar (continuous monitoring for stuck work)
 - Manage TimeKeeper (task duration metrics)
+- Run Reflection analysis (architecture, health, code quality review)
+- Review and route agent proposals through trust-gated approval
 
 ## Allowed Integrations
 - Factory (send directives and tickets)

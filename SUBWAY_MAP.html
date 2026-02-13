@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paradise City Subway Map</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #e0e0e0;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  #canvas-container {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    position: relative;
+  }
+  #canvas-container:active { cursor: grabbing; }
+
+  svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .legend {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(10,10,15,0.92);
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 11px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    max-width: 320px;
+  }
+  .legend h3 {
+    font-size: 13px;
+    margin-bottom: 8px;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+  }
+  .legend-line {
+    width: 24px;
+    height: 4px;
+    border-radius: 2px;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+  }
+
+  .title-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: rgba(10,10,15,0.92);
+    border-bottom: 1px solid #333;
+    padding: 12px 24px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(8px);
+  }
+  .title-bar h1 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #fff;
+  }
+  .title-bar .version {
+    font-size: 11px;
+    color: #666;
+  }
+
+  .controls {
+    position: fixed;
+    top: 60px;
+    right: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .controls button {
+    background: rgba(10,10,15,0.92);
+    border: 1px solid #444;
+    color: #ccc;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    backdrop-filter: blur(8px);
+    transition: all 0.15s;
+  }
+  .controls button:hover {
+    background: rgba(40,40,50,0.95);
+    border-color: #888;
+    color: #fff;
+  }
+
+  .tooltip {
+    position: fixed;
+    background: rgba(15,15,20,0.96);
+    border: 1px solid #555;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12px;
+    z-index: 200;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 300px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .tooltip.visible { opacity: 1; }
+  .tooltip h4 {
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .tooltip .annex-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .tooltip .desc {
+    color: #aaa;
+    line-height: 1.4;
+  }
+  .tooltip .connections {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #333;
+    font-size: 11px;
+    color: #888;
+  }
+
+  /* --- LAYER 2: Event Feed --- */
+  .event-feed {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 340px;
+    max-height: 280px;
+    background: rgba(10,10,15,0.94);
+    border: 1px solid #333;
+    border-radius: 8px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    display: none;
+  }
+  .event-feed.active { display: block; }
+  .event-feed-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid #222;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #888;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .event-feed-header .dot { width: 6px; height: 6px; border-radius: 50%; background: #2ecc71; display: inline-block; }
+  .event-feed-list {
+    overflow-y: auto;
+    max-height: 232px;
+    padding: 4px 0;
+  }
+  .event-item {
+    padding: 6px 14px;
+    font-size: 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    animation: fadeSlideIn 0.25s ease;
+  }
+  .event-item .ev-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .event-item .ev-time { color: #555; font-size: 10px; flex-shrink: 0; width: 52px; }
+  .event-item .ev-msg { color: #bbb; flex: 1; }
+  .event-item .ev-route { color: #666; font-size: 10px; }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* --- LAYER 3: Agent Dots --- */
+  @keyframes agentSpawn {
+    0%, 100% { r: 5; opacity: 0.6; }
+    50% { r: 9; opacity: 1; }
+  }
+  @keyframes agentFade {
+    from { opacity: 0.8; }
+    to { opacity: 0; }
+  }
+
+  /* --- Layer Toggles --- */
+  .layer-toggles {
+    position: fixed;
+    top: 60px;
+    right: 64px;
+    z-index: 100;
+    display: flex;
+    gap: 4px;
+  }
+  .layer-toggle {
+    background: rgba(10,10,15,0.92);
+    border: 1px solid #333;
+    color: #666;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-family: inherit;
+    letter-spacing: 0.5px;
+    backdrop-filter: blur(8px);
+    transition: all 0.15s;
+  }
+  .layer-toggle.on {
+    border-color: #888;
+    color: #fff;
+    background: rgba(40,40,50,0.95);
+  }
+  .layer-toggle:hover { border-color: #666; color: #ccc; }
+</style>
+</head>
+<body>
+
+<div class="title-bar">
+  <h1>PARADISE CITY SUBWAY MAP</h1>
+  <span class="version">v4.0.0 // 3 Layers // 5 Annexes // 16 Buildings</span>
+</div>
+
+<div class="layer-toggles">
+  <button class="layer-toggle on" id="toggle-l2" title="Toggle Grid Events">L2 Events</button>
+  <button class="layer-toggle on" id="toggle-l3" title="Toggle Agents">L3 Agents</button>
+</div>
+
+<div class="controls">
+  <button id="zoom-in" title="Zoom In">+</button>
+  <button id="zoom-out" title="Zoom Out">-</button>
+  <button id="zoom-reset" title="Reset View">R</button>
+</div>
+
+<div id="canvas-container">
+  <svg id="subway-svg" width="2400" height="1600"></svg>
+</div>
+
+<div class="legend">
+  <h3>LINES</h3>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#e74c3c"></div>
+    <span>Command Line (Strategy & Control)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#3498db"></div>
+    <span>Port Line (LLM Interface)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#f39c12"></div>
+    <span>Factory Line (Generation)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#2ecc71"></div>
+    <span>QA Line (Testing & Iteration)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#9b59b6"></div>
+    <span>Commons Line (Shared Services)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-line" style="background:#e0e0e0; opacity:0.3"></div>
+    <span>Data Flow (Cross-line transfer)</span>
+  </div>
+  <h3 style="margin-top:10px">STATIONS</h3>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#fff; background:#fff"></div>
+    <span>Hub (multi-line interchange)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#888; background:transparent"></div>
+    <span>Standard station</span>
+  </div>
+  <h3 style="margin-top:10px">EVENTS (L2)</h3>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#3498db; background:#3498db"></div>
+    <span>Ticket (work lifecycle)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#f39c12; background:#f39c12"></div>
+    <span>Trust (scoring)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#2ecc71; background:#2ecc71"></div>
+    <span>Health (heartbeat)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#e74c3c; background:#e74c3c"></div>
+    <span>Error (failures)</span>
+  </div>
+  <h3 style="margin-top:10px">AGENTS (L3)</h3>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#3498db; background:#3498db; animation:agentSpawn 1s infinite"></div>
+    <span>Spawning</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#3498db; background:#3498db"></div>
+    <span>Working</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#2ecc71; background:#2ecc71; opacity:0.5"></div>
+    <span>Completing</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="border-color:#e74c3c; background:#e74c3c"></div>
+    <span>Error</span>
+  </div>
+</div>
+
+<div class="event-feed active" id="event-feed">
+  <div class="event-feed-header">
+    <span>GRID EVENTS</span>
+    <span><span class="dot"></span> live</span>
+  </div>
+  <div class="event-feed-list" id="event-feed-list"></div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const svg = document.getElementById('subway-svg');
+const container = document.getElementById('canvas-container');
+const tooltip = document.getElementById('tooltip');
+
+// --- LINE COLORS ---
+const COLORS = {
+  command: '#e74c3c',
+  port: '#3498db',
+  factory: '#f39c12',
+  qa: '#2ecc71',
+  commons: '#9b59b6',
+  flow: 'rgba(255,255,255,0.12)',
+};
+
+// --- STATIONS ---
+const stations = {
+  // Command Line (horizontal top)
+  controlTower: { x: 600, y: 300, name: 'Control Tower', annex: 'COMMAND', color: COLORS.command,
+    desc: 'Central command: decisions, directives, planning, Governor, Grid, Radar',
+    connects: ['Factory', 'Port', 'Customs', 'Postal', 'Memory', 'Infrastructure'],
+    hub: true, sub: ['Grid', 'Governor', 'Board', 'Radar'] },
+
+  // Port Line (vertical left)
+  port: { x: 300, y: 500, name: 'Port', annex: 'PORT', color: COLORS.port,
+    desc: 'LLM transport layer. MLX primary, Ollama fallback.',
+    connects: ['Embassy', 'Customs', 'Immigration'],
+    hub: false },
+  customs: { x: 300, y: 650, name: 'Customs', annex: 'PORT', color: COLORS.port,
+    desc: 'Tier routing, model selection, policy enforcement',
+    connects: ['Port', 'Control Tower', 'Immigration'],
+    hub: false },
+  immigration: { x: 300, y: 800, name: 'Immigration', annex: 'PORT', color: COLORS.port,
+    desc: 'Agent assembly, swarm engine, charters, skill trees',
+    connects: ['Port', 'Customs', 'Factory', 'Control Tower'],
+    hub: true },
+  embassy: { x: 150, y: 500, name: 'Embassy', annex: 'PORT', color: COLORS.port,
+    desc: 'Provider adapters: MLX, Ollama, Claude, Gemini',
+    connects: ['Port'],
+    hub: false },
+
+  // Factory Line (horizontal middle)
+  factory: { x: 600, y: 600, name: 'Factory', annex: 'FACTORY', color: COLORS.factory,
+    desc: 'Task orchestration, ticket lifecycle, daemon',
+    connects: ['Control Tower', 'Test Track', 'Repair Shop', 'R&D', 'Immigration'],
+    hub: true, sub: ['Assembly', 'Foundry', 'Studio'] },
+  rnd: { x: 600, y: 800, name: 'R&D', annex: 'FACTORY', color: COLORS.factory,
+    desc: 'Unified research + discovery. Library + Lab combined.',
+    connects: ['Factory', 'Control Tower', 'Memory'],
+    hub: false, sub: ['Library', 'Lab'] },
+
+  // QA Line (right side arc)
+  testTrack: { x: 950, y: 500, name: 'Test Track', annex: 'QA', color: COLORS.qa,
+    desc: 'Automated test execution, validators, coverage',
+    connects: ['Factory', 'Repair Shop'],
+    hub: false },
+  repairShop: { x: 950, y: 700, name: 'Repair Shop', annex: 'QA', color: COLORS.qa,
+    desc: 'Debug workflows, diagnostics, learning extraction',
+    connects: ['Factory', 'Test Track', 'Memory'],
+    hub: false },
+
+  // Commons Line (bottom wide arc)
+  postal: { x: 450, y: 1000, name: 'Postal', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Cross-building message routing, human-facing output',
+    connects: ['All buildings'],
+    hub: true },
+  memory: { x: 650, y: 1000, name: 'Memory', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'FSRS-6 decay, hybrid retrieval, prospective memory, Cognee',
+    connects: ['All buildings'],
+    hub: false },
+  museum: { x: 850, y: 1000, name: 'Museum', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Maps, cartographers, guide, documentation archive',
+    connects: ['Postal', 'All buildings (maps)'],
+    hub: false },
+  infrastructure: { x: 1050, y: 1000, name: 'Infrastructure', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Dispatch board, briefings, learning loop, outcomes',
+    connects: ['Control Tower', 'All buildings'],
+    hub: false },
+  locksmith: { x: 1200, y: 900, name: 'Locksmith', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Credential vault (Rust). Secrets management.',
+    connects: ['All buildings'],
+    hub: false },
+  streetSweeper: { x: 1200, y: 1100, name: 'Street Sweeper', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Health monitoring, system checks, cleanup',
+    connects: ['All buildings'],
+    hub: false },
+  jail: { x: 250, y: 1000, name: 'Jail', annex: 'COMMONS', color: COLORS.commons,
+    desc: 'Container isolation for untrusted workloads',
+    connects: ['Control Tower', 'Factory'],
+    hub: false },
+};
+
+// --- LINE ROUTES (ordered station sequences) ---
+const lines = [
+  { name: 'Command', color: COLORS.command,
+    path: [stations.controlTower] },
+  { name: 'Port', color: COLORS.port,
+    path: [stations.embassy, stations.port, stations.customs, stations.immigration] },
+  { name: 'Factory', color: COLORS.factory,
+    path: [stations.factory, stations.rnd] },
+  { name: 'QA', color: COLORS.qa,
+    path: [stations.testTrack, stations.repairShop] },
+  { name: 'Commons', color: COLORS.commons,
+    path: [stations.jail, stations.postal, stations.memory, stations.museum, stations.infrastructure, stations.locksmith] },
+];
+
+// --- CROSS-LINE CONNECTIONS (data flows) ---
+const crossLinks = [
+  // Command → Factory (directives down)
+  { from: stations.controlTower, to: stations.factory, label: 'Directives' },
+  // Factory → Test Track (verify)
+  { from: stations.factory, to: stations.testTrack, label: 'Verify' },
+  // Test Track → Repair Shop (fail path)
+  { from: stations.testTrack, to: stations.repairShop, label: 'Fail' },
+  // Repair Shop → Factory (re-gen)
+  { from: stations.repairShop, to: stations.factory, label: 'Re-gen' },
+  // Immigration → Factory (agents)
+  { from: stations.immigration, to: stations.factory, label: 'Agents' },
+  // Control Tower → Customs (routing policy)
+  { from: stations.controlTower, to: stations.customs, label: 'Policy' },
+  // Port → Immigration (LLM access)
+  { from: stations.port, to: stations.immigration, label: '' },
+  // Factory → Postal (output)
+  { from: stations.factory, to: stations.postal, label: 'Output' },
+  // Control Tower → Memory (learnings)
+  { from: stations.controlTower, to: stations.memory, label: 'Learnings' },
+  // R&D → Factory (findings)
+  { from: stations.rnd, to: stations.factory, label: 'Findings' },
+  // Repair Shop → Memory (lessons)
+  { from: stations.repairShop, to: stations.memory, label: 'Lessons' },
+  // Control Tower → Infrastructure
+  { from: stations.controlTower, to: stations.infrastructure, label: 'Briefings' },
+  // Street Sweeper branch
+  { from: stations.infrastructure, to: stations.streetSweeper, label: '' },
+];
+
+// --- RENDER ---
+function createSVGEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+// Annex zones
+function drawAnnexZones() {
+  const zones = [
+    { label: 'COMMAND ANNEX', x: 520, y: 230, w: 180, h: 120, color: COLORS.command },
+    { label: 'PORT ANNEX', x: 100, y: 430, w: 280, h: 430, color: COLORS.port },
+    { label: 'FACTORY ANNEX', x: 500, y: 530, w: 220, h: 330, color: COLORS.factory },
+    { label: 'QA ANNEX', x: 860, y: 430, w: 180, h: 340, color: COLORS.qa },
+    { label: 'COMMONS ANNEX', x: 170, y: 920, w: 1100, h: 240, color: COLORS.commons },
+  ];
+  const g = createSVGEl('g', { class: 'zones' });
+  zones.forEach(z => {
+    const rect = createSVGEl('rect', {
+      x: z.x, y: z.y, width: z.w, height: z.h, rx: 16,
+      fill: z.color, 'fill-opacity': 0.04,
+      stroke: z.color, 'stroke-opacity': 0.15, 'stroke-width': 1,
+      'stroke-dasharray': '6 4',
+    });
+    g.appendChild(rect);
+    const text = createSVGEl('text', {
+      x: z.x + 12, y: z.y + 20,
+      fill: z.color, 'fill-opacity': 0.35,
+      'font-size': 10, 'font-family': 'inherit', 'letter-spacing': '2',
+    });
+    text.textContent = z.label;
+    g.appendChild(text);
+  });
+  svg.appendChild(g);
+}
+
+// Draw line segments
+function drawLines() {
+  const g = createSVGEl('g', { class: 'lines' });
+
+  lines.forEach(line => {
+    for (let i = 0; i < line.path.length - 1; i++) {
+      const a = line.path[i];
+      const b = line.path[i + 1];
+      // Rounded path
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      let d;
+      if (Math.abs(dx) > 10 && Math.abs(dy) > 10) {
+        // L-shaped with rounded corner
+        const r = 30;
+        const sx = dx > 0 ? 1 : -1;
+        const sy = dy > 0 ? 1 : -1;
+        d = `M${a.x},${a.y} L${b.x - sx * r},${a.y} Q${b.x},${a.y} ${b.x},${a.y + sy * r} L${b.x},${b.y}`;
+      } else {
+        d = `M${a.x},${a.y} L${b.x},${b.y}`;
+      }
+      const path = createSVGEl('path', {
+        d, fill: 'none',
+        stroke: line.color, 'stroke-width': 5, 'stroke-linecap': 'round',
+        'stroke-opacity': 0.7,
+      });
+      g.appendChild(path);
+    }
+  });
+  svg.appendChild(g);
+}
+
+// Draw cross-line transfers (dashed)
+function drawCrossLinks() {
+  const g = createSVGEl('g', { class: 'cross-links' });
+  crossLinks.forEach(link => {
+    const a = link.from;
+    const b = link.to;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+
+    // Gentle curve
+    const cx = mx + (a.y - b.y) * 0.15;
+    const cy = my + (b.x - a.x) * 0.15;
+
+    const path = createSVGEl('path', {
+      d: `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`,
+      fill: 'none',
+      stroke: 'rgba(255,255,255,0.1)',
+      'stroke-width': 1.5,
+      'stroke-dasharray': '4 6',
+      'stroke-linecap': 'round',
+    });
+    g.appendChild(path);
+
+    if (link.label) {
+      const lx = (a.x + cx + b.x) / 3;
+      const ly = (a.y + cy + b.y) / 3;
+      const text = createSVGEl('text', {
+        x: lx, y: ly,
+        fill: 'rgba(255,255,255,0.2)',
+        'font-size': 9, 'font-family': 'inherit',
+        'text-anchor': 'middle',
+      });
+      text.textContent = link.label;
+      g.appendChild(text);
+    }
+  });
+  svg.appendChild(g);
+}
+
+// Draw stations
+function drawStations() {
+  const g = createSVGEl('g', { class: 'stations' });
+
+  Object.values(stations).forEach(s => {
+    const group = createSVGEl('g', { class: 'station', 'data-name': s.name });
+
+    // Glow
+    if (s.hub) {
+      const glow = createSVGEl('circle', {
+        cx: s.x, cy: s.y, r: 20,
+        fill: s.color, 'fill-opacity': 0.08,
+      });
+      group.appendChild(glow);
+    }
+
+    // Outer ring
+    const outer = createSVGEl('circle', {
+      cx: s.x, cy: s.y, r: s.hub ? 14 : 10,
+      fill: '#0a0a0f',
+      stroke: s.color, 'stroke-width': s.hub ? 3 : 2,
+    });
+    group.appendChild(outer);
+
+    // Inner dot
+    const inner = createSVGEl('circle', {
+      cx: s.x, cy: s.y, r: s.hub ? 6 : 4,
+      fill: s.hub ? '#fff' : s.color, 'fill-opacity': s.hub ? 0.9 : 0.6,
+    });
+    group.appendChild(inner);
+
+    // Station name
+    const labelX = s.x + (s.hub ? 22 : 16);
+    const text = createSVGEl('text', {
+      x: labelX, y: s.y + 4,
+      fill: '#e0e0e0', 'font-size': 12, 'font-family': 'inherit', 'font-weight': '600',
+    });
+    text.textContent = s.name;
+    group.appendChild(text);
+
+    // Sub-buildings
+    if (s.sub) {
+      s.sub.forEach((sub, i) => {
+        const subText = createSVGEl('text', {
+          x: labelX + 8, y: s.y + 18 + i * 14,
+          fill: '#666', 'font-size': 10, 'font-family': 'inherit',
+        });
+        subText.textContent = '└ ' + sub;
+        group.appendChild(subText);
+      });
+    }
+
+    // Hover target (invisible, larger)
+    const hitbox = createSVGEl('circle', {
+      cx: s.x, cy: s.y, r: 24,
+      fill: 'transparent', cursor: 'pointer',
+    });
+    hitbox.addEventListener('mouseenter', (e) => showTooltip(e, s));
+    hitbox.addEventListener('mouseleave', hideTooltip);
+    hitbox.addEventListener('mousemove', moveTooltip);
+    group.appendChild(hitbox);
+
+    g.appendChild(group);
+  });
+  svg.appendChild(g);
+}
+
+// --- FLOW ARROWS (the main pipeline) ---
+function drawMainFlow() {
+  const g = createSVGEl('g', { class: 'main-flow' });
+
+  // The self-improvement pipeline as a bold overlay
+  const pipeline = [
+    stations.controlTower,
+    stations.factory,
+    stations.testTrack,
+  ];
+
+  for (let i = 0; i < pipeline.length - 1; i++) {
+    const a = pipeline[i];
+    const b = pipeline[i + 1];
+    const path = createSVGEl('line', {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: 'rgba(255,200,50,0.15)', 'stroke-width': 8,
+      'stroke-linecap': 'round',
+    });
+    g.appendChild(path);
+  }
+
+  // Arrow markers
+  const arrowDefs = createSVGEl('defs', {});
+  const marker = createSVGEl('marker', {
+    id: 'flow-arrow', markerWidth: 8, markerHeight: 6,
+    refX: 8, refY: 3, orient: 'auto',
+  });
+  const arrowPath = createSVGEl('path', {
+    d: 'M0,0 L8,3 L0,6 Z', fill: 'rgba(255,200,50,0.3)',
+  });
+  marker.appendChild(arrowPath);
+  arrowDefs.appendChild(marker);
+  g.appendChild(arrowDefs);
+
+  svg.appendChild(g);
+}
+
+// --- TOOLTIP ---
+function showTooltip(e, station) {
+  tooltip.innerHTML = `
+    <div class="annex-label" style="color:${station.color}">${station.annex} ANNEX</div>
+    <h4 style="color:${station.color}">${station.name}</h4>
+    <div class="desc">${station.desc}</div>
+    <div class="connections">Connects: ${station.connects.join(', ')}</div>
+    ${station.sub ? `<div class="connections">Contains: ${station.sub.join(', ')}</div>` : ''}
+  `;
+  tooltip.classList.add('visible');
+  moveTooltip(e);
+}
+function moveTooltip(e) {
+  tooltip.style.left = (e.clientX + 16) + 'px';
+  tooltip.style.top = (e.clientY - 10) + 'px';
+}
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// --- PAN & ZOOM ---
+let scale = 1;
+let panX = -100;
+let panY = -150;
+let dragging = false;
+let lastMouse = { x: 0, y: 0 };
+
+function applyTransform() {
+  svg.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+  svg.style.transformOrigin = '0 0';
+}
+
+container.addEventListener('mousedown', (e) => {
+  dragging = true;
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  panX += e.clientX - lastMouse.x;
+  panY += e.clientY - lastMouse.y;
+  lastMouse = { x: e.clientX, y: e.clientY };
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+
+container.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.92 : 1.08;
+  const newScale = Math.max(0.3, Math.min(3, scale * delta));
+  // Zoom toward cursor
+  const rect = container.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  panX = mx - (mx - panX) * (newScale / scale);
+  panY = my - (my - panY) * (newScale / scale);
+  scale = newScale;
+  applyTransform();
+}, { passive: false });
+
+document.getElementById('zoom-in').addEventListener('click', () => {
+  scale = Math.min(3, scale * 1.2);
+  applyTransform();
+});
+document.getElementById('zoom-out').addEventListener('click', () => {
+  scale = Math.max(0.3, scale * 0.8);
+  applyTransform();
+});
+document.getElementById('zoom-reset').addEventListener('click', () => {
+  scale = 1; panX = -100; panY = -150;
+  applyTransform();
+});
+
+// --- LAYER 2: DYNAMIC GRID EVENTS ---
+const EVENT_COLORS = {
+  ticket: '#3498db',
+  trust: '#f39c12',
+  health: '#2ecc71',
+  error: '#e74c3c',
+  default: '#9b59b6',
+};
+
+// Map grid building names (lowercase) → station keys (camelCase)
+const BUILDING_TO_STATION = {
+  controltower: 'controlTower',
+  testtrack: 'testTrack',
+  repairshop: 'repairShop',
+  streetsweeper: 'streetSweeper',
+  port: 'port', customs: 'customs', immigration: 'immigration', embassy: 'embassy',
+  factory: 'factory', rnd: 'rnd',
+  postal: 'postal', memory: 'memory', museum: 'museum',
+  infrastructure: 'infrastructure', locksmith: 'locksmith', jail: 'jail',
+};
+
+function resolveStation(buildingName) {
+  if (!buildingName) return null;
+  const key = BUILDING_TO_STATION[buildingName.toLowerCase().replace(/[\s_-]/g, '')];
+  return key ? stations[key] : null;
+}
+
+function classifyEvent(topic) {
+  if (!topic) return 'default';
+  if (topic.includes('ticket') || topic.includes('work')) return 'ticket';
+  if (topic.includes('trust') || topic.includes('score')) return 'trust';
+  if (topic.includes('health') || topic.includes('heartbeat')) return 'health';
+  if (topic.includes('error') || topic.includes('fail') || topic.includes('alert')) return 'error';
+  return 'default';
+}
+
+const eventFeedList = document.getElementById('event-feed-list');
+const MAX_FEED_ITEMS = 40;
+
+function addEventToFeed(evt) {
+  const type = classifyEvent(evt.topic);
+  const color = EVENT_COLORS[type];
+  const time = evt.timestamp ? new Date(evt.timestamp).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--';
+  const from = evt.source || evt.from || '?';
+  const to = evt.target || evt.to || '';
+  const route = to ? `${from} → ${to}` : from;
+  const msg = evt.topic || 'event';
+
+  const item = document.createElement('div');
+  item.className = 'event-item';
+  item.innerHTML = `<span class="ev-dot" style="background:${color}"></span><span class="ev-time">${time}</span><span class="ev-msg">${msg}</span><span class="ev-route">${route}</span>`;
+  eventFeedList.prepend(item);
+
+  // Trim old items
+  while (eventFeedList.children.length > MAX_FEED_ITEMS) {
+    eventFeedList.removeChild(eventFeedList.lastChild);
+  }
+}
+
+// Animated pulse along a path between two stations
+function animatePulse(fromStation, toStation, color) {
+  if (!fromStation || !toStation) return;
+  const a = fromStation, b = toStation;
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const cx = mx + (a.y - b.y) * 0.15, cy = my + (b.x - a.x) * 0.15;
+
+  const pulse = createSVGEl('circle', { r: 4, fill: color, opacity: 0.9 });
+  svg.appendChild(pulse);
+
+  const dur = 800;
+  const start = performance.now();
+  function tick(now) {
+    const t = Math.min((now - start) / dur, 1);
+    const u = 1 - t;
+    // Quadratic bezier
+    const px = u * u * a.x + 2 * u * t * cx + t * t * b.x;
+    const py = u * u * a.y + 2 * u * t * cy + t * t * b.y;
+    pulse.setAttribute('cx', px);
+    pulse.setAttribute('cy', py);
+    pulse.setAttribute('opacity', 0.9 - t * 0.7);
+    if (t < 1) requestAnimationFrame(tick);
+    else svg.removeChild(pulse);
+  }
+  requestAnimationFrame(tick);
+}
+
+function processGridEvent(evt) {
+  addEventToFeed(evt);
+  const from = resolveStation(evt.source || evt.from);
+  const to = resolveStation(evt.target || evt.to);
+  const type = classifyEvent(evt.topic);
+  if (from && to) animatePulse(from, to, EVENT_COLORS[type]);
+  else if (from) {
+    // Radial pulse at source station
+    const ring = createSVGEl('circle', { cx: from.x, cy: from.y, r: 8, fill: 'none', stroke: EVENT_COLORS[type], 'stroke-width': 2, opacity: 0.8 });
+    svg.appendChild(ring);
+    const start = performance.now();
+    function expand(now) {
+      const t = Math.min((now - start) / 600, 1);
+      ring.setAttribute('r', 8 + t * 30);
+      ring.setAttribute('opacity', 0.8 - t * 0.8);
+      if (t < 1) requestAnimationFrame(expand);
+      else svg.removeChild(ring);
+    }
+    requestAnimationFrame(expand);
+  }
+}
+
+// --- LAYER 3: AGENT POSITIONS ---
+const agentLayer = createSVGEl('g', { class: 'agent-layer' });
+const activeAgents = new Map(); // agentId → { el, station, state }
+
+function addOrUpdateAgent(agent) {
+  // agent: { id, building, state: 'spawning'|'working'|'completing'|'error' }
+  const station = resolveStation(agent.building);
+  if (!station) return;
+
+  const existing = activeAgents.get(agent.id);
+  if (existing) {
+    // Update position if building changed
+    if (existing.stationKey !== agent.building) {
+      updateAgentPosition(agent.id, station, agent.state);
+    }
+    updateAgentState(agent.id, agent.state);
+    return;
+  }
+
+  // Count agents already at this station for clustering
+  let sameStation = 0;
+  activeAgents.forEach(a => { if (a.stationKey === agent.building) sameStation++; });
+
+  // Offset for clustering (spiral pattern)
+  const angle = sameStation * (Math.PI / 3);
+  const dist = 20 + Math.floor(sameStation / 6) * 12;
+  const ox = Math.cos(angle) * dist;
+  const oy = Math.sin(angle) * dist;
+
+  const dot = createSVGEl('circle', {
+    cx: station.x + ox, cy: station.y + oy, r: 5,
+    fill: agent.state === 'error' ? '#e74c3c' : '#3498db',
+    opacity: 0.8,
+  });
+
+  if (agent.state === 'spawning') {
+    dot.style.animation = 'agentSpawn 1s ease-in-out infinite';
+  }
+
+  agentLayer.appendChild(dot);
+  activeAgents.set(agent.id, { el: dot, stationKey: agent.building, state: agent.state, ox, oy });
+}
+
+function updateAgentPosition(agentId, station, state) {
+  const a = activeAgents.get(agentId);
+  if (!a) return;
+  a.el.setAttribute('cx', station.x + a.ox);
+  a.el.setAttribute('cy', station.y + a.oy);
+  a.stationKey = station.name;
+}
+
+function updateAgentState(agentId, state) {
+  const a = activeAgents.get(agentId);
+  if (!a) return;
+  a.state = state;
+  a.el.style.animation = '';
+
+  if (state === 'spawning') {
+    a.el.setAttribute('fill', '#3498db');
+    a.el.style.animation = 'agentSpawn 1s ease-in-out infinite';
+  } else if (state === 'working') {
+    a.el.setAttribute('fill', '#3498db');
+    a.el.setAttribute('opacity', '0.9');
+  } else if (state === 'completing') {
+    a.el.setAttribute('fill', '#2ecc71');
+    a.el.style.animation = 'agentFade 1.5s ease forwards';
+    setTimeout(() => removeAgent(agentId), 1600);
+  } else if (state === 'error') {
+    a.el.setAttribute('fill', '#e74c3c');
+    a.el.setAttribute('opacity', '1');
+  }
+}
+
+function removeAgent(agentId) {
+  const a = activeAgents.get(agentId);
+  if (!a) return;
+  if (a.el.parentNode) a.el.parentNode.removeChild(a.el);
+  activeAgents.delete(agentId);
+}
+
+function processAgentUpdate(agent) {
+  if (agent.remove) { removeAgent(agent.id); return; }
+  addOrUpdateAgent(agent);
+}
+
+// --- postMessage API ---
+// External code sends: window.postMessage({ type: 'grid-event', ... }) or { type: 'agent-update', ... }
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || !d.type) return;
+  if (d.type === 'grid-event') processGridEvent(d);
+  else if (d.type === 'agent-update') processAgentUpdate(d);
+  else if (d.type === 'agent-batch') (d.agents || []).forEach(processAgentUpdate);
+  else if (d.type === 'event-batch') (d.events || []).forEach(processGridEvent);
+});
+
+// --- LAYER TOGGLE CONTROLS ---
+let layer2On = true, layer3On = true;
+const eventFeed = document.getElementById('event-feed');
+
+document.getElementById('toggle-l2').addEventListener('click', function() {
+  layer2On = !layer2On;
+  this.classList.toggle('on', layer2On);
+  eventFeed.classList.toggle('active', layer2On);
+});
+document.getElementById('toggle-l3').addEventListener('click', function() {
+  layer3On = !layer3On;
+  this.classList.toggle('on', layer3On);
+  agentLayer.style.display = layer3On ? '' : 'none';
+});
+
+// --- DEMO: seed a few events so the map isn't empty ---
+function seedDemoEvents() {
+  const demoEvents = [
+    { topic: 'ticket.created', source: 'controltower', target: 'factory', timestamp: Date.now() - 4000 },
+    { topic: 'ticket.assigned', source: 'factory', target: 'testtrack', timestamp: Date.now() - 3000 },
+    { topic: 'health.heartbeat', source: 'streetsweeper', timestamp: Date.now() - 2000 },
+    { topic: 'trust.score.updated', source: 'controltower', target: 'memory', timestamp: Date.now() - 1000 },
+    { topic: 'error.routing_failed', source: 'customs', timestamp: Date.now() },
+  ];
+  demoEvents.forEach(processGridEvent);
+
+  const demoAgents = [
+    { id: 'agent-001', building: 'factory', state: 'working' },
+    { id: 'agent-002', building: 'testtrack', state: 'spawning' },
+    { id: 'agent-003', building: 'rnd', state: 'working' },
+    { id: 'agent-004', building: 'factory', state: 'working' },
+  ];
+  demoAgents.forEach(processAgentUpdate);
+}
+
+// --- INIT ---
+drawAnnexZones();
+drawMainFlow();
+drawCrossLinks();
+drawLines();
+drawStations();
+svg.appendChild(agentLayer);
+applyTransform();
+seedDemoEvents();
+</script>
+</body>
+</html>

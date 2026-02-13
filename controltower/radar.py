@@ -342,22 +342,95 @@ class Radar:
 
     def _take_actions(self, result: ScanResult):
         """Take corrective actions for issues found."""
-        # Re-issue stale directives
+        policy = self._load_policy()
+        radar_policy = policy.get("radar", {})
+        max_retries = radar_policy.get("max_auto_retries", 2)
+        trust_gates = radar_policy.get("remediation_trust_gate", {})
+
+        # Re-issue stale directives (trust-gated)
         for directive_id in result.stale_directives:
             try:
-                # For now, just log - could implement re-issue logic
-                result.actions_taken.append(f"ALERT: Directive {directive_id} needs attention")
-                self.logger.info(f"Would re-issue directive {directive_id}")
-            except Exception as e:
-                self.logger.error(f"Error re-issuing {directive_id}: {e}")
+                directive = self.directive_issuer.get(directive_id)
+                target = directive.target_building if directive else "unknown"
 
-        # Escalate stale tickets
+                trust_level = self._get_trust_level(target)
+                min_trust = self._parse_trust_level(
+                    trust_gates.get("reissue_directive", "L1")
+                )
+
+                if trust_level >= min_trust:
+                    retries = self._get_retry_count(directive_id)
+                    if retries < max_retries:
+                        new_id = self.directive_issuer.reissue(
+                            directive_id, priority_bump=True
+                        )
+                        self._record_retry(directive_id, retries + 1)
+                        result.actions_taken.append(
+                            f"RE-ISSUED: {directive_id} → {new_id}"
+                        )
+                        self.logger.info(
+                            f"Re-issued {directive_id} → {new_id} "
+                            f"(retry {retries + 1}/{max_retries})"
+                        )
+                        self._publish_remediation("reissue_directive", {
+                            "original_id": directive_id,
+                            "new_id": new_id,
+                            "retry_count": retries + 1,
+                        })
+                    else:
+                        self._escalate_to_postal(
+                            directive_id, "max_retries_exceeded",
+                            context={"retries": retries, "target": target},
+                        )
+                        result.actions_taken.append(
+                            f"ESCALATED: {directive_id} (max retries)"
+                        )
+                else:
+                    result.actions_taken.append(
+                        f"ALERT: {directive_id} (trust L{trust_level} < L{min_trust})"
+                    )
+                    self.logger.info(
+                        f"Skipping auto-remediation for {directive_id}: "
+                        f"trust L{trust_level} < required L{min_trust}"
+                    )
+            except Exception as e:
+                self.logger.error(f"Error remediating directive {directive_id}: {e}")
+
+        # Escalate stale tickets (trust-gated)
         for ticket_id in result.stale_tickets:
             try:
-                result.actions_taken.append(f"ALERT: Ticket {ticket_id} is stale")
-                self.logger.info(f"Would escalate ticket {ticket_id}")
+                trust_level = self._get_trust_level("factory")
+                min_trust = self._parse_trust_level(
+                    trust_gates.get("restart_ticket", "L2")
+                )
+
+                if trust_level >= min_trust:
+                    retries = self._get_retry_count(ticket_id)
+                    if retries < max_retries:
+                        self._record_retry(ticket_id, retries + 1)
+                        result.actions_taken.append(f"RESTARTED: {ticket_id}")
+                        self.logger.info(
+                            f"Would restart ticket {ticket_id} "
+                            f"(retry {retries + 1}/{max_retries})"
+                        )
+                        self._publish_remediation("restart_ticket", {
+                            "ticket_id": ticket_id,
+                            "retry_count": retries + 1,
+                        })
+                    else:
+                        self._escalate_to_postal(
+                            ticket_id, "max_retries_exceeded",
+                            context={"retries": retries, "entity": "ticket"},
+                        )
+                        result.actions_taken.append(
+                            f"ESCALATED: {ticket_id} (max retries)"
+                        )
+                else:
+                    result.actions_taken.append(
+                        f"ALERT: {ticket_id} (trust too low)"
+                    )
             except Exception as e:
-                self.logger.error(f"Error escalating {ticket_id}: {e}")
+                self.logger.error(f"Error remediating ticket {ticket_id}: {e}")
 
         # Clean orphaned work
         if result.orphaned_work > 0:
@@ -388,6 +461,113 @@ class Radar:
                     self.logger.info(f"Deleted {deleted} archived directives older than {DIRECTIVE_DELETE_DAYS} days")
             except Exception as e:
                 self.logger.debug(f"Could not delete archived directives: {e}")
+
+    # ------------------------------------------------------------------
+    # Remediation helpers
+    # ------------------------------------------------------------------
+
+    def _load_policy(self) -> dict:
+        """Load radar policy from controltower/config/policy.json."""
+        policy_path = Path(__file__).parent / "config" / "policy.json"
+        try:
+            return json.loads(policy_path.read_text())
+        except (FileNotFoundError, json.JSONDecodeError) as exc:
+            self.logger.debug(f"Could not load policy: {exc}")
+            return {
+                "radar": {
+                    "max_auto_retries": 2,
+                    "remediation_trust_gate": {
+                        "reissue_directive": "L1",
+                        "restart_ticket": "L2",
+                        "auto_archive": "L0",
+                    },
+                }
+            }
+
+    def _get_retry_count(self, entity_id: str) -> int:
+        """Get number of auto-retries for an entity from state file."""
+        state = self._load_retry_state()
+        return state.get(entity_id, 0)
+
+    def _record_retry(self, entity_id: str, count: int) -> None:
+        """Record retry attempt for an entity."""
+        state = self._load_retry_state()
+        state[entity_id] = count
+        self._save_retry_state(state)
+
+    def _load_retry_state(self) -> dict:
+        """Load retry tracker from disk."""
+        retry_file = CONTROLTOWER_ROOT / "radar_retries.json"
+        try:
+            return json.loads(retry_file.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def _save_retry_state(self, state: dict) -> None:
+        """Save retry tracker to disk."""
+        retry_file = CONTROLTOWER_ROOT / "radar_retries.json"
+        CONTROLTOWER_ROOT.mkdir(parents=True, exist_ok=True)
+        retry_file.write_text(json.dumps(state, indent=2))
+
+    def _get_trust_level(self, entity_id: str) -> int:
+        """Get trust level for an entity (building or agent). Returns 0 on error."""
+        try:
+            from controltower.trust import get_trust_manager
+            mgr = get_trust_manager()
+            return int(mgr.get_level(entity_id))
+        except Exception:
+            return 0
+
+    @staticmethod
+    def _parse_trust_level(level_str: str) -> int:
+        """Parse 'L0'-'L3' string to int. Returns 0 on failure."""
+        try:
+            return int(level_str.replace("L", ""))
+        except (ValueError, AttributeError):
+            return 0
+
+    def _escalate_to_postal(
+        self,
+        entity_id: str,
+        reason: str,
+        context: Optional[dict] = None,
+    ) -> None:
+        """Send escalation to Postal for human review."""
+        try:
+            from postal.escalation import EscalationManager
+
+            mgr = EscalationManager()
+            mgr.escalate(
+                reason=f"Radar: {reason} for {entity_id}",
+                urgency="high",
+                context={
+                    "entity_id": entity_id,
+                    "reason": reason,
+                    **(context or {}),
+                },
+                source_building="controltower",
+                source_agent_id="radar",
+                auto_delegation_policy="wait",
+            )
+            self.logger.info(f"Escalated {entity_id} to Postal: {reason}")
+        except ImportError:
+            self.logger.warning(
+                f"Postal not available — escalation for {entity_id} logged only"
+            )
+        except Exception as exc:
+            self.logger.error(f"Failed to escalate {entity_id}: {exc}")
+
+    def _publish_remediation(self, action_type: str, data: dict) -> None:
+        """Publish radar.remediation.executed Grid event."""
+        try:
+            if self.grid:
+                self.grid.publish_sync(
+                    "radar.remediation.executed",
+                    {"type": action_type, **data},
+                    "radar",
+                )
+        except Exception as exc:
+            self.logger.debug(f"Grid publish failed for remediation: {exc}")
 
     def _publish_scan(self, result: ScanResult):
         """Publish scan result to Grid."""

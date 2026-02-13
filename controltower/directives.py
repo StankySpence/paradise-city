@@ -1044,6 +1044,63 @@ class DirectiveIssuer:
 
             return stats
 
+    def reissue(self, directive_id: str, priority_bump: bool = False) -> str:
+        """
+        Re-issue a stale directive with optional priority bump.
+
+        Archives the original directive (marks as FAILED with reissue note),
+        then creates a new directive with the same description and context.
+
+        Args:
+            directive_id: ID of the stale directive to re-issue
+            priority_bump: If True, bump priority one level (P3→P2, P2→P1, etc.)
+
+        Returns:
+            New directive ID
+
+        Raises:
+            ValueError: If original directive not found
+        """
+        original = self.get(directive_id)
+        if original is None:
+            raise ValueError(f"Directive {directive_id} not found")
+
+        # Determine new priority
+        new_priority = original.priority
+        if priority_bump:
+            bump_map = {"P3": "P2", "P2": "P1", "P1": "P0", "P0": "P0"}
+            new_priority = bump_map.get(original.priority, original.priority)
+
+        # Mark original as failed with reissue note
+        try:
+            self.update_status(
+                directive_id,
+                DirectiveStatus.FAILED,
+                error_message=f"Stale — re-issued as new directive (priority_bump={priority_bump})",
+            )
+        except Exception:
+            pass  # Best-effort — original may already be in terminal state
+
+        # Build context for the new directive
+        reissue_context = dict(original.context or {})
+        reissue_context["reissued_from"] = directive_id
+        reissue_context["reissue_priority_bumped"] = priority_bump
+
+        # Issue replacement
+        new_id = self.issue(
+            directive_type=original.type,
+            target=original.target_building,
+            description=original.description,
+            context=reissue_context,
+            priority=new_priority,
+        )
+
+        self.logger.info(
+            "Re-issued %s → %s (priority %s → %s)",
+            directive_id, new_id, original.priority, new_priority,
+        )
+        return new_id
+
     def archive_stale(self, max_age_days: int = 7) -> int:
         """
         Archive directives older than max_age_days that are complete/failed.

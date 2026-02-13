@@ -1,415 +1,669 @@
 #!/usr/bin/env python3
 """
-Reflection Agent - Autonomous self-improvement for Paradise City.
+Reflection Runner — Autonomous self-improvement via proposal generation.
 
-Spawns REFLECTIVE cluster agents (modes 51-60) to analyze memories,
-extract lessons, and store synthesized insights as factory specials.
+Orchestrates reflection swarm runs (modes 51-53), parses agent outputs
+into structured proposals, deduplicates against pending proposals, and
+submits through the ProposalManager for trust-gated review.
 
 Architecture:
-    1. Pull: due memories + recent patterns/pitfalls from Memory v2
-    2. Spawn: swarm of reflection agents via SwarmEngine
-    3. Synthesize: combine agent outputs into reflection special
-    4. Store: save special via factory protocol, review memories via FSRS-6
-    5. Publish: grid events for observability
+    1. Check cooldown (policy.reflection.cooldown_hours)
+    2. Run reflection swarm via SwarmEngine
+    3. Parse agent outputs into structured proposal dicts
+    4. Deduplicate against existing pending proposals
+    5. Submit each via ProposalManager.submit()
+    6. Publish proposal.submitted Grid events
+    7. Return list of proposal_ids
 
 Usage:
-    from controltower.reflection import ReflectionAgent
+    from controltower.reflection import ReflectionRunner, get_runner
 
-    agent = ReflectionAgent()
-    result = await agent.reflect()           # Full reflection cycle
-    result = await agent.reflect_on(topic)   # Focused reflection
+    runner = get_runner()
+    result = await runner.run()                  # Full reflection
+    result = await runner.run(scope="code")      # Code quality only
 
 CLI:
-    python -m controltower.reflection                    # Full reflection
-    python -m controltower.reflection --topic "auth"     # Focused
-    python -m controltower.reflection --dry-run          # Preview only
+    python -m controltower.reflection run                    # Full reflection
+    python -m controltower.reflection run --scope arch       # Architecture only
+    python -m controltower.reflection run --scope health     # Health only
+    python -m controltower.reflection run --scope code       # Code quality only
+    python -m controltower.reflection run --force            # Bypass cooldown
+    python -m controltower.reflection status                 # Last run info
 """
+
+from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# Reflection modes from immigration/catalog/modes.json
-REFLECTIVE_MODES = {
-    51: "Self Assessment",
-    52: "Lesson Extraction",
-    53: "Mistake Analysis",
-    54: "Success Replication",
-    55: "Bias Recognition",
-    56: "Growth Mindset",
-    57: "Retrospective Facilitation",
-    58: "Pattern Breaking",
-    59: "Wisdom Integration",
-    60: "Metacognition",
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+POLICY_PATH = Path(__file__).parent / "config" / "policy.json"
+STATE_PATH = Path(__file__).parent / ".reflection_state.json"
+DEFAULT_PROFILE = "reflection"
+
+# Scope → mode mapping (from reflection.json swarm profile)
+SCOPE_MODES = {
+    "arch": [51],       # arch-reviewer
+    "health": [52],     # health-reviewer
+    "code": [53],       # code-reviewer
+    "full": [51, 52, 53],
 }
 
-# Tier groupings for progressive depth
-TIER_1_MODES = [51, 52]   # Basic: assess + extract
-TIER_2_MODES = [53, 54]   # Deeper: mistakes + successes
-TIER_3_MODES = [55, 56, 57]  # Advanced: bias + growth + retro
-TIER_4_MODES = [58, 59, 60]  # Expert: patterns + wisdom + meta
+SCOPE_ROLES = {
+    "arch": ["arch-reviewer"],
+    "health": ["health-reviewer"],
+    "code": ["code-reviewer"],
+    "full": ["arch-reviewer", "health-reviewer", "code-reviewer"],
+}
 
-DEFAULT_PROFILE = "reflection"
-MAX_MEMORIES_PER_REFLECTION = 20
-MAX_DUE_MEMORIES = 10
 
+# ---------------------------------------------------------------------------
+# Result dataclass
+# ---------------------------------------------------------------------------
 
 @dataclass
 class ReflectionResult:
-    """Result of a reflection cycle."""
+    """Result of a reflection run."""
     reflection_id: str = ""
     timestamp: str = ""
-    memories_reviewed: int = 0
-    memories_reinforced: int = 0
-    lessons_extracted: list = field(default_factory=list)
-    special_id: Optional[str] = None
+    scope: str = "full"
+    proposal_ids: list = field(default_factory=list)
+    raw_proposals: list = field(default_factory=list)
+    duplicates_skipped: int = 0
     agent_outputs: dict = field(default_factory=dict)
-    synthesis: str = ""
-    topic: Optional[str] = None
+    errors: list = field(default_factory=list)
     dry_run: bool = False
 
-
-class ReflectionAgent:
-    """Autonomous reflection agent for Paradise City."""
-
-    def __init__(self):
-        self._memory = None
-        self._grid = None
-
     @property
-    def memory(self):
-        if self._memory is None:
-            try:
-                from memory.v2 import Memory
-                self._memory = Memory()
-            except ImportError:
-                logger.warning("Memory v2 not available, reflection will be limited")
-        return self._memory
+    def submitted_count(self) -> int:
+        return len(self.proposal_ids)
 
-    @property
-    def grid(self):
-        if self._grid is None:
-            try:
-                from controltower.grid import get_grid
-                self._grid = get_grid()
-            except (ImportError, Exception):
-                pass
-        return self._grid
+    def summary(self) -> str:
+        lines = [
+            f"Reflection: {self.reflection_id}",
+            f"Scope: {self.scope}",
+            f"Proposals submitted: {self.submitted_count}",
+            f"Duplicates skipped: {self.duplicates_skipped}",
+            f"Agent outputs: {len(self.agent_outputs)}",
+        ]
+        if self.errors:
+            lines.append(f"Errors: {len(self.errors)}")
+        if self.dry_run:
+            lines.insert(1, "[DRY RUN]")
+        return "\n".join(lines)
 
-    def _publish(self, event_type: str, data: dict) -> None:
-        """Publish grid event if available."""
-        if self.grid:
-            try:
-                self.grid.publish_sync(event_type, data)
-            except Exception:
-                pass
 
-    async def reflect(
+# ---------------------------------------------------------------------------
+# Policy loader
+# ---------------------------------------------------------------------------
+
+def _load_policy() -> dict:
+    """Load reflection policy from config."""
+    try:
+        full = json.loads(POLICY_PATH.read_text())
+        return full.get("reflection", {})
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        logger.warning("Failed to load reflection policy: %s", exc)
+        return {
+            "max_proposals_per_run": 5,
+            "min_confidence_to_propose": 0.7,
+            "cooldown_hours": 4,
+        }
+
+
+def _load_state() -> dict:
+    """Load last reflection run state."""
+    try:
+        return json.loads(STATE_PATH.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _save_state(state: dict) -> None:
+    """Save reflection run state."""
+    try:
+        STATE_PATH.write_text(json.dumps(state, indent=2))
+    except Exception as exc:
+        logger.warning("Failed to save reflection state: %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# ReflectionRunner
+# ---------------------------------------------------------------------------
+
+class ReflectionRunner:
+    """
+    Orchestrates reflection analysis and submits proposals to Control Tower.
+
+    Bridges three systems:
+        - SwarmEngine (immigration) — runs reflection agents
+        - ProposalManager (controltower) — stores and reviews proposals
+        - Grid (controltower) — publishes events for observability
+    """
+
+    def __init__(
         self,
-        topic: Optional[str] = None,
-        depth: int = 1,
+        proposals_mgr=None,
+        policy: Optional[dict] = None,
+    ):
+        if proposals_mgr is None:
+            from controltower.proposals import ProposalManager
+            proposals_mgr = ProposalManager()
+
+        self.proposals = proposals_mgr
+        self.policy = policy or _load_policy()
+
+    # ------------------------------------------------------------------
+    # Main entry point
+    # ------------------------------------------------------------------
+
+    async def run(
+        self,
+        scope: str = "full",
+        force: bool = False,
         dry_run: bool = False,
     ) -> ReflectionResult:
         """
-        Run a full reflection cycle.
+        Execute reflection and return result with proposal_ids.
 
         Args:
-            topic: Optional focus topic (e.g. "auth", "testing")
-            depth: 1=basic, 2=deeper, 3=advanced, 4=expert
-            dry_run: If True, gather context but don't spawn agents
-
-        Returns:
-            ReflectionResult with synthesis and actions taken
+            scope: full | arch | health | code
+            force: bypass cooldown check
+            dry_run: parse but don't submit proposals
         """
         result = ReflectionResult(
             reflection_id=f"REFLECT-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
             timestamp=datetime.now(timezone.utc).isoformat(),
-            topic=topic,
+            scope=scope,
             dry_run=dry_run,
         )
 
+        # 1. Check cooldown
+        if not force and not dry_run:
+            cooldown_hours = self.policy.get("cooldown_hours", 4)
+            state = _load_state()
+            last_run = state.get("last_run_at")
+            if last_run:
+                try:
+                    last_dt = datetime.fromisoformat(last_run)
+                    elapsed = datetime.now(timezone.utc) - last_dt
+                    if elapsed < timedelta(hours=cooldown_hours):
+                        remaining = timedelta(hours=cooldown_hours) - elapsed
+                        result.errors.append(
+                            f"Cooldown active: {remaining.seconds // 60}m remaining. "
+                            f"Use --force to bypass."
+                        )
+                        logger.info("Reflection cooldown active, skipping")
+                        return result
+                except (ValueError, TypeError):
+                    pass
+
         self._publish("reflection.started", {
             "reflection_id": result.reflection_id,
-            "topic": topic,
-            "depth": depth,
+            "scope": scope,
         })
 
-        # Step 1: Gather memory context
-        context = self._gather_context(topic)
-
-        if dry_run:
-            result.synthesis = f"[DRY RUN] Would reflect on {len(context['memories'])} memories"
-            result.memories_reviewed = len(context["memories"])
-            return result
-
-        # Step 2: Spawn reflection swarm
+        # 2. Run swarm
         try:
-            swarm_result = await self._spawn_reflection_swarm(context, depth)
-            result.agent_outputs = {
-                a.role: a.result for a in swarm_result.agents
-                if a.result
-            }
-            result.synthesis = swarm_result.synthesis or self._fallback_synthesis(result.agent_outputs)
-        except Exception as e:
-            logger.error(f"Reflection swarm failed: {e}")
-            result.synthesis = f"[Reflection failed: {e}]"
+            swarm_result = await self._run_swarm(scope)
+        except Exception as exc:
+            msg = f"Swarm failed: {exc}"
+            logger.error(msg)
+            result.errors.append(msg)
             self._publish("reflection.failed", {
                 "reflection_id": result.reflection_id,
-                "error": str(e),
+                "error": str(exc),
             })
             return result
 
-        # Step 3: Extract lessons from synthesis
-        result.lessons_extracted = self._extract_lessons(result.synthesis)
+        # 3. Collect agent outputs
+        roles = SCOPE_ROLES.get(scope, SCOPE_ROLES["full"])
+        for agent in swarm_result.agents:
+            if agent.result and agent.role in roles:
+                result.agent_outputs[agent.role] = agent.result
 
-        # Step 4: Store reflection as factory special
-        result.special_id = self._store_special(result)
+        if not result.agent_outputs:
+            result.errors.append("No agent outputs received")
+            self._publish("reflection.failed", {
+                "reflection_id": result.reflection_id,
+                "error": "no_agent_outputs",
+            })
+            return result
 
-        # Step 5: Review memories via FSRS-6
-        reinforced = self._review_memories(context["due_memories"])
-        result.memories_reinforced = reinforced
-        result.memories_reviewed = len(context["memories"])
+        # 4. Parse proposals from agent outputs
+        raw_proposals = []
+        for role, output in result.agent_outputs.items():
+            parsed = self._parse_agent_output(output, role)
+            raw_proposals.extend(parsed)
 
-        # Step 6: Store lessons as new memories
-        self._store_lessons(result.lessons_extracted, result.reflection_id)
+        # Cap at max_proposals_per_run
+        max_proposals = self.policy.get("max_proposals_per_run", 5)
+        raw_proposals = raw_proposals[:max_proposals]
+        result.raw_proposals = raw_proposals
+
+        if not raw_proposals:
+            result.errors.append("No proposals parsed from agent outputs")
+            return result
+
+        # 5. Deduplicate against pending
+        unique = self._deduplicate(raw_proposals)
+        result.duplicates_skipped = len(raw_proposals) - len(unique)
+
+        if dry_run:
+            logger.info(
+                "[DRY RUN] Would submit %d proposals (%d dupes skipped)",
+                len(unique), result.duplicates_skipped,
+            )
+            return result
+
+        # 6. Submit proposals
+        for prop in unique:
+            try:
+                proposal_id = self.proposals.submit(
+                    agent_id=f"reflection-{prop.get('role', 'unknown')}",
+                    source_building="controltower",
+                    type=prop.get("type", "improvement"),
+                    title=prop.get("title", "Untitled proposal"),
+                    description=prop.get("description", ""),
+                    plan=prop.get("implementation_plan"),
+                    priority=prop.get("priority", "P2"),
+                )
+                result.proposal_ids.append(proposal_id)
+
+                # Publish Grid event
+                self._publish("proposal.submitted", {
+                    "proposal_id": proposal_id,
+                    "agent_id": f"reflection-{prop.get('role', 'unknown')}",
+                    "source_building": "controltower",
+                    "type": prop.get("type", "improvement"),
+                    "title": prop.get("title", "Untitled proposal"),
+                    "priority": prop.get("priority", "P2"),
+                })
+
+            except Exception as exc:
+                logger.error("Failed to submit proposal '%s': %s", prop.get("title"), exc)
+                result.errors.append(f"Submit failed: {prop.get('title')}: {exc}")
+
+        # 7. Update state
+        _save_state({
+            "last_run_at": result.timestamp,
+            "last_reflection_id": result.reflection_id,
+            "last_scope": scope,
+            "proposals_submitted": len(result.proposal_ids),
+        })
 
         self._publish("reflection.completed", {
             "reflection_id": result.reflection_id,
-            "memories_reviewed": result.memories_reviewed,
-            "memories_reinforced": result.memories_reinforced,
-            "lessons_count": len(result.lessons_extracted),
-            "special_id": result.special_id,
+            "proposals_submitted": len(result.proposal_ids),
+            "duplicates_skipped": result.duplicates_skipped,
         })
+
+        logger.info(
+            "Reflection %s complete: %d proposals submitted, %d dupes skipped",
+            result.reflection_id, len(result.proposal_ids), result.duplicates_skipped,
+        )
 
         return result
 
-    async def reflect_on(self, topic: str, depth: int = 2) -> ReflectionResult:
-        """Convenience: focused reflection on a topic."""
-        return await self.reflect(topic=topic, depth=depth)
+    # ------------------------------------------------------------------
+    # Swarm execution
+    # ------------------------------------------------------------------
 
-    def _gather_context(self, topic: Optional[str] = None) -> dict:
-        """Gather memory context for reflection."""
-        context = {
-            "memories": [],
-            "due_memories": [],
-            "patterns": [],
-            "topic": topic,
-        }
-
-        if not self.memory:
-            return context
-
-        try:
-            # Get memories due for review
-            context["due_memories"] = self.memory.get_due(limit=MAX_DUE_MEMORIES)
-
-            # Search for relevant memories
-            query = topic or "recent patterns lessons mistakes successes"
-            context["memories"] = self.memory.search(
-                query,
-                limit=MAX_MEMORIES_PER_REFLECTION,
-                include_dormant=True,
-            )
-
-            # Get high-importance patterns from protocol
-            try:
-                from factory.protocol import get_top_recipes
-                context["patterns"] = get_top_recipes(min_importance=7, limit=10)
-            except (ImportError, Exception):
-                pass
-
-        except Exception as e:
-            logger.warning(f"Failed to gather memory context: {e}")
-
-        return context
-
-    async def _spawn_reflection_swarm(self, context: dict, depth: int):
-        """Spawn reflection agents via SwarmEngine."""
-        from immigration.swarm_engine import SwarmEngine
-
-        engine = SwarmEngine()
-
-        # Build the reflection prompt from gathered context
-        prompt = self._build_reflection_prompt(context, depth)
+    async def _run_swarm(self, scope: str):
+        """Run reflection swarm via SwarmEngine."""
+        from immigration.swarm_engine import run_swarm_async
 
         task_context = {
-            "prompt": prompt,
+            "prompt": self._build_prompt(scope),
             "building": "controltower",
             "ticket_id": f"REFLECT-{datetime.now(timezone.utc).strftime('%Y%m%d')}",
             "priority": "P3",
         }
 
-        return await engine.run_swarm(DEFAULT_PROFILE, task_context, timeout=120)
+        timeout = 180  # from reflection.json timeout_seconds
+        return await run_swarm_async(DEFAULT_PROFILE, task_context, timeout=timeout)
 
-    def _build_reflection_prompt(self, context: dict, depth: int) -> str:
-        """Build a reflection prompt from gathered context."""
-        sections = []
-        sections.append("# Reflection Analysis Request\n")
+    def _build_prompt(self, scope: str) -> str:
+        """Build reflection prompt based on scope."""
+        sections = ["# Paradise City Reflection Analysis\n"]
 
-        if context["topic"]:
-            sections.append(f"## Focus: {context['topic']}\n")
+        if scope in ("arch", "full"):
+            sections.append(
+                "## Architecture Review\n"
+                "Analyze Paradise City codebase structure. Compare against ARCHITECTURE_PLAN.md "
+                "and CLAUDE.md. Identify gaps, dead code, missing integrations, and architectural "
+                "inconsistencies. Output structured proposals as JSON.\n"
+            )
 
-        # Include due memories
-        if context["due_memories"]:
-            sections.append("## Memories Due for Review")
-            for mem in context["due_memories"][:5]:
-                sections.append(f"- [{mem.get('id', '?')[:8]}] {mem.get('content', '')[:200]}")
-            sections.append("")
+        if scope in ("health", "full"):
+            sections.append(
+                "## Health Review\n"
+                "Analyze feedback stats, trust levels, recent radar scan results, and operational "
+                "health from controltower databases. Identify recurring failures, underperforming "
+                "agents, and operational bottlenecks. Output structured proposals as JSON.\n"
+            )
 
-        # Include recent memories
-        if context["memories"]:
-            sections.append("## Recent Memory Context")
-            for mem in context["memories"][:10]:
-                content = mem.get("content", "")[:200]
-                score = mem.get("score", 0)
-                sections.append(f"- (score={score:.2f}) {content}")
-            sections.append("")
+        if scope in ("code", "full"):
+            sections.append(
+                "## Code Quality Review\n"
+                "Scan for placeholder code (TODOs, 'Would do X' comments), unused imports, dead "
+                "code paths, missing error handling, and incomplete implementations. Output "
+                "structured proposals as JSON with exact file:line references.\n"
+            )
 
-        # Include patterns
-        if context["patterns"]:
-            sections.append("## Known Patterns (High Importance)")
-            for pat in context["patterns"][:5]:
-                sections.append(f"- [{pat.get('cuisine', 'general')}] {pat.get('content', '')[:200]}")
-            sections.append("")
-
-        # Reflection instructions
-        sections.append("## Your Task")
-        sections.append("Analyze the above context and provide:")
-        sections.append("1. **Self Assessment**: How are we performing? What's working?")
-        sections.append("2. **Lessons**: What concrete lessons can be extracted?")
-        sections.append("3. **Mistakes**: Any recurring mistakes to address?")
-        sections.append("4. **Actions**: Specific improvements to implement next.")
-
-        if depth >= 2:
-            sections.append("5. **Patterns**: What patterns keep repeating (good or bad)?")
-        if depth >= 3:
-            sections.append("6. **Biases**: Any cognitive biases affecting decisions?")
-        if depth >= 4:
-            sections.append("7. **Meta**: What should we change about how we reflect?")
+        sections.append(
+            "## Output Format\n"
+            "Return a JSON array of proposals. Each proposal must have:\n"
+            "```json\n"
+            "[\n"
+            "  {\n"
+            '    "type": "improvement|fix|research|optimization|architecture",\n'
+            '    "title": "Short descriptive title",\n'
+            '    "description": "Detailed description of the issue and proposed fix",\n'
+            '    "priority": "P0|P1|P2|P3",\n'
+            '    "target_building": "building name",\n'
+            '    "evidence": "file:line references or data points",\n'
+            '    "implementation_plan": {"phases": [], "estimated_effort": "hours"}\n'
+            "  }\n"
+            "]\n"
+            "```\n"
+        )
 
         return "\n".join(sections)
 
-    def _extract_lessons(self, synthesis: str) -> list:
-        """Extract discrete lessons from synthesis text."""
-        lessons = []
-        for line in synthesis.split("\n"):
-            line = line.strip()
-            # Look for numbered items or bullet points
-            if line and (
-                line[0].isdigit()
-                or line.startswith("-")
-                or line.startswith("*")
-                or line.startswith("•")
-            ):
-                cleaned = line.lstrip("0123456789.-*• ").strip()
-                if len(cleaned) > 10:  # Skip trivial lines
-                    lessons.append(cleaned)
-        return lessons[:20]  # Cap at 20 lessons
+    # ------------------------------------------------------------------
+    # Output parsing
+    # ------------------------------------------------------------------
 
-    def _store_special(self, result: ReflectionResult) -> Optional[str]:
-        """Store reflection synthesis as a factory special."""
-        if not result.synthesis or result.synthesis.startswith("["):
-            return None
+    def _parse_agent_output(self, output: str, role: str) -> list[dict]:
+        """
+        Parse agent output into structured proposal dicts.
 
+        Tries JSON extraction first, falls back to heuristic parsing.
+        """
+        proposals = []
+
+        # Try JSON extraction
+        json_proposals = self._extract_json_proposals(output)
+        if json_proposals:
+            for p in json_proposals:
+                p.setdefault("role", role)
+                proposals.append(p)
+            return proposals
+
+        # Fallback: heuristic parsing
+        return self._heuristic_parse(output, role)
+
+    def _extract_json_proposals(self, output: str) -> list[dict]:
+        """Extract JSON array of proposals from output text."""
+        # Find JSON array in output
+        patterns = [
+            r'```json\s*(\[.*?\])\s*```',    # fenced code block
+            r'```\s*(\[.*?\])\s*```',          # generic code block
+            r'(\[\s*\{.*?\}\s*\])',             # bare JSON array
+        ]
+
+        for pattern in patterns:
+            match = re.search(pattern, output, re.DOTALL)
+            if match:
+                try:
+                    data = json.loads(match.group(1))
+                    if isinstance(data, list):
+                        valid = []
+                        for item in data:
+                            if isinstance(item, dict) and "title" in item:
+                                valid.append(self._normalize_proposal(item))
+                        if valid:
+                            return valid
+                except (json.JSONDecodeError, TypeError):
+                    continue
+
+        return []
+
+    def _heuristic_parse(self, output: str, role: str) -> list[dict]:
+        """Fallback heuristic parsing for non-JSON agent output."""
+        proposals = []
+        current = None
+
+        for line in output.split("\n"):
+            stripped = line.strip()
+
+            # Detect proposal headers
+            if stripped.startswith("## ") or stripped.startswith("### "):
+                if current and current.get("title"):
+                    proposals.append(self._normalize_proposal(current))
+                current = {
+                    "title": stripped.lstrip("#").strip(),
+                    "description": "",
+                    "role": role,
+                }
+            elif current is not None:
+                # Detect key-value pairs
+                lower = stripped.lower()
+                if lower.startswith("type:"):
+                    current["type"] = stripped.split(":", 1)[1].strip()
+                elif lower.startswith("priority:"):
+                    current["priority"] = stripped.split(":", 1)[1].strip()
+                elif lower.startswith("target:") or lower.startswith("target_building:"):
+                    current["target_building"] = stripped.split(":", 1)[1].strip()
+                elif lower.startswith("evidence:"):
+                    current["evidence"] = stripped.split(":", 1)[1].strip()
+                elif stripped:
+                    current["description"] += stripped + "\n"
+
+        # Don't forget the last one
+        if current and current.get("title"):
+            proposals.append(self._normalize_proposal(current))
+
+        return proposals
+
+    @staticmethod
+    def _normalize_proposal(raw: dict) -> dict:
+        """Normalize a raw proposal dict to expected schema."""
+        # Validate type
+        valid_types = {"improvement", "fix", "research", "optimization", "architecture"}
+        raw_type = str(raw.get("type", "improvement")).lower()
+        if raw_type not in valid_types:
+            raw_type = "improvement"
+
+        # Validate priority
+        valid_priorities = {"P0", "P1", "P2", "P3"}
+        raw_priority = str(raw.get("priority", "P2")).upper()
+        if raw_priority not in valid_priorities:
+            raw_priority = "P2"
+
+        return {
+            "type": raw_type,
+            "title": str(raw.get("title", "Untitled"))[:200],
+            "description": str(raw.get("description", "")).strip()[:2000],
+            "priority": raw_priority,
+            "target_building": raw.get("target_building", ""),
+            "evidence": raw.get("evidence", ""),
+            "implementation_plan": raw.get("implementation_plan"),
+            "role": raw.get("role", "unknown"),
+        }
+
+    # ------------------------------------------------------------------
+    # Deduplication
+    # ------------------------------------------------------------------
+
+    def _deduplicate(self, proposals: list[dict]) -> list[dict]:
+        """Remove proposals that duplicate existing pending proposals."""
         try:
-            from factory.protocol import create_special
-            recipe_ids = []  # No source recipes for autonomous reflection
-            special_id = create_special(
-                synthesis=result.synthesis,
-                recipe_ids=recipe_ids,
-                trigger="autonomous_reflection",
-            )
-            return special_id
-        except (ImportError, Exception) as e:
-            logger.warning(f"Failed to store reflection special: {e}")
-            return None
+            pending = self.proposals.pending()
+        except Exception:
+            return proposals  # Can't check, pass them all through
 
-    def _review_memories(self, due_memories: list) -> int:
-        """Review due memories via FSRS-6."""
-        if not self.memory or not due_memories:
-            return 0
+        pending_titles = {p.title.lower().strip() for p in pending}
+        unique = []
 
-        reinforced = 0
-        for mem in due_memories:
-            try:
-                # Rate as "Good" (3) — reflection reviewed them
-                self.memory.review(mem["id"], rating=3)
-                reinforced += 1
-            except Exception:
-                continue
-        return reinforced
+        for prop in proposals:
+            title_key = prop["title"].lower().strip()
+            if title_key not in pending_titles:
+                unique.append(prop)
+                pending_titles.add(title_key)  # Also dedup within batch
 
-    def _store_lessons(self, lessons: list, reflection_id: str) -> None:
-        """Store extracted lessons as new memories."""
-        if not self.memory or not lessons:
-            return
+        return unique
 
-        for lesson in lessons[:5]:  # Cap at 5 new memories per reflection
-            try:
-                self.memory.add(
-                    content=lesson,
-                    metadata={
-                        "source": "reflection",
-                        "reflection_id": reflection_id,
-                        "type": "lesson",
-                    },
-                )
-            except Exception:
-                continue
+    # ------------------------------------------------------------------
+    # Status
+    # ------------------------------------------------------------------
 
-    def _fallback_synthesis(self, agent_outputs: dict) -> str:
-        """Build synthesis from individual agent outputs when swarm synthesis fails."""
-        if not agent_outputs:
-            return "[No agent outputs to synthesize]"
+    def status(self) -> dict:
+        """Return current reflection runner status."""
+        state = _load_state()
+        policy = self.policy
+        pending_count = 0
+        try:
+            pending_count = len(self.proposals.pending())
+        except Exception:
+            pass
 
-        parts = []
-        for role, output in agent_outputs.items():
-            if output and not output.startswith("["):
-                parts.append(f"## {role}\n{output}")
+        return {
+            "last_run": state,
+            "policy": {
+                "max_proposals_per_run": policy.get("max_proposals_per_run", 5),
+                "min_confidence": policy.get("min_confidence_to_propose", 0.7),
+                "cooldown_hours": policy.get("cooldown_hours", 4),
+            },
+            "pending_proposals": pending_count,
+        }
 
-        return "\n\n".join(parts) if parts else "[All agents returned empty results]"
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _publish(topic: str, data: dict) -> None:
+        """Publish a Grid event (best-effort)."""
+        try:
+            from controltower.grid import get_grid
+            grid = get_grid()
+            if grid:
+                grid.publish_sync(topic, data)
+        except Exception as exc:
+            logger.debug("Grid publish failed for %s: %s", topic, exc)
 
 
-# =============================================================================
+# ---------------------------------------------------------------------------
+# Singleton
+# ---------------------------------------------------------------------------
+
+_runner: Optional[ReflectionRunner] = None
+
+
+def get_runner() -> ReflectionRunner:
+    """Get or create singleton ReflectionRunner."""
+    global _runner
+    if _runner is None:
+        _runner = ReflectionRunner()
+    return _runner
+
+
+def reset_runner() -> None:
+    """Reset singleton (for testing)."""
+    global _runner
+    _runner = None
+
+
+# ---------------------------------------------------------------------------
 # CLI
-# =============================================================================
+# ---------------------------------------------------------------------------
 
-def main():
+def _cli():
+    """CLI for reflection runner operations."""
     import argparse
 
-    parser = argparse.ArgumentParser(description="Paradise City Reflection Agent")
-    parser.add_argument("--topic", "-t", help="Focus topic for reflection")
-    parser.add_argument("--depth", "-d", type=int, default=1, choices=[1, 2, 3, 4],
-                        help="Reflection depth (1=basic, 4=expert)")
-    parser.add_argument("--dry-run", action="store_true", help="Preview only, don't spawn agents")
+    parser = argparse.ArgumentParser(
+        prog="reflection",
+        description="Paradise City Reflection Runner — autonomous self-improvement",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    # run
+    run_cmd = sub.add_parser("run", help="Run reflection analysis")
+    run_cmd.add_argument(
+        "--scope", "-s",
+        choices=["full", "arch", "health", "code"],
+        default="full",
+        help="Reflection scope (default: full)",
+    )
+    run_cmd.add_argument("--force", action="store_true", help="Bypass cooldown")
+    run_cmd.add_argument("--dry-run", action="store_true", help="Parse but don't submit")
+
+    # status
+    sub.add_parser("status", help="Show reflection runner status")
+
     args = parser.parse_args()
 
-    agent = ReflectionAgent()
-    result = asyncio.run(agent.reflect(
-        topic=args.topic,
-        depth=args.depth,
-        dry_run=args.dry_run,
-    ))
+    if not args.command:
+        parser.print_help()
+        sys.exit(1)
 
-    print(f"\n{'='*60}")
-    print(f"Reflection: {result.reflection_id}")
-    print(f"{'='*60}")
-    if result.topic:
-        print(f"Topic: {result.topic}")
-    print(f"Memories reviewed: {result.memories_reviewed}")
-    print(f"Memories reinforced: {result.memories_reinforced}")
-    print(f"Lessons extracted: {len(result.lessons_extracted)}")
-    if result.special_id:
-        print(f"Special ID: {result.special_id}")
-    print(f"\n{result.synthesis}")
+    runner = get_runner()
+
+    if args.command == "status":
+        info = runner.status()
+        print("=== Reflection Runner Status ===\n")
+
+        last = info["last_run"]
+        if last:
+            print(f"  Last run:        {last.get('last_reflection_id', 'N/A')}")
+            print(f"  Last run at:     {last.get('last_run_at', 'N/A')}")
+            print(f"  Last scope:      {last.get('last_scope', 'N/A')}")
+            print(f"  Proposals:       {last.get('proposals_submitted', 0)}")
+        else:
+            print("  No previous runs.")
+
+        print()
+        pol = info["policy"]
+        print("Policy:")
+        print(f"  Max proposals/run: {pol['max_proposals_per_run']}")
+        print(f"  Min confidence:    {pol['min_confidence']}")
+        print(f"  Cooldown:          {pol['cooldown_hours']}h")
+        print(f"\n  Pending proposals: {info['pending_proposals']}")
+
+    elif args.command == "run":
+        result = asyncio.run(runner.run(
+            scope=args.scope,
+            force=args.force,
+            dry_run=args.dry_run,
+        ))
+
+        print(f"\n{'='*60}")
+        print(result.summary())
+        print(f"{'='*60}")
+
+        if result.proposal_ids:
+            print("\nSubmitted proposals:")
+            for pid in result.proposal_ids:
+                print(f"  {pid}")
+
+        if result.raw_proposals and args.dry_run:
+            print("\nParsed proposals (dry run):")
+            for i, p in enumerate(result.raw_proposals, 1):
+                print(f"  {i}. [{p['priority']}] {p['title']}")
+                if p.get("description"):
+                    desc = p["description"][:100]
+                    print(f"     {desc}{'...' if len(p['description']) > 100 else ''}")
+
+        if result.errors:
+            print("\nErrors:")
+            for err in result.errors:
+                print(f"  ! {err}")
 
 
 if __name__ == "__main__":
-    main()
+    _cli()
