@@ -47,6 +47,19 @@ from typing import Optional
 
 import httpx
 
+from embassy.base import (
+    Capability,
+    CostEstimate,
+    EmbassyAdapter,
+    ExecutionRequest,
+    ExecutionResponse,
+    HealthStatus,
+    ModelInfo,
+    ProviderCapabilities,
+    ProviderType,
+    StreamChunk,
+)
+
 # Add parent paths for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
 try:
@@ -160,7 +173,7 @@ def _check_antigrav_enabled():
         )
 
 
-class AntigravAdapter:
+class AntigravAdapter(EmbassyAdapter):
     """
     Adapter for Antigrav air-gapped AI inference server.
 
@@ -182,6 +195,9 @@ class AntigravAdapter:
         - antigrav-fast -> llama3.2:3b
     """
 
+    provider_name = "antigrav"
+    provider_type = ProviderType.LOCAL
+
     def __init__(self, host: str = None):
         """
         Initialize the Antigrav adapter.
@@ -192,6 +208,7 @@ class AntigravAdapter:
         Raises:
             NotImplementedError: If ANTIGRAV_ENABLED is not set
         """
+        super().__init__(use_port=False)
         _check_antigrav_enabled()
 
         self.host = host or os.getenv("ANTIGRAV_HOST", "http://localhost:8080")
@@ -255,9 +272,123 @@ class AntigravAdapter:
             return config.ollama_fallback
         return "llama3.2:3b"  # Default fallback
 
-    def execute(self, task: dict) -> dict:
+    # --- EmbassyAdapter ABC implementations ---
+
+    @property
+    def capabilities(self) -> ProviderCapabilities:
+        """Return provider capabilities."""
+        return ProviderCapabilities(
+            streaming=False,
+            tools=False,
+            multimodal=False,
+            batch=False,
+            embeddings=False,
+            max_context=16384,
+            privacy_safe=True,
+            offline=True,
+        )
+
+    def execute(self, request: ExecutionRequest) -> ExecutionResponse:
+        """
+        Execute a task and return the response.
+
+        Args:
+            request: The execution request with task and parameters
+
+        Returns:
+            ExecutionResponse with the generated content and metadata
+        """
+        prompt = request.task
+        model = request.model
+        if model is None:
+            model = self.select_model(prompt)
+
+        start_time = time.time()
+        response_text = self.query(prompt, model=model)
+        elapsed_ms = int((time.time() - start_time) * 1000)
+
+        input_tokens = self._estimate_tokens(prompt)
+        output_tokens = self._estimate_tokens(response_text)
+
+        return ExecutionResponse(
+            content=response_text,
+            model=model,
+            provider=self.provider_name,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost=0.0,
+            latency_ms=elapsed_ms,
+            metadata={
+                "actual_model": self._get_actual_model(model),
+                "using_fallback": self._using_fallback,
+            },
+        )
+
+    def health_check(self) -> HealthStatus:
+        """
+        Check Antigrav availability and health.
+
+        Returns:
+            HealthStatus with availability and diagnostic info
+        """
+        health_data = self.health()
+        return HealthStatus(
+            available=health_data.get("available", False),
+            latency_ms=health_data.get("latency_ms", -1),
+            models=health_data.get("models", []),
+            version=health_data.get("version"),
+            error=health_data.get("error"),
+        )
+
+    def get_models(self) -> list[ModelInfo]:
+        """
+        List available models with their capabilities.
+
+        Returns:
+            List of ModelInfo objects describing available models
+        """
+        models = []
+        for name, config in MODEL_CATALOG.items():
+            models.append(ModelInfo(
+                name=name,
+                display_name=name,
+                cost_per_1k_tokens=0.0,
+                max_context=config.context_length,
+                capabilities=[Capability.TEXT, Capability.CODE],
+                description=config.description,
+            ))
+        return models
+
+    def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
+        """
+        Estimate cost before execution.
+
+        Args:
+            request: The execution request to estimate
+
+        Returns:
+            CostEstimate with token and cost projections
+        """
+        model = request.model or "antigrav-base"
+        input_tokens = self._estimate_tokens(request.task)
+        output_tokens = min(request.max_tokens, 1000)
+
+        return CostEstimate(
+            provider=self.provider_name,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            estimated_cost=0.0,
+            is_free=True,
+        )
+
+    # --- Legacy methods (preserved for backward compatibility) ---
+
+    def execute_dict(self, task: dict) -> dict:
         """
         Execute a task via Antigrav (or Ollama fallback).
+
+        Legacy dict-based interface. Prefer execute(ExecutionRequest) for new code.
 
         Args:
             task: Task dictionary with keys:
@@ -296,7 +427,7 @@ class AntigravAdapter:
             "model": model,
             "actual_model": self._get_actual_model(model),
             "tokens_used": tokens_used,
-            "cost": self.estimate_cost(task),
+            "cost": 0.0,
             "duration_ms": elapsed_ms,
             "using_fallback": self._using_fallback,
         }
@@ -379,9 +510,11 @@ class AntigravAdapter:
         except httpx.HTTPError as e:
             raise RuntimeError(f"Query failed: {e}")
 
-    def health_check(self) -> bool:
+    def is_healthy(self) -> bool:
         """
         Check if Antigrav (or fallback) is available.
+
+        Legacy bool interface. Prefer health_check() -> HealthStatus for new code.
 
         Returns:
             True if healthy, False otherwise
@@ -444,9 +577,11 @@ class AntigravAdapter:
         except (httpx.HTTPError, httpx.ConnectError):
             return []
 
-    def get_models(self) -> list[str]:
+    def list_models(self) -> list[str]:
         """
-        Get available models.
+        Get available models as string list.
+
+        Legacy interface. Prefer get_models() -> list[ModelInfo] for new code.
 
         Returns:
             List of model names (antigrav model names)
@@ -476,9 +611,11 @@ class AntigravAdapter:
         self._cache_time = time.time()
         return self._models_cache
 
-    def estimate_cost(self, task: dict) -> float:
+    def estimate_cost_raw(self, task: dict) -> float:
         """
-        Estimate task cost.
+        Estimate task cost (legacy dict interface).
+
+        Legacy interface. Prefer estimate_cost(ExecutionRequest) for new code.
 
         Args:
             task: Task dictionary with prompt and optional model
@@ -597,7 +734,7 @@ Environment Variables:
 
     if args.command == "query":
         try:
-            result = adapter.execute(
+            result = adapter.execute_dict(
                 {
                     "prompt": args.prompt,
                     "model": args.model,
@@ -623,7 +760,7 @@ Environment Variables:
         sys.exit(0 if health["available"] else 1)
 
     elif args.command == "models":
-        models = adapter.get_models()
+        models = adapter.list_models()
         health = adapter.health()
         if models:
             print(f"Available models (using_fallback={health.get('using_fallback', False)}):")

@@ -45,6 +45,19 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
+from embassy.base import (
+    Capability,
+    CostEstimate,
+    EmbassyAdapter,
+    ExecutionRequest,
+    ExecutionResponse,
+    HealthStatus,
+    ModelInfo,
+    ProviderCapabilities,
+    ProviderType,
+    StreamChunk,
+)
+
 # Add parent paths for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
 try:
@@ -179,7 +192,7 @@ def _check_kiro_mcp_available() -> bool:
         return False
 
 
-class KiroAdapter:
+class KiroAdapter(EmbassyAdapter):
     """
     Adapter for Kiro AI development assistant via MCP.
 
@@ -197,6 +210,9 @@ class KiroAdapter:
     the kiro CLI to be installed.
     """
 
+    provider_name = "kiro"
+    provider_type = ProviderType.PLATFORM
+
     def __init__(self):
         """
         Initialize the Kiro adapter.
@@ -204,6 +220,7 @@ class KiroAdapter:
         Raises:
             NotImplementedError: If KIRO_ENABLED is not set
         """
+        super().__init__(use_port=False)
         _check_kiro_enabled()
 
         self._mcp_available: Optional[bool] = None
@@ -222,12 +239,139 @@ class KiroAdapter:
         # Check for MCP environment indicators
         return os.getenv("CLAUDE_PROJECT_DIR") is not None
 
-    def execute(self, task: dict) -> dict:
-        """
-        Execute a task via Kiro.
+    # --- EmbassyAdapter ABC implementations ---
 
-        When running in MCP context, this method provides the structure
-        for calling Kiro tools. In CLI mode, it uses subprocess.
+    @property
+    def capabilities(self) -> ProviderCapabilities:
+        """Return provider capabilities."""
+        return ProviderCapabilities(
+            streaming=False,
+            tools=True,
+            multimodal=False,
+            batch=False,
+            embeddings=False,
+            max_context=65536,
+            privacy_safe=False,
+            offline=False,
+        )
+
+    def execute(self, request: ExecutionRequest) -> ExecutionResponse:
+        """
+        Execute a task and return the response.
+
+        Args:
+            request: The execution request with task and parameters
+
+        Returns:
+            ExecutionResponse with the generated content and metadata
+        """
+        prompt = request.task
+        model = request.model
+        priority = request.metadata.get("priority", "medium") if request.metadata else "medium"
+
+        if model is None:
+            model = self.select_model(prompt)
+
+        config = MODEL_CATALOG.get(model, MODEL_CATALOG["kiro-orchestrate"])
+        start_time = time.time()
+
+        response_text = self._execute_via_cli(prompt, model, {"request": prompt})
+        elapsed_ms = int((time.time() - start_time) * 1000)
+
+        input_tokens = self._estimate_tokens(prompt)
+        output_tokens = self._estimate_tokens(response_text)
+        cost = (input_tokens + output_tokens) / 1000 * config.cost_per_1k_tokens
+
+        audit_log("kiro_execute", {
+            "model": model,
+            "mcp_tool": config.mcp_tool,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "elapsed_ms": elapsed_ms,
+        })
+
+        return ExecutionResponse(
+            content=response_text,
+            model=model,
+            provider=self.provider_name,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost=cost,
+            latency_ms=elapsed_ms,
+            metadata={
+                "mcp_tool": config.mcp_tool,
+                "priority": priority,
+            },
+        )
+
+    def health_check(self) -> HealthStatus:
+        """
+        Check Kiro availability and health.
+
+        Returns:
+            HealthStatus with availability and diagnostic info
+        """
+        health_data = self.health()
+        return HealthStatus(
+            available=health_data.get("available", False),
+            latency_ms=health_data.get("latency_ms", -1),
+            models=health_data.get("models", []),
+            version=health_data.get("version"),
+            error=health_data.get("error"),
+        )
+
+    def get_models(self) -> list[ModelInfo]:
+        """
+        List available models with their capabilities.
+
+        Returns:
+            List of ModelInfo objects describing available models
+        """
+        models = []
+        for name, config in MODEL_CATALOG.items():
+            models.append(ModelInfo(
+                name=name,
+                display_name=name,
+                cost_per_1k_tokens=config.cost_per_1k_tokens,
+                max_context=config.context_length,
+                capabilities=[Capability.TEXT, Capability.CODE, Capability.TOOLS],
+                description=config.description,
+            ))
+        return models
+
+    def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
+        """
+        Estimate cost before execution.
+
+        Args:
+            request: The execution request to estimate
+
+        Returns:
+            CostEstimate with token and cost projections
+        """
+        model = request.model or "kiro-orchestrate"
+        config = MODEL_CATALOG.get(model, MODEL_CATALOG["kiro-orchestrate"])
+
+        input_tokens = self._estimate_tokens(request.task)
+        output_tokens = min(request.max_tokens, 1000)
+        estimated_cost = ((input_tokens + output_tokens) / 1000) * config.cost_per_1k_tokens
+
+        return CostEstimate(
+            provider=self.provider_name,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            estimated_cost=estimated_cost,
+            is_free=False,
+        )
+
+    # --- Legacy methods (preserved for backward compatibility) ---
+
+    def execute_dict(self, task: dict) -> dict:
+        """
+        Execute a task via Kiro (legacy dict interface).
+
+        Prefer execute(ExecutionRequest) for new code.
 
         Args:
             task: Task dictionary with keys:
@@ -292,7 +436,7 @@ class KiroAdapter:
             "response": response_text,
             "model": model,
             "tokens_used": tokens_used,
-            "cost": self.estimate_cost({"prompt": prompt, "model": model}),
+            "cost": self.estimate_cost_raw({"prompt": prompt, "model": model}),
             "duration_ms": elapsed_ms,
             "mcp_tool": mcp_tool,
             "mcp_params": mcp_params,
@@ -358,7 +502,7 @@ class KiroAdapter:
         Raises:
             RuntimeError: If Kiro is unavailable or query fails
         """
-        result = self.execute(
+        result = self.execute_dict(
             {
                 "prompt": prompt,
                 "model": model,
@@ -367,9 +511,11 @@ class KiroAdapter:
         )
         return result.get("response", "")
 
-    def health_check(self) -> bool:
+    def is_healthy(self) -> bool:
         """
-        Check if Kiro is available.
+        Check if Kiro is available (legacy bool interface).
+
+        Prefer health_check() -> HealthStatus for new code.
 
         Returns:
             True if Kiro is healthy, False otherwise
@@ -409,15 +555,17 @@ class KiroAdapter:
             "mcp_tools": mcp_tools,
             "mcp_context": mcp_context,
             "cli_available": cli_available,
-            "models": self.get_models(),
-            "model_count": len(self.get_models()),
+            "models": self.list_models(),
+            "model_count": len(self.list_models()),
             "latency_ms": latency,
             "version": "mcp-based",
         }
 
-    def get_models(self) -> list[str]:
+    def list_models(self) -> list[str]:
         """
-        Get available capabilities (model-like abstractions).
+        Get available capabilities as string list.
+
+        Legacy interface. Prefer get_models() -> list[ModelInfo] for new code.
 
         Returns:
             List of capability names
@@ -425,9 +573,11 @@ class KiroAdapter:
         # For Kiro, "models" are really capability mappings to MCP tools
         return list(MODEL_CATALOG.keys())
 
-    def estimate_cost(self, task: dict) -> float:
+    def estimate_cost_raw(self, task: dict) -> float:
         """
-        Estimate task cost.
+        Estimate task cost (legacy dict interface).
+
+        Prefer estimate_cost(ExecutionRequest) for new code.
 
         Args:
             task: Task dictionary with prompt and optional model
@@ -565,7 +715,7 @@ Note:
 
     if args.command == "query":
         try:
-            result = adapter.execute(
+            result = adapter.execute_dict(
                 {
                     "prompt": args.prompt,
                     "model": args.model,
@@ -586,7 +736,7 @@ Note:
         sys.exit(0 if health["available"] else 1)
 
     elif args.command == "models":
-        models = adapter.get_models()
+        models = adapter.list_models()
         if models:
             for model in models:
                 config = MODEL_CATALOG.get(model)
