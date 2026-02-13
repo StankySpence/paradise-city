@@ -1,0 +1,51 @@
+{
+  "name": "INTEGRATION_TEST",
+  "description": "Cross-building integration testing",
+  "use_case": "Verify data flows between buildings: Factory<->ControlTower, Immigration<->Factory, Postal<->ControlTower, Memory<->Factory",
+  "modes": [41, 43, 79, 80],
+  "agent_mix": {
+    "ollama": 0.5,
+    "claude": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 41,
+      "role": "factory_controltower_tester",
+      "focus": "Test Factory->ControlTower flow: ticket creation triggers Grid events, directive completion updates feedback.db, trust.db records outcomes, and planner receives completion signals"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "immigration_factory_tester",
+      "focus": "Test Immigration->Factory spawn flow: SpawnRequest via spawn_interface reaches spawner, charter and briefing are assembled, agent receives correct building context, and lifecycle tracks the spawn"
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 79,
+      "role": "postal_controltower_tester",
+      "focus": "Test Postal->ControlTower escalation flow: escalation.py triggers approval requests, approval_watcher resolves them, trust level gates match expected thresholds, and Slack alerts fire for P0/P1"
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 80,
+      "role": "memory_factory_tester",
+      "focus": "Test Memory->Factory learning loop: ticket completion writes to memory via add(), FSRS decay schedules reviews, factory daemon tick triggers memory review, and reflection fires when threshold is met"
+    }
+  ],
+  "synthesis": {
+    "min_agents": 3,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": true
+  },
+  "completion_policy": "best_effort",
+  "timeout_seconds": 180
+}

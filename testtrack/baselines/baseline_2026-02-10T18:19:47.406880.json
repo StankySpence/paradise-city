@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-02-10T18:19:47.406880",
+  "results": [
+    {
+      "name": "test_a",
+      "passed": true,
+      "duration_ms": 10.0,
+      "building": "factory"
+    },
+    {
+      "name": "test_b",
+      "passed": true,
+      "duration_ms": 20.0,
+      "building": "port"
+    }
+  ]
+}

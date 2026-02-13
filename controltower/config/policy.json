@@ -1,0 +1,31 @@
+{
+    "proposals": {
+        "auto_approve_rules": {
+            "L3": ["P2", "P3"],
+            "L2": ["P3"],
+            "L1": [],
+            "L0": []
+        },
+        "always_human_review": ["P0", "P1"],
+        "max_pending_per_agent": 5,
+        "review_timeout_hours": 24,
+        "auto_reject_on_timeout": false
+    },
+    "radar": {
+        "scan_interval_seconds": 60,
+        "directive_stale_minutes": 10,
+        "ticket_stale_hours": 2,
+        "heartbeat_stale_minutes": 5,
+        "max_auto_retries": 2,
+        "remediation_trust_gate": {
+            "reissue_directive": "L1",
+            "restart_ticket": "L2",
+            "auto_archive": "L0"
+        }
+    },
+    "reflection": {
+        "max_proposals_per_run": 5,
+        "min_confidence_to_propose": 0.7,
+        "cooldown_hours": 4
+    }
+}

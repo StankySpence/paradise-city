@@ -191,9 +191,9 @@ workflow_phases:
 model_registry:
   # Primary aliases used by SpawnRequest
   aliases:
-    haiku: "anthropic/claude-3-haiku"
-    sonnet: "anthropic/claude-sonnet-4-20250514"
-    opus: "anthropic/claude-opus-4-20250514"
+    haiku: "anthropic/claude-haiku-4-5-20251001"
+    sonnet: "anthropic/claude-sonnet-4-5-20250929"
+    opus: "anthropic/claude-opus-4-6"
     # Local models
     llama: "ollama/llama3.2:3b"
     codellama: "ollama/codellama:7b"
@@ -205,16 +205,16 @@ model_registry:
   # Tier → Default Model mapping
   tier_defaults:
     fast: "ollama/llama3.2:3b"
-    balanced: "anthropic/claude-sonnet-4-20250514"
-    powerful: "anthropic/claude-opus-4-20250514"
+    balanced: "anthropic/claude-sonnet-4-5-20250929"
+    powerful: "anthropic/claude-opus-4-6"
     embedding: "ollama/nomic-embed-text"
 
   # Fallback chain when primary fails
   fallbacks:
-    "anthropic/claude-opus-4-20250514":
-      - "anthropic/claude-sonnet-4-20250514"
+    "anthropic/claude-opus-4-6":
+      - "anthropic/claude-sonnet-4-5-20250929"
       - "ollama/nemotron-3-nano"
-    "anthropic/claude-sonnet-4-20250514":
+    "anthropic/claude-sonnet-4-5-20250929":
       - "ollama/nemotron-3-nano"
       - "ollama/llama3.2:3b"
     "ollama/llama3.2:3b":

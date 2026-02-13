@@ -26,10 +26,12 @@ The Factory is Paradise City's task execution center. We transform tickets into 
 
 ## Allowed Integrations
 - Control Tower (receive directives and tickets)
-- Immigration (agent assembly and skill trees)
-- Infrastructure (briefings and dispatch)
-- Memory v2 (record learnings after completion)
+- Immigration (agent assembly, skill trees, swarm coordination)
+- Infrastructure (briefings, dispatch, shift change, trajectory)
+- Memory v2 (record learnings after completion, FSRS-6 review)
 - Postal (escalation for blocked work)
+- Lifecycle Orchestrator (`lifecycle.py`) — triggers 7 subsystems on completion:
+  agent_registry, feedback, grid→trust, memory, FSRS-6 review, trajectory, shift_change
 
 ## Forbidden (Anti-Patterns)
 - DO NOT spawn agents without validated ticket IDs

@@ -4,6 +4,10 @@ Museum Cartographers - Building-specific map generators.
 Each cartographer scans a building and produces ASCII maps for the Museum.
 """
 
+from __future__ import annotations
+
+from typing import Optional
+
 from museum.cartographer_base import (
     BuildingStructure,
     MapArtifact,
@@ -69,7 +73,7 @@ _CARTOGRAPHER_MAP: dict[str, type[CartographerBase]] = {
 }
 
 
-def get_cartographer(building: str) -> CartographerBase | None:
+def get_cartographer(building: str) -> Optional[CartographerBase]:
     """
     Get a cartographer instance for a building by name.
 

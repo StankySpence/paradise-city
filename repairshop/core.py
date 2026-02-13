@@ -19,6 +19,8 @@ USAGE:
     python repairshop.py rotate --days 30
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
@@ -537,6 +539,207 @@ class DiagnosticEngine:
                 max_severity_rank = cat_rank
 
         return matched_patterns, list(recommended_modes), max_severity
+
+    def _classify_error(self, error_message: str) -> str:
+        """
+        Classify error into standard categories for targeted repair strategies.
+
+        Args:
+            error_message: The error message to classify
+
+        Returns:
+            Error category: import_error, attribute_error, type_error,
+            runtime_error, timeout, file_not_found, permission_error, unknown
+        """
+        error_lower = error_message.lower()
+
+        # Check for import-related errors
+        if re.search(r'\bimport\s*error\b|module\s*not\s*found', error_lower, re.IGNORECASE):
+            return "import_error"
+
+        # Check for attribute errors
+        if re.search(r'\battribute\s*error\b|has\s+no\s+attribute', error_lower, re.IGNORECASE):
+            return "attribute_error"
+
+        # Check for type errors
+        if re.search(r'\btype\s*error\b|nonetype|unexpected\s+type', error_lower, re.IGNORECASE):
+            return "type_error"
+
+        # Check for timeout errors
+        if re.search(r'\btimeout\b|timed?\s+out', error_lower, re.IGNORECASE):
+            return "timeout"
+
+        # Check for file not found errors
+        if re.search(r'\bfile\s+not\s+found\b|no\s+such\s+file', error_lower, re.IGNORECASE):
+            return "file_not_found"
+
+        # Check for permission errors
+        if re.search(r'\bpermission\s+(denied|error)\b|access\s+denied', error_lower, re.IGNORECASE):
+            return "permission_error"
+
+        # Check for runtime errors (catch-all for other exceptions)
+        if re.search(r'\b(runtime|execution|assertion|key|value|index|zero\s*division)\s*error\b', error_lower, re.IGNORECASE):
+            return "runtime_error"
+
+        # Unknown category
+        return "unknown"
+
+    def suggest_fix(self, error_category: str, context: Optional[dict] = None) -> list[str]:
+        """
+        Suggest repair strategies based on error category.
+
+        Args:
+            error_category: The error category from _classify_error
+            context: Optional context dict with additional details
+
+        Returns:
+            List of repair strategies as strings
+        """
+        context = context or {}
+        suggestions = []
+
+        if error_category == "import_error":
+            suggestions.extend([
+                "Check module path and ensure package is installed",
+                "Verify __init__.py exists in package directories",
+                "Check PYTHONPATH environment variable",
+                "Look for circular import dependencies",
+                "Verify module name spelling and case sensitivity",
+            ])
+
+        elif error_category == "attribute_error":
+            suggestions.extend([
+                "Check object type matches expected type",
+                "Verify attribute name spelling",
+                "Ensure object is properly initialized before use",
+                "Check for None values - add null checks",
+                "Review API changes if using external library",
+            ])
+
+        elif error_category == "type_error":
+            suggestions.extend([
+                "Add type hints and run static type checker",
+                "Add None checks before using values",
+                "Verify function argument types match signature",
+                "Check for implicit type conversions",
+                "Review recent changes to data structures",
+            ])
+
+        elif error_category == "timeout":
+            suggestions.extend([
+                "Profile the operation to identify bottleneck",
+                "Increase timeout threshold if operation is legitimately slow",
+                "Check for infinite loops or recursive calls",
+                "Add retry logic with exponential backoff",
+                "Consider async or parallel processing",
+            ])
+
+        elif error_category == "file_not_found":
+            suggestions.extend([
+                "Verify file path is correct (check for typos)",
+                "Ensure file exists before trying to open",
+                "Use absolute paths instead of relative paths",
+                "Check file permissions",
+                "Verify working directory is as expected",
+            ])
+
+        elif error_category == "permission_error":
+            suggestions.extend([
+                "Check file/directory permissions with ls -la",
+                "Verify user has read/write access",
+                "Check if file is locked by another process",
+                "Run with appropriate privileges if needed",
+                "Review security policies and access controls",
+            ])
+
+        elif error_category == "runtime_error":
+            suggestions.extend([
+                "Add debug logging around the failure point",
+                "Review recent code changes",
+                "Check input data validation",
+                "Add error handling and graceful degradation",
+                "Create minimal reproduction case",
+            ])
+
+        else:  # unknown
+            suggestions.extend([
+                "Review error message and stack trace carefully",
+                "Search error message in documentation/issues",
+                "Add debug logging to narrow down cause",
+                "Create minimal reproduction case",
+                "Check for recent dependency updates",
+            ])
+
+        # Add context-specific suggestions if provided
+        if context.get("stack_trace"):
+            suggestions.append("Examine stack trace for call chain context")
+
+        if context.get("retry_count", 0) > 0:
+            suggestions.append(f"This is retry attempt {context['retry_count']} - consider alternative approach")
+
+        return suggestions
+
+    def get_common_repairs(self, building: Optional[str] = None) -> list[dict]:
+        """
+        Get common repair patterns from historical repair cases.
+
+        Args:
+            building: Optional filter for repairs specific to a building
+
+        Returns:
+            List of common repair patterns with error type, fix, and frequency
+        """
+        repairs = []
+        error_type_counter: dict[str, dict] = {}  # Track error types and their fixes
+
+        # Read from resolved cases directory
+        for case_file in self.resolved_dir.glob("*.json"):
+            try:
+                with open(case_file) as f:
+                    case_data = json.load(f)
+
+                # Skip if building filter doesn't match
+                if building and case_data.get("ticket_id", "").split("-")[0].lower() != building.lower():
+                    continue
+
+                error_type = case_data.get("error_type", "unknown")
+                fix_recommendation = case_data.get("fix_recommendation", "")
+                error_category = self._classify_error(case_data.get("error_message", ""))
+
+                # Track this error type
+                if error_type not in error_type_counter:
+                    error_type_counter[error_type] = {
+                        "count": 0,
+                        "category": error_category,
+                        "fixes": [],
+                        "severity": case_data.get("severity", "medium"),
+                    }
+
+                error_type_counter[error_type]["count"] += 1
+                if fix_recommendation:
+                    # Extract first line of fix recommendation
+                    first_fix = fix_recommendation.split("\n")[0].strip()
+                    if first_fix and first_fix not in error_type_counter[error_type]["fixes"]:
+                        error_type_counter[error_type]["fixes"].append(first_fix)
+
+            except (json.JSONDecodeError, KeyError) as e:
+                # Skip malformed case files
+                continue
+
+        # Convert to sorted list
+        for error_type, data in error_type_counter.items():
+            repairs.append({
+                "error_type": error_type,
+                "category": data["category"],
+                "count": data["count"],
+                "common_fixes": data["fixes"][:3],  # Top 3 fixes
+                "severity": data["severity"],
+            })
+
+        # Sort by frequency (most common first)
+        repairs.sort(key=lambda r: r["count"], reverse=True)
+
+        return repairs
 
     def intake(self, ticket_id: str, error_message: str,
                error_type: str = "unknown", stack_trace: str = None) -> str:

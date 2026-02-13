@@ -1,21 +1,108 @@
 {
     "factory": {
         "capabilities": ["implement", "build", "create", "add", "modify"],
+        "annex": "factory",
         "stations": ["builder", "researcher", "verifier", "integrator", "dispatcher"],
         "max_concurrent_tickets": 10,
         "cost_per_hour": 5.0,
         "accepts_execution_plans": true
     },
     "testtrack": {
-        "capabilities": ["test", "verify", "validate", "check"],
+        "capabilities": ["test", "verify", "validate", "check", "qa"],
+        "annex": "qa",
         "max_concurrent_tickets": 5,
         "cost_per_hour": 2.0,
         "accepts_execution_plans": false
     },
     "repairshop": {
         "capabilities": ["fix", "debug", "repair", "diagnose"],
+        "annex": "qa",
         "max_concurrent_tickets": 3,
         "cost_per_hour": 3.0,
+        "accepts_execution_plans": false
+    },
+    "rnd": {
+        "capabilities": ["research", "learn", "document", "discover", "scan", "analyze", "experiment"],
+        "annex": "factory",
+        "max_concurrent_tickets": 5,
+        "cost_per_hour": 3.0,
+        "accepts_execution_plans": false
+    },
+    "controltower": {
+        "capabilities": ["route", "direct", "orchestrate", "schedule", "prioritize", "assign"],
+        "annex": "command",
+        "max_concurrent_tickets": 20,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "port": {
+        "capabilities": ["import", "export", "ship", "dock", "receive"],
+        "annex": "port",
+        "max_concurrent_tickets": 5,
+        "cost_per_hour": 2.0,
+        "accepts_execution_plans": false
+    },
+    "customs": {
+        "capabilities": ["inspect", "review", "audit", "compliance"],
+        "annex": "port",
+        "max_concurrent_tickets": 3,
+        "cost_per_hour": 2.0,
+        "accepts_execution_plans": false
+    },
+    "immigration": {
+        "capabilities": ["spawn", "agent", "visa", "onboard", "register"],
+        "annex": "port",
+        "max_concurrent_tickets": 10,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "embassy": {
+        "capabilities": ["external", "api", "partner", "delegate"],
+        "annex": "port",
+        "max_concurrent_tickets": 3,
+        "cost_per_hour": 4.0,
+        "accepts_execution_plans": false
+    },
+    "locksmith": {
+        "capabilities": ["credential", "secret", "key", "token", "rotate", "vault"],
+        "annex": "commons",
+        "max_concurrent_tickets": 3,
+        "cost_per_hour": 2.0,
+        "accepts_execution_plans": false
+    },
+    "museum": {
+        "capabilities": ["archive", "artifact", "preserve", "snapshot"],
+        "annex": "commons",
+        "max_concurrent_tickets": 3,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "memory": {
+        "capabilities": ["remember", "recall", "pattern", "history", "context"],
+        "annex": "commons",
+        "max_concurrent_tickets": 5,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "streetsweeper": {
+        "capabilities": ["health", "cleanup", "sweep", "prune", "gc", "stale"],
+        "annex": "commons",
+        "max_concurrent_tickets": 2,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "postal": {
+        "capabilities": ["notify", "escalate", "message", "communicate", "alert"],
+        "annex": "commons",
+        "max_concurrent_tickets": 10,
+        "cost_per_hour": 1.0,
+        "accepts_execution_plans": false
+    },
+    "infrastructure": {
+        "capabilities": ["deploy", "dispatch", "brief", "schedule", "infra"],
+        "annex": "commons",
+        "max_concurrent_tickets": 5,
+        "cost_per_hour": 2.0,
         "accepts_execution_plans": false
     }
 }

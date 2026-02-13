@@ -53,6 +53,8 @@ Paradise City implements defense-in-depth security for multi-agent orchestration
 │  │ CHARTER.md          - Building-scoped capabilities                    │ │
 │  │ Credential Scoping  - Per-building API access                         │ │
 │  │ Swarm Coordination  - Resource locking, message passing               │ │
+│  │ Swarm Budget Gates  - Governor pre-spawn approval per Claude agent   │ │
+│  │ Watchdog            - Orphan detection for all swarm agents          │ │
 │  └───────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 │  Layer 6: CONTAINER ISOLATION (Jail)                                        │

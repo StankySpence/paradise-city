@@ -29,12 +29,23 @@ try:
 except ImportError:
     from streetsweeper.sweeper import CheckResult, CheckStatus
 
+from ..remediation import (
+    RemediationAction,
+    RemediationPlan,
+    RemediationResult,
+    RemediationStatus,
+)
+
 
 # Configuration
 SWEEPER_DIR = Path.home() / ".autonomous" / "paradise-city" / "streetsweeper"
 HEARTBEAT_FILE = SWEEPER_DIR / "heartbeat.json"
 HEARTBEAT_MAX_AGE_SECONDS = 300  # 5 minutes
 MAX_MEMORY_MB = 500  # Alert if using more than 500MB
+
+
+# Remediation properties
+CAN_REMEDIATE = True
 
 
 def check_self_health() -> CheckResult:
@@ -206,3 +217,133 @@ def get_heartbeat() -> Optional[dict]:
         return json.loads(HEARTBEAT_FILE.read_text())
     except Exception:
         return None
+
+
+def get_remediation_plan() -> RemediationPlan:
+    """
+    Generate a remediation plan for self-health issues.
+
+    Returns:
+        RemediationPlan describing what would be fixed
+    """
+    plan = RemediationPlan(
+        check_name="self_health",
+        requires_confirmation=False,
+        estimated_impact="low",
+    )
+
+    # Check for corrupted reports
+    corrupted = _check_corrupted_reports()
+    if corrupted:
+        for report in corrupted:
+            plan.actions.append(RemediationAction(
+                action_type="delete_corrupted_report",
+                target=report,
+                description=f"Delete corrupted/incomplete report: {report}",
+                reversible=False,
+                destructive=True,
+            ))
+
+    # Check for stale heartbeat (restart would be needed but we can clear it)
+    heartbeat_age = _check_heartbeat_age()
+    if heartbeat_age is not None and heartbeat_age > HEARTBEAT_MAX_AGE_SECONDS:
+        plan.actions.append(RemediationAction(
+            action_type="clear_stale_heartbeat",
+            target=str(HEARTBEAT_FILE),
+            description=f"Clear stale heartbeat ({heartbeat_age:.0f}s old) and regenerate",
+            reversible=False,
+            destructive=False,
+        ))
+
+    return plan
+
+
+def remediate(dry_run: bool = False) -> RemediationResult:
+    """
+    Execute remediation for self-health issues.
+
+    Args:
+        dry_run: If True, only report what would be done
+
+    Returns:
+        RemediationResult with outcome
+    """
+    plan = get_remediation_plan()
+
+    if not plan.actions:
+        return RemediationResult(
+            check_name="self_health",
+            status=RemediationStatus.NOT_APPLICABLE,
+            message="No self-health issues to fix",
+        )
+
+    if dry_run:
+        return RemediationResult(
+            check_name="self_health",
+            status=RemediationStatus.SKIPPED,
+            message=f"Dry run: would perform {len(plan.actions)} action(s)",
+            actions_attempted=0,
+            details={"plan": plan.to_dict()},
+        )
+
+    # Execute remediation
+    succeeded = 0
+    failed = 0
+    details: dict = {"actions": []}
+
+    for action in plan.actions:
+        try:
+            if action.action_type == "delete_corrupted_report":
+                reports_dir = SWEEPER_DIR / "reports"
+                report_path = reports_dir / action.target
+                if report_path.exists():
+                    report_path.unlink()
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "deleted",
+                    })
+                    succeeded += 1
+                else:
+                    details["actions"].append({
+                        "action": action.to_dict(),
+                        "result": "skipped",
+                        "reason": "file not found",
+                    })
+                    succeeded += 1
+
+            elif action.action_type == "clear_stale_heartbeat":
+                # Update the heartbeat to prove we're running
+                _update_heartbeat()
+                details["actions"].append({
+                    "action": action.to_dict(),
+                    "result": "regenerated",
+                })
+                succeeded += 1
+
+        except Exception as e:
+            details["actions"].append({
+                "action": action.to_dict(),
+                "result": "failed",
+                "error": str(e),
+            })
+            failed += 1
+
+    if failed == 0:
+        status = RemediationStatus.SUCCESS
+        message = f"Fixed {succeeded} self-health issue(s)"
+    elif succeeded > 0:
+        status = RemediationStatus.PARTIAL
+        message = f"Fixed {succeeded} issue(s), {failed} failed"
+    else:
+        status = RemediationStatus.FAILED
+        message = f"Failed to fix {failed} issue(s)"
+
+    return RemediationResult(
+        check_name="self_health",
+        status=status,
+        message=message,
+        actions_attempted=len(plan.actions),
+        actions_succeeded=succeeded,
+        actions_failed=failed,
+        details=details,
+    )

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 Embassy Base Adapter - Abstract base class for all AI provider adapters.
 

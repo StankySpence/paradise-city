@@ -209,6 +209,50 @@ class TrustManager:
 
         return self._slack_instance
 
+    def _publish_trust_update(
+        self,
+        entity_id: str,
+        entity_type: str,
+        old_level: TrustLevel,
+        new_level: TrustLevel,
+        outcome: str,
+        change_reason: str,
+    ) -> None:
+        """
+        Publish trust update event to Grid.
+
+        Args:
+            entity_id: Agent or building ID
+            entity_type: Type of entity (agent, building)
+            old_level: Previous trust level
+            new_level: New trust level
+            outcome: success or failure
+            change_reason: Reason for the change
+        """
+        try:
+            # Lazy import to avoid circular imports
+            from controltower.grid import get_grid
+
+            grid = get_grid()
+            if grid:
+                grid.publish_sync(
+                    "controltower.trust.updated",
+                    {
+                        "agent_id": entity_id,
+                        "old_level": old_level.value,
+                        "new_level": new_level.value,
+                        "reason": change_reason,
+                        "outcome": outcome,
+                        "entity_type": entity_type,
+                    },
+                )
+                self._logger.debug(
+                    f"Published trust update to Grid: {entity_id} L{old_level.value} -> L{new_level.value}"
+                )
+        except Exception as e:
+            # Never break core trust functionality due to Grid issues
+            self._logger.warning(f"Failed to publish trust update to Grid: {e}")
+
     def _notify_trust_change(
         self,
         entity_id: str,
@@ -393,6 +437,15 @@ class TrustManager:
                         old_level=old_level,
                         new_level=new_level,
                         reason=change_reason,
+                    )
+                    # Publish Grid event for trust level changes
+                    self._publish_trust_update(
+                        entity_id=entity_id,
+                        entity_type=stored_entity_type,
+                        old_level=old_level,
+                        new_level=new_level,
+                        outcome=outcome,
+                        change_reason=change_reason,
                     )
 
                 return new_level
@@ -702,6 +755,65 @@ class TrustManager:
             "total_entities": len(records),
             "by_level": {f"L{level.value}": count for level, count in by_level.items()},
         }
+
+    def get_trust_summary(self) -> dict:
+        """
+        Return aggregate trust stats per building.
+
+        Returns:
+            Dict mapping building names to stats:
+            {
+                "factory": {
+                    "total_agents": 5,
+                    "avg_level": 1.2,
+                    "lowest_level": 0,
+                    "highest_level": 2,
+                },
+                ...
+            }
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.execute("""
+                SELECT
+                    entity_type,
+                    COUNT(*) as total_agents,
+                    AVG(level) as avg_level,
+                    MIN(level) as lowest_level,
+                    MAX(level) as highest_level
+                FROM trust
+                WHERE entity_type != 'unknown'
+                GROUP BY entity_type
+            """)
+
+            summary = {}
+            for row in cursor.fetchall():
+                building = row["entity_type"]
+                summary[building] = {
+                    "total_agents": row["total_agents"],
+                    "avg_level": round(row["avg_level"], 2),
+                    "lowest_level": row["lowest_level"],
+                    "highest_level": row["highest_level"],
+                }
+
+            return summary
+
+    def get_agents_at_level(self, level: int) -> list[str]:
+        """
+        Return all entity_ids at a given trust level.
+
+        Args:
+            level: Trust level (0-3)
+
+        Returns:
+            List of entity IDs at that level
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                "SELECT entity_id FROM trust WHERE level = ? ORDER BY entity_id",
+                (level,)
+            )
+            return [row[0] for row in cursor.fetchall()]
 
 
 # Singleton instance

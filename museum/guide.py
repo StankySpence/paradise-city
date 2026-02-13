@@ -5,8 +5,11 @@ Generates city-wide maps and navigation aids.
 Provides the Guide class for city navigation and building status.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from collections import deque
+from typing import Optional
 
 
 @dataclass
@@ -103,7 +106,7 @@ class Guide:
     def __init__(self):
         self.layout = CITY_LAYOUT
         self.connections = CONNECTIONS
-        self._adjacency: dict[str, list[str]] | None = None
+        self._adjacency: Optional[dict[str, list[str]]] = None
 
     @property
     def adjacency(self) -> dict[str, list[str]]:
@@ -405,6 +408,148 @@ def main():
             print(json.dumps(guide.path(args.from_bld, args.to)))
         else:
             print(path_text(args.from_bld, args.to))
+
+
+class MuseumGuide:
+    """
+    Unified guide for generating building maps across Paradise City.
+
+    Provides methods to map each building using individual cartographers
+    and can generate a complete city map.
+    """
+
+    def __init__(self):
+        # Lazy import to avoid circular dependencies
+        from museum.cartographers import get_cartographer
+        self._get_cartographer = get_cartographer
+
+    def _map_factory(self) -> dict:
+        """Map the Factory building."""
+        cartographer = self._get_cartographer('factory')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['orchestrator.py', 'daemon.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_controltower(self) -> dict:
+        """Map the Control Tower building."""
+        cartographer = self._get_cartographer('controltower')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['directives.py', 'planner.py', 'radar.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_port(self) -> dict:
+        """Map the Port building."""
+        cartographer = self._get_cartographer('port')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['client.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_customs(self) -> dict:
+        """Map the Customs building."""
+        cartographer = self._get_cartographer('customs')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['routing.py', 'models.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_immigration(self) -> dict:
+        """Map the Immigration building."""
+        cartographer = self._get_cartographer('immigration')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['spawn_interface.py', 'assembly.py', 'swarm_engine.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_embassy(self) -> dict:
+        """Map the Embassy building."""
+        cartographer = self._get_cartographer('embassy')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['base.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_repairshop(self) -> dict:
+        """Map the Repair Shop building."""
+        cartographer = self._get_cartographer('repairshop')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['core.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def _map_infrastructure(self) -> dict:
+        """Map the Infrastructure building."""
+        cartographer = self._get_cartographer('infrastructure')
+        if not cartographer:
+            return {}
+        structure = cartographer.structure
+        return {
+            'files': structure.files,
+            'entry_points': ['dispatch.py', 'briefing.py', 'shift_change.py'],
+            'dependencies': list(structure.connections.keys()),
+            'protocols': structure.workflows
+        }
+
+    def generate_city_map(self) -> dict:
+        """
+        Generate a complete map of Paradise City.
+
+        Returns:
+            Dict with 'buildings' key containing map of building_name -> building_info.
+        """
+        buildings = {}
+
+        # Map all buildings
+        for building_name, mapper in [
+            ('factory', self._map_factory),
+            ('controltower', self._map_controltower),
+            ('port', self._map_port),
+            ('customs', self._map_customs),
+            ('immigration', self._map_immigration),
+            ('embassy', self._map_embassy),
+            ('repairshop', self._map_repairshop),
+            ('infrastructure', self._map_infrastructure),
+        ]:
+            buildings[building_name] = mapper()
+
+        return {'buildings': buildings}
 
 
 if __name__ == "__main__":

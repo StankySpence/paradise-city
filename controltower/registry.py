@@ -779,7 +779,7 @@ class WorkRegistry:
 
 
 # Singleton accessor
-_work_registry_instance: WorkRegistry | None = None
+_work_registry_instance: Optional[WorkRegistry] = None
 
 
 def get_registry() -> WorkRegistry:

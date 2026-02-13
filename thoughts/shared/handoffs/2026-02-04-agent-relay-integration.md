@@ -2,7 +2,7 @@
 
 **Created:** 2026-02-04
 **Session:** Optimization + Agent Relay Learnings
-**Status:** 80% Complete
+**Status:** 95% Complete
 
 ---
 
@@ -28,10 +28,10 @@
 | Shadow Profiles | ✅ | `immigration/shadow_profiles/` (3 profiles) |
 | Trajectory Recorder | ✅ | `infrastructure/trajectory.py` |
 | CommunicationStyle | ✅ | `customs/models.py`, `customs/routing.py` |
-| Factory shadow integration | ⏳ | Not started |
-| Lifecycle trajectory hook | ⏳ | Not started |
-| Trajectory CLI | ⏳ | Not started |
-| Memory v2 indexing | ⏳ | Not started |
+| Factory shadow integration | ✅ | `factory/daemon.py` _maybe_spawn_shadow() |
+| Lifecycle trajectory hook | ✅ | `factory/lifecycle.py` _capture_trajectory() |
+| Trajectory CLI | ✅ | `infrastructure/trajectory.py` main() |
+| Memory v2 indexing | ✅ | `infrastructure/trajectory.py` _index_to_memory() |
 
 ---
 
@@ -39,10 +39,10 @@
 
 ### Sprint A Remaining (Shadow Workers)
 ```
-5. Integrate with Factory ticket assignment
-   - Hook into factory/orchestrator.py or factory/daemon.py
-   - When P0/P1 ticket assigned, auto-spawn shadow worker
-   - Use immigration.spawn_interface for shadow spawn
+✅ 5. Integrate with Factory ticket assignment
+   - DONE: Hook in factory/daemon.py _maybe_spawn_shadow()
+   - DONE: P0/P1 tickets auto-spawn shadow worker
+   - DONE: Uses testtrack.shadow.get_shadow_manager()
 
 6. Test with P1 ticket
    - Create real P1 ticket
@@ -50,23 +50,20 @@
    - Check divergence detection works
 ```
 
-### Sprint B Remaining (Trajectories)
+### Sprint B (Trajectories) - COMPLETE
 ```
-3. Hook into lifecycle completion
-   - Edit factory/lifecycle.py record_completion()
-   - Call trajectory.capture() with ticket events
+✅ 3. Hook into lifecycle completion
+   - DONE: factory/lifecycle.py _capture_trajectory()
 
-4. Add CLI for trajectory viewing
-   - Add argparse CLI to infrastructure/trajectory.py
-   - Commands: show, list, search
+✅ 4. Add CLI for trajectory viewing
+   - DONE: infrastructure/trajectory.py main() with show, list, stats
 
-5. Index key learnings into Memory v2
-   - Extract retrospective from trajectory
-   - Add to memory.v2 with trajectory source link
+✅ 5. Index key learnings into Memory v2
+   - DONE: _index_to_memory() in trajectory.py
 ```
 
-### Sprint C (Personality Routing) - DONE
-Already completed by swarm task. Check boxes in plan need updating.
+### Sprint C (Personality Routing) - COMPLETE
+All items done: CommunicationStyle enum, style-aware routing, provider mapping.
 
 ---
 
@@ -147,4 +144,4 @@ The core modules are built. What's left is **integration hooks**:
 
 ---
 
-**Next Action:** Complete Sprint A items 5-6 (Factory shadow integration + P1 test), then Sprint B items 3-5 (lifecycle hooks + CLI + Memory indexing).
+**Next Action:** Test with a P1 ticket to verify shadow worker spawns and trajectory captures correctly.

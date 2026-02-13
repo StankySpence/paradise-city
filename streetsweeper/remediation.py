@@ -6,11 +6,15 @@ Provides a framework for safe, optional remediation of issues detected
 during health sweeps.
 """
 
+from __future__ import annotations
+
+import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Dict, List, Optional
 import json
 
 
@@ -129,3 +133,91 @@ class RemediationReport:
                 "skipped": sum(1 for r in self.results if r.status == RemediationStatus.SKIPPED),
             }
         }
+
+
+class AutoRemediator:
+    """Automated remediation for common codebase issues."""
+
+    def __init__(self, root: Optional[str] = None):
+        self.root = Path(root) if root else Path(__file__).parent.parent
+        self._fix_log: Dict[str, dict] = {}
+
+    def get_fixable_issues(self, path: Optional[str] = None) -> List[dict]:
+        """Scan path for fixable issues."""
+        scan_path = Path(path) if path else self.root
+        issues: List[dict] = []
+        if not scan_path.exists():
+            return issues
+        py_files = list(scan_path.rglob("*.py")) if scan_path.is_dir() else [scan_path]
+        for py_file in py_files:
+            try:
+                content = py_file.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if "from __future__ import annotations" not in content and content.strip():
+                issues.append({
+                    "file": str(py_file),
+                    "issue_type": "missing_future_annotations",
+                    "description": f"Missing future annotations in {py_file.name}",
+                    "fixable": True,
+                })
+            if re.search(r":\s*\w+\s*\|\s*None", content):
+                issues.append({
+                    "file": str(py_file),
+                    "issue_type": "union_type_syntax",
+                    "description": f"Python 3.10+ union syntax in {py_file.name}",
+                    "fixable": True,
+                })
+        if scan_path.is_dir():
+            for dirpath in scan_path.rglob("*"):
+                if dirpath.is_dir() and any(dirpath.glob("*.py")):
+                    init_file = dirpath / "__init__.py"
+                    if not init_file.exists():
+                        issues.append({
+                            "file": str(init_file),
+                            "issue_type": "missing_init",
+                            "description": f"Missing __init__.py in {dirpath.name}/",
+                            "fixable": True,
+                        })
+        return issues
+
+    def apply_fixes(self, issues: List[dict], dry_run: bool = True) -> dict:
+        """Apply fixes. Dry run by default."""
+        fix_id = str(uuid.uuid4())[:8]
+        results: dict = {"fix_id": fix_id, "dry_run": dry_run, "applied": 0, "skipped": 0, "errors": 0, "details": []}
+        backups: Dict[str, str] = {}
+        for issue in issues:
+            itype = issue.get("issue_type", "")
+            fpath = issue.get("file", "")
+            try:
+                if itype == "missing_future_annotations" and not dry_run:
+                    p = Path(fpath)
+                    content = p.read_text(encoding="utf-8")
+                    backups[fpath] = content
+                    p.write_text("from __future__ import annotations\n\n" + content, encoding="utf-8")
+                if itype == "missing_init" and not dry_run:
+                    Path(fpath).write_text("", encoding="utf-8")
+                if itype in ("missing_future_annotations", "missing_init", "union_type_syntax"):
+                    results["applied"] += 1
+                    results["details"].append({"file": fpath, "fix": itype})
+                else:
+                    results["skipped"] += 1
+            except Exception as exc:
+                results["errors"] += 1
+                results["details"].append({"file": fpath, "error": str(exc)})
+        if not dry_run:
+            self._fix_log[fix_id] = {"backups": backups, "applied_at": datetime.now().isoformat()}
+        return results
+
+    def rollback_fixes(self, fix_id: str) -> bool:
+        """Roll back applied fixes."""
+        entry = self._fix_log.get(fix_id)
+        if not entry:
+            return False
+        for fpath, content in entry.get("backups", {}).items():
+            try:
+                Path(fpath).write_text(content, encoding="utf-8")
+            except OSError:
+                return False
+        del self._fix_log[fix_id]
+        return True

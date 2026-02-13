@@ -132,7 +132,7 @@ class TestCostEstimationMethods:
         cost = client._estimate_anthropic_cost(
             input_chars=1000,
             max_output=500,
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
         )
         assert isinstance(cost, float)
         assert cost > 0
@@ -143,7 +143,7 @@ class TestCostEstimationMethods:
         cost = client._calculate_anthropic_cost(
             input_tokens=1000,
             output_tokens=500,
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
         )
         assert isinstance(cost, float)
         assert cost > 0
@@ -190,7 +190,7 @@ class TestPortResponseCostEstimate:
         """Anthropic responses have non-zero cost."""
         response = PortResponse(
             content="test",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
             tokens_in=1000,
@@ -303,7 +303,7 @@ class TestFallbackLogic:
 
         mock_response = PortResponse(
             content="cloud response",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
             is_fallback=True,
@@ -330,7 +330,7 @@ class TestFallbackLogic:
 
         mock_response = PortResponse(
             content="cloud response",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
             is_fallback=True,
@@ -356,7 +356,7 @@ class TestFallbackLogic:
 
         mock_response = PortResponse(
             content="cloud response",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
         )
@@ -389,7 +389,7 @@ class TestCloudProviderRouting:
 
         mock_response = PortResponse(
             content="response",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
         )
@@ -483,7 +483,7 @@ class TestCloudProviderRouting:
 
         mock_response = PortResponse(
             content="anthropic response",
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5-20250929",
             provider="anthropic",
             tier="balanced",
         )

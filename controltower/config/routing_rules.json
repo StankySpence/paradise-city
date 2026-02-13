@@ -1,28 +1,94 @@
 {
     "patterns": [
         {
-            "pattern": "implement|add|create|build",
+            "pattern": "implement|add|create|build|modify",
             "building": "factory",
             "confidence": 0.9,
             "keywords": ["feature", "functionality", "component"]
         },
         {
-            "pattern": "test|verify|validate",
+            "pattern": "test|verify|validate|check|qa",
             "building": "testtrack",
             "confidence": 0.9,
             "keywords": ["test", "spec", "validation"]
         },
         {
-            "pattern": "fix|debug|repair",
+            "pattern": "fix|debug|repair|diagnose",
             "building": "repairshop",
             "confidence": 0.9,
             "keywords": ["bug", "error", "issue"]
         },
         {
-            "pattern": "research|learn|document",
-            "building": "library",
+            "pattern": "research|learn|document|discover|scan|analyze|experiment",
+            "building": "rnd",
             "confidence": 0.8,
-            "keywords": ["research", "documentation", "learning"]
+            "keywords": ["research", "documentation", "learning", "discovery", "analysis"]
+        },
+        {
+            "pattern": "route|direct|orchestrate|schedule|prioritize|assign",
+            "building": "controltower",
+            "confidence": 0.9,
+            "keywords": ["routing", "directive", "coordination", "priority"]
+        },
+        {
+            "pattern": "credential|secret|key|token|rotate|vault",
+            "building": "locksmith",
+            "confidence": 0.9,
+            "keywords": ["credential", "secret", "api-key", "vault"]
+        },
+        {
+            "pattern": "remember|recall|pattern|history|context",
+            "building": "memory",
+            "confidence": 0.8,
+            "keywords": ["memory", "pattern", "recall", "context"]
+        },
+        {
+            "pattern": "archive|artifact|preserve|snapshot",
+            "building": "museum",
+            "confidence": 0.7,
+            "keywords": ["archive", "artifact", "historical", "snapshot"]
+        },
+        {
+            "pattern": "health|cleanup|sweep|prune|gc|stale",
+            "building": "streetsweeper",
+            "confidence": 0.8,
+            "keywords": ["health", "cleanup", "garbage", "stale"]
+        },
+        {
+            "pattern": "notify|escalate|message|communicate|alert",
+            "building": "postal",
+            "confidence": 0.8,
+            "keywords": ["notification", "escalation", "message", "alert"]
+        },
+        {
+            "pattern": "deploy|dispatch|brief|schedule|infra",
+            "building": "infrastructure",
+            "confidence": 0.8,
+            "keywords": ["deployment", "dispatch", "briefing", "infrastructure"]
+        },
+        {
+            "pattern": "import|export|ship|dock|receive",
+            "building": "port",
+            "confidence": 0.8,
+            "keywords": ["import", "export", "shipping", "receiving"]
+        },
+        {
+            "pattern": "customs|inspect|review|audit|compliance",
+            "building": "customs",
+            "confidence": 0.8,
+            "keywords": ["inspection", "review", "audit", "compliance"]
+        },
+        {
+            "pattern": "spawn|agent|visa|onboard|register",
+            "building": "immigration",
+            "confidence": 0.9,
+            "keywords": ["agent", "spawn", "visa", "onboarding"]
+        },
+        {
+            "pattern": "external|api|partner|delegate|embassy",
+            "building": "embassy",
+            "confidence": 0.8,
+            "keywords": ["external", "api", "partner", "delegation"]
         }
     ],
     "default_building": "factory",

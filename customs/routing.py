@@ -5,6 +5,9 @@ Component Tier Routing - Routes components/tasks to appropriate tiers.
 Uses component_routing.yaml to determine which tier a building/task should use.
 """
 
+from __future__ import annotations
+
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -15,6 +18,9 @@ from customs.models import CommunicationStyle
 
 # Lazy Governor import for budget-aware routing
 _governor = None
+
+# Routing log for audit trail and statistics (max 500 recent decisions)
+_routing_log: deque = deque(maxlen=500)
 
 
 def get_governor():
@@ -27,6 +33,105 @@ def get_governor():
         except ImportError:
             _governor = None
     return _governor
+
+
+def _enforce_sensitivity(tier: str, sensitivity: str) -> bool:
+    """
+    Enforce sensitivity constraints on tier routing.
+
+    RESTRICTED and CONFIDENTIAL data can only use local tiers (fast).
+    Cloud tiers (balanced, powerful) are blocked for sensitive data.
+
+    Args:
+        tier: Target tier (fast, balanced, powerful)
+        sensitivity: Data sensitivity level (public, internal, confidential, restricted)
+
+    Returns:
+        True if routing is allowed, False if blocked
+    """
+    # Normalize inputs
+    tier = tier.lower()
+    sensitivity = sensitivity.lower()
+
+    # RESTRICTED: only fast tier allowed (local-only)
+    if sensitivity == "restricted":
+        return tier == "fast"
+
+    # CONFIDENTIAL: only fast tier allowed (local-only)
+    if sensitivity == "confidential":
+        return tier == "fast"
+
+    # INTERNAL and PUBLIC: all tiers allowed
+    return True
+
+
+def _log_routing_decision(task: str, tier: str, sensitivity: str, allowed: bool) -> None:
+    """
+    Log a routing decision to the audit trail.
+
+    Appends to the global _routing_log deque for statistics and debugging.
+
+    Args:
+        task: Task description or component name
+        tier: Selected tier
+        sensitivity: Data sensitivity level
+        allowed: Whether the routing was allowed by sensitivity enforcement
+    """
+    import datetime
+
+    _routing_log.append({
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "task": task,
+        "tier": tier,
+        "sensitivity": sensitivity,
+        "allowed": allowed,
+    })
+
+
+def get_routing_stats() -> dict:
+    """
+    Get routing statistics from recent decisions.
+
+    Returns tier distribution and sensitivity stats over the last N requests
+    (up to 500, limited by deque maxlen).
+
+    Returns:
+        Dictionary with tier distribution, sensitivity distribution, and block rate
+    """
+    if not _routing_log:
+        return {
+            "total_requests": 0,
+            "tier_distribution": {},
+            "sensitivity_distribution": {},
+            "blocked_count": 0,
+            "blocked_percentage": 0.0,
+        }
+
+    total = len(_routing_log)
+    tier_counts: dict[str, int] = {}
+    sensitivity_counts: dict[str, int] = {}
+    blocked = 0
+
+    for entry in _routing_log:
+        # Count tiers
+        tier = entry.get("tier", "unknown")
+        tier_counts[tier] = tier_counts.get(tier, 0) + 1
+
+        # Count sensitivities
+        sens = entry.get("sensitivity", "unknown")
+        sensitivity_counts[sens] = sensitivity_counts.get(sens, 0) + 1
+
+        # Count blocked requests
+        if not entry.get("allowed", True):
+            blocked += 1
+
+    return {
+        "total_requests": total,
+        "tier_distribution": tier_counts,
+        "sensitivity_distribution": sensitivity_counts,
+        "blocked_count": blocked,
+        "blocked_percentage": (blocked / total * 100) if total > 0 else 0.0,
+    }
 
 
 @dataclass
@@ -146,6 +251,27 @@ class TierRouter:
         # Apply budget-based tier adjustment if enabled
         if respect_budget:
             result = self._apply_budget_constraint(result)
+
+        # Enforce sensitivity constraints
+        allowed = _enforce_sensitivity(result.tier, sensitivity)
+
+        # Log routing decision
+        task_desc = f"{component}.{task_type}" if task_type else component
+        _log_routing_decision(task_desc, result.tier, sensitivity, allowed)
+
+        # If blocked by sensitivity, downgrade to fast tier
+        if not allowed:
+            result = RoutingResult(
+                tier="fast",
+                component=result.component,
+                task_type=result.task_type,
+                reason=f"{result.reason} (downgraded: {sensitivity.upper()} data requires local tier)",
+                budget_adjusted=result.budget_adjusted,
+                style=result.style,
+                style_adjusted=result.style_adjusted,
+            )
+            # Log the corrected decision
+            _log_routing_decision(task_desc, "fast", sensitivity, True)
 
         return result
 

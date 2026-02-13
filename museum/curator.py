@@ -4,8 +4,12 @@ Museum Curator
 Receives, catalogs, and manages map/diagram artifacts from all buildings.
 """
 
+from __future__ import annotations
+
+import ast
 import json
 import hashlib
+import inspect
 from pathlib import Path
 from datetime import datetime
 from dataclasses import dataclass, field, asdict
@@ -50,7 +54,7 @@ class Curator:
         self.catalog_path = CATALOG_PATH
         self.inbox_path = INBOX_PATH
         self._ensure_paths()
-        self._index: dict[str, dict] | None = None
+        self._index: Optional[dict[str, dict]] = None
 
     def _ensure_paths(self):
         """Create necessary directories."""
@@ -218,6 +222,261 @@ class Curator:
         index = self._load_index()
         artifact_ids = index["by_type"].get(artifact_type, [])
         return [self.get(aid) for aid in artifact_ids if self.get(aid)]
+
+    def auto_document_building(self, building_name: str) -> str:
+        """
+        Auto-generate documentation for a building.
+
+        Scans all .py files in the building directory, extracts docstrings,
+        classes, and functions, and generates structured markdown documentation.
+
+        Args:
+            building_name: Name of the building directory (e.g., 'factory')
+
+        Returns:
+            Markdown documentation string
+        """
+        # Locate building directory
+        building_path = Path(__file__).parent.parent / building_name
+        if not building_path.exists() or not building_path.is_dir():
+            return f"# Error\n\nBuilding '{building_name}' not found at {building_path}"
+
+        # Start markdown
+        lines = [
+            f"# {building_name.replace('_', ' ').title()} - Auto-Generated Documentation",
+            "",
+            f"**Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            "",
+        ]
+
+        # Scan all .py files
+        py_files = sorted(building_path.glob("**/*.py"))
+        if not py_files:
+            lines.append("_No Python files found._")
+            return "\n".join(lines)
+
+        for py_file in py_files:
+            rel_path = py_file.relative_to(building_path)
+            if rel_path.name.startswith("_") and rel_path.name != "__init__.py":
+                continue  # Skip private modules
+
+            lines.append(f"## {rel_path}")
+            lines.append("")
+
+            try:
+                source = py_file.read_text()
+                tree = ast.parse(source, filename=str(py_file))
+
+                # Module docstring
+                module_doc = ast.get_docstring(tree)
+                if module_doc:
+                    lines.append(f"**Module:** {module_doc.split(chr(10))[0]}")
+                    lines.append("")
+
+                # Extract classes
+                classes = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+                if classes:
+                    lines.append("### Classes")
+                    lines.append("")
+                    for cls in classes:
+                        cls_doc = ast.get_docstring(cls) or "_No docstring_"
+                        lines.append(f"#### `{cls.name}`")
+                        lines.append("")
+                        lines.append(cls_doc)
+                        lines.append("")
+
+                        # Extract methods
+                        methods = [n for n in cls.body if isinstance(n, ast.FunctionDef)]
+                        if methods:
+                            lines.append("**Methods:**")
+                            lines.append("")
+                            for method in methods:
+                                method_doc = ast.get_docstring(method) or "_No docstring_"
+                                # Get signature
+                                args = [arg.arg for arg in method.args.args]
+                                sig = f"{method.name}({', '.join(args)})"
+                                lines.append(f"- `{sig}`: {method_doc.split(chr(10))[0]}")
+                            lines.append("")
+
+                # Extract module-level functions
+                functions = [
+                    node
+                    for node in tree.body
+                    if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
+                ]
+                if functions:
+                    lines.append("### Functions")
+                    lines.append("")
+                    for func in functions:
+                        func_doc = ast.get_docstring(func) or "_No docstring_"
+                        args = [arg.arg for arg in func.args.args]
+                        sig = f"{func.name}({', '.join(args)})"
+                        lines.append(f"#### `{sig}`")
+                        lines.append("")
+                        lines.append(func_doc)
+                        lines.append("")
+
+            except Exception as e:
+                lines.append(f"_Error parsing file: {e}_")
+                lines.append("")
+
+        return "\n".join(lines)
+
+    def detect_undocumented(self, building_name: str) -> list:
+        """
+        Detect functions and methods without docstrings.
+
+        Args:
+            building_name: Name of the building directory
+
+        Returns:
+            List of dicts with keys: file, name, type (function/method), line
+        """
+        building_path = Path(__file__).parent.parent / building_name
+        if not building_path.exists():
+            return []
+
+        undocumented = []
+
+        for py_file in building_path.glob("**/*.py"):
+            try:
+                source = py_file.read_text()
+                tree = ast.parse(source, filename=str(py_file))
+
+                # Check module-level functions
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.FunctionDef):
+                        if not ast.get_docstring(node) and not node.name.startswith("_"):
+                            # Determine if it's a method or function
+                            is_method = any(
+                                isinstance(parent, ast.ClassDef)
+                                for parent in ast.walk(tree)
+                                if hasattr(parent, "body") and node in parent.body
+                            )
+                            undocumented.append(
+                                {
+                                    "file": str(py_file.relative_to(building_path)),
+                                    "name": node.name,
+                                    "type": "method" if is_method else "function",
+                                    "line": node.lineno,
+                                }
+                            )
+
+                    elif isinstance(node, ast.ClassDef):
+                        if not ast.get_docstring(node):
+                            undocumented.append(
+                                {
+                                    "file": str(py_file.relative_to(building_path)),
+                                    "name": node.name,
+                                    "type": "class",
+                                    "line": node.lineno,
+                                }
+                            )
+
+            except Exception:
+                pass  # Skip files with parse errors
+
+        return undocumented
+
+    def generate_api_reference(self, building_name: str) -> str:
+        """
+        Generate API reference documentation for a building.
+
+        Creates a structured API reference with all public classes, functions,
+        and their signatures.
+
+        Args:
+            building_name: Name of the building directory
+
+        Returns:
+            Markdown API reference string
+        """
+        building_path = Path(__file__).parent.parent / building_name
+        if not building_path.exists():
+            return f"# Error\n\nBuilding '{building_name}' not found."
+
+        lines = [
+            f"# {building_name.replace('_', ' ').title()} API Reference",
+            "",
+            f"**Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            "",
+        ]
+
+        # Group by module
+        modules = {}
+        for py_file in sorted(building_path.glob("**/*.py")):
+            rel_path = py_file.relative_to(building_path)
+            if rel_path.name.startswith("_") and rel_path.name != "__init__.py":
+                continue
+
+            module_name = str(rel_path.with_suffix("")).replace("/", ".")
+            modules[module_name] = py_file
+
+        for module_name, py_file in modules.items():
+            try:
+                source = py_file.read_text()
+                tree = ast.parse(source, filename=str(py_file))
+
+                lines.append(f"## `{building_name}.{module_name}`")
+                lines.append("")
+
+                # Module docstring
+                module_doc = ast.get_docstring(tree)
+                if module_doc:
+                    lines.append(module_doc)
+                    lines.append("")
+
+                # Classes
+                classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+                for cls in classes:
+                    lines.append(f"### `class {cls.name}`")
+                    lines.append("")
+                    cls_doc = ast.get_docstring(cls)
+                    if cls_doc:
+                        lines.append(cls_doc)
+                        lines.append("")
+
+                    # Methods
+                    methods = [
+                        n
+                        for n in cls.body
+                        if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
+                    ]
+                    for method in methods:
+                        args = [arg.arg for arg in method.args.args]
+                        sig = f"{method.name}({', '.join(args)})"
+                        lines.append(f"#### `{sig}`")
+                        lines.append("")
+                        method_doc = ast.get_docstring(method)
+                        if method_doc:
+                            lines.append(method_doc)
+                        else:
+                            lines.append("_No documentation._")
+                        lines.append("")
+
+                # Functions
+                functions = [
+                    node
+                    for node in tree.body
+                    if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
+                ]
+                for func in functions:
+                    args = [arg.arg for arg in func.args.args]
+                    sig = f"{func.name}({', '.join(args)})"
+                    lines.append(f"### `{sig}`")
+                    lines.append("")
+                    func_doc = ast.get_docstring(func)
+                    if func_doc:
+                        lines.append(func_doc)
+                    else:
+                        lines.append("_No documentation._")
+                    lines.append("")
+
+            except Exception as e:
+                lines.append(f"_Error parsing module: {e}_")
+                lines.append("")
+
+        return "\n".join(lines)
 
     def process_inbox(self) -> list[str]:
         """

@@ -1,6 +1,7 @@
 """Agent registry for persistent identity."""
+from __future__ import annotations
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 import sqlite3
@@ -181,3 +182,114 @@ class AgentRegistry:
                 "UPDATE agents SET trust_level = ? WHERE agent_id = ?",
                 (trust_level, agent_id)
             )
+
+    def cleanup_stale(self, max_age_hours: int = 24) -> int:
+        """
+        Remove agent records older than max_age_hours.
+
+        Args:
+            max_age_hours: Maximum age in hours before an agent is considered stale
+
+        Returns:
+            Count of removed records
+        """
+        cutoff = datetime.now() - timedelta(hours=max_age_hours)
+        cutoff_iso = cutoff.isoformat()
+
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                "DELETE FROM agents WHERE created_at < ?",
+                (cutoff_iso,)
+            )
+            return cursor.rowcount
+
+    def get_agent_stats(self, building: Optional[str] = None) -> dict:
+        """
+        Get agent statistics per building or overall.
+
+        Args:
+            building: Optional building name to filter by. If None, returns overall stats.
+
+        Returns:
+            Dictionary with spawn_count, success_rate, avg_duration_seconds
+        """
+        import json
+
+        with sqlite3.connect(self.db_path) as conn:
+            if building:
+                row = conn.execute("""
+                    SELECT
+                        COUNT(*) as spawn_count,
+                        SUM(tasks_completed) as total_completed,
+                        SUM(tasks_failed) as total_failed,
+                        AVG(
+                            CASE
+                                WHEN last_active IS NOT NULL AND created_at IS NOT NULL
+                                THEN (julianday(last_active) - julianday(created_at)) * 86400
+                                ELSE NULL
+                            END
+                        ) as avg_duration
+                    FROM agents
+                    WHERE building = ?
+                """, (building,)).fetchone()
+            else:
+                row = conn.execute("""
+                    SELECT
+                        COUNT(*) as spawn_count,
+                        SUM(tasks_completed) as total_completed,
+                        SUM(tasks_failed) as total_failed,
+                        AVG(
+                            CASE
+                                WHEN last_active IS NOT NULL AND created_at IS NOT NULL
+                                THEN (julianday(last_active) - julianday(created_at)) * 86400
+                                ELSE NULL
+                            END
+                        ) as avg_duration
+                    FROM agents
+                """).fetchone()
+
+        spawn_count = row[0] if row else 0
+        total_completed = row[1] if row and row[1] else 0
+        total_failed = row[2] if row and row[2] else 0
+        avg_duration = row[3] if row and row[3] else 0.0
+
+        total_tasks = total_completed + total_failed
+        success_rate = total_completed / total_tasks if total_tasks > 0 else 0.0
+
+        return {
+            "spawn_count": spawn_count,
+            "success_rate": success_rate,
+            "avg_duration_seconds": avg_duration,
+        }
+
+    def find_agent(self, agent_id: str) -> Optional[dict]:
+        """
+        Find and return agent record as dictionary.
+
+        Args:
+            agent_id: Agent ID to look up
+
+        Returns:
+            Agent record as dict, or None if not found
+        """
+        import json
+
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT * FROM agents WHERE agent_id = ?",
+                (agent_id,)
+            ).fetchone()
+
+        if not row:
+            return None
+
+        return {
+            "agent_id": row[0],
+            "building": row[1],
+            "created_at": row[2],
+            "tasks_completed": row[3],
+            "tasks_failed": row[4],
+            "trust_level": row[5],
+            "specializations": json.loads(row[6]) if row[6] else [],
+            "last_active": row[7] if row[7] else None,
+        }

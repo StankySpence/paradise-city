@@ -1,0 +1,52 @@
+{
+  "name": "BUILDING_SELF_AUDIT",
+  "description": "Each building audits itself across code quality, tests, docs, and security",
+  "use_case": "Run 4 parallel agents against a single building to produce a comprehensive self-audit report",
+  "modes": [79, 41, 43, 80],
+  "agent_mix": {
+    "claude": 0.5,
+    "ollama": 0.5
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 79,
+      "role": "code_quality",
+      "focus": "Scan all Python files in the target building directory for code quality issues: unused imports, dead code, inconsistent naming, missing type hints, functions over 50 lines, deeply nested logic, bare except clauses, mutable default arguments, and violations of project style (dataclasses for structured data, argparse CLI, SQLite persistence). Report each issue with file path and line reference."
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 41,
+      "role": "test_coverage",
+      "focus": "Check test coverage for the target building: identify which modules have corresponding tests in testtrack/, which public functions and classes lack test cases, and which error paths are untested. List each untested module and function. Flag any building with zero test files as critical."
+    },
+    {
+      "type": "researcher",
+      "provider": "claude",
+      "model": "sonnet",
+      "mode": 43,
+      "role": "documentation_audit",
+      "focus": "Audit documentation completeness for the target building: check for PROTOCOL.md, CHARTER.md, module-level docstrings, public function docstrings, and inline comments on complex logic. Verify the building is accurately represented in the top-level CLAUDE.md and ARCHITECTURE_PLAN.md. Flag any public API without docstrings."
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 80,
+      "role": "security_review",
+      "focus": "Review the target building for security issues: shell=True in subprocess calls, unsanitized path construction, SQL injection via string formatting, hardcoded secrets or credentials, missing input validation at boundaries, unsafe deserialization, and use of eval/exec. Cross-reference against core/security.py and core/schemas.py utilities that should be used. Report severity (critical/high/medium/low) for each finding."
+    }
+  ],
+  "synthesis": {
+    "min_agents": 3,
+    "consensus_threshold": 0.5,
+    "require_cross_provider": false
+  },
+  "synthesis_prompt": "Produce a unified self-audit report for this building. Organize findings by severity (critical, high, medium, low). For each finding include the file, issue, and recommended fix. End with a health score (0-100) and top 3 priority actions.",
+  "completion_policy": "best_effort",
+  "timeout_seconds": 180
+}

@@ -21,6 +21,8 @@ Usage:
             gov.record_spend("factory", 0.08, "completed task")
 """
 
+from typing import Optional
+
 from .governor import (
     Governor,
     BudgetState,
@@ -44,7 +46,7 @@ __all__ = [
 
 
 # Singleton accessor for convenience
-_governor_instance: Governor | None = None
+_governor_instance: Optional[Governor] = None
 
 
 def get_governor(total_budget: float = 25.0) -> Governor:

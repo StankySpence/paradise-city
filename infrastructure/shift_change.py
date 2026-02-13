@@ -1,4 +1,5 @@
 """Shift change protocol for agent context handoff."""
+from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -209,3 +210,206 @@ class ShiftChange:
                 removed += 1
 
         return removed
+
+
+class ShiftChangeManager:
+    """
+    Enhanced shift change manager for collecting and distributing handoff context.
+    Integrates with Factory tickets, memory notes, and building-specific issues.
+    """
+
+    def __init__(self, handoff_dir: Optional[Path] = None):
+        self.handoff_dir = handoff_dir or Path.home() / ".autonomous" / "thoughts" / "handoffs"
+        self.handoff_dir.mkdir(parents=True, exist_ok=True)
+        self.tickets_dir = Path.home() / ".autonomous" / "factory" / "tickets"
+        self.memory_dir = Path.home() / ".autonomous" / "paradise-city" / "memory"
+
+    def create_handoff(self, outgoing_agent_id: str, building: str) -> dict:
+        """
+        Collect handoff context from outgoing agent: completed tickets, pending tickets,
+        known issues, and memory notes.
+
+        Args:
+            outgoing_agent_id: ID of agent ending shift
+            building: Building the agent worked in
+
+        Returns:
+            dict with keys: completed_tickets, pending_tickets, known_issues, memory_notes, timestamp
+        """
+        now = datetime.now()
+        handoff = {
+            "outgoing_agent_id": outgoing_agent_id,
+            "building": building,
+            "timestamp": now.isoformat(),
+            "completed_tickets": self._collect_completed_tickets(building),
+            "pending_tickets": self._collect_pending_tickets(building),
+            "known_issues": self._collect_known_issues(building),
+            "memory_notes": self._collect_memory_notes(building),
+        }
+
+        # Save handoff to disk
+        handoff_path = self.handoff_dir / f"HANDOFF-MGR-{building}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+        temp_path = handoff_path.with_suffix(".tmp")
+        temp_path.write_text(json.dumps(handoff, indent=2))
+        temp_path.rename(handoff_path)
+
+        return handoff
+
+    def receive_handoff(self, incoming_agent_id: str, handoff: dict) -> bool:
+        """
+        Load handoff context for incoming agent.
+
+        Args:
+            incoming_agent_id: ID of agent starting shift
+            handoff: Handoff dict from create_handoff()
+
+        Returns:
+            True if handoff was successfully loaded, False otherwise
+        """
+        try:
+            # Validate handoff structure
+            required_keys = ["building", "timestamp", "completed_tickets", "pending_tickets",
+                           "known_issues", "memory_notes"]
+            if not all(k in handoff for k in required_keys):
+                return False
+
+            # Store receipt record
+            now = datetime.now()
+            receipt_path = self.handoff_dir / f"RECEIPT-{handoff['building']}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+            receipt = {
+                "incoming_agent_id": incoming_agent_id,
+                "building": handoff["building"],
+                "received_at": now.isoformat(),
+                "handoff_timestamp": handoff["timestamp"],
+                "outgoing_agent_id": handoff.get("outgoing_agent_id", "unknown"),
+                "items_received": {
+                    "completed_tickets": len(handoff.get("completed_tickets", [])),
+                    "pending_tickets": len(handoff.get("pending_tickets", [])),
+                    "known_issues": len(handoff.get("known_issues", [])),
+                    "memory_notes": len(handoff.get("memory_notes", [])),
+                }
+            }
+            receipt_path.write_text(json.dumps(receipt, indent=2))
+
+            return True
+        except Exception:
+            return False
+
+    def get_recent_handoffs(self, building: str, count: int = 5) -> list:
+        """
+        Get recent handoffs for a building.
+
+        Args:
+            building: Building to get handoffs for
+            count: Number of recent handoffs to return (default: 5)
+
+        Returns:
+            List of handoff dicts, most recent first
+        """
+        handoff_files = sorted(
+            self.handoff_dir.glob(f"HANDOFF-MGR-{building}-*.json"),
+            reverse=True
+        )[:count]
+
+        handoffs = []
+        for handoff_file in handoff_files:
+            try:
+                data = json.loads(handoff_file.read_text())
+                handoffs.append(data)
+            except (json.JSONDecodeError, OSError):
+                continue
+
+        return handoffs
+
+    def _collect_completed_tickets(self, building: str) -> list:
+        """Collect recently completed tickets for building."""
+        completed_dir = self.tickets_dir / "completed"
+        if not completed_dir.exists():
+            return []
+
+        tickets = []
+        for ticket_file in completed_dir.glob("*.json"):
+            try:
+                data = json.loads(ticket_file.read_text())
+                if data.get("building") == building:
+                    tickets.append({
+                        "id": data.get("id", ticket_file.stem),
+                        "description": data.get("description", ""),
+                        "completed_at": data.get("completed_at", ""),
+                    })
+            except (json.JSONDecodeError, OSError):
+                continue
+
+        # Return most recent 10
+        return sorted(tickets, key=lambda t: t.get("completed_at", ""), reverse=True)[:10]
+
+    def _collect_pending_tickets(self, building: str) -> list:
+        """Collect pending tickets for building."""
+        pending_dir = self.tickets_dir / "pending"
+        if not pending_dir.exists():
+            return []
+
+        tickets = []
+        for ticket_file in pending_dir.glob("*.json"):
+            try:
+                data = json.loads(ticket_file.read_text())
+                if data.get("building") == building:
+                    tickets.append({
+                        "id": data.get("id", ticket_file.stem),
+                        "description": data.get("description", ""),
+                        "priority": data.get("priority", "P3"),
+                    })
+            except (json.JSONDecodeError, OSError):
+                continue
+
+        return tickets
+
+    def _collect_known_issues(self, building: str) -> list:
+        """Collect known issues from feedback/trust systems."""
+        issues = []
+
+        # Query feedback.db for recent failures/issues
+        try:
+            from controltower.feedback import get_feedback
+            fb = get_feedback()
+
+            # Get recent outcomes for this building (failures only)
+            recent_outcomes = fb.get_outcomes(building=building, success=False, limit=5)
+
+            # Convert to shift-friendly format
+            for outcome in recent_outcomes:
+                issues.append({
+                    "task_id": outcome.task_id,
+                    "error": outcome.error or "Unknown error",
+                    "timestamp": outcome.timestamp.isoformat(),
+                    "model": outcome.model,
+                })
+        except Exception:
+            # Feedback query is best-effort, don't fail on error
+            pass
+
+        return issues
+
+    def _collect_memory_notes(self, building: str) -> list:
+        """Collect relevant memory notes for building."""
+        notes = []
+
+        # Look for building-specific patterns/pitfalls in memory
+        if self.memory_dir.exists():
+            pattern_files = list(self.memory_dir.glob("patterns/*.json"))
+            pitfall_files = list(self.memory_dir.glob("pitfalls/*.json"))
+
+            for memory_file in pattern_files + pitfall_files:
+                try:
+                    data = json.loads(memory_file.read_text())
+                    # Include if building matches or is general
+                    if building.lower() in data.get("content", "").lower() or data.get("building") == building:
+                        notes.append({
+                            "id": memory_file.stem,
+                            "content": data.get("content", ""),
+                            "type": "pattern" if memory_file.parent.name == "patterns" else "pitfall",
+                        })
+                except (json.JSONDecodeError, OSError):
+                    continue
+
+        return notes[:5]  # Return top 5 most relevant

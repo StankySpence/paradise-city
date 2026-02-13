@@ -4,6 +4,8 @@
 //! provider-specific validation methods.
 
 use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::time::Duration;
 
 use crate::providers::{get_spec, HealthCheckSpec};
@@ -183,6 +185,156 @@ fn base64_decode(input: &str) -> Result<Vec<u8>> {
         .map_err(|e| anyhow::anyhow!("Base64 decode error: {}", e))
 }
 
+/// Tracks credential access patterns for security intelligence.
+pub struct UsageTracker {
+    access_counts: HashMap<String, u64>,
+    last_accessed: HashMap<String, chrono::DateTime<chrono::Utc>>,
+    frequency: HashMap<String, f64>,
+}
+
+impl UsageTracker {
+    pub fn new() -> Self {
+        Self {
+            access_counts: HashMap::new(),
+            last_accessed: HashMap::new(),
+            frequency: HashMap::new(),
+        }
+    }
+
+    /// Record a credential access
+    pub fn record_access(&mut self, provider: &str) {
+        let now = chrono::Utc::now();
+
+        // Update count
+        *self.access_counts.entry(provider.to_string()).or_insert(0) += 1;
+
+        // Calculate frequency (accesses per hour)
+        if let Some(last_time) = self.last_accessed.get(provider) {
+            let hours_since = (now - *last_time).num_seconds() as f64 / 3600.0;
+            if hours_since > 0.0 {
+                let current_freq = self.frequency.get(provider).copied().unwrap_or(0.0);
+                // Exponential moving average
+                let new_freq = (current_freq * 0.7) + ((1.0 / hours_since) * 0.3);
+                self.frequency.insert(provider.to_string(), new_freq);
+            }
+        }
+
+        // Update last accessed
+        self.last_accessed.insert(provider.to_string(), now);
+    }
+
+    /// Get access count for a provider
+    pub fn get_count(&self, provider: &str) -> u64 {
+        self.access_counts.get(provider).copied().unwrap_or(0)
+    }
+
+    /// Get last access time for a provider
+    pub fn last_access(&self, provider: &str) -> Option<&chrono::DateTime<chrono::Utc>> {
+        self.last_accessed.get(provider)
+    }
+
+    /// Get usage summary for all providers
+    pub fn summary(&self) -> Vec<UsageSummary> {
+        let mut summaries: Vec<_> = self.access_counts.iter()
+            .map(|(provider, count)| {
+                let last_accessed = self.last_accessed.get(provider)
+                    .map(|dt| dt.to_rfc3339());
+                let frequency_per_hour = self.frequency.get(provider).copied().unwrap_or(0.0);
+
+                UsageSummary {
+                    provider: provider.clone(),
+                    access_count: *count,
+                    last_accessed,
+                    frequency_per_hour,
+                }
+            })
+            .collect();
+
+        // Sort by access count descending
+        summaries.sort_by(|a, b| b.access_count.cmp(&a.access_count));
+        summaries
+    }
+
+    /// Generate rotation recommendations based on usage patterns
+    pub fn rotation_recommendations(&self) -> Vec<RotationRecommendation> {
+        let now = chrono::Utc::now();
+        let mut recommendations = Vec::new();
+
+        for (provider, last_time) in &self.last_accessed {
+            let days_since = (now - *last_time).num_days();
+            let access_count = self.get_count(provider);
+
+            // High-use credential not rotated in 90 days
+            if access_count > 100 && days_since > 90 {
+                recommendations.push(RotationRecommendation {
+                    provider: provider.clone(),
+                    reason: format!(
+                        "High-use credential ({} accesses) not rotated in {} days",
+                        access_count, days_since
+                    ),
+                    urgency: "high".to_string(),
+                    last_rotated: Some(last_time.to_rfc3339()),
+                });
+            }
+            // Medium-use credential not rotated in 180 days
+            else if access_count > 10 && days_since > 180 {
+                recommendations.push(RotationRecommendation {
+                    provider: provider.clone(),
+                    reason: format!(
+                        "Medium-use credential ({} accesses) not rotated in {} days",
+                        access_count, days_since
+                    ),
+                    urgency: "medium".to_string(),
+                    last_rotated: Some(last_time.to_rfc3339()),
+                });
+            }
+            // Any credential not used in 365 days (stale)
+            else if days_since > 365 {
+                recommendations.push(RotationRecommendation {
+                    provider: provider.clone(),
+                    reason: format!("Stale credential - no use in {} days", days_since),
+                    urgency: "low".to_string(),
+                    last_rotated: Some(last_time.to_rfc3339()),
+                });
+            }
+        }
+
+        // Sort by urgency (high -> medium -> low)
+        recommendations.sort_by(|a, b| {
+            let urgency_order = |u: &str| match u {
+                "high" => 0,
+                "medium" => 1,
+                _ => 2,
+            };
+            urgency_order(&a.urgency).cmp(&urgency_order(&b.urgency))
+        });
+
+        recommendations
+    }
+}
+
+impl Default for UsageTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UsageSummary {
+    pub provider: String,
+    pub access_count: u64,
+    pub last_accessed: Option<String>,
+    pub frequency_per_hour: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RotationRecommendation {
+    pub provider: String,
+    pub reason: String,
+    pub urgency: String,
+    pub last_rotated: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,5 +344,30 @@ mod tests {
         let checker = HealthChecker::new();
         let status = checker.check("unknown_provider_xyz", "some_key").await.unwrap();
         assert!(matches!(status, HealthStatus::Unknown));
+    }
+
+    #[test]
+    fn test_usage_tracker_record_access() {
+        let mut tracker = UsageTracker::new();
+        tracker.record_access("anthropic");
+        tracker.record_access("anthropic");
+        tracker.record_access("github");
+
+        assert_eq!(tracker.get_count("anthropic"), 2);
+        assert_eq!(tracker.get_count("github"), 1);
+        assert!(tracker.last_access("anthropic").is_some());
+    }
+
+    #[test]
+    fn test_usage_summary() {
+        let mut tracker = UsageTracker::new();
+        tracker.record_access("anthropic");
+        tracker.record_access("anthropic");
+        tracker.record_access("github");
+
+        let summary = tracker.summary();
+        assert_eq!(summary.len(), 2);
+        assert_eq!(summary[0].provider, "anthropic");
+        assert_eq!(summary[0].access_count, 2);
     }
 }

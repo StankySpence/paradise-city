@@ -23,6 +23,8 @@ USAGE:
     python testtrack.py report --latest          # Latest report
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import secrets
@@ -671,6 +673,160 @@ class TestRunner:
         if reports:
             return json.loads(reports[0].read_text())
         return None
+
+    def _measure_coverage(self, test_results: list[TestCase]) -> dict:
+        """
+        Measure test coverage across Paradise City buildings.
+
+        Args:
+            test_results: List of test results to analyze
+
+        Returns:
+            Dictionary with coverage metrics:
+            - buildings_tested: List of building names with tests
+            - buildings_untested: List of building names without tests
+            - test_count_per_building: Dict mapping building name to test count
+            - pass_rate_per_building: Dict mapping building name to pass rate (0-100)
+        """
+        # Known buildings in Paradise City
+        known_buildings = [
+            "controltower", "factory", "port", "customs", "immigration",
+            "embassy", "rnd", "testtrack", "repairshop", "memory",
+            "museum", "locksmith", "postal", "infrastructure", "streetsweeper"
+        ]
+
+        # Track tests per building
+        building_tests = {building: [] for building in known_buildings}
+
+        # Categorize tests by building based on command or working_dir
+        for test in test_results:
+            detected_building = None
+
+            # Check working_dir first
+            if test.working_dir:
+                for building in known_buildings:
+                    if building in test.working_dir:
+                        detected_building = building
+                        break
+
+            # Check command if not found in working_dir
+            if not detected_building:
+                for building in known_buildings:
+                    if building in test.command:
+                        detected_building = building
+                        break
+
+            # Add to detected building
+            if detected_building:
+                building_tests[detected_building].append(test)
+
+        # Calculate metrics
+        test_count_per_building = {
+            building: len(tests)
+            for building, tests in building_tests.items()
+        }
+
+        buildings_tested = [
+            building for building, count in test_count_per_building.items()
+            if count > 0
+        ]
+
+        buildings_untested = [
+            building for building, count in test_count_per_building.items()
+            if count == 0
+        ]
+
+        pass_rate_per_building = {}
+        for building, tests in building_tests.items():
+            if tests:
+                passed = sum(1 for t in tests if t.status == TestStatus.PASSED)
+                pass_rate_per_building[building] = round(passed / len(tests) * 100, 1)
+            else:
+                pass_rate_per_building[building] = 0
+
+        return {
+            "buildings_tested": sorted(buildings_tested),
+            "buildings_untested": sorted(buildings_untested),
+            "test_count_per_building": test_count_per_building,
+            "pass_rate_per_building": pass_rate_per_building,
+        }
+
+    def generate_coverage_report(self) -> str:
+        """
+        Generate a markdown coverage report and save to testtrack/reports/coverage.md.
+
+        Returns:
+            The markdown report as a string
+        """
+        # Get all test results
+        all_results = self.results()
+
+        # Calculate coverage
+        coverage = self._measure_coverage(all_results)
+
+        # Build markdown report
+        lines = []
+        lines.append("# Paradise City Test Coverage Report")
+        lines.append(f"\nGenerated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
+        lines.append(f"\nTotal Tests: {len(all_results)}")
+        lines.append(f"Buildings Tested: {len(coverage['buildings_tested'])}/15")
+        lines.append(f"Buildings Untested: {len(coverage['buildings_untested'])}/15")
+
+        # Summary table
+        lines.append("\n## Coverage Summary")
+        lines.append("\n| Building | Tests | Pass Rate |")
+        lines.append("|----------|-------|-----------|")
+
+        for building in sorted(coverage["test_count_per_building"].keys()):
+            test_count = coverage["test_count_per_building"][building]
+            pass_rate = coverage["pass_rate_per_building"][building]
+            if test_count > 0:
+                lines.append(f"| {building} | {test_count} | {pass_rate}% |")
+            else:
+                lines.append(f"| {building} | 0 | N/A |")
+
+        # Untested buildings
+        if coverage["buildings_untested"]:
+            lines.append("\n## Untested Buildings")
+            for building in coverage["buildings_untested"]:
+                lines.append(f"- {building}")
+
+        # Recommendations
+        lines.append("\n## Recommendations")
+        if coverage["buildings_untested"]:
+            lines.append("\nPriority: Add tests for untested buildings:")
+            for building in coverage["buildings_untested"][:3]:  # Top 3
+                lines.append(f"- {building}")
+
+        # Low pass rate buildings
+        low_pass_buildings = [
+            (building, rate)
+            for building, rate in coverage["pass_rate_per_building"].items()
+            if coverage["test_count_per_building"][building] > 0 and rate < 80
+        ]
+        if low_pass_buildings:
+            lines.append("\nImprove test quality for:")
+            for building, rate in sorted(low_pass_buildings, key=lambda x: x[1])[:3]:
+                lines.append(f"- {building} ({rate}% pass rate)")
+
+        report = "\n".join(lines) + "\n"
+
+        # Save to file
+        coverage_path = self.testtrack_dir / "reports" / "coverage.md"
+        coverage_path.write_text(report)
+
+        return report
+
+    def get_untested_buildings(self) -> list[str]:
+        """
+        Get list of buildings that have no test files.
+
+        Returns:
+            List of building names without any tests
+        """
+        all_results = self.results()
+        coverage = self._measure_coverage(all_results)
+        return coverage["buildings_untested"]
 
 
 def main():

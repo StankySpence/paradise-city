@@ -163,17 +163,17 @@ class LearningLoop:
     def generate_recommendations(self) -> List[str]:
         """
         Generate improvement recommendations based on patterns.
-        
+
         Returns:
             List of recommendation strings
         """
         patterns = self.identify_patterns()
         recommendations = []
-        
+
         for pattern in patterns:
             success_rate = pattern.get("success_rate", 0.0)
             building = pattern.get("building", "unknown")
-            
+
             if success_rate < 0.5:
                 recommendations.append(
                     f"{building}: Low success rate ({success_rate:.1%}). "
@@ -184,7 +184,7 @@ class LearningLoop:
                     f"{building}: High success rate ({success_rate:.1%}). "
                     "Consider documenting best practices."
                 )
-        
+
         # Check for buildings with no outcomes (V3 architecture)
         all_buildings = {
             "factory", "postal", "testtrack", "repairshop",
@@ -198,8 +198,69 @@ class LearningLoop:
                 f"Buildings with no recorded outcomes: {', '.join(missing)}. "
                 "Consider adding outcome recording."
             )
-        
+
         return recommendations
+
+    def subscribe_to_grid(self) -> None:
+        """
+        Subscribe to Grid events to auto-capture learnings from ticket outcomes.
+
+        Best-effort subscription - doesn't fail if Grid unavailable.
+        """
+        try:
+            from controltower.grid import Grid
+
+            grid = Grid()
+
+            # Subscribe to ticket completion events
+            @grid.subscribe("factory.ticket.completed")
+            async def on_ticket_completed(event):
+                """Extract learning from completed ticket."""
+                try:
+                    ticket_id = event.data.get("ticket_id", "unknown")
+                    status = event.data.get("status", "unknown")
+                    duration_ms = event.data.get("duration_ms", 0)
+
+                    # Record as outcome
+                    outcome = Outcome(
+                        id=f"OUT-{ticket_id}",
+                        building=event.source or "unknown",
+                        work_item_id=ticket_id,
+                        success=(status == "completed"),
+                        context={"status": status},
+                        metrics={"duration_ms": duration_ms},
+                        timestamp=event.timestamp,
+                    )
+                    self.record_outcome(outcome)
+                except Exception:
+                    pass  # Best-effort, don't fail
+
+            # Subscribe to ticket failure events
+            @grid.subscribe("factory.ticket.failed")
+            async def on_ticket_failed(event):
+                """Extract learning from failed ticket."""
+                try:
+                    ticket_id = event.data.get("ticket_id", "unknown")
+                    error = event.data.get("error", "Unknown error")
+
+                    # Record as failed outcome
+                    outcome = Outcome(
+                        id=f"OUT-{ticket_id}",
+                        building=event.source or "unknown",
+                        work_item_id=ticket_id,
+                        success=False,
+                        context={"error": error},
+                        metrics={},
+                        timestamp=event.timestamp,
+                        root_cause=error,
+                    )
+                    self.record_outcome(outcome)
+                except Exception:
+                    pass  # Best-effort, don't fail
+
+        except Exception:
+            # Grid subscription is best-effort, don't fail if unavailable
+            pass
 
     def get_outcomes(
         self,

@@ -312,12 +312,17 @@ class AlertManager:
 
 class AnomalyDetector:
     """Detects anomalies in metrics using statistical methods."""
-    
+
     def __init__(self, log_path: Path = ANOMALIES_LOG):
         self.log_path = log_path
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.baseline_window = 100  # Number of samples for baseline
         self.sigma_threshold = 3.0  # Standard deviations for anomaly
+        self.anomaly_callbacks: list[Callable] = []
+
+    def register_callback(self, callback: Callable):
+        """Register a callback for anomaly events."""
+        self.anomaly_callbacks.append(callback)
     
     def detect(self, metric: Metric, historical_values: list[float]) -> Optional[Anomaly]:
         """Detect if a metric value is anomalous."""
@@ -357,9 +362,14 @@ class AnomalyDetector:
         return None
     
     def _log_anomaly(self, anomaly: Anomaly):
-        """Log an anomaly."""
+        """Log an anomaly and fire callbacks."""
         with open(self.log_path, "a") as f:
             f.write(json.dumps(anomaly.to_dict()) + "\n")
+        for cb in self.anomaly_callbacks:
+            try:
+                cb(anomaly)
+            except Exception as e:
+                print(f"[AnomalyDetector] Callback error: {e}")
     
     def get_recent_anomalies(self, limit: int = 50) -> list[Anomaly]:
         """Get recent anomalies."""

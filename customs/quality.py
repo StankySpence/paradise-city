@@ -5,10 +5,17 @@ Quality Checker - Validates output quality and triggers escalation.
 Checks output against quality thresholds and recommends escalation when needed.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Optional
 import re
+
+
+# Module-level quality log for tracking trends
+_quality_log: list[dict] = []
 
 
 class QualityDimension(Enum):
@@ -237,6 +244,99 @@ def check_quality(
 def should_escalate(quality_result: QualityResult) -> bool:
     """Check if quality result indicates escalation is needed."""
     return not quality_result.passed and quality_result.score < 0.5
+
+
+def record_quality_score(
+    request_id: str,
+    score: float,
+    dimensions: Optional[dict] = None,
+) -> None:
+    """
+    Record a quality score for tracking trends.
+
+    Args:
+        request_id: Unique identifier for the request
+        score: Overall quality score (0.0-1.0)
+        dimensions: Optional dict of dimension scores
+    """
+    record = {
+        "request_id": request_id,
+        "score": score,
+        "dimensions": dimensions or {},
+        "timestamp": datetime.now(),
+        "building": dimensions.get("building") if dimensions else None,
+    }
+    _quality_log.append(record)
+
+
+def get_quality_trends(
+    building: Optional[str] = None,
+    window_days: int = 7,
+) -> dict:
+    """
+    Get quality trends over time.
+
+    Args:
+        building: Optional building name to filter by
+        window_days: Number of days to look back (default: 7)
+
+    Returns:
+        Dict with keys: avg, min, max, count
+    """
+    cutoff = datetime.now() - timedelta(days=window_days)
+
+    # Filter records by time window and building
+    filtered = [
+        r for r in _quality_log
+        if r["timestamp"] >= cutoff
+        and (building is None or r.get("building") == building)
+    ]
+
+    if not filtered:
+        return {
+            "avg": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 0,
+        }
+
+    scores = [r["score"] for r in filtered]
+
+    return {
+        "avg": sum(scores) / len(scores),
+        "min": min(scores),
+        "max": max(scores),
+        "count": len(scores),
+    }
+
+
+def should_escalate_tier(building: str) -> bool:
+    """
+    Check if a building should escalate to a higher tier.
+
+    Returns True if average quality score for building is below 0.6
+    over last 10 requests.
+
+    Args:
+        building: Building name to check
+
+    Returns:
+        True if escalation recommended, False otherwise
+    """
+    # Get last 10 requests for this building
+    building_records = [
+        r for r in _quality_log
+        if r.get("building") == building
+    ]
+
+    # Take last 10
+    recent = building_records[-10:] if len(building_records) >= 10 else building_records
+
+    if not recent:
+        return False
+
+    avg_score = sum(r["score"] for r in recent) / len(recent)
+    return avg_score < 0.6
 
 
 if __name__ == "__main__":

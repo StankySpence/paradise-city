@@ -1,0 +1,47 @@
+{
+  "name": "REFLECTION",
+  "description": "Analyze Paradise City architecture, health, and code quality to propose improvements",
+  "use_case": "Self-improvement through structured analysis producing actionable proposals",
+  "modes": [51, 52, 53],
+  "agent_mix": {
+    "ollama": 1.0
+  },
+  "agents": [
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 51,
+      "role": "arch-reviewer",
+      "focus": "Analyze Paradise City codebase structure and identify gaps, dead code, missing integrations, and architectural inconsistencies. Compare against ARCHITECTURE_PLAN.md and CLAUDE.md. Output structured proposals with implementation plans including type, title, description, priority, target_building, and evidence."
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 52,
+      "role": "health-reviewer",
+      "focus": "Analyze feedback stats, trust levels, recent radar scan results, and operational health from controltower databases. Identify recurring failures, underperforming agents, and operational bottlenecks. Output structured proposals for fixes and optimizations including type, title, description, priority, target_building, and evidence."
+    },
+    {
+      "type": "researcher",
+      "provider": "ollama",
+      "model": "nemotron-3-nano",
+      "mode": 53,
+      "role": "code-reviewer",
+      "focus": "Scan for placeholder code (TODOs, 'Would do X' comments), unused imports, dead code paths, missing error handling, and incomplete implementations across Paradise City. Output structured proposals with exact file:line references including type, title, description, priority, target_building, and evidence."
+    }
+  ],
+  "synthesis": {
+    "method": "merge_proposals",
+    "min_agents": 2,
+    "consensus_threshold": 0.3,
+    "require_cross_provider": false,
+    "max_proposals": 5,
+    "min_confidence": 0.7,
+    "deduplicate": true,
+    "prioritize_by": ["impact", "effort_inverse"]
+  },
+  "completion_policy": "best_effort",
+  "timeout_seconds": 180
+}

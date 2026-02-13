@@ -19,7 +19,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator, Optional
 
-from embassy.base import Capability, StreamChunk
+from embassy.base import (
+    Capability,
+    CostEstimate,
+    EmbassyAdapter,
+    ExecutionRequest,
+    ExecutionResponse,
+    HealthStatus,
+    ModelInfo,
+    ProviderCapabilities,
+    ProviderType,
+    StreamChunk,
+)
 
 # Try to import MLX-LM
 try:
@@ -80,7 +91,7 @@ MODEL_CATALOG = {
 }
 
 
-class MLXAdapter:
+class MLXAdapter(EmbassyAdapter):
     """
     Adapter for MLX-LM local models on Apple Silicon.
 
@@ -88,13 +99,18 @@ class MLXAdapter:
     Falls back to Ollama if MLX is unavailable.
     """
 
-    def __init__(self, model_tier: str = "balanced"):
+    provider_name = "mlx"
+    provider_type = ProviderType.LOCAL
+
+    def __init__(self, model_tier: str = "balanced", use_port: bool = False):
         """
         Initialize the MLX adapter.
 
         Args:
             model_tier: Default tier (fast/balanced/powerful/code)
+            use_port: If True, delegate LLM calls to Port client
         """
+        super().__init__(use_port=use_port)
         self.default_tier = model_tier
         self._model = None
         self._tokenizer = None
@@ -106,13 +122,18 @@ class MLXAdapter:
         return MLX_AVAILABLE
 
     @property
-    def capabilities(self) -> set[Capability]:
+    def capabilities(self) -> ProviderCapabilities:
         """Return provider capabilities."""
-        return {
-            Capability.TEXT,
-            Capability.CODE,
-            Capability.STREAMING,
-        }
+        return ProviderCapabilities(
+            streaming=True,
+            tools=False,
+            multimodal=False,
+            batch=False,
+            embeddings=False,
+            max_context=128000,  # Llama 3.1 8B has 128K context
+            privacy_safe=True,  # Local provider
+            offline=True,
+        )
 
     def _load_model(self, tier: str = None) -> tuple:
         """Load or retrieve cached model for tier."""
@@ -130,13 +151,83 @@ class MLXAdapter:
         return self._model, self._tokenizer
 
     def _format_prompt(self, prompt: str, system: str = None) -> str:
-        """Format prompt for Llama-style models."""
+        """Format prompt using model's chat template when available."""
+        if self._tokenizer is not None and hasattr(self._tokenizer, "apply_chat_template"):
+            messages = []
+            if system:
+                messages.append({"role": "system", "content": system})
+            messages.append({"role": "user", "content": prompt})
+            try:
+                return self._tokenizer.apply_chat_template(
+                    messages, tokenize=False, add_generation_prompt=True
+                )
+            except Exception:
+                pass  # Fall through to manual formatting
+
+        # Llama 3 instruct format fallback
         parts = []
+        parts.append("<|begin_of_text|>")
         if system:
-            parts.append(f"<|system|>\n{system}</s>")
-        parts.append(f"<|user|>\n{prompt}</s>")
-        parts.append("<|assistant|>\n")
-        return "\n".join(parts)
+            parts.append(f"<|start_header_id|>system<|end_header_id|>\n\n{system}<|eot_id|>")
+        parts.append(f"<|start_header_id|>user<|end_header_id|>\n\n{prompt}<|eot_id|>")
+        parts.append("<|start_header_id|>assistant<|end_header_id|>\n\n")
+        return "".join(parts)
+
+    def execute(self, request: ExecutionRequest) -> ExecutionResponse:
+        """
+        Execute a task and return the response.
+
+        Args:
+            request: The execution request with task and parameters
+
+        Returns:
+            ExecutionResponse with the generated content and metadata
+        """
+        tier = request.metadata.get("tier") if request.metadata else None
+        tier = tier or self.default_tier
+
+        model, tokenizer = self._load_model(tier)
+        config = MODEL_CATALOG.get(tier, MODEL_CATALOG["balanced"])
+
+        system = request.metadata.get("system") if request.metadata else None
+        formatted = self._format_prompt(request.task, system)
+        start_time = time.time()
+
+        response = mlx_lm.generate(
+            model,
+            tokenizer,
+            prompt=formatted,
+            max_tokens=request.max_tokens,
+            temp=request.temperature,
+        )
+
+        elapsed_ms = int((time.time() - start_time) * 1000)
+
+        # Estimate tokens
+        input_tokens = self._estimate_tokens(formatted)
+        output_tokens = self._estimate_tokens(response)
+
+        audit_log("mlx_execute", {
+            "tier": tier,
+            "repo": self._loaded_repo,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "elapsed_ms": elapsed_ms,
+        })
+
+        return ExecutionResponse(
+            content=response,
+            model=config.name,
+            provider=self.provider_name,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost=0.0,  # Free local inference
+            latency_ms=elapsed_ms,
+            metadata={
+                "tier": tier,
+                "repo": self._loaded_repo,
+            },
+        )
 
     def query(
         self,
@@ -187,7 +278,41 @@ class MLXAdapter:
 
         return response
 
-    def execute_stream(
+    def execute_stream(self, request: ExecutionRequest) -> Iterator[StreamChunk]:
+        """
+        Stream response chunks from MLX model.
+
+        Args:
+            request: The execution request
+
+        Yields:
+            StreamChunk objects with partial responses
+        """
+        tier = request.metadata.get("tier") if request.metadata else None
+        tier = tier or self.default_tier
+
+        model, tokenizer = self._load_model(tier)
+        config = MODEL_CATALOG.get(tier, MODEL_CATALOG["balanced"])
+
+        system = request.metadata.get("system") if request.metadata else None
+        formatted = self._format_prompt(request.task, system)
+
+        for token in mlx_lm.stream_generate(
+            model,
+            tokenizer,
+            prompt=formatted,
+            max_tokens=request.max_tokens,
+            temp=request.temperature,
+        ):
+            yield StreamChunk(
+                content=token,
+                done=False,
+                model=config.name,
+            )
+
+        yield StreamChunk(content="", done=True, model=config.name)
+
+    def execute_stream_legacy(
         self,
         prompt: str,
         tier: str = None,
@@ -228,6 +353,42 @@ class MLXAdapter:
 
         yield StreamChunk(content="", done=True, model=self._loaded_repo)
 
+    def health_check(self) -> HealthStatus:
+        """
+        Check MLX availability.
+
+        Returns:
+            HealthStatus with availability and diagnostic info
+        """
+        start_time = time.time()
+
+        if not MLX_AVAILABLE:
+            return HealthStatus(
+                available=False,
+                latency_ms=-1,
+                models=[],
+                error="mlx-lm not installed",
+            )
+
+        try:
+            # Try loading the fast model as health check
+            self._load_model("fast")
+            latency_ms = int((time.time() - start_time) * 1000)
+
+            return HealthStatus(
+                available=True,
+                latency_ms=latency_ms,
+                models=list(MODEL_CATALOG.keys()),
+                version="mlx-lm",
+            )
+        except Exception as e:
+            return HealthStatus(
+                available=False,
+                latency_ms=-1,
+                models=[],
+                error=str(e),
+            )
+
     def health(self) -> dict:
         """
         Check MLX availability.
@@ -266,6 +427,51 @@ class MLXAdapter:
                 "latency_ms": -1,
                 "error": str(e),
             }
+
+    def get_models(self) -> list[ModelInfo]:
+        """
+        List available models with their capabilities.
+
+        Returns:
+            List of ModelInfo objects describing available models
+        """
+        models = []
+        for tier, config in MODEL_CATALOG.items():
+            models.append(ModelInfo(
+                name=config.name,
+                display_name=f"{config.name} ({tier})",
+                cost_per_1k_tokens=0.0,  # Free local inference
+                max_context=config.context_length,
+                capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING],
+                description=config.description,
+            ))
+        return models
+
+    def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
+        """
+        Estimate cost before execution.
+
+        Args:
+            request: The execution request to estimate
+
+        Returns:
+            CostEstimate with token and cost projections
+        """
+        tier = request.metadata.get("tier") if request.metadata else None
+        tier = tier or self.default_tier
+        config = MODEL_CATALOG.get(tier, MODEL_CATALOG["balanced"])
+
+        input_tokens = self._estimate_tokens(request.task)
+        output_tokens = min(request.max_tokens, 1000)
+
+        return CostEstimate(
+            provider=self.provider_name,
+            model=config.name,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            estimated_cost=0.0,
+            is_free=True,  # Local inference is free
+        )
 
     def list_models(self) -> list[str]:
         """List available tiers/models."""
@@ -328,7 +534,7 @@ Examples:
 
         try:
             if args.stream:
-                for chunk in adapter.execute_stream(
+                for chunk in adapter.execute_stream_legacy(
                     args.prompt,
                     tier=args.tier,
                     system=args.system,

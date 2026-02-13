@@ -103,7 +103,7 @@ class Sweeper:
         if self._checks_loaded:
             return
 
-        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography, execution_pipeline, data_flow
+        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography, execution_pipeline, data_flow, deep
         self._buildings_check = buildings.check_all_buildings
         self._state_check = state.check_state_files
         self._budget_check = budget.check_budget
@@ -116,6 +116,7 @@ class Sweeper:
         self._cartography_check = cartography.check_cartography  # Building diagrams
         self._execution_pipeline_check = execution_pipeline.run_check  # Phase 6: Factory → Immigration
         self._data_flow_check = data_flow.run_check  # Phase 6: Completion → Feedback → Trust → Memory
+        self._deep_analysis = deep.run_deep_analysis  # Deep analysis: circular imports, dead code, credential leaks, deprecated APIs
         self._checks_loaded = True
 
     def sweep(self, level: str = "standard") -> SweepReport:
@@ -160,12 +161,12 @@ class Sweeper:
         if sweep_level in (SweepLevel.DEEP, SweepLevel.FORENSIC):
             # Terminology check (kitchen -> factory)
             report.checks.append(self._terminology_check())
-            # Deep checks run the agent validation with more thorough analysis
-            report.checks.append(CheckResult(
-                name="deep_analysis",
-                status=CheckStatus.PASSED,
-                message="Deep analysis completed via standard agent checks",
-            ))
+            # Deep analysis: circular imports, dead code, credential leaks, deprecated APIs
+            deep_results = self._deep_analysis()
+            report.checks.append(deep_results["aggregated"])
+            # Optionally add individual checks as well for detailed reporting
+            for check_name, check_result in deep_results["individual"].items():
+                report.checks.append(check_result)
 
         # Calculate overall health
         report.completed_at = datetime.now()

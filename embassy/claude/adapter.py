@@ -21,9 +21,9 @@ Architecture (v3.0 - Port Integration):
     Set use_port=False for direct API access.
 
 Model Selection:
-    - claude-3-5-haiku: Fast, cost-effective for simple tasks
-    - claude-3-5-sonnet: Balanced performance and cost
-    - claude-3-opus: Most capable, best for complex reasoning
+    - claude-haiku-4-5: Fast, cost-effective for simple tasks
+    - claude-sonnet-4-5: Balanced performance and cost
+    - claude-opus-4-6: Most capable, adaptive thinking, 1M context
 """
 
 import argparse
@@ -60,54 +60,54 @@ class ModelConfig:
 
 # Claude model catalog with pricing (per 1K tokens)
 CLAUDE_MODELS = {
-    "claude-3-5-haiku-latest": ModelConfig(
-        name="claude-3-5-haiku-latest",
-        display_name="Claude 3.5 Haiku",
+    "claude-haiku-4-5-20251001": ModelConfig(
+        name="claude-haiku-4-5-20251001",
+        display_name="Claude 4.5 Haiku",
         cost_per_1k_input=0.0008,
         cost_per_1k_output=0.004,
         max_tokens=200000,
         description="Fast, cost-effective for simple tasks",
     ),
-    "claude-3-5-sonnet-latest": ModelConfig(
-        name="claude-3-5-sonnet-latest",
-        display_name="Claude 3.5 Sonnet",
+    "claude-sonnet-4-5-20250929": ModelConfig(
+        name="claude-sonnet-4-5-20250929",
+        display_name="Claude 4.5 Sonnet",
         cost_per_1k_input=0.003,
         cost_per_1k_output=0.015,
         max_tokens=200000,
         description="Balanced performance and cost",
     ),
-    "claude-3-opus-latest": ModelConfig(
-        name="claude-3-opus-latest",
-        display_name="Claude 3 Opus",
+    "claude-opus-4-6": ModelConfig(
+        name="claude-opus-4-6",
+        display_name="Claude Opus 4.6",
         cost_per_1k_input=0.015,
         cost_per_1k_output=0.075,
-        max_tokens=200000,
-        description="Most capable, best for complex reasoning",
+        max_tokens=1000000,
+        description="Most capable, adaptive thinking, 1M context",
     ),
     # Legacy aliases for backward compatibility
     "claude-haiku": ModelConfig(
-        name="claude-3-5-haiku-latest",
+        name="claude-haiku-4-5-20251001",
         display_name="Claude Haiku (alias)",
         cost_per_1k_input=0.0008,
         cost_per_1k_output=0.004,
         max_tokens=200000,
-        description="Alias for claude-3-5-haiku-latest",
+        description="Alias for claude-haiku-4-5-20251001",
     ),
     "claude-sonnet": ModelConfig(
-        name="claude-3-5-sonnet-latest",
+        name="claude-sonnet-4-5-20250929",
         display_name="Claude Sonnet (alias)",
         cost_per_1k_input=0.003,
         cost_per_1k_output=0.015,
         max_tokens=200000,
-        description="Alias for claude-3-5-sonnet-latest",
+        description="Alias for claude-sonnet-4-5-20250929",
     ),
     "claude-opus": ModelConfig(
-        name="claude-3-opus-latest",
+        name="claude-opus-4-6",
         display_name="Claude Opus (alias)",
         cost_per_1k_input=0.015,
         cost_per_1k_output=0.075,
-        max_tokens=200000,
-        description="Alias for claude-3-opus-latest",
+        max_tokens=1000000,
+        description="Alias for claude-opus-4-6",
     ),
 }
 
@@ -187,7 +187,7 @@ class ClaudeAdapter:
             Result dict compatible with execute() format
         """
         prompt = task.get("prompt", "")
-        model_name = task.get("model", "claude-3-5-sonnet-latest")
+        model_name = task.get("model", "claude-sonnet-4-5-20250929")
         max_tokens = task.get("max_tokens", 4096)
         temperature = task.get("temperature", 0.7)
         system = task.get("system")
@@ -195,7 +195,7 @@ class ClaudeAdapter:
         # Resolve model config for cost calculation
         model_config = CLAUDE_MODELS.get(model_name)
         if not model_config:
-            model_config = CLAUDE_MODELS["claude-3-5-sonnet-latest"]
+            model_config = CLAUDE_MODELS["claude-sonnet-4-5-20250929"]
 
         start_time = time.time()
 
@@ -292,7 +292,7 @@ class ClaudeAdapter:
         Args:
             task: Task dict with keys:
                 - prompt: The prompt to send (required)
-                - model: Model name (default: claude-3-5-sonnet-latest)
+                - model: Model name (default: claude-sonnet-4-5-20250929)
                 - max_tokens: Maximum output tokens (default: 4096)
                 - temperature: Sampling temperature (optional)
                 - system: System prompt (optional)
@@ -319,7 +319,7 @@ class ClaudeAdapter:
         # Fall back to direct API for streaming or when Port is disabled
         client = self._get_client()
 
-        model_name = task.get("model", "claude-3-5-sonnet-latest")
+        model_name = task.get("model", "claude-sonnet-4-5-20250929")
 
         # Resolve aliases
         model_config = CLAUDE_MODELS.get(model_name)
@@ -327,7 +327,7 @@ class ClaudeAdapter:
             actual_model = model_config.name
         else:
             actual_model = model_name
-            model_config = CLAUDE_MODELS.get("claude-3-5-sonnet-latest")
+            model_config = CLAUDE_MODELS.get("claude-sonnet-4-5-20250929")
 
         max_tokens = task.get("max_tokens", 4096)
 
@@ -441,13 +441,13 @@ class ClaudeAdapter:
         if not prompt:
             raise ValueError("Task must include 'prompt' field")
 
-        model_name = task.get("model", "claude-3-5-sonnet-latest")
+        model_name = task.get("model", "claude-sonnet-4-5-20250929")
         model_config = CLAUDE_MODELS.get(model_name)
         if model_config:
             actual_model = model_config.name
         else:
             actual_model = model_name
-            model_config = CLAUDE_MODELS.get("claude-3-5-sonnet-latest")
+            model_config = CLAUDE_MODELS.get("claude-sonnet-4-5-20250929")
 
         max_tokens = task.get("max_tokens", 4096)
         messages = [{"role": "user", "content": prompt}]
@@ -535,11 +535,11 @@ class ClaudeAdapter:
                 - is_free: Whether the task is free
         """
         prompt = task.get("prompt", "")
-        model_name = task.get("model", "claude-3-5-sonnet-latest")
+        model_name = task.get("model", "claude-sonnet-4-5-20250929")
 
         model_config = CLAUDE_MODELS.get(model_name)
         if not model_config:
-            model_config = CLAUDE_MODELS["claude-3-5-sonnet-latest"]
+            model_config = CLAUDE_MODELS["claude-sonnet-4-5-20250929"]
 
         # Estimate tokens (Claude uses ~4 chars per token)
         input_tokens = len(prompt) // 4
@@ -588,7 +588,7 @@ class ClaudeAdapter:
             # Make a minimal API call to verify connectivity
             # Using a very short prompt to minimize cost
             client.messages.create(
-                model="claude-3-5-haiku-latest",
+                model="claude-haiku-4-5-20251001",
                 max_tokens=1,
                 messages=[{"role": "user", "content": "hi"}],
             )
@@ -642,7 +642,7 @@ class ClaudeAdapter:
 
         Args:
             prompt: The prompt to send
-            model: Model to use (default: claude-3-5-sonnet-latest)
+            model: Model to use (default: claude-sonnet-4-5-20250929)
             stream: Whether to stream response
 
         Returns:
@@ -651,7 +651,7 @@ class ClaudeAdapter:
         result = self.execute(
             {
                 "prompt": prompt,
-                "model": model or "claude-3-5-sonnet-latest",
+                "model": model or "claude-sonnet-4-5-20250929",
                 "stream": stream,
             }
         )
@@ -670,7 +670,7 @@ def main():
         epilog="""
 Examples:
     python adapter.py query "what is 2+2"
-    python adapter.py query "analyze this code" --model claude-3-opus-latest
+    python adapter.py query "analyze this code" --model claude-opus-4-6
     python adapter.py health
     python adapter.py models
     python adapter.py estimate --task "complex analysis task"
@@ -683,7 +683,7 @@ Examples:
     query_parser = subparsers.add_parser("query", help="Query Claude")
     query_parser.add_argument("prompt", help="Prompt to send")
     query_parser.add_argument(
-        "--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use"
+        "--model", "-m", default="claude-sonnet-4-5-20250929", help="Model to use"
     )
     query_parser.add_argument("--stream", action="store_true", help="Stream response")
     query_parser.add_argument("--json", action="store_true", help="Output as JSON")
@@ -699,7 +699,7 @@ Examples:
     estimate_parser = subparsers.add_parser("estimate", help="Estimate task cost")
     estimate_parser.add_argument("--task", "-t", required=True, help="Task description")
     estimate_parser.add_argument(
-        "--model", "-m", default="claude-3-5-sonnet-latest", help="Model to use"
+        "--model", "-m", default="claude-sonnet-4-5-20250929", help="Model to use"
     )
 
     args = parser.parse_args()

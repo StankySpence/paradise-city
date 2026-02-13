@@ -15,6 +15,8 @@ Usage:
     python orchestrator.py watchdog  # Run as daemon
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import sqlite3
@@ -32,6 +34,7 @@ _work_registry = None
 _feedback = None
 _memory_integration = None
 _slack_alerter = None
+_memory_v2 = None
 
 
 def _get_slack_alerter():
@@ -115,6 +118,18 @@ def get_memory_integration():
         except ImportError:
             _memory_integration = None
     return _memory_integration
+
+
+def get_memory_v2():
+    """Lazily load the MemoryV2 for direct memory recording."""
+    global _memory_v2
+    if _memory_v2 is None:
+        try:
+            from memory.v2 import MemoryV2
+            _memory_v2 = MemoryV2()
+        except ImportError:
+            _memory_v2 = None
+    return _memory_v2
 
 
 def get_escalation_engine():
@@ -672,6 +687,21 @@ class Orchestrator:
         if mem_integration:
             mem_integration.persist_outcome(ticket, success=False, error=reason)
 
+        # Add to Memory v2 as pitfall (threshold exceeded is a critical pattern to learn)
+        try:
+            memory = get_memory_v2()
+            if memory:
+                learning = self._extract_learning(ticket, success=False, error=reason)
+                station = ticket.station or "factory"
+                memory.add(
+                    content=learning,
+                    tags=[station, "abort", "pitfall", "threshold_exceeded"],
+                    importance=2.0,  # Highest importance - threshold violations are critical learnings
+                )
+        except Exception as e:
+            # Memory failures should not break ticket completion
+            print(f"Warning: Could not record to memory: {e}")
+
         # Save to failed plates with reason
         ticket_data = ticket.to_dict()
         ticket_data["abort_reason"] = reason
@@ -723,6 +753,21 @@ class Orchestrator:
         mem_integration = get_memory_integration()
         if mem_integration:
             mem_integration.persist_outcome(ticket, success=False, error=error)
+
+        # Add to Memory v2 as pitfall for pattern learning
+        try:
+            memory = get_memory_v2()
+            if memory:
+                learning = self._extract_learning(ticket, success=False, error=error)
+                station = ticket.station or "factory"
+                memory.add(
+                    content=learning,
+                    tags=[station, "failure", "pitfall", "ticket_failure"],
+                    importance=1.5,  # Higher importance for failures to learn from
+                )
+        except Exception as e:
+            # Memory failures should not break ticket completion
+            print(f"Warning: Could not record to memory: {e}")
 
         # Save to failed plates with error
         ticket_data = ticket.to_dict()
@@ -778,6 +823,21 @@ class Orchestrator:
         if mem_integration:
             mem_integration.persist_outcome(ticket, success=True)
 
+        # Add to Memory v2 for pattern learning
+        try:
+            memory = get_memory_v2()
+            if memory:
+                learning = self._extract_learning(ticket, success=True)
+                station = ticket.station or "factory"
+                memory.add(
+                    content=learning,
+                    tags=[station, "success", "ticket_completion"],
+                    importance=1.0,  # Base importance for successes
+                )
+        except Exception as e:
+            # Memory failures should not break ticket completion
+            print(f"Warning: Could not record to memory: {e}")
+
         # Save to success plates
         path = PLATES_DIR / "success" / f"{ticket.id}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -824,6 +884,42 @@ class Orchestrator:
             )
         except Exception as e:
             print(f"Warning: Could not send to TestTrack: {e}")
+
+    def _extract_learning(self, ticket: Ticket, success: bool, error: Optional[str] = None) -> str:
+        """
+        Extract a concise learning summary from ticket results.
+
+        Args:
+            ticket: The completed/failed/aborted ticket
+            success: Whether the ticket succeeded
+            error: Error message if failed
+
+        Returns:
+            Concise learning string summarizing what happened
+        """
+        # Calculate metrics
+        duration = 0.0
+        if ticket.started_at and ticket.completed_at:
+            duration = (ticket.completed_at - ticket.started_at).total_seconds()
+
+        station = ticket.station or "unknown"
+        priority = ticket.priority.name
+
+        # Build learning string
+        outcome = "Success" if success else "Failed"
+        parts = [
+            f"{outcome}: {ticket.description[:80]}",
+            f"Station: {station}, Priority: {priority}",
+            f"Duration: {duration:.1f}s, Cost: ${ticket.cost:.2f}, Turns: {ticket.turns}",
+        ]
+
+        if error:
+            parts.append(f"Error: {error[:100]}")
+
+        if ticket.retries > 0:
+            parts.append(f"Retries: {ticket.retries}")
+
+        return " | ".join(parts)
 
     def _record_outcome(self, ticket: Ticket, success: bool, error: Optional[str] = None) -> None:
         """

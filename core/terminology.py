@@ -13,6 +13,7 @@ Usage:
     # Get station description
     desc = STATIONS.get("builder", "Unknown station")
 """
+from __future__ import annotations
 
 from typing import Dict, List
 

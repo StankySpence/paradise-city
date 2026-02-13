@@ -32,6 +32,23 @@ from typing import Any, Callable, Coroutine, Optional
 from collections import defaultdict
 import uuid
 
+# Annex definitions — single source of truth for annex→buildings mapping.
+# Mirrors the "annex" field in config/buildings.json.
+ANNEX_MAP: dict[str, list[str]] = {
+    "command": ["controltower"],
+    "factory": ["factory", "rnd"],
+    "qa": ["testtrack", "repairshop"],
+    "port": ["port", "customs", "immigration", "embassy"],
+    "commons": ["memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper"],
+}
+
+# Reverse lookup: building → annex
+BUILDING_TO_ANNEX: dict[str, str] = {
+    building: annex
+    for annex, buildings in ANNEX_MAP.items()
+    for building in buildings
+}
+
 # Grid state directory
 GRID_STATE_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "grid"
 
@@ -287,6 +304,61 @@ class Grid:
         """Get registered handlers by pattern."""
         return {pattern: len(handlers) for pattern, handlers in self._handlers.items()}
 
+    # -- Annex-aware helpers --------------------------------------------------
+
+    @staticmethod
+    def get_annex(building: str) -> str:
+        """Return the annex a building belongs to, or 'unknown'."""
+        return BUILDING_TO_ANNEX.get(building, "unknown")
+
+    @staticmethod
+    def buildings_in_annex(annex: str) -> list[str]:
+        """Return all buildings in a given annex."""
+        return list(ANNEX_MAP.get(annex, []))
+
+    async def publish_annex(
+        self,
+        annex: str,
+        subtopic: str,
+        data: dict,
+        source: Optional[str] = None,
+    ) -> GridEvent:
+        """
+        Publish an event scoped to an annex.
+
+        Topic becomes: annex.<annex>.<subtopic>
+        All buildings in the annex that subscribed to annex.<annex>.# will receive it.
+
+        Args:
+            annex:    Annex name (command, factory, qa, port, commons)
+            subtopic: Event subtopic (e.g., "coordination.needed")
+            data:     Event payload
+            source:   Source building
+
+        Returns:
+            The published event
+        """
+        topic = f"annex.{annex}.{subtopic}"
+        return await self.publish(topic, data, source=source)
+
+    def subscribe_annex(
+        self,
+        annex: str,
+        handler: Optional[EventHandler] = None,
+    ) -> Callable:
+        """
+        Subscribe to all events within an annex.
+
+        Equivalent to subscribing to pattern: annex.<annex>.#
+
+        Can be used as decorator:
+            @grid.subscribe_annex("factory")
+            async def on_factory_annex(event):
+                ...
+        """
+        pattern = f"annex.{annex}.#"
+        return self.subscribe(pattern, handler)
+
 
 # =============================================================================
 # Singleton and Convenience Functions
@@ -333,6 +405,21 @@ def publish_sync(
     return get_grid().publish_sync(topic, data, source)
 
 
+async def publish_annex(
+    annex: str,
+    subtopic: str,
+    data: dict,
+    source: Optional[str] = None,
+) -> GridEvent:
+    """Convenience: publish an annex-scoped event."""
+    return await get_grid().publish_annex(annex, subtopic, data, source)
+
+
+def subscribe_annex(annex: str) -> Callable:
+    """Convenience decorator: subscribe to all events in an annex."""
+    return get_grid().subscribe_annex(annex)
+
+
 # =============================================================================
 # Standard Topics
 # =============================================================================
@@ -362,6 +449,51 @@ TOPIC_TEST_FAILED = "testtrack.test.failed"
 # Infrastructure events
 TOPIC_DISPATCH_UPDATED = "infrastructure.dispatch.updated"
 TOPIC_BRIEFING_READY = "infrastructure.briefing.ready"
+
+# Annex-level events (cross-building coordination within an annex)
+TOPIC_ANNEX_BROADCAST = "annex.{annex}.broadcast"        # Broadcast to all buildings in annex
+TOPIC_ANNEX_COORDINATION = "annex.{annex}.coordination"  # Coordination request within annex
+TOPIC_ANNEX_HEALTH = "annex.{annex}.health"              # Annex-wide health status
+TOPIC_CROSS_ANNEX = "annex.cross.{source_annex}.{dest_annex}"  # Cross-annex routing via Postal
+
+# Immigration events
+TOPIC_AGENT_SPAWNED = "immigration.agent.spawned"
+TOPIC_AGENT_COMPLETED = "immigration.agent.completed"
+
+# Postal events
+TOPIC_ESCALATION_CREATED = "postal.escalation.created"
+TOPIC_APPROVAL_RESOLVED = "postal.approval.resolved"
+
+# Memory events
+TOPIC_PATTERN_DETECTED = "memory.pattern.detected"
+
+# Street Sweeper events
+TOPIC_HEALTH_CHECKED = "streetsweeper.health.checked"
+
+# R&D events
+TOPIC_EXPERIMENT_STARTED = "rnd.experiment.started"
+TOPIC_EXPERIMENT_COMPLETED = "rnd.experiment.completed"
+
+# Repair Shop events
+TOPIC_CASE_OPENED = "repairshop.case.opened"
+TOPIC_CASE_RESOLVED = "repairshop.case.resolved"
+
+# Locksmith events
+TOPIC_CREDENTIAL_ROTATED = "locksmith.credential.rotated"
+
+# Museum events
+TOPIC_ARTIFACT_ARCHIVED = "museum.artifact.archived"
+
+# Port events
+TOPIC_SHIPMENT_RECEIVED = "port.shipment.received"
+TOPIC_SHIPMENT_DISPATCHED = "port.shipment.dispatched"
+
+# Customs events
+TOPIC_INSPECTION_COMPLETED = "customs.inspection.completed"
+
+# Embassy events
+TOPIC_REQUEST_SENT = "embassy.request.sent"
+TOPIC_RESPONSE_RECEIVED = "embassy.response.received"
 
 
 if __name__ == "__main__":

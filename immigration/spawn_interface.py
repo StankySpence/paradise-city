@@ -179,10 +179,16 @@ class SpawnManager:
         # Check token budget if specified
         if GOVERNOR_AVAILABLE and request.token_budget is not None:
             governor = _get_governor()
-            allowed, message, tokens_used = governor.check_token_budget(
+            result = governor.check_token_budget(
                 ticket_id=request.ticket_id,
                 token_budget=request.token_budget,
             )
+            # Handle both old (3-tuple) and new (4-tuple) return values
+            if len(result) == 4:
+                allowed, message, tokens_used, remaining = result
+            else:
+                allowed, message, tokens_used = result
+                remaining = 0
             if not allowed:
                 logger.warning(f"Token budget check failed: {message}")
                 return SpawnResult(success=False, error=message)
@@ -328,6 +334,25 @@ async def request_spawn(request: SpawnRequest) -> SpawnResult:
     """
     manager = get_spawn_manager()
     return await manager.spawn(request)
+
+
+def get_spawn_status() -> dict:
+    """Get spawn system status for health checks."""
+    try:
+        spawner = Spawner()
+        status = spawner.status()
+        return {
+            "available": status.get("claude_available", False),
+            "active_workers": status.get("active_workers", 0),
+            "governor": GOVERNOR_AVAILABLE,
+            "grid": GRID_AVAILABLE,
+        }
+    except Exception as e:
+        return {
+            "available": False,
+            "active_workers": 0,
+            "error": str(e),
+        }
 
 
 # Synchronous wrapper for non-async contexts

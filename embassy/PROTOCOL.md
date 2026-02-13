@@ -1,5 +1,14 @@
 # Embassy Building Protocol
 
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Operational State** | Active |
+| **Completion** | 85% |
+| **Last Updated** | 2026-02-13 |
+| **Known Issues** | Antigrav/Kiro adapters are experimental (env-var gated). Grok/MLX being standardized to EmbassyAdapter ABC. |
+
 ## Purpose
 
 Embassy manages all connections to external AI providers. It provides a unified interface for communicating with different LLM providers while handling the complexity of provider-specific protocols, authentication, and error handling.
@@ -32,11 +41,13 @@ Embassy manages all connections to external AI providers. It provides a unified 
 
 ## Supported Providers
 
-| Provider | Adapter | Status |
-|----------|---------|--------|
-| Ollama | `ollama_adapter.py` | Primary (local, FREE) |
-| Claude | `claude_adapter.py` | Secondary (cloud) |
-| OpenAI | `openai_adapter.py` | Tertiary (cloud) |
+| Provider | Adapter | Status | Used By |
+|----------|---------|--------|---------|
+| Ollama | `ollama_adapter.py` | Primary (local, FREE) | Port, SwarmEngine (`ollama`) |
+| Claude | `claude_adapter.py` | Secondary (cloud) | Port, SwarmEngine (`claude`) |
+| OpenAI | `openai_adapter.py` | Tertiary (cloud) | Port |
+
+**Note:** `claude-native` swarm provider uses Claude Code CLI subprocess directly, bypassing Embassy adapters.
 
 ## Interfaces
 
@@ -61,6 +72,7 @@ Embassy manages all connections to external AI providers. It provides a unified 
 | Building | Integration |
 |----------|-------------|
 | Factory | Receives completion requests |
+| Immigration | Swarm agents use Claude adapter via Port |
 | Locksmith | Retrieves provider credentials |
 | Governor | Reports costs, receives budget limits |
 | Street Sweeper | Responds to health probes |

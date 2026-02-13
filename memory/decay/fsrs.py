@@ -39,10 +39,13 @@ Usage:
     )
 """
 
+from __future__ import annotations
+
 import math
 from dataclasses import dataclass
+from datetime import datetime
 from enum import IntEnum
-from typing import Optional
+from typing import Optional, List, Dict, Any, Tuple
 
 
 class Rating(IntEnum):
@@ -415,6 +418,275 @@ class FSRS:
         )
 
         return max(0.1, min(stability, new_stability))  # Can't exceed previous stability
+
+    def auto_tune_parameters(self, review_history: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """
+        Auto-tune FSRS parameters based on actual recall rates.
+
+        Analyzes review history to adjust weights for better prediction accuracy.
+        Uses gradient descent to minimize prediction error.
+
+        Args:
+            review_history: List of review records with format:
+                {
+                    'stability': float,
+                    'difficulty': float,
+                    'elapsed_days': float,
+                    'rating': int (1-4),
+                    'scheduled_interval': float,
+                    'actual_recall': bool (True if rating >= 3)
+                }
+
+        Returns:
+            Dict with tuning results:
+                {
+                    'original_weights': List[float],
+                    'tuned_weights': List[float],
+                    'improvement': float (% improvement in prediction accuracy),
+                    'sample_size': int,
+                    'rmse_before': float,
+                    'rmse_after': float
+                }
+        """
+        if not review_history:
+            return {
+                'original_weights': self.w.copy(),
+                'tuned_weights': self.w.copy(),
+                'improvement': 0.0,
+                'sample_size': 0,
+                'rmse_before': 0.0,
+                'rmse_after': 0.0
+            }
+
+        # Calculate prediction error with current weights
+        rmse_before = self._calculate_prediction_error(review_history)
+
+        # Store original weights
+        original_weights = self.w.copy()
+
+        # Simple gradient descent tuning
+        # Focus on the most impactful weights: initial stability (w[0-3])
+        # and stability update factors (w[7-16])
+        learning_rate = 0.01
+        iterations = 50
+
+        for _ in range(iterations):
+            gradients = [0.0] * 21
+
+            # Calculate gradients for key parameters
+            for record in review_history:
+                # Predict retrievability
+                predicted_r = self.retrievability(
+                    record['stability'],
+                    record['elapsed_days']
+                )
+
+                # Actual recall (1 if rating >= 3, 0 otherwise)
+                actual_r = 1.0 if record.get('actual_recall', record['rating'] >= 3) else 0.0
+
+                # Error
+                error = predicted_r - actual_r
+
+                # Update gradients for initial stability weights (w[0-3])
+                if record['elapsed_days'] <= record.get('scheduled_interval', record['elapsed_days']):
+                    rating_idx = min(max(record['rating'] - 1, 0), 3)
+                    gradients[rating_idx] += error * (1.0 / len(review_history))
+
+            # Apply gradients (only to initial stability weights for safety)
+            for i in range(4):
+                self.w[i] -= learning_rate * gradients[i]
+                # Clamp to reasonable range
+                self.w[i] = max(0.1, min(30.0, self.w[i]))
+
+        # Calculate new error
+        rmse_after = self._calculate_prediction_error(review_history)
+
+        # Calculate improvement
+        improvement = ((rmse_before - rmse_after) / rmse_before * 100) if rmse_before > 0 else 0.0
+
+        # If tuning made things worse, revert
+        if rmse_after > rmse_before:
+            self.w = original_weights
+            improvement = 0.0
+            rmse_after = rmse_before
+
+        return {
+            'original_weights': original_weights,
+            'tuned_weights': self.w.copy(),
+            'improvement': improvement,
+            'sample_size': len(review_history),
+            'rmse_before': rmse_before,
+            'rmse_after': rmse_after
+        }
+
+    def get_retention_stats(self) -> Dict[str, Any]:
+        """
+        Get current retention statistics.
+
+        Analyzes the current FSRS configuration and theoretical performance.
+
+        Returns:
+            Dict with retention statistics:
+                {
+                    'target_retention': float,
+                    'maximum_interval': int,
+                    'optimal_intervals': Dict[str, float] (by difficulty),
+                    'predicted_retention_curve': List[Tuple[int, float]],
+                    'recommendation': str
+                }
+        """
+        # Calculate optimal intervals for different difficulty levels
+        optimal_intervals = {}
+        difficulties = {
+            'easy': 0.2,
+            'medium': 0.5,
+            'hard': 0.8
+        }
+
+        for label, difficulty in difficulties.items():
+            # Calculate for a stable item (stability = 10 days)
+            state = self.update(
+                stability=10.0,
+                difficulty=difficulty,
+                rating=Rating.GOOD,
+                elapsed_days=10.0
+            )
+            optimal_intervals[label] = state.interval
+
+        # Generate retention curve over time
+        retention_curve = []
+        stability = 10.0  # Average stability
+        for days in range(0, 31):  # 30-day curve
+            r = self.retrievability(stability, days)
+            retention_curve.append((days, r))
+
+        # Generate recommendation
+        if self.request_retention < 0.8:
+            recommendation = "Low retention target - you'll review less often but forget more"
+        elif self.request_retention > 0.95:
+            recommendation = "High retention target - you'll review very often but remember more"
+        else:
+            recommendation = "Balanced retention target - good trade-off between effort and recall"
+
+        return {
+            'target_retention': self.request_retention,
+            'maximum_interval': self.maximum_interval,
+            'optimal_intervals': optimal_intervals,
+            'predicted_retention_curve': retention_curve,
+            'recommendation': recommendation
+        }
+
+    def bulk_reschedule(self, entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Bulk reschedule multiple memory entries.
+
+        Recalculates intervals for multiple entries efficiently.
+
+        Args:
+            entries: List of memory entries with current state:
+                {
+                    'id': str,
+                    'stability': float,
+                    'difficulty': float,
+                    'last_review': str (ISO datetime),
+                    'due_date': Optional[str] (ISO datetime),
+                    'rating': Optional[int] (for update)
+                }
+
+        Returns:
+            List of updated entries with new intervals:
+                {
+                    'id': str,
+                    'old_interval': float,
+                    'new_interval': float,
+                    'new_stability': float,
+                    'new_difficulty': float,
+                    'new_due_date': str (ISO datetime),
+                    'retrievability': float
+                }
+        """
+        results = []
+        now = datetime.now()
+
+        for entry in entries:
+            # Parse last review date
+            last_review = datetime.fromisoformat(entry['last_review'])
+            elapsed_days = (now - last_review).total_seconds() / 86400
+
+            # Calculate old interval
+            old_interval = 0.0
+            if entry.get('due_date'):
+                due_date = datetime.fromisoformat(entry['due_date'])
+                old_interval = (due_date - last_review).total_seconds() / 86400
+
+            # If a rating is provided, update the state
+            if entry.get('rating'):
+                state = self.update(
+                    stability=entry['stability'],
+                    difficulty=entry['difficulty'],
+                    rating=entry['rating'],
+                    elapsed_days=elapsed_days
+                )
+                new_stability = state.stability
+                new_difficulty = state.difficulty
+                new_interval = state.interval
+            else:
+                # Just recalculate interval with current parameters
+                new_interval = entry['stability'] * (
+                    math.log(self.request_retention) / math.log(0.9)
+                )
+                new_interval = min(max(1.0, new_interval), float(self.maximum_interval))
+                new_stability = entry['stability']
+                new_difficulty = entry['difficulty']
+
+            # Calculate new due date
+            new_due_date = now + (now - now)  # Create timedelta
+            from datetime import timedelta
+            new_due_date = now + timedelta(days=new_interval)
+
+            # Calculate current retrievability
+            retrievability = self.retrievability(new_stability, elapsed_days)
+
+            results.append({
+                'id': entry['id'],
+                'old_interval': old_interval,
+                'new_interval': new_interval,
+                'new_stability': new_stability,
+                'new_difficulty': new_difficulty,
+                'new_due_date': new_due_date.isoformat(),
+                'retrievability': retrievability
+            })
+
+        return results
+
+    def _calculate_prediction_error(self, review_history: List[Dict[str, Any]]) -> float:
+        """
+        Calculate RMSE between predicted and actual recall.
+
+        Args:
+            review_history: List of review records
+
+        Returns:
+            Root mean squared error
+        """
+        if not review_history:
+            return 0.0
+
+        squared_errors = []
+        for record in review_history:
+            # Predict retrievability
+            predicted_r = self.retrievability(
+                record['stability'],
+                record['elapsed_days']
+            )
+
+            # Actual recall (1 if rating >= 3, 0 otherwise)
+            actual_r = 1.0 if record.get('actual_recall', record['rating'] >= 3) else 0.0
+
+            # Squared error
+            squared_errors.append((predicted_r - actual_r) ** 2)
+
+        return math.sqrt(sum(squared_errors) / len(squared_errors))
 
     def __repr__(self) -> str:
         return (

@@ -1,4 +1,7 @@
 """Agent lifecycle orchestrator for Paradise City."""
+from __future__ import annotations
+
+import json
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -21,6 +24,10 @@ class SpawnContext:
     working_memory: list = field(default_factory=list)
     working_memory_message: str = ""
     _injected_memory_ids: list = field(default_factory=list)
+    # Model/cost tracking
+    model: str = ""
+    provider: str = ""
+    tier: str = "balanced"
 
 @dataclass
 class CompletionResult:
@@ -32,6 +39,12 @@ class CompletionResult:
     summary: str
     error: Optional[str] = None
     duration_seconds: float = 0.0
+    # Actual cost/token data from port response
+    cost: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    model: str = ""
+    provider: str = ""
 
 class LifecycleOrchestrator:
     """
@@ -52,6 +65,14 @@ class LifecycleOrchestrator:
         self._memory_query_builder = None
         self._memory_formatter = None
         self._metrics_collector = None
+        # Shift tracking
+        self._shift_data = {
+            "completed_tickets": [],
+            "errors": [],
+            "patterns": [],
+            "started_at": datetime.utcnow().isoformat(),
+        }
+        self._shifts_dir = Path.home() / ".autonomous/paradise-city/controltower/shifts"
 
     @property
     def charter_loader(self):
@@ -310,6 +331,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         summary: str,
         error: Optional[str] = None,
         duration_seconds: float = 0.0,
+        cost: float = 0.0,
+        tokens_in: int = 0,
+        tokens_out: int = 0,
+        model: str = "",
+        provider: str = "",
     ) -> CompletionResult:
         """
         Record agent completion with feedback and learning.
@@ -320,10 +346,20 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             summary: Summary of what was accomplished
             error: Error message if failed
             duration_seconds: How long the task took
+            cost: Actual cost in USD from port response
+            tokens_in: Input tokens consumed
+            tokens_out: Output tokens generated
+            model: Model used (e.g. "sonnet-4", "nemotron-3-nano")
+            provider: Provider used (e.g. "claude", "ollama", "gemini")
 
         Returns:
             CompletionResult with recorded data
         """
+        # Use actual model/provider from args, fall back to spawn context, then defaults
+        actual_model = model or ctx.model or "unknown"
+        actual_provider = provider or ctx.provider or "unknown"
+        actual_tier = ctx.tier or "balanced"
+
         # Record to agent registry
         self.agent_registry.record_completion(ctx.agent_id, success)
 
@@ -333,12 +369,12 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                 self.feedback.record_outcome(
                     task_id=ctx.ticket_id,
                     building=ctx.building,
-                    task_type="ticket",  # Could be more specific based on ticket metadata
-                    model="sonnet",  # TODO: get actual model from spawn context
-                    provider="claude",
-                    tier="balanced",
+                    task_type="ticket",
+                    model=actual_model,
+                    provider=actual_provider,
+                    tier=actual_tier,
                     success=success,
-                    cost=0.0,  # TODO: track actual costs
+                    cost=cost,
                     duration_seconds=duration_seconds,
                     error=error,
                 )
@@ -394,6 +430,9 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         except ImportError:
             pass  # Memory not available
 
+        # Capture trajectory narrative for execution storytelling
+        self._capture_trajectory(ctx, success, summary, error, duration_seconds)
+
         # Create shift handoff if there's notable progress
         if summary:
             self.shift_change.create_handoff(
@@ -406,6 +445,9 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                 context_notes=f"Priority: {ctx.priority}",
             )
 
+        # Update shift data for factory-level shift tracking
+        self._update_shift_data(ctx, success, summary, error)
+
         return CompletionResult(
             agent_id=ctx.agent_id,
             ticket_id=ctx.ticket_id,
@@ -414,6 +456,11 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             summary=summary,
             error=error,
             duration_seconds=duration_seconds,
+            cost=cost,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            model=actual_model,
+            provider=actual_provider,
         )
 
     def _reinforce_memories(self, memory, injected_ids: list, success: bool):
@@ -454,3 +501,146 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
             except Exception:
                 # Skip if memory doesn't exist or review fails
                 pass
+
+    def _capture_trajectory(
+        self,
+        ctx: SpawnContext,
+        success: bool,
+        summary: str,
+        error: Optional[str],
+        duration_seconds: float,
+    ):
+        """
+        Capture trajectory narrative for execution storytelling.
+
+        Records HOW work was done, not just WHAT was learned.
+        Stored in ~/.autonomous/paradise-city/trajectories/
+        """
+        try:
+            from infrastructure.trajectory import get_recorder
+
+            recorder = get_recorder()
+
+            # Start trajectory for this ticket
+            traj_id = recorder.start(ticket_id=ctx.ticket_id)
+
+            # Add execution chapter with summary as main event
+            recorder.add_chapter(traj_id, "Execution")
+            recorder.add_event(
+                traj_id,
+                action="complete" if success else "fail",
+                description=summary or "Task executed",
+                outcome="success" if success else error,
+                confidence=1.0 if success else 0.5,
+            )
+
+            # Extract key learnings
+            key_learnings = []
+            if success and summary:
+                key_learnings.append(f"Completed: {summary[:200]}")
+            if error:
+                key_learnings.append(f"Issue: {error[:200]}")
+
+            # Complete trajectory with retrospective
+            retrospective = (
+                f"Task {'succeeded' if success else 'failed'} in {duration_seconds:.1f}s. "
+                f"Building: {ctx.building}. Agent: {ctx.agent_id}."
+            )
+            recorder.complete(
+                traj_id,
+                retrospective=retrospective,
+                key_learnings=key_learnings,
+                confidence=1.0 if success else 0.5,
+            )
+
+        except ImportError:
+            pass  # Trajectory module not available
+        except Exception:
+            pass  # Graceful degradation - don't fail ticket on trajectory error
+
+    def _update_shift_data(
+        self,
+        ctx: SpawnContext,
+        success: bool,
+        summary: str,
+        error: Optional[str],
+    ):
+        """
+        Update shift data with completed ticket information.
+
+        Args:
+            ctx: Spawn context for the ticket
+            success: Whether the ticket succeeded
+            summary: Summary of what was accomplished
+            error: Error message if failed
+        """
+        ticket_info = {
+            "ticket_id": ctx.ticket_id,
+            "building": ctx.building,
+            "success": success,
+            "summary": summary,
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+
+        self._shift_data["completed_tickets"].append(ticket_info)
+
+        # Track errors
+        if error:
+            self._shift_data["errors"].append({
+                "ticket_id": ctx.ticket_id,
+                "error": error,
+                "timestamp": datetime.utcnow().isoformat(),
+            })
+
+        # Detect patterns: repeated successes/failures in same building
+        building_completions = [
+            t for t in self._shift_data["completed_tickets"]
+            if t["building"] == ctx.building
+        ]
+
+        if len(building_completions) >= 3:
+            successes = sum(1 for t in building_completions if t["success"])
+            if successes == len(building_completions):
+                pattern = f"{ctx.building}: All {len(building_completions)} tickets succeeded"
+                if pattern not in self._shift_data["patterns"]:
+                    self._shift_data["patterns"].append(pattern)
+            elif successes == 0:
+                pattern = f"{ctx.building}: All {len(building_completions)} tickets failed"
+                if pattern not in self._shift_data["patterns"]:
+                    self._shift_data["patterns"].append(pattern)
+
+    def get_shift_summary(self) -> dict:
+        """
+        Get structured shift handoff summary.
+
+        Returns structured data for shift handoff containing:
+        - completed_tickets: List of ticket records
+        - errors: List of errors encountered
+        - patterns: Detected patterns during shift
+        - started_at: Shift start timestamp
+        - ended_at: Current timestamp
+
+        Returns:
+            dict: Structured shift summary
+        """
+        summary = {
+            "completed_tickets": self._shift_data["completed_tickets"],
+            "errors": self._shift_data["errors"],
+            "patterns": self._shift_data["patterns"],
+            "started_at": self._shift_data["started_at"],
+            "ended_at": datetime.utcnow().isoformat(),
+        }
+
+        # Store shift data to disk
+        try:
+            self._shifts_dir.mkdir(parents=True, exist_ok=True)
+            timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            shift_file = self._shifts_dir / f"shift_{timestamp}.json"
+
+            with open(shift_file, "w") as f:
+                json.dump(summary, f, indent=2)
+        except Exception:
+            # Graceful degradation - return summary even if file write fails
+            pass
+
+        return summary

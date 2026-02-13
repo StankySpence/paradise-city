@@ -46,11 +46,10 @@ def __getattr__(name):
             DeprecationWarning,
             stacklevel=2
         )
-        # Import from archive for backward compat
-        import sys
-        sys.path.insert(0, str(Path(__file__).parent.parent / ".archive" / "memory"))
-        from memory import CogneeMemory
-        return CogneeMemory
+        # CogneeMemory was removed. Use memory.v2.Memory instead.
+        raise ImportError(
+            "CogneeMemory has been removed. Use 'from memory.v2 import Memory' instead."
+        )
     elif name == "ResilientMemory":
         from memory.resilience import ResilientMemory
         return ResilientMemory

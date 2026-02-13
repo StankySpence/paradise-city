@@ -10,6 +10,7 @@ Usage:
     python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
 """
+from __future__ import annotations
 
 import argparse
 import json
@@ -18,7 +19,7 @@ import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Dict, Any
 
 # Paths
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
@@ -473,6 +474,246 @@ class BriefingAssembler:
                 break
 
         return result
+
+    def get_template(self, building: str) -> Dict[str, Any]:
+        """
+        Get building-specific briefing template.
+
+        Returns a template dict with building-specific context structure.
+        Templates define what fields are included in briefings for each building.
+
+        Args:
+            building: Building name (factory, controltower, rnd, etc.)
+
+        Returns:
+            Dict with template structure including:
+            - fields: list of field names to include
+            - context_sources: dict mapping field names to data sources
+            - priorities: dict of field priorities for token budgeting
+        """
+        # Building-specific templates
+        templates = {
+            "factory": {
+                "fields": [
+                    "active_ticket_count",
+                    "pending_passes",
+                    "worker_health",
+                    "heat_level",
+                    "recent_completions",
+                ],
+                "context_sources": {
+                    "active_ticket_count": "tickets/active/",
+                    "pending_passes": "passes/pending/",
+                    "worker_health": "health/",
+                    "heat_level": "heat/activity.jsonl",
+                    "recent_completions": "decisions.db",
+                },
+                "priorities": {
+                    "active_ticket_count": 1.0,
+                    "pending_passes": 0.8,
+                    "worker_health": 0.6,
+                    "heat_level": 0.5,
+                    "recent_completions": 0.7,
+                },
+            },
+            "controltower": {
+                "fields": [
+                    "active_directives",
+                    "pending_decisions",
+                    "trust_levels",
+                    "governor_budget",
+                    "radar_alerts",
+                ],
+                "context_sources": {
+                    "active_directives": "directives/",
+                    "pending_decisions": "decisions/pending/",
+                    "trust_levels": "trust.db",
+                    "governor_budget": "governor/budget.json",
+                    "radar_alerts": "radar/alerts/",
+                },
+                "priorities": {
+                    "active_directives": 1.0,
+                    "pending_decisions": 0.9,
+                    "trust_levels": 0.7,
+                    "governor_budget": 0.6,
+                    "radar_alerts": 0.8,
+                },
+            },
+            "rnd": {
+                "fields": [
+                    "recent_discoveries",
+                    "active_research",
+                    "pattern_count",
+                    "hypothesis_pipeline",
+                    "insight_backlog",
+                ],
+                "context_sources": {
+                    "recent_discoveries": "discoveries/",
+                    "active_research": "research/active/",
+                    "pattern_count": "patterns.db",
+                    "hypothesis_pipeline": "hypotheses/",
+                    "insight_backlog": "insights/pending/",
+                },
+                "priorities": {
+                    "recent_discoveries": 1.0,
+                    "active_research": 0.9,
+                    "pattern_count": 0.5,
+                    "hypothesis_pipeline": 0.7,
+                    "insight_backlog": 0.6,
+                },
+            },
+            "testtrack": {
+                "fields": [
+                    "test_suites",
+                    "recent_results",
+                    "coverage_metrics",
+                    "flaky_tests",
+                    "regression_alerts",
+                ],
+                "context_sources": {
+                    "test_suites": "suites/",
+                    "recent_results": "results/",
+                    "coverage_metrics": "coverage.json",
+                    "flaky_tests": "flaky.db",
+                    "regression_alerts": "alerts/",
+                },
+                "priorities": {
+                    "test_suites": 0.7,
+                    "recent_results": 1.0,
+                    "coverage_metrics": 0.6,
+                    "flaky_tests": 0.8,
+                    "regression_alerts": 0.9,
+                },
+            },
+            "repairshop": {
+                "fields": [
+                    "open_cases",
+                    "triage_queue",
+                    "recent_fixes",
+                    "root_cause_patterns",
+                    "tooling_status",
+                ],
+                "context_sources": {
+                    "open_cases": "cases/open/",
+                    "triage_queue": "triage/",
+                    "recent_fixes": "cases/resolved/",
+                    "root_cause_patterns": "patterns.db",
+                    "tooling_status": "tools/status.json",
+                },
+                "priorities": {
+                    "open_cases": 1.0,
+                    "triage_queue": 0.9,
+                    "recent_fixes": 0.7,
+                    "root_cause_patterns": 0.8,
+                    "tooling_status": 0.5,
+                },
+            },
+            "postal": {
+                "fields": [
+                    "pending_approvals",
+                    "escalation_queue",
+                    "slack_activity",
+                    "recent_notifications",
+                    "routing_rules",
+                ],
+                "context_sources": {
+                    "pending_approvals": "approvals/pending/",
+                    "escalation_queue": "escalations/",
+                    "slack_activity": "slack/activity.jsonl",
+                    "recent_notifications": "notifications/",
+                    "routing_rules": "routing.json",
+                },
+                "priorities": {
+                    "pending_approvals": 1.0,
+                    "escalation_queue": 0.9,
+                    "slack_activity": 0.6,
+                    "recent_notifications": 0.7,
+                    "routing_rules": 0.5,
+                },
+            },
+            "memory": {
+                "fields": [
+                    "total_memories",
+                    "due_reviews",
+                    "recent_learnings",
+                    "prospective_intentions",
+                    "decay_stats",
+                ],
+                "context_sources": {
+                    "total_memories": "v2/core/",
+                    "due_reviews": "v2/decay/",
+                    "recent_learnings": "learnings.db",
+                    "prospective_intentions": "v2/prospective/",
+                    "decay_stats": "v2/decay/stats.json",
+                },
+                "priorities": {
+                    "total_memories": 0.6,
+                    "due_reviews": 1.0,
+                    "recent_learnings": 0.9,
+                    "prospective_intentions": 0.8,
+                    "decay_stats": 0.5,
+                },
+            },
+        }
+
+        # Return building-specific template or generic fallback
+        return templates.get(
+            building,
+            {
+                "fields": ["state", "recent_activity"],
+                "context_sources": {"state": ".", "recent_activity": "activity.jsonl"},
+                "priorities": {"state": 1.0, "recent_activity": 0.8},
+            },
+        )
+
+    def render_briefing(self, building: str, context: Dict[str, Any]) -> str:
+        """
+        Render a building-specific briefing with provided context.
+
+        Takes building name and context dict, renders a formatted briefing
+        using the building's template and actual runtime data.
+
+        Args:
+            building: Building name
+            context: Context dict with field values (from get_template fields)
+
+        Returns:
+            Formatted briefing string ready for agent consumption
+        """
+        template = self.get_template(building)
+
+        # Build briefing sections
+        sections = []
+
+        # Header
+        sections.append(f"# {building.upper()} Briefing")
+        sections.append(f"**Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        sections.append("")
+
+        # Building-specific context sections
+        for field in template["fields"]:
+            if field in context:
+                value = context[field]
+                # Format field name as title
+                field_title = field.replace("_", " ").title()
+                sections.append(f"## {field_title}")
+
+                # Format value based on type
+                if isinstance(value, (dict, list)):
+                    sections.append("```json")
+                    sections.append(json.dumps(value, indent=2))
+                    sections.append("```")
+                elif isinstance(value, (int, float)):
+                    sections.append(f"**{value}**")
+                else:
+                    sections.append(str(value))
+                sections.append("")
+
+        # Footer
+        sections.append("---")
+        sections.append(f"*Briefing template: {building}*")
+
+        return "\n".join(sections)
 
     def to_prompt(self, packet: BriefingPacket) -> str:
         """Convert briefing packet to prompt string."""

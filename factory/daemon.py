@@ -22,6 +22,8 @@ Usage:
 The daemon writes to ~/.autonomous/factory/daemon.log with timestamps.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import logging
@@ -42,24 +44,31 @@ except ImportError:
 # Factory modules - support both package and standalone usage
 try:
     from .dashboard import get_full_status
-    from .escalation import EscalationAction, EscalationEngine
     from .heartbeat import HeartbeatManager
     from .heat import HeatManager
     from .orchestrator import PLATES_DIR, TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from .passes import PassManager, PassStatus
-    from .trust import TrustManager
 except ImportError:
     from dashboard import get_full_status
-    from escalation import EscalationAction, EscalationEngine
     from heartbeat import HeartbeatManager
     from heat import HeatManager
     from orchestrator import TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from passes import PassManager
-    from trust import TrustManager
+
+# Escalation and Trust from Control Tower (canonical location)
+try:
+    from controltower.escalation import EscalationAction, EscalationEngine
+    from controltower.trust import TrustManager
+except ImportError:
+    EscalationAction = None
+    EscalationEngine = None
+    TrustManager = None
 
 # Control Tower integration (lazy load)
 _ct_trust_manager = None
 _work_registry = None
+_memory_instance = None
+_reflection_agent = None
 
 
 def get_ct_trust_manager():
@@ -84,6 +93,30 @@ def get_work_registry():
         except ImportError:
             _work_registry = None
     return _work_registry
+
+def get_memory():
+    """Get Memory v2 for FSRS-6 review."""
+    global _memory_instance
+    if _memory_instance is None:
+        try:
+            from memory.v2 import Memory
+            _memory_instance = Memory()
+        except ImportError:
+            _memory_instance = None
+    return _memory_instance
+
+
+def get_reflection_agent():
+    """Get ReflectionAgent for periodic self-improvement."""
+    global _reflection_agent
+    if _reflection_agent is None:
+        try:
+            from controltower.reflection import ReflectionAgent
+            _reflection_agent = ReflectionAgent()
+        except ImportError:
+            _reflection_agent = None
+    return _reflection_agent
+
 
 # Paradise City paths
 PARADISE_CITY_ROOT = Path.home() / ".autonomous" / "paradise-city"
@@ -137,7 +170,12 @@ FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 DAEMON_PID_FILE = FACTORY_ROOT / "daemon.pid"
 DAEMON_LOG_FILE = FACTORY_ROOT / "daemon.log"
 DAEMON_STATUS_FILE = FACTORY_ROOT / "daemon_status.json"
+DAEMON_CHECKPOINT_FILE = FACTORY_ROOT / "checkpoint.json"
 TICK_INTERVAL = 10  # seconds
+REFLECTION_INTERVAL = 360  # ticks (~1 hour at 10s/tick)
+MEMORY_REVIEW_BATCH = 5  # Max memories to review per tick
+MIN_DUE_FOR_REFLECTION = 3  # Minimum due memories to trigger reflection
+SHUTDOWN_WORKER_WAIT_SECONDS = 60  # Max time to wait for workers during shutdown
 
 
 def setup_logging() -> logging.Logger:
@@ -191,6 +229,7 @@ class FactoryDaemon:
 
         # State
         self.running = False
+        self._shutdown_flag = False
         self.ticks = 0
         self.start_time: Optional[datetime] = None
 
@@ -202,11 +241,14 @@ class FactoryDaemon:
             "workers_terminated": 0,
             "trust_changes": 0,
             "directives_processed": 0,
+            "memories_reviewed": 0,
+            "reflections_triggered": 0,
         }
 
     def start(self, test_mode: bool = False):
         """Start the daemon loop."""
         self.running = True
+        self._shutdown_flag = False
         self.start_time = datetime.now()
         self.ticks = 0
 
@@ -229,6 +271,11 @@ class FactoryDaemon:
             self.logger.info("Trust subscribed to Grid events")
         except Exception as e:
             self.logger.warning(f"Failed to subscribe Trust to Grid: {e}")
+
+        # Restore checkpoint from previous run if available
+        restored = self._restore_checkpoint()
+        if restored:
+            self.logger.info("Restored daemon state from checkpoint")
 
         # Resume any suspended tickets from previous shutdown (Gap 7.2)
         resumed = self._resume_suspended_tickets()
@@ -280,7 +327,13 @@ class FactoryDaemon:
             # 7. Check trust promotions
             trust_count = self.check_trust()
 
-            # 8. Update dashboard
+            # 8. Review due memories (FSRS-6)
+            memory_count = self.review_memories()
+
+            # 9. Check if reflection is due
+            reflection_count = self.check_reflection()
+
+            # 10. Update dashboard
             self.update_dashboard()
 
             elapsed = (datetime.now() - tick_start).total_seconds()
@@ -288,7 +341,7 @@ class FactoryDaemon:
                 f"Tick {self.ticks + 1} complete in {elapsed:.2f}s: "
                 f"directives={directives_count}, tickets={tickets_count}, passes={passes_count}, "
                 f"heartbeats={heartbeat_count}, escalations={escalation_count}, "
-                f"trust={trust_count}"
+                f"trust={trust_count}, memories={memory_count}, reflections={reflection_count}"
             )
 
         except Exception as e:
@@ -728,6 +781,8 @@ class FactoryDaemon:
             result = request_spawn_sync(request)
 
             if result.success:
+                # Shadow Worker Integration: spawn parallel shadow for P0/P1 tickets
+                self._maybe_spawn_shadow(ticket, station, result.worker_id)
                 # Update ticket with worker info
                 ticket.metadata = ticket.metadata or {}
                 ticket.metadata["worker_id"] = result.worker_id
@@ -755,6 +810,39 @@ class FactoryDaemon:
         except Exception as e:
             self.logger.error(f"Error spawning agent for ticket {ticket.id}: {e}")
             return None
+
+    def _maybe_spawn_shadow(self, ticket: Ticket, station: str, primary_worker_id: str):
+        """
+        Spawn shadow worker if ticket qualifies for parallel verification.
+
+        Shadow workers run the same task independently to catch lazy implementations.
+        Triggered for: P0 always, P1 always, P2 20% sample.
+        """
+        try:
+            from testtrack.shadow import get_shadow_manager
+
+            shadow_mgr = get_shadow_manager()
+            # Pass ticket as dict for should_shadow (expects dict with 'priority' key)
+            ticket_dict = ticket.to_dict() if hasattr(ticket, 'to_dict') else {"priority": str(ticket.priority)}
+            if not shadow_mgr.should_shadow(ticket_dict):
+                return  # Not selected for shadowing
+
+            # Assign and start shadow
+            shadow_id = shadow_mgr.assign_shadow(
+                ticket_id=ticket.id,
+                primary_worker_id=primary_worker_id,
+                building=station,
+            )
+
+            if shadow_id:
+                shadow_mgr.start_shadow(shadow_id)
+                self.logger.info(f"Shadow worker {shadow_id} spawned for ticket {ticket.id}")
+
+        except ImportError:
+            pass  # Shadow module not available
+        except Exception as e:
+            self.logger.warning(f"Shadow spawn failed for {ticket.id}: {e}")
+            # Non-blocking: primary continues even if shadow fails
 
     def check_passes(self) -> int:
         """Check for timed-out passes, escalate to dispatcher."""
@@ -1001,15 +1089,273 @@ class FactoryDaemon:
         except Exception as e:
             self.logger.warning(f"Error updating dashboard: {e}")
 
+    def review_memories(self) -> int:
+        """Review FSRS-6 due memories — lightweight, runs every tick."""
+        memory = get_memory()
+        if not memory:
+            return 0
+
+        try:
+            due = memory.get_due(limit=MEMORY_REVIEW_BATCH)
+            if not due:
+                return 0
+
+            reviewed = 0
+            for mem in due:
+                try:
+                    memory.review(mem["id"], rating=3)  # Good = reinforce
+                    reviewed += 1
+                except Exception:
+                    pass
+
+            if reviewed > 0:
+                self.stats["memories_reviewed"] += reviewed
+                self.logger.debug(f"Reviewed {reviewed} due memories")
+
+            return reviewed
+
+        except Exception as e:
+            self.logger.warning(f"Memory review error: {e}")
+            return 0
+
+    def check_reflection(self) -> int:
+        """Trigger periodic reflection — expensive, runs every REFLECTION_INTERVAL ticks."""
+        # Only check on interval boundary
+        if self.ticks == 0 or (self.ticks + 1) % REFLECTION_INTERVAL != 0:
+            return 0
+
+        agent = get_reflection_agent()
+        if not agent:
+            return 0
+
+        try:
+            # Check if there's enough context to make reflection worthwhile
+            memory = get_memory()
+            due_count = 0
+            if memory:
+                try:
+                    due = memory.get_due(limit=50)
+                    due_count = len(due) if due else 0
+                except Exception:
+                    pass
+
+            if due_count < MIN_DUE_FOR_REFLECTION:
+                self.logger.debug(
+                    f"Skipping reflection: only {due_count} due memories "
+                    f"(need {MIN_DUE_FOR_REFLECTION})"
+                )
+                return 0
+
+            # Run reflection asynchronously
+            import asyncio
+            self.logger.info(
+                f"Triggering periodic reflection ({due_count} due memories)"
+            )
+
+            try:
+                loop = asyncio.get_event_loop()
+                if loop.is_running():
+                    # Already in async context — schedule as task
+                    asyncio.ensure_future(agent.reflect(depth=1))
+                else:
+                    loop.run_until_complete(agent.reflect(depth=1))
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                loop.run_until_complete(agent.reflect(depth=1))
+
+            self.stats["reflections_triggered"] += 1
+            return 1
+
+        except Exception as e:
+            self.logger.warning(f"Reflection trigger error: {e}")
+            return 0
+
     def stop(self):
         """Graceful shutdown."""
         self.logger.info("Factory daemon stopping...")
         self.running = False
 
     def _handle_shutdown(self, signum, frame):
-        """Handle shutdown signals."""
-        self.logger.info(f"Received signal {signum}, shutting down...")
+        """
+        Handle shutdown signals (SIGTERM/SIGINT).
+
+        Sets shutdown flag, waits for active workers (max 60s),
+        saves state, and publishes shutdown event to Grid.
+        """
+        self.logger.info(f"Received signal {signum}, initiating graceful shutdown...")
+        self._shutdown_flag = True
         self.stop()
+
+        # Wait for active workers to complete (max SHUTDOWN_WORKER_WAIT_SECONDS)
+        wait_start = time.time()
+        active_workers = self._count_active_workers()
+
+        if active_workers > 0:
+            self.logger.info(f"Waiting for {active_workers} active workers (max {SHUTDOWN_WORKER_WAIT_SECONDS}s)...")
+
+            while time.time() - wait_start < SHUTDOWN_WORKER_WAIT_SECONDS:
+                active_workers = self._count_active_workers()
+                if active_workers == 0:
+                    self.logger.info("All workers completed")
+                    break
+                time.sleep(2)
+
+            if active_workers > 0:
+                self.logger.warning(f"Shutdown timeout: {active_workers} workers still active")
+
+        # Save checkpoint
+        self._save_checkpoint()
+
+        # Publish shutdown event to Grid
+        try:
+            grid = get_grid()
+            if grid:
+                grid.publish_sync("factory.daemon.shutdown", {
+                    "pid": os.getpid(),
+                    "graceful": True,
+                    "active_workers": active_workers,
+                    "ticks_completed": self.ticks,
+                }, source="factory")
+                self.logger.info("Published shutdown event to Grid")
+        except Exception as e:
+            self.logger.warning(f"Failed to publish shutdown event: {e}")
+
+    def _count_active_workers(self) -> int:
+        """Count currently active workers from heartbeat files."""
+        count = 0
+        heartbeat_dir = FACTORY_ROOT / "health"
+
+        if not heartbeat_dir.exists():
+            return 0
+
+        try:
+            for hb_file in heartbeat_dir.glob("*.json"):
+                try:
+                    data = json.loads(hb_file.read_text())
+                    # Check if heartbeat is recent (within 30s)
+                    timestamp = data.get("timestamp")
+                    if timestamp:
+                        hb_time = datetime.fromisoformat(timestamp)
+                        age = (datetime.now() - hb_time).total_seconds()
+                        if age < 30:
+                            count += 1
+                except (json.JSONDecodeError, ValueError):
+                    pass
+        except Exception as e:
+            self.logger.warning(f"Error counting active workers: {e}")
+
+        return count
+
+    def _save_checkpoint(self) -> None:
+        """
+        Save current daemon state to checkpoint file for resume on restart.
+
+        Checkpoint includes:
+        - Active tickets (in-flight work)
+        - Pending queue (not yet started)
+        - Current tick count and stats
+        - Timestamp for staleness detection
+        """
+        try:
+            checkpoint_data = {
+                "timestamp": datetime.now().isoformat(),
+                "ticks": self.ticks,
+                "stats": self.stats,
+                "active_tickets": [],
+                "pending_tickets": [],
+            }
+
+            # Collect active tickets
+            active_dir = TICKETS_DIR / "active"
+            if active_dir.exists():
+                for ticket_file in active_dir.glob("*.json"):
+                    try:
+                        data = json.loads(ticket_file.read_text())
+                        checkpoint_data["active_tickets"].append({
+                            "id": data.get("id"),
+                            "station": data.get("station"),
+                            "priority": data.get("priority"),
+                            "description": data.get("description", "")[:100],
+                        })
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+
+            # Collect pending tickets
+            pending_dir = TICKETS_DIR / "pending"
+            if pending_dir.exists():
+                for ticket_file in pending_dir.glob("*.json"):
+                    try:
+                        data = json.loads(ticket_file.read_text())
+                        checkpoint_data["pending_tickets"].append({
+                            "id": data.get("id"),
+                            "priority": data.get("priority"),
+                            "description": data.get("description", "")[:100],
+                        })
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+
+            # Write checkpoint
+            DAEMON_CHECKPOINT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            DAEMON_CHECKPOINT_FILE.write_text(json.dumps(checkpoint_data, indent=2))
+
+            self.logger.info(
+                f"Saved checkpoint: {len(checkpoint_data['active_tickets'])} active, "
+                f"{len(checkpoint_data['pending_tickets'])} pending"
+            )
+
+        except Exception as e:
+            self.logger.error(f"Failed to save checkpoint: {e}")
+
+    def _restore_checkpoint(self) -> bool:
+        """
+        Restore daemon state from checkpoint file if it exists.
+
+        Returns:
+            True if checkpoint was restored, False otherwise
+        """
+        if not DAEMON_CHECKPOINT_FILE.exists():
+            return False
+
+        try:
+            checkpoint_data = json.loads(DAEMON_CHECKPOINT_FILE.read_text())
+
+            # Check checkpoint age (skip if older than 1 hour)
+            timestamp = checkpoint_data.get("timestamp")
+            if timestamp:
+                checkpoint_time = datetime.fromisoformat(timestamp)
+                age_seconds = (datetime.now() - checkpoint_time).total_seconds()
+                if age_seconds > 3600:  # 1 hour
+                    self.logger.info(f"Checkpoint is {age_seconds:.0f}s old, skipping restore")
+                    DAEMON_CHECKPOINT_FILE.unlink()
+                    return False
+
+            # Restore stats (cumulative across runs)
+            saved_stats = checkpoint_data.get("stats", {})
+            for key, value in saved_stats.items():
+                if key in self.stats:
+                    self.stats[key] = value
+
+            active_count = len(checkpoint_data.get("active_tickets", []))
+            pending_count = len(checkpoint_data.get("pending_tickets", []))
+
+            self.logger.info(
+                f"Restored checkpoint from {timestamp}: "
+                f"{active_count} active, {pending_count} pending"
+            )
+
+            # Delete checkpoint after successful restore
+            DAEMON_CHECKPOINT_FILE.unlink()
+            return True
+
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            self.logger.warning(f"Failed to restore checkpoint: {e}")
+            # Delete corrupt checkpoint
+            try:
+                DAEMON_CHECKPOINT_FILE.unlink()
+            except Exception:
+                pass
+            return False
 
     def _cleanup(self):
         """
@@ -1032,11 +1378,14 @@ class FactoryDaemon:
         # 3. Write shutdown state for resume
         self._write_shutdown_state()
 
-        # 4. Remove PID file
+        # 4. Save checkpoint (duplicate of earlier save, but ensures final state)
+        self._save_checkpoint()
+
+        # 5. Remove PID file
         if DAEMON_PID_FILE.exists():
             DAEMON_PID_FILE.unlink()
 
-        # 5. Final status update
+        # 6. Final status update
         self.update_dashboard()
 
         self.logger.info(f"Factory daemon stopped gracefully. Stats: {self.stats}")

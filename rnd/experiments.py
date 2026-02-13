@@ -45,11 +45,11 @@ import re
 import secrets
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 
 # =============================================================================
 # GOVERNOR INTEGRATION - Lazy Imports for Cost Tracking
@@ -1080,6 +1080,222 @@ class Lab:
         }
 
 
+# =============================================================================
+# WAVE 3: NEW EXPERIMENT RUNNER FRAMEWORK
+# =============================================================================
+
+
+@dataclass
+class WaveExperiment:
+    """
+    An experiment with baseline, change, and measurement (Wave 3).
+
+    This is the new controlled experiment framework distinct from the legacy
+    Lab-based experiment workflow.
+    """
+
+    id: str
+    hypothesis: str
+    method: str
+    metrics: dict
+    result: Optional[dict] = None
+    status: str = "pending"  # pending/running/complete/failed
+    created_at: str = ""
+    completed_at: Optional[str] = None
+
+    def __post_init__(self):
+        """Set created_at if not provided."""
+        if not self.created_at:
+            self.created_at = datetime.now(timezone.utc).isoformat()
+
+
+class ExperimentRunner:
+    """
+    Framework for running controlled experiments (Wave 3).
+
+    Workflow:
+    1. record_baseline() - capture current metrics
+    2. apply_change() - run the change function
+    3. measure_metrics() - capture post-change metrics
+    4. compare() - compare baseline vs post-change
+    """
+
+    def __init__(self, storage_dir: Optional[Path] = None):
+        """
+        Initialize experiment runner.
+
+        Args:
+            storage_dir: Directory to store experiments.
+                        Defaults to ~/.autonomous/paradise-city/rnd/experiments/
+        """
+        if storage_dir is None:
+            home = Path.home()
+            storage_dir = home / ".autonomous" / "paradise-city" / "rnd" / "experiments"
+        self.storage_dir = Path(storage_dir)
+        self._baselines: dict[str, dict] = {}  # In-memory baseline storage
+
+    def record_baseline(self, experiment_id: str, metrics: dict) -> None:
+        """
+        Record baseline measurements before applying change.
+
+        Args:
+            experiment_id: Unique experiment identifier
+            metrics: Dictionary of metric_name -> value
+        """
+        self._baselines[experiment_id] = {
+            "metrics": metrics.copy(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+    def apply_change(self, experiment_id: str, change_fn: Callable) -> None:
+        """
+        Apply the experimental change.
+
+        Args:
+            experiment_id: Unique experiment identifier
+            change_fn: Function that applies the change
+        """
+        exp = self.load(experiment_id)
+        if exp is None:
+            raise ValueError(f"Experiment {experiment_id} not found")
+
+        exp.status = "running"
+        self.save(exp)
+
+        try:
+            change_fn()
+        except Exception as e:
+            exp.status = "failed"
+            exp.result = {"error": str(e)}
+            exp.completed_at = datetime.now(timezone.utc).isoformat()
+            self.save(exp)
+            raise
+
+    def measure_metrics(self, experiment_id: str) -> dict:
+        """
+        Measure metrics after change has been applied.
+
+        Args:
+            experiment_id: Unique experiment identifier
+
+        Returns:
+            Dictionary of metric_name -> value
+        """
+        # This is a hook method - subclasses or callers should override/provide metrics
+        # For now, return empty dict as placeholder
+        return {}
+
+    def compare(self, experiment_id: str) -> dict:
+        """
+        Compare baseline vs post-change metrics.
+
+        Args:
+            experiment_id: Unique experiment identifier
+
+        Returns:
+            Dictionary with comparison results:
+            {
+                "baseline": {...},
+                "post_change": {...},
+                "delta": {...},
+                "timestamp": "..."
+            }
+        """
+        if experiment_id not in self._baselines:
+            raise ValueError(f"No baseline recorded for {experiment_id}")
+
+        baseline = self._baselines[experiment_id]
+        post_metrics = self.measure_metrics(experiment_id)
+
+        # Calculate deltas
+        delta = {}
+        for key in baseline["metrics"]:
+            if key in post_metrics:
+                baseline_val = baseline["metrics"][key]
+                post_val = post_metrics[key]
+                try:
+                    delta[key] = post_val - baseline_val
+                except TypeError:
+                    # Non-numeric values
+                    delta[key] = {
+                        "baseline": baseline_val,
+                        "post": post_val,
+                        "changed": baseline_val != post_val,
+                    }
+
+        comparison = {
+            "baseline": baseline["metrics"],
+            "post_change": post_metrics,
+            "delta": delta,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+        # Save comparison as result
+        exp = self.load(experiment_id)
+        if exp:
+            exp.result = comparison
+            exp.status = "complete"
+            exp.completed_at = datetime.now(timezone.utc).isoformat()
+            self.save(exp)
+
+        return comparison
+
+    def save(self, experiment: WaveExperiment) -> None:
+        """
+        Save experiment to disk.
+
+        Args:
+            experiment: Experiment to save
+        """
+        # Create directory if needed
+        self.storage_dir.mkdir(parents=True, exist_ok=True)
+
+        file_path = self.storage_dir / f"{experiment.id}.json"
+        with open(file_path, "w") as f:
+            json.dump(asdict(experiment), f, indent=2)
+
+    def load(self, experiment_id: str) -> Optional[WaveExperiment]:
+        """
+        Load experiment from disk.
+
+        Args:
+            experiment_id: Unique experiment identifier
+
+        Returns:
+            WaveExperiment if found, None otherwise
+        """
+        file_path = self.storage_dir / f"{experiment_id}.json"
+        if not file_path.exists():
+            return None
+
+        with open(file_path, "r") as f:
+            data = json.load(f)
+
+        return WaveExperiment(**data)
+
+    def list_experiments(self) -> list[WaveExperiment]:
+        """
+        List all saved experiments.
+
+        Returns:
+            List of all experiments
+        """
+        if not self.storage_dir.exists():
+            return []
+
+        experiments = []
+        for file_path in self.storage_dir.glob("*.json"):
+            try:
+                with open(file_path, "r") as f:
+                    data = json.load(f)
+                experiments.append(WaveExperiment(**data))
+            except (json.JSONDecodeError, TypeError, KeyError):
+                # Skip invalid files
+                continue
+
+        return sorted(experiments, key=lambda e: e.created_at, reverse=True)
+
+
 def main():
     """CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -1379,6 +1595,10 @@ Examples:
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
+
+
+# Wave 3: Aliases for backward compatibility
+ExperimentFramework = Lab
 
 
 if __name__ == "__main__":

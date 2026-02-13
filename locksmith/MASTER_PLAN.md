@@ -174,7 +174,7 @@ docs_url = "https://console.anthropic.com/settings/keys"
 [health_check]
 method = "api_call"
 endpoint = "https://api.anthropic.com/v1/messages"
-test_payload = '{"model":"claude-3-haiku-20240307","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}'
+test_payload = '{"model":"claude-haiku-4-5-20251001","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}'
 success_codes = [200]
 auth_header = "x-api-key"
 

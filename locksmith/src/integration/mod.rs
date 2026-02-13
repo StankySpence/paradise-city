@@ -5,7 +5,6 @@
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use uuid::Uuid;
 
 /// Ecosystem integration manager
 pub struct EcosystemIntegration {
@@ -108,6 +107,32 @@ impl BuildingAccess {
     }
 }
 
+/// Python bridge: Get usage statistics as JSON
+pub fn usage_stats_json() -> Result<String> {
+    use crate::health::UsageTracker;
+
+    // In a full implementation, this would load usage data from persistent storage
+    // For now, we create a sample tracker to demonstrate the API
+    let tracker = UsageTracker::new();
+    let summary = tracker.summary();
+
+    let json = serde_json::to_string_pretty(&summary)?;
+    Ok(json)
+}
+
+/// Python bridge: Get rotation recommendations as JSON
+pub fn rotation_recommendations_json() -> Result<String> {
+    use crate::health::UsageTracker;
+
+    // In a full implementation, this would load usage data from persistent storage
+    // For now, we create a sample tracker to demonstrate the API
+    let tracker = UsageTracker::new();
+    let recommendations = tracker.rotation_recommendations();
+
+    let json = serde_json::to_string_pretty(&recommendations)?;
+    Ok(json)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +171,21 @@ mod tests {
     fn test_building_access_scopes() {
         let scopes = BuildingAccess::default_scopes("factory");
         assert!(scopes.contains(&"read:all".to_string()));
+    }
+
+    #[test]
+    fn test_usage_stats_json() {
+        let result = usage_stats_json();
+        assert!(result.is_ok());
+        let json = result.unwrap();
+        assert!(json.contains("[")); // Should be a JSON array
+    }
+
+    #[test]
+    fn test_rotation_recommendations_json() {
+        let result = rotation_recommendations_json();
+        assert!(result.is_ok());
+        let json = result.unwrap();
+        assert!(json.contains("[")); // Should be a JSON array
     }
 }

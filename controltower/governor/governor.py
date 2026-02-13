@@ -9,6 +9,8 @@ Implements intelligent resource throttling:
 - Human-in-loop options at budget boundaries
 """
 
+from __future__ import annotations
+
 import json
 import os
 from dataclasses import dataclass, field
@@ -205,6 +207,11 @@ class Governor:
                 quota_percent=quota,
             )
 
+        # Tracking structures for enhancements
+        self._spawn_log: list[dict] = []
+        self._ticket_tokens: dict[str, int] = {}
+        self._building_tokens: dict[str, int] = {}
+
         # Load persisted state
         self._load_state()
 
@@ -393,33 +400,51 @@ class Governor:
 
         # Check pressure-based restrictions
         if pressure == PressureLevel.CRITICAL:
-            return False, "CRITICAL pressure - checkpoint required before proceeding"
+            reason = "CRITICAL pressure - checkpoint required before proceeding"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return False, reason
 
         if pressure == PressureLevel.HIGH and building not in ["factory", "factory", "repairshop"]:
-            return False, "HIGH pressure - only essential buildings can spawn"
+            reason = "HIGH pressure - only essential buildings can spawn"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return False, reason
 
         if pressure == PressureLevel.MEDIUM and building in ["rnd"]:
             gate.agents_queued += 1
-            return False, f"MEDIUM pressure - {building} agents queued"
+            reason = f"MEDIUM pressure - {building} agents queued"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return False, reason
 
         # Check gate state
         if gate.state == GateState.CLOSED:
-            return False, f"Gate closed for {building}"
+            reason = f"Gate closed for {building}"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return False, reason
 
         # Check quota
         if not gate.can_spawn(estimated_cost, self.budget.total_budget):
-            return False, f"Quota exceeded for {building}"
+            reason = f"Quota exceeded for {building}"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return False, reason
 
         # Check overall budget
         if estimated_cost > self.budget.remaining:
-            return (
-                False,
-                f"Insufficient budget: need ${estimated_cost:.2f}, have ${self.budget.remaining:.2f}",
-            )
+            reason = f"Insufficient budget: need ${estimated_cost:.2f}, have ${self.budget.remaining:.2f}"
+            self._log_spawn_request(building, agent_type, False, reason)
+            self._publish_spawn_denied(building, agent_type, reason)
+            return (False, reason)
 
         # Approved
         gate.agents_active += 1
-        return True, f"Approved: {agent_type} for {building}"
+        message = f"Approved: {agent_type} for {building}"
+        self._log_spawn_request(building, agent_type, True, message)
+        self._publish_spawn_approved(building, agent_type, estimated_cost)
+        return True, message
 
     def record_spend(
         self,
@@ -608,8 +633,8 @@ class Governor:
     def check_token_budget(
         self,
         ticket_id: str,
-        token_budget: Optional[int],
-    ) -> tuple[bool, str, int]:
+        token_budget: Optional[int] = None,
+    ) -> tuple[bool, str, int, int]:
         """
         Check if token budget allows spawn.
 
@@ -618,19 +643,23 @@ class Governor:
             token_budget: Max tokens allowed (None = unlimited)
 
         Returns:
-            (allowed, message, tokens_used) tuple
+            (allowed, message, tokens_used, remaining_tokens) tuple
         """
         if token_budget is None:
-            return True, "No token budget limit", 0
+            return True, "No token budget limit", 0, 0
 
         # Query token usage from database
         tokens_used = self._get_tokens_used(ticket_id)
+
+        # Track per-ticket usage
+        self._ticket_tokens[ticket_id] = tokens_used
 
         if tokens_used >= token_budget:
             return (
                 False,
                 f"Token budget exhausted: {tokens_used}/{token_budget} tokens used",
                 tokens_used,
+                0,
             )
 
         remaining = token_budget - tokens_used
@@ -638,6 +667,7 @@ class Governor:
             True,
             f"Token budget OK: {tokens_used}/{token_budget} used, {remaining} remaining",
             tokens_used,
+            remaining,
         )
 
     def record_token_usage(
@@ -646,6 +676,7 @@ class Governor:
         tokens_in: int,
         tokens_out: int,
         model: str,
+        building: Optional[str] = None,
     ) -> None:
         """
         Record token usage after completion.
@@ -655,6 +686,7 @@ class Governor:
             tokens_in: Input tokens consumed
             tokens_out: Output tokens generated
             model: Model that was used
+            building: Building that consumed tokens (optional)
         """
         import sqlite3
 
@@ -685,6 +717,18 @@ class Governor:
                 (ticket_id, tokens_in, tokens_out, model, datetime.now().isoformat()),
             )
             conn.commit()
+
+            # Track cumulative per-building token usage
+            total_tokens = tokens_in + tokens_out
+            if building:
+                current_building_tokens = self._building_tokens.get(building, 0)
+                self._building_tokens[building] = current_building_tokens + total_tokens
+
+                # Check if building exceeds 50% of total budget (estimated at 1000 tokens per dollar)
+                estimated_total_tokens = int(self.budget.total_budget * 1000)
+                building_percent = (self._building_tokens[building] / estimated_total_tokens) * 100
+                if building_percent > 50:
+                    self._publish_budget_warning(building, self._building_tokens[building], building_percent)
         finally:
             conn.close()
 
@@ -713,3 +757,142 @@ class Governor:
             return 0  # Table doesn't exist yet
         finally:
             conn.close()
+
+    def _log_spawn_request(
+        self,
+        building: str,
+        agent_type: str,
+        approved: bool,
+        reason: str,
+    ) -> None:
+        """Log a spawn request to internal spawn log."""
+        self._spawn_log.append(
+            {
+                "timestamp": datetime.now().isoformat(),
+                "building": building,
+                "agent_type": agent_type,
+                "approved": approved,
+                "reason": reason,
+            }
+        )
+
+    def _publish_spawn_approved(
+        self,
+        building: str,
+        agent_type: str,
+        estimated_cost: float,
+    ) -> None:
+        """Publish Grid event for approved spawn (lazy import)."""
+        try:
+            from controltower.grid import get_grid
+
+            get_grid().publish_sync(
+                "governor.spawn.approved",
+                {
+                    "building": building,
+                    "agent_type": agent_type,
+                    "estimated_cost": estimated_cost,
+                    "pressure": self.budget.pressure.value,
+                    "remaining_budget": self.budget.remaining,
+                },
+            )
+        except (ImportError, Exception):
+            pass  # Grid not available
+
+    def _publish_spawn_denied(
+        self,
+        building: str,
+        agent_type: str,
+        reason: str,
+    ) -> None:
+        """Publish Grid event for denied spawn (lazy import)."""
+        try:
+            from controltower.grid import get_grid
+
+            get_grid().publish_sync(
+                "governor.spawn.denied",
+                {
+                    "building": building,
+                    "agent_type": agent_type,
+                    "reason": reason,
+                    "pressure": self.budget.pressure.value,
+                    "remaining_budget": self.budget.remaining,
+                },
+            )
+        except (ImportError, Exception):
+            pass  # Grid not available
+
+    def _publish_budget_warning(
+        self,
+        building: str,
+        tokens_used: int,
+        percent_of_total: float,
+    ) -> None:
+        """Publish Grid event when building exceeds 50% of budget (lazy import)."""
+        try:
+            from controltower.grid import get_grid
+
+            get_grid().publish_sync(
+                "governor.budget.warning",
+                {
+                    "building": building,
+                    "tokens_used": tokens_used,
+                    "percent_of_total_budget": round(percent_of_total, 2),
+                    "message": f"{building} has exceeded 50% of total token budget",
+                },
+            )
+        except (ImportError, Exception):
+            pass  # Grid not available
+
+    def get_spawn_history(
+        self,
+        building: Optional[str] = None,
+        limit: int = 50,
+    ) -> list[dict]:
+        """
+        Get recent spawn request history.
+
+        Args:
+            building: Optional building filter
+            limit: Max number of records to return (default 50)
+
+        Returns:
+            List of spawn request records
+        """
+        history = self._spawn_log
+
+        # Filter by building if specified
+        if building:
+            history = [r for r in history if r["building"] == building]
+
+        # Return most recent records up to limit
+        return history[-limit:]
+
+    def get_budget_breakdown(self) -> dict:
+        """
+        Get detailed budget breakdown per building.
+
+        Returns:
+            Dict with per-building spend and token usage
+        """
+        breakdown = {
+            "total_budget": self.budget.total_budget,
+            "total_spent": self.budget.spent,
+            "total_remaining": self.budget.remaining,
+            "pressure": self.budget.pressure.value,
+            "buildings": {},
+        }
+
+        for building, gate in self.gates.items():
+            breakdown["buildings"][building] = {
+                "quota_percent": gate.quota_percent,
+                "quota_dollars": self.budget.total_budget * (gate.quota_percent / 100),
+                "spent": gate.spent,
+                "remaining": (self.budget.total_budget * (gate.quota_percent / 100)) - gate.spent,
+                "tokens_used": self._building_tokens.get(building, 0),
+                "agents_active": gate.agents_active,
+                "agents_queued": gate.agents_queued,
+                "gate_state": gate.state.value,
+            }
+
+        return breakdown

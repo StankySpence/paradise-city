@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Paradise City Lab - Discovery Module
+Paradise City R&D - Discovery Module
 
 Optimized improvement discovery with:
 - Parallel file scanning
@@ -8,13 +8,17 @@ Optimized improvement discovery with:
 - Discovery caching
 - Incremental updates
 - Auto-create beads from discoveries
+- AST-based complexity analysis
 
 USAGE:
     # As library
-    from rnd.discovery import DiscoveryEngine, discover
+    from rnd.discovery import DiscoveryEngine, discover, discover_opportunities
 
     engine = DiscoveryEngine(parallel=True, max_workers=4)
     improvements = engine.discover(project_paths=["/path/to/project"])
+
+    # Discover specific opportunities
+    opportunities = discover_opportunities("/path/to/codebase")
 
     # With beads creation
     improvements = engine.discover(
@@ -24,14 +28,15 @@ USAGE:
     )
 
     # CLI
-    python -m lab.discovery discover --project myproject
-    python -m lab.discovery discover --incremental
-    python -m lab.discovery discover --create-beads
+    python -m rnd.discovery discover --project myproject
+    python -m rnd.discovery discover --incremental
+    python -m rnd.discovery discover --create-beads
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -635,6 +640,286 @@ class DiscoveryEngine:
             batch_create_beads(all_improvements, beads_dir)
 
         return all_improvements
+
+
+# =============================================================================
+# Opportunity Discovery Functions (Wave 3 API)
+# =============================================================================
+
+# Directories to skip during scanning
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".archive",
+             "dist", "build", ".next", ".turbo", ".cache", "coverage", ".nyc_output"}
+
+
+def _scan_complexity(file_path: str) -> dict:
+    """
+    Analyze Python file complexity using AST.
+
+    Returns dict with:
+        - function_count: Number of functions
+        - max_function_length: Longest function in lines
+        - class_count: Number of classes
+        - import_count: Number of import statements
+        - long_functions: List of (name, line_count) for functions >50 lines
+
+    Returns empty dict if file cannot be parsed.
+    """
+    try:
+        content = Path(file_path).read_text(errors="ignore")
+        tree = ast.parse(content)
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return {}
+
+    function_count = 0
+    class_count = 0
+    import_count = 0
+    max_function_length = 0
+    long_functions = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            function_count += 1
+            # Calculate function length
+            if hasattr(node, 'end_lineno') and hasattr(node, 'lineno'):
+                length = node.end_lineno - node.lineno + 1
+                max_function_length = max(max_function_length, length)
+                if length > 50:
+                    long_functions.append((node.name, length))
+        elif isinstance(node, ast.ClassDef):
+            class_count += 1
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            import_count += 1
+
+    return {
+        "function_count": function_count,
+        "max_function_length": max_function_length,
+        "class_count": class_count,
+        "import_count": import_count,
+        "long_functions": long_functions,
+    }
+
+
+def _find_todos(codebase_path: str) -> list[dict]:
+    """
+    Find TODO/FIXME comments in Python files.
+
+    Returns list of dicts with:
+        - type: "todo" or "fixme"
+        - file: Relative file path
+        - line: Line number
+        - description: Comment text
+    """
+    results = []
+    base_path = Path(codebase_path)
+
+    if not base_path.exists():
+        return results
+
+    # Pattern to match TODO/FIXME comments
+    todo_pattern = re.compile(r"#\s*(TODO|FIXME)[:\s]*(.+?)$", re.IGNORECASE)
+
+    for py_file in base_path.rglob("*.py"):
+        # Skip excluded directories
+        if any(skip in py_file.parts for skip in SKIP_DIRS):
+            continue
+
+        try:
+            content = py_file.read_text(errors="ignore")
+            for line_num, line in enumerate(content.split("\n"), 1):
+                match = todo_pattern.search(line)
+                if match:
+                    marker_type = match.group(1).lower()
+                    description = match.group(2).strip()
+                    results.append({
+                        "type": marker_type,
+                        "file": str(py_file.relative_to(base_path)),
+                        "line": line_num,
+                        "description": description,
+                    })
+        except (OSError, UnicodeDecodeError):
+            continue
+
+    return results
+
+
+def _find_untested(codebase_path: str) -> list[dict]:
+    """
+    Find source files without corresponding test files.
+
+    Looks for patterns like:
+        - src/foo.py → tests/test_foo.py or src/test_foo.py
+        - src/bar.py → tests/bar.test.py
+
+    Returns list of dicts with:
+        - type: "untested"
+        - file: Source file path (relative)
+        - description: "No test file found"
+    """
+    results = []
+    base_path = Path(codebase_path)
+
+    if not base_path.exists():
+        return results
+
+    # Collect all Python source files
+    source_files = []
+    for py_file in base_path.rglob("*.py"):
+        # Skip test files, excluded dirs, and __init__.py
+        if any(skip in py_file.parts for skip in SKIP_DIRS):
+            continue
+        if py_file.name.startswith("test_") or py_file.name.endswith(".test.py"):
+            continue
+        if py_file.name == "__init__.py":
+            continue
+        source_files.append(py_file)
+
+    # Collect all test file names (without path)
+    test_files = set()
+    for py_file in base_path.rglob("*.py"):
+        if py_file.name.startswith("test_") or py_file.name.endswith(".test.py"):
+            test_files.add(py_file.name)
+
+    # Check each source file for corresponding test
+    for source_file in source_files:
+        stem = source_file.stem
+        # Expected test file names
+        expected_names = [
+            f"test_{stem}.py",
+            f"{stem}.test.py",
+            f"test_{stem.replace('_', '')}.py",
+        ]
+
+        # Check if any expected test file exists
+        has_test = any(name in test_files for name in expected_names)
+
+        if not has_test:
+            results.append({
+                "type": "untested",
+                "file": str(source_file.relative_to(base_path)),
+                "description": "No test file found",
+            })
+
+    return results
+
+
+def discover_opportunities(codebase_path: str) -> list[dict]:
+    """
+    Scan codebase for improvement opportunities.
+
+    Scans for:
+        - TODO/FIXME comments
+        - Functions >50 lines
+        - Files with no corresponding test file
+        - Potential circular imports (basic detection)
+
+    Args:
+        codebase_path: Path to codebase root
+
+    Returns:
+        Ranked list of dicts with:
+            - type: "todo", "fixme", "long_function", "untested", "circular_import"
+            - file: File path (relative to codebase_path)
+            - line: Line number (if applicable)
+            - description: Human-readable description
+            - priority: "P0", "P1", "P2", or "P3"
+    """
+    opportunities = []
+    base_path = Path(codebase_path)
+
+    if not base_path.exists():
+        return opportunities
+
+    # 1. Find TODO/FIXME comments
+    todos = _find_todos(codebase_path)
+    for todo in todos:
+        opportunities.append({
+            "type": todo["type"],
+            "file": todo["file"],
+            "line": todo["line"],
+            "description": todo["description"],
+            "priority": "P3" if todo["type"] == "todo" else "P2",
+        })
+
+    # 2. Find long functions via complexity analysis
+    for py_file in base_path.rglob("*.py"):
+        if any(skip in py_file.parts for skip in SKIP_DIRS):
+            continue
+
+        complexity = _scan_complexity(str(py_file))
+        if complexity and complexity.get("long_functions"):
+            for func_name, length in complexity["long_functions"]:
+                opportunities.append({
+                    "type": "long_function",
+                    "file": str(py_file.relative_to(base_path)),
+                    "line": None,
+                    "description": f"Function '{func_name}' is {length} lines (>50 line threshold)",
+                    "priority": "P2" if length > 100 else "P3",
+                })
+
+    # 3. Find untested files
+    untested = _find_untested(codebase_path)
+    for item in untested:
+        opportunities.append({
+            "type": item["type"],
+            "file": item["file"],
+            "line": None,
+            "description": item["description"],
+            "priority": "P2",
+        })
+
+    # 4. Basic circular import detection (import graph analysis)
+    # Scan for files that import each other
+    import_graph: dict[str, set[str]] = {}
+
+    for py_file in base_path.rglob("*.py"):
+        if any(skip in py_file.parts for skip in SKIP_DIRS):
+            continue
+
+        try:
+            content = py_file.read_text(errors="ignore")
+            tree = ast.parse(content)
+
+            imports = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    if node.module:
+                        imports.add(node.module)
+
+            rel_path = str(py_file.relative_to(base_path))
+            import_graph[rel_path] = imports
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            continue
+
+    # Detect simple circular imports (A imports B, B imports A)
+    checked = set()
+    for file_a, imports_a in import_graph.items():
+        for imported_module in imports_a:
+            # Convert module path to file path
+            module_as_path = imported_module.replace(".", "/") + ".py"
+
+            for file_b in import_graph:
+                if module_as_path in file_b:
+                    imports_b = import_graph[file_b]
+                    # Check if B imports A
+                    file_a_as_module = file_a.replace("/", ".").replace(".py", "")
+
+                    if file_a_as_module in imports_b:
+                        pair = tuple(sorted([file_a, file_b]))
+                        if pair not in checked:
+                            checked.add(pair)
+                            opportunities.append({
+                                "type": "circular_import",
+                                "file": file_a,
+                                "line": None,
+                                "description": f"Potential circular import with {file_b}",
+                                "priority": "P1",
+                            })
+
+    # Sort by priority
+    priority_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+    opportunities.sort(key=lambda x: priority_order.get(x["priority"], 4))
+
+    return opportunities
 
 
 # =============================================================================

@@ -152,22 +152,22 @@ route(task="coordinate team", tier="fast", style="communicative")
 - [x] 2. Implement `testtrack/shadow.py`
 - [x] 3. Create shadow spawn profiles
 - [x] 4. Add Grid events for shadow lifecycle
-- [ ] 5. Integrate with Factory ticket assignment
+- [x] 5. Integrate with Factory ticket assignment
 - [ ] 6. Test with P1 ticket
 
 ### Sprint B: Trajectories (2 days)
 
 - [x] 1. Design trajectory schema
 - [x] 2. Implement `infrastructure/trajectory.py`
-- [ ] 3. Hook into lifecycle completion
-- [ ] 4. Add CLI for trajectory viewing
-- [ ] 5. Index key learnings into Memory v2
+- [x] 3. Hook into lifecycle completion
+- [x] 4. Add CLI for trajectory viewing (in trajectory.py main())
+- [x] 5. Index key learnings into Memory v2 (_index_to_memory())
 
 ### Sprint C: Personality Routing (0.5 days)
 
-- [ ] 1. Add `CommunicationStyle` to Customs
-- [ ] 2. Map styles to Embassy providers
-- [ ] 3. Update routing logic
+- [x] 1. Add `CommunicationStyle` to Customs (customs/models.py)
+- [x] 2. Map styles to Embassy providers (_apply_style_constraint)
+- [x] 3. Update routing logic (route_with_style)
 
 ---
 

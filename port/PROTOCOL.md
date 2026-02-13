@@ -87,17 +87,33 @@ vectors = await embed(["text 1", "text 2"])
 
 ---
 
-## Integration with Academy
+## Integration with Customs
 
-Port uses Academy's `ModelResolver` to translate tiers to concrete models:
+Port uses Customs tier routing to translate tiers to concrete models:
 
 ```
-Academy Tier Routing → Port Client → Ollama API
+Customs Tier Routing → Port Client → Ollama API
          ↓                               ↓
     "balanced"              "llama3.1:8b"
 ```
 
-If Academy's config isn't available, Port falls back to built-in defaults.
+If Customs config isn't available, Port falls back to built-in defaults.
+
+## Integration with SwarmEngine
+
+SwarmEngine uses Port for `"claude"` provider agents with `force_cloud=True`:
+
+```python
+response = await port_client.complete(
+    prompt=agent_prompt,
+    tier="balanced",       # mapped from model name
+    system=system_prompt,
+    force_cloud=True,      # bypass Ollama, go direct to Anthropic
+    max_tokens=4096,
+)
+```
+
+This ensures Claude swarm agents always hit the cloud API even when Ollama is available. Cost tracking flows through Governor.
 
 ---
 

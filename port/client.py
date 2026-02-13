@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 Port Client - Unified LLM API Client
 
@@ -22,9 +23,12 @@ Usage:
 import asyncio
 import logging
 import os
+import statistics
+import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 import aiohttp
 
@@ -90,9 +94,19 @@ class PortClient:
 
     # Cloud model mappings by tier
     ANTHROPIC_MODELS = {
-        "fast": "claude-3-haiku-20240307",
-        "balanced": "claude-sonnet-4-20250514",
-        "powerful": "claude-opus-4-20250514",
+        "fast": "claude-haiku-4-5-20251001",
+        "balanced": "claude-sonnet-4-5-20250929",
+        "powerful": "claude-opus-4-6",
+    }
+
+    # Tier-based temperature defaults
+    # fast: low temp for deterministic, quick answers
+    # balanced: moderate for general-purpose tasks
+    # powerful: excluded — adaptive thinking controls this
+    TIER_TEMPERATURES = {
+        "fast": 0.3,
+        "balanced": 0.5,
+        "powerful": 0.0,  # unused when thinking is on
     }
 
     GEMINI_MODELS = {
@@ -133,6 +147,17 @@ class PortClient:
         self._gemini_configured = False
         self._cerebras_client = None
 
+        # Health check cache: (is_healthy, timestamp)
+        self._health_cache: Optional[Tuple[bool, float]] = None
+        self._health_cache_ttl = 60.0  # 60s TTL for health checks
+
+        # Model availability cache: {model: (available, timestamp)}
+        self._model_cache: Dict[str, Tuple[bool, float]] = {}
+        self._model_cache_ttl = 60.0  # 60s TTL for model availability
+
+        # Latency history for statistics
+        self._latency_history: deque = deque(maxlen=100)
+
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get or create aiohttp session."""
         if self._session is None:
@@ -155,6 +180,114 @@ class PortClient:
         if self._owns_session and self._session:
             await self._session.close()
             self._session = None
+
+    async def _health_check_loop(self) -> bool:
+        """
+        Perform health check on Ollama by pinging /api/tags.
+
+        This is a lazy method called on health checks, not a background thread.
+        Results are cached with 60s TTL.
+
+        Returns:
+            bool: True if Ollama is healthy, False otherwise
+        """
+        now = time.time()
+
+        # Check cache first
+        if self._health_cache is not None:
+            is_healthy, cached_at = self._health_cache
+            if now - cached_at < self._health_cache_ttl:
+                return is_healthy
+
+        # Perform health check
+        try:
+            session = await self._get_session()
+            async with session.get(
+                f"{self.OLLAMA_URL}/api/tags",
+                timeout=aiohttp.ClientTimeout(total=5.0)
+            ) as resp:
+                is_healthy = resp.status == 200
+                self._health_cache = (is_healthy, now)
+                return is_healthy
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            self._health_cache = (False, now)
+            return False
+
+    def get_latency_stats(self) -> Dict[str, float]:
+        """
+        Get latency statistics from recent request history.
+
+        Returns p50, p95, p99 percentiles from the last 100 requests.
+
+        Returns:
+            dict: Dictionary with keys 'p50', 'p95', 'p99' in milliseconds.
+                  Returns empty dict if no history available.
+        """
+        if not self._latency_history:
+            return {}
+
+        latencies = list(self._latency_history)
+
+        try:
+            return {
+                "p50": statistics.quantiles(latencies, n=100)[49],  # 50th percentile
+                "p95": statistics.quantiles(latencies, n=100)[94],  # 95th percentile
+                "p99": statistics.quantiles(latencies, n=100)[98],  # 99th percentile
+            }
+        except statistics.StatisticsError:
+            # Not enough data for quantiles, fall back to simpler stats
+            if len(latencies) == 1:
+                val = latencies[0]
+                return {"p50": val, "p95": val, "p99": val}
+            else:
+                latencies_sorted = sorted(latencies)
+                return {
+                    "p50": latencies_sorted[len(latencies_sorted) // 2],
+                    "p95": latencies_sorted[int(len(latencies_sorted) * 0.95)],
+                    "p99": latencies_sorted[int(len(latencies_sorted) * 0.99)],
+                }
+
+    async def _check_model_available(self, model: str) -> bool:
+        """
+        Check if a model is available in Ollama.
+
+        Results are cached for 60s to reduce API calls.
+
+        Args:
+            model: Model name to check
+
+        Returns:
+            bool: True if model is available, False otherwise
+        """
+        now = time.time()
+
+        # Check cache first
+        if model in self._model_cache:
+            available, cached_at = self._model_cache[model]
+            if now - cached_at < self._model_cache_ttl:
+                return available
+
+        # Fetch model list from Ollama
+        try:
+            session = await self._get_session()
+            async with session.get(
+                f"{self.OLLAMA_URL}/api/tags",
+                timeout=aiohttp.ClientTimeout(total=5.0)
+            ) as resp:
+                if resp.status != 200:
+                    self._model_cache[model] = (False, now)
+                    return False
+
+                data = await resp.json()
+                models = data.get("models", [])
+                model_names = {m.get("name", "") for m in models}
+
+                available = model in model_names
+                self._model_cache[model] = (available, now)
+                return available
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            self._model_cache[model] = (False, now)
+            return False
 
     def _get_anthropic_client(self):
         """Lazy load Anthropic client."""
@@ -563,8 +696,21 @@ class PortClient:
 
         if provider == "ollama":
             return await self._ollama_embed(text, model)
+        elif provider == "anthropic":
+            # Anthropic doesn't offer embeddings — fall back to Ollama
+            logger.info("Anthropic has no embedding API; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
+        elif provider == "gemini":
+            # Gemini embedding fallback to Ollama (native Gemini embed TBD)
+            logger.info("Gemini embedding not yet wired; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
         else:
-            raise NotImplementedError(f"Provider '{provider}' not implemented")
+            # Unknown provider — try Ollama as last resort
+            logger.warning(f"Unknown embed provider '{provider}'; falling back to Ollama")
+            fallback_model = self.OLLAMA_MODELS.get("embedding", "nomic-embed-text")
+            return await self._ollama_embed(text, fallback_model)
 
     # =========================================================================
     # Ollama Implementation
@@ -613,6 +759,9 @@ class PortClient:
                     data = await resp.json()
 
                 latency = (datetime.now() - start).total_seconds() * 1000
+
+                # Record latency in history
+                self._latency_history.append(latency)
 
                 # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)
@@ -677,6 +826,9 @@ class PortClient:
 
                 latency = (datetime.now() - start).total_seconds() * 1000
 
+                # Record latency in history
+                self._latency_history.append(latency)
+
                 # Record metrics in span
                 tokens_in = data.get("prompt_eval_count", 0)
                 tokens_out = data.get("eval_count", 0)
@@ -731,7 +883,7 @@ class PortClient:
         prompt: str,
         tier: str,
         system: Optional[str] = None,
-        temperature: float = 0.7,
+        temperature: Optional[float] = None,
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
@@ -749,25 +901,39 @@ class PortClient:
         # Build messages for Anthropic format
         messages = [{"role": "user", "content": prompt}]
 
+        # Build API call kwargs
+        api_kwargs = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system or "You are a helpful assistant.",
+            "messages": messages,
+        }
+
+        # Enable adaptive thinking for powerful tier (Opus 4.6)
+        use_thinking = kwargs.get("use_thinking", tier == "powerful")
+        if use_thinking:
+            api_kwargs["thinking"] = {"type": "adaptive"}
+        else:
+            # Use caller's temperature if provided, otherwise tier default
+            temp = temperature if temperature is not None else self.TIER_TEMPERATURES.get(tier, 0.5)
+            api_kwargs["temperature"] = temp
+
         # Run sync client in executor for async compatibility
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(
             None,
-            lambda: client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                system=system or "You are a helpful assistant.",
-                messages=messages,
-                temperature=temperature,
-            ),
+            lambda: client.messages.create(**api_kwargs),
         )
 
         latency = (datetime.now() - start).total_seconds() * 1000
 
-        # Extract content
+        # Extract content (skip thinking blocks)
         content = ""
         if response.content:
-            content = response.content[0].text
+            for block in response.content:
+                if block.type == "text":
+                    content = block.text
+                    break
 
         # Calculate actual cost
         tokens_in = response.usage.input_tokens
@@ -793,7 +959,7 @@ class PortClient:
         self,
         messages: list[dict],
         tier: str,
-        temperature: float = 0.7,
+        temperature: Optional[float] = None,
         max_tokens: int = 2048,
         **kwargs,
     ) -> PortResponse:
@@ -818,23 +984,38 @@ class PortClient:
         client = self._get_anthropic_client()
         start = datetime.now()
 
+        # Build API call kwargs
+        api_kwargs = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": chat_messages,
+        }
+
+        # Enable adaptive thinking for powerful tier (Opus 4.6)
+        use_thinking = kwargs.get("use_thinking", tier == "powerful")
+        if use_thinking:
+            api_kwargs["thinking"] = {"type": "adaptive"}
+        else:
+            # Use caller's temperature if provided, otherwise tier default
+            temp = temperature if temperature is not None else self.TIER_TEMPERATURES.get(tier, 0.5)
+            api_kwargs["temperature"] = temp
+
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(
             None,
-            lambda: client.messages.create(
-                model=model,
-                max_tokens=max_tokens,
-                system=system,
-                messages=chat_messages,
-                temperature=temperature,
-            ),
+            lambda: client.messages.create(**api_kwargs),
         )
 
         latency = (datetime.now() - start).total_seconds() * 1000
 
+        # Extract content (skip thinking blocks)
         content = ""
         if response.content:
-            content = response.content[0].text
+            for block in response.content:
+                if block.type == "text":
+                    content = block.text
+                    break
 
         tokens_in = response.usage.input_tokens
         tokens_out = response.usage.output_tokens
@@ -866,11 +1047,11 @@ class PortClient:
         """Calculate actual cost for Anthropic call."""
         # Pricing per 1M tokens (as of 2025)
         pricing = {
-            "claude-3-haiku-20240307": {"input": 0.25, "output": 1.25},
-            "claude-sonnet-4-20250514": {"input": 3.0, "output": 15.0},
-            "claude-opus-4-20250514": {"input": 15.0, "output": 75.0},
+            "claude-haiku-4-5-20251001": {"input": 0.80, "output": 4.0},
+            "claude-sonnet-4-5-20250929": {"input": 3.0, "output": 15.0},
+            "claude-opus-4-6": {"input": 15.0, "output": 75.0},
         }
-        rates = pricing.get(model, pricing["claude-sonnet-4-20250514"])
+        rates = pricing.get(model, pricing["claude-sonnet-4-5-20250929"])
         return (input_tokens * rates["input"] + output_tokens * rates["output"]) / 1_000_000
 
     # =========================================================================
