@@ -52,6 +52,7 @@ class MessageProcessor:
         self,
         cerebras_client: MayorCerebrasClient,
         tool_handlers: dict[str, Callable[..., Any]] | None = None,
+        system_prompt: str | None = None,
     ):
         """
         Initialize the message processor.
@@ -59,9 +60,11 @@ class MessageProcessor:
         Args:
             cerebras_client: Cerebras client for LLM calls
             tool_handlers: Dict mapping tool names to handler functions
+            system_prompt: Custom system prompt (falls back to MAYOR_SYSTEM_PROMPT)
         """
         self.llm = cerebras_client
         self.tool_handlers = tool_handlers or {}
+        self.system_prompt = system_prompt or MAYOR_SYSTEM_PROMPT
         self.conversation_history: list[dict] = []
         self.max_history = 20  # Keep last N messages
 
@@ -76,8 +79,8 @@ class MessageProcessor:
 
         Args:
             user_message: The message from the user
-            user_id: Slack user ID
-            channel_id: Slack channel ID
+            user_id: User ID (Telegram user ID)
+            channel_id: Chat ID (Telegram chat ID)
 
         Returns:
             Response string to send back
@@ -89,7 +92,7 @@ class MessageProcessor:
 
         # Build messages for LLM
         messages = [
-            {"role": "system", "content": MAYOR_SYSTEM_PROMPT},
+            {"role": "system", "content": self.system_prompt},
             *self.conversation_history[-self.max_history:],
         ]
 

@@ -1,0 +1,164 @@
+"""
+Telegram bot for Mayor - receives messages and sends responses.
+
+Uses python-telegram-bot with long polling for updates.
+"""
+
+import asyncio
+import logging
+import os
+import threading
+from typing import Callable, Optional
+
+from telegram import Bot, Update
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+
+logger = logging.getLogger(__name__)
+
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+
+
+class MayorTelegramBot:
+    """
+    Telegram bot that receives messages and routes them to Mayor for processing.
+
+    Uses long polling — no webhooks or external URLs needed.
+    """
+
+    def __init__(
+        self,
+        on_message_callback: Callable[[str, str, str], str],
+        bot_token: Optional[str] = None,
+    ):
+        """
+        Initialize the Telegram bot.
+
+        Args:
+            on_message_callback: Function(user_id, channel_id, message) -> response
+            bot_token: Telegram bot token from @BotFather, defaults to env var
+        """
+        self.bot_token = bot_token or TELEGRAM_BOT_TOKEN
+
+        if not self.bot_token:
+            raise ValueError("TELEGRAM_BOT_TOKEN required")
+
+        self.on_message = on_message_callback
+        self._application: Optional[Application] = None
+        self._thread: Optional[threading.Thread] = None
+
+        logger.info("MayorTelegramBot initialized")
+
+    def _build_application(self) -> Application:
+        """Build the telegram Application with handlers."""
+        app = Application.builder().token(self.bot_token).build()
+
+        # /start command
+        app.add_handler(CommandHandler("start", self._handle_start))
+
+        # /status command — quick trust check
+        app.add_handler(CommandHandler("status", self._handle_status))
+
+        # All text messages
+        app.add_handler(
+            MessageHandler(filters.TEXT & ~filters.COMMAND, self._handle_message)
+        )
+
+        # Error handler
+        app.add_error_handler(self._handle_error)
+
+        return app
+
+    async def _handle_start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /start command."""
+        user = update.effective_user
+        logger.info(f"/start from {user.id} ({user.first_name})")
+        await update.message.reply_text(
+            "I'm The Mayor of Paradise City.\n"
+            "Send me a message and I'll help manage the city.\n\n"
+            "Try: \"what's the trust status?\" or \"suggest improving the factory\""
+        )
+
+    async def _handle_status(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /status command — shortcut for trust status."""
+        user_id = str(update.effective_user.id)
+        chat_id = str(update.effective_chat.id)
+
+        logger.info(f"/status from {user_id}")
+
+        try:
+            response = self.on_message(user_id, chat_id, "what is the current trust status?")
+            await update.message.reply_text(response)
+        except Exception as e:
+            logger.error(f"Error handling /status: {e}")
+            await update.message.reply_text(f"Error: {str(e)[:200]}")
+
+    async def _handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle incoming text messages."""
+        user_id = str(update.effective_user.id)
+        chat_id = str(update.effective_chat.id)
+        text = update.message.text
+
+        if not text:
+            return
+
+        logger.info(f"Message from {user_id} in {chat_id}: {text[:100]}...")
+
+        # Send "typing" indicator
+        await update.effective_chat.send_action("typing")
+
+        try:
+            response = self.on_message(user_id, chat_id, text)
+            await update.message.reply_text(response)
+        except Exception as e:
+            logger.error(f"Error processing message: {e}")
+            await update.message.reply_text(f"Error: {str(e)[:200]}")
+
+    async def _handle_error(self, update: object, context: ContextTypes.DEFAULT_TYPE):
+        """Log errors."""
+        logger.error(f"Telegram error: {context.error}")
+
+    def start(self, blocking: bool = True):
+        """
+        Start the Telegram bot.
+
+        Args:
+            blocking: If True, blocks the current thread. If False, runs in background thread.
+        """
+        if blocking:
+            logger.info("Starting Telegram bot (blocking)...")
+            app = self._build_application()
+            app.run_polling(drop_pending_updates=True)
+        else:
+            logger.info("Starting Telegram bot (background thread)...")
+            self._thread = threading.Thread(target=self._run_polling, daemon=True)
+            self._thread.start()
+
+    def _run_polling(self):
+        """Run polling in a new event loop (for background thread)."""
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+        self._application = self._build_application()
+        self._application.run_polling(drop_pending_updates=True)
+
+    def stop(self):
+        """Stop the Telegram bot."""
+        if self._application:
+            logger.info("Stopping Telegram bot...")
+            # run_polling handles its own shutdown on thread exit
+            self._application = None
+
+    def health_check(self) -> bool:
+        """Check if bot can connect to Telegram API."""
+        try:
+            bot = Bot(token=self.bot_token)
+            loop = asyncio.new_event_loop()
+            try:
+                me = loop.run_until_complete(bot.get_me())
+                logger.info(f"Telegram connected as @{me.username} ({me.first_name})")
+                return True
+            finally:
+                loop.close()
+        except Exception as e:
+            logger.error(f"Telegram health check failed: {e}")
+            return False

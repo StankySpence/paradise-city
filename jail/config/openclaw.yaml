@@ -6,7 +6,7 @@
 # =============================================================================
 
 name: openclaw
-description: AI agent operations - Slack, AI providers, productivity tools, observability
+description: AI agent operations - Telegram, AI providers, productivity tools, observability
 
 allowed:
   # --- Local Services ---
@@ -35,9 +35,7 @@ allowed:
   - api.fireworks.ai
 
   # --- Communication ---
-  - slack.com
-  - "*.slack.com"
-  - hooks.slack.com
+  - api.telegram.org
 
   # --- Productivity Tools ---
   - api.notion.com
