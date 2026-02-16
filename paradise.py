@@ -33,6 +33,7 @@ class ParadiseCity:
         self._memory = None
         self._streetsweeper = None
         self._library = None
+        self._notifications = None
 
     @property
     def factory(self):
@@ -141,6 +142,14 @@ class ParadiseCity:
             self._library = Library()
         return self._library
 
+    @property
+    def notifications(self):
+        """Get the Notifications Center (alerts and notifications)."""
+        if self._notifications is None:
+            from notifications import NotificationCenter
+            self._notifications = NotificationCenter()
+        return self._notifications
+
     def status(self) -> dict:
         """Get status of all buildings."""
         return {
@@ -162,6 +171,7 @@ class ParadiseCity:
                 "locksmith",
                 "memory",
                 "museum",
+                "notifications",
                 "postal",
                 "repairshop",
                 "rnd",
