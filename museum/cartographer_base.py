@@ -236,3 +236,165 @@ def simple_flow(steps: list[tuple[str, str]]) -> list[str]:
             lines.append(f"{'  ' * (box_width // 4)}▼")
 
     return lines
+
+
+def simple_subway_map(
+    lines: list[tuple[str, str, list[str]]],
+    width: int = 60,
+) -> list[str]:
+    """
+    Draw a subway-style transit map showing building connections.
+    
+    Args:
+        lines: List of (line_symbol, line_name, stations) tuples.
+               line_symbol: Single character representing the line (e.g., "●", "▲", "■")
+               line_name: Name of the line/route
+               stations: List of station names in order
+        width: Map width in characters
+    
+    Returns:
+        List of strings forming the subway map
+    
+    Example:
+        >>> simple_subway_map([
+        ...     ("●", "Blue Line", ["Port", "Postal", "Factory"]),
+        ...     ("▲", "Red Line", ["ControlTower", "Postal", "RepairShop"]),
+        ... ])
+    """
+    result = []
+    
+    # Header
+    result.append("╔" + "═" * (width - 2) + "╗")
+    result.append("║" + "PARADISE CITY TRANSIT".center(width - 2) + "║")
+    result.append("╠" + "═" * (width - 2) + "╣")
+    
+    # Line legend
+    for symbol, name, _ in lines:
+        legend = f" {symbol} {name}"
+        result.append("║" + legend.ljust(width - 2) + "║")
+    
+    result.append("╠" + "═" * (width - 2) + "╣")
+    
+    # Collect all unique stations and their positions
+    all_stations = []
+    for _, _, stations in lines:
+        for station in stations:
+            if station not in all_stations:
+                all_stations.append(station)
+    
+    # Draw each line
+    for line_idx, (symbol, line_name, stations) in enumerate(lines):
+        result.append("║" + " " * (width - 2) + "║")
+        
+        # Line header
+        line_header = f" {symbol} {line_name}:"
+        result.append("║" + line_header.ljust(width - 2) + "║")
+        result.append("║" + " " * (width - 2) + "║")
+        
+        # Calculate station spacing
+        if len(stations) <= 1:
+            station_spacing = 10
+        else:
+            station_spacing = min(12, (width - 10) // max(1, len(stations) - 1))
+        
+        # Draw the route line
+        route_line = "║    "
+        for i, station in enumerate(stations):
+            if i > 0:
+                route_line += "═" * station_spacing
+            route_line += symbol
+            if len(route_line) > width - 3:
+                break
+        route_line = route_line[:width-2].ljust(width - 2)
+        result.append(route_line + "║")
+        
+        # Draw station labels (rotated to save space)
+        label_line = "║    "
+        for i, station in enumerate(stations):
+            if i > 0:
+                label_line += " " * station_spacing
+            # Abbreviate long station names
+            display_name = station[:8] if len(station) <= 8 else station[:6] + ".."
+            label_line += display_name
+            if len(label_line) > width - 3:
+                break
+        label_line = label_line[:width-2].ljust(width - 2)
+        result.append(label_line + "║")
+        
+        # Add spacing between lines
+        if line_idx < len(lines) - 1:
+            result.append("║" + " " * (width - 2) + "║")
+    
+    # Transfer stations note
+    if len(lines) > 1:
+        result.append("║" + " " * (width - 2) + "║")
+        result.append("║  [○] Transfer Station (connects multiple lines)".ljust(width - 2) + "║")
+    
+    # Footer
+    result.append("╚" + "═" * (width - 2) + "╝")
+    
+    return result
+
+
+def subway_connection_map(
+    central_station: str,
+    routes: dict[str, list[str]],
+    width: int = 60,
+) -> list[str]:
+    """
+    Draw a hub-and-spoke subway map with a central station.
+    
+    Args:
+        central_station: The main hub building name
+        routes: Dict of line_name -> list of connected stations (including central)
+        width: Map width
+    
+    Returns:
+        List of strings forming the map
+    
+    Example:
+        >>> subway_connection_map("Postal", {
+        ...     "North Route": ["Factory", "Postal", "ControlTower"],
+        ...     "East Route": ["Port", "Postal", "Museum"],
+        ... })
+    """
+    result = []
+    line_symbols = ["●", "▲", "■", "◆", "★", "◉"]
+    
+    # Header
+    result.append("╔" + "═" * (width - 2) + "╗")
+    header = f" {central_station.upper()} HUB "
+    padding = (width - 2 - len(header)) // 2
+    result.append("║" + " " * padding + header + " " * (width - 2 - padding - len(header)) + "║")
+    result.append("╠" + "═" * (width - 2) + "╣")
+    
+    # Central station box
+    box_width = min(len(central_station) + 6, width - 10)
+    center_padding = (width - 2 - box_width) // 2
+    
+    result.append("║" + " " * (width - 2) + "║")
+    result.append("║" + " " * center_padding + "┌" + "─" * (box_width - 2) + "┐" + " " * (width - 2 - center_padding - box_width) + "║")
+    result.append("║" + " " * center_padding + "│" + f" ◎ {central_station} ".center(box_width - 2) + "│" + " " * (width - 2 - center_padding - box_width) + "║")
+    result.append("║" + " " * center_padding + "└" + "─" * (box_width - 2) + "┘" + " " * (width - 2 - center_padding - box_width) + "║")
+    result.append("║" + " " * (width - 2) + "║")
+    
+    # Draw routes radiating from center
+    result.append("╠" + "═" * (width - 2) + "╣")
+    result.append("║  CONNECTED ROUTES:".ljust(width - 2) + "║")
+    result.append("║" + " " * (width - 2) + "║")
+    
+    for idx, (route_name, stations) in enumerate(routes.items()):
+        symbol = line_symbols[idx % len(line_symbols)]
+        
+        # Route header
+        result.append(f"║  {symbol} {route_name}".ljust(width - 2) + "║")
+        
+        # Draw stations on this route
+        station_str = "     →  ".join([s for s in stations if s != central_station])
+        result.append(f"║      {station_str}"[:width-2].ljust(width - 2) + "║")
+        result.append("║" + " " * (width - 2) + "║")
+    
+    # Footer
+    result.append("╚" + "═" * (width - 2) + "╝")
+    
+    return result

@@ -2,13 +2,13 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box
+from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_flow
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 class LabCartographer(CartographerBase):
-    """Generates maps for the Lab building."""
+    """Generates maps for the Lab (discovery and experimentation) building."""
 
     def __init__(self):
         super().__init__("lab", _REPO_ROOT / "lab")
@@ -16,16 +16,88 @@ class LabCartographer(CartographerBase):
     def scan(self) -> BuildingStructure:
         files = self.scan_python_files()
         modules = self.scan_modules()
+        
+        # Lab-specific workflows
+        workflows = ["discover", "scan", "experiment", "analyze"]
+        
+        # Check for specific components
+        if (self.building_path / "experiments").exists():
+            workflows.append("experiment_management")
+        if (self.building_path / "discovery").exists():
+            workflows.append("discovery_engine")
+        if (self.building_path / "prototypes").exists():
+            workflows.append("prototyping")
+        if (self.building_path / "analysis").exists():
+            workflows.append("data_analysis")
+        if (self.building_path / "notebooks").exists():
+            workflows.append("notebook_integration")
+        
+        # Scan connections between modules
+        connections = {}
+        for f in files:
+            fp = self.building_path / f
+            if fp.exists():
+                imps = self.find_imports(fp)
+                local = [i for i in imps if any(i in x for x in files)]
+                if local:
+                    connections[Path(f).stem] = local
+        
+        # Collect metadata
+        metadata = {
+            "building": "lab",
+            "has_experiments": (self.building_path / "experiments").exists(),
+            "has_prototypes": (self.building_path / "prototypes").exists(),
+            "has_notebooks": (self.building_path / "notebooks").exists(),
+        }
+
         return BuildingStructure(
             name="Lab",
             modules=modules,
             files=files,
-            workflows=["discover", "scan"],
-            connections={},
-            metadata={"building": "lab"},
+            workflows=workflows,
+            connections=connections,
+            metadata=metadata,
         )
 
     def map(self) -> str:
         s = self.structure
-        lines = simple_box("Lab", ["files: " + ", ".join(s.files[:8])] + (["..."] if len(s.files) > 8 else []), 50)
+        
+        # Build map content
+        content_lines = [
+            f"files: {len(s.files)} total",
+        ]
+        
+        if s.files:
+            content_lines.append("  " + ", ".join(s.files[:6]))
+            if len(s.files) > 6:
+                content_lines.append(f"  ...and {len(s.files) - 6} more")
+        
+        content_lines.append("")
+        content_lines.append(f"workflows: {', '.join(s.workflows[:5])}")
+        if len(s.workflows) > 5:
+            content_lines.append(f"  ...and {len(s.workflows) - 5} more")
+        
+        lines = simple_box("Lab", content_lines, 55)
         return "\n".join(lines)
+
+    def diagram(self, diagram_type: str) -> str:
+        """Generate Lab-specific diagrams."""
+        if diagram_type == "experiment_lifecycle":
+            steps = [
+                ("Hypothesis", "idea"),
+                ("Design", "plan"),
+                ("Execution", "run"),
+                ("Data Collection", "gather"),
+                ("Analysis", "analyze"),
+                ("Conclusion", "conclude"),
+            ]
+            return "\n".join(simple_flow(steps))
+        elif diagram_type == "discovery_flow":
+            steps = [
+                ("Target Defined", "target"),
+                ("Scanning", "scan"),
+                ("Discovery", "find"),
+                ("Documentation", "record"),
+            ]
+            return "\n".join(simple_flow(steps))
+        return super().diagram(diagram_type)

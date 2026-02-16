@@ -15,6 +15,8 @@ from museum.cartographer_base import (
     simple_box,
     simple_tree,
     simple_flow,
+    simple_subway_map,
+    subway_connection_map,
 )
 
 # Core buildings
@@ -117,6 +119,8 @@ __all__ = [
     "simple_box",
     "simple_tree",
     "simple_flow",
+    "simple_subway_map",
+    "subway_connection_map",
     # Core buildings
     "ControlTowerCartographer",
     "FactoryCartographer",

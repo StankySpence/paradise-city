@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_flow
+from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, subway_connection_map
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -83,21 +83,22 @@ class PostalCartographer(CartographerBase):
         return "\n".join(lines)
 
     def diagram(self, diagram_type: str) -> str:
-        """Generate Postal-specific diagrams."""
-        if diagram_type == "message_flow":
-            steps = [
-                ("Message Received", "incoming"),
-                ("Route Lookup", "routing"),
-                ("Delivery Attempt", "sending"),
-                ("Confirmation", "ack"),
+        """Generate Postal-specific subway-style diagrams."""
+        if diagram_type == "transit_map":
+            # Show Postal as central hub connecting to all buildings
+            lines = [
+                ("●", "Core Loop", ["Factory", "Postal", "ControlTower", "Museum"]),
+                ("▲", "Express Line", ["Port", "Postal", "RepairShop"]),
+                ("■", "Commons Ring", ["Memory", "Postal", "Infrastructure", "StreetSweeper"]),
+                ("◆", "Port Annex Shuttle", ["Customs", "Postal", "Immigration", "Embassy"]),
             ]
-            return "\n".join(simple_flow(steps))
-        elif diagram_type == "escalation_flow":
-            steps = [
-                ("Standard Delivery", "attempt"),
-                ("Failure Detected", "error"),
-                ("Escalation Triggered", "escalate"),
-                ("Fallback Delivery", "retry"),
-            ]
-            return "\n".join(simple_flow(steps))
+            return "\n".join(simple_subway_map(lines, 65))
+        elif diagram_type == "hub_connections":
+            # Show Postal as the central hub
+            routes = {
+                "Incoming Messages": ["Port", "Slack", "Socket"],
+                "Outgoing Messages": ["Grid", "Slack", "Email"],
+                "Internal Routing": ["Factory", "ControlTower", "Museum"],
+            }
+            return "\n".join(subway_connection_map("Postal", routes, 65))
         return super().diagram(diagram_type)
