@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_flow, simple_tree
+from museum.cartographer_base import (
+    CartographerBase,
+    BuildingStructure,
+    simple_box,
+    simple_subway_map,
+    subway_connection_map,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -98,32 +104,23 @@ class PortCartographer(CartographerBase):
         return "\n".join(lines)
 
     def diagram(self, diagram_type: str) -> str:
-        """Generate Port-specific diagrams."""
-        if diagram_type == "routing_flow":
-            steps = [
-                ("Request Received", "input"),
-                ("Strategy Selection", "strategy"),
-                ("Provider Choice", "route"),
-                ("Execution", "execute"),
-                ("Response", "output"),
+        """Generate Port-specific subway-style diagrams."""
+        if diagram_type == "transit_map":
+            # Port as international hub with embassy connections
+            lines = [
+                ("●", "Main Line", ["Factory", "Port", "ControlTower"]),
+                ("▲", "Embassy Express", ["Port", "Customs", "Immigration", "Embassy"]),
+                ("■", "Provider Loop", ["Port", "Postal", "Library", "Lab"]),
+                ("◆", "Fallback Shuttle", ["Port", "RepairShop", "Memory"]),
             ]
-            return "\n".join(simple_flow(steps))
-        elif diagram_type == "fallback_chain":
-            return "\n".join(simple_tree(
-                "Port Fallback Chain",
-                {
-                    "Primary": ["Preferred Provider"],
-                    "On Failure": ["Secondary Provider"],
-                    "Last Resort": ["Default Provider"],
-                }
-            ))
-        elif diagram_type == "embassy_structure":
-            return "\n".join(simple_tree(
-                "Port Embassies",
-                {
-                    "Customs": ["Validation", "Inspection"],
-                    "Immigration": ["Identity", "Access Control"],
-                    "Embassy": ["Diplomacy", "Protocol"],
-                }
-            ))
+            return "\n".join(simple_subway_map(lines, 65))
+        elif diagram_type == "hub_connections":
+            # Show Port as hub for routing
+            routes = {
+                "Core": ["Factory", "ControlTower"],
+                "Embassy": ["Customs", "Immigration", "Embassy"],
+                "Services": ["Postal", "Library", "Lab"],
+                "Fallback": ["RepairShop", "Memory"],
+            }
+            return "\n".join(subway_connection_map("Port", routes, 65))
         return super().diagram(diagram_type)

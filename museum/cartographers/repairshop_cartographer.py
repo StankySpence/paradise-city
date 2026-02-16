@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, subway_connection_map
+from museum.cartographer_base import (
+    CartographerBase,
+    BuildingStructure,
+    simple_box,
+    simple_subway_map,
+    subway_connection_map,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -90,7 +96,6 @@ class RepairShopCartographer(CartographerBase):
                 ("■", "Recovery Shuttle", ["Memory", "RepairShop", "Infrastructure"]),
                 ("◆", "Restoration Loop", ["RepairShop", "Port", "Postal", "Museum"]),
             ]
-            from museum.cartographer_base import simple_subway_map
             return "\n".join(simple_subway_map(lines, 65))
         elif diagram_type == "hub_connections":
             # Show RepairShop as hub for fixes and recovery

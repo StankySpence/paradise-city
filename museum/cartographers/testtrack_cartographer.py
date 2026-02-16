@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, subway_connection_map
+from museum.cartographer_base import (
+    CartographerBase,
+    BuildingStructure,
+    simple_box,
+    simple_subway_map,
+    subway_connection_map,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -93,7 +99,6 @@ class ValidationTrackCartographer(CartographerBase):
                 ("■", "Validation Express", ["TestTrack", "RepairShop", "Lab"]),
                 ("◆", "E2E Circle", ["TestTrack", "Museum", "Memory", "Infrastructure"]),
             ]
-            from museum.cartographer_base import simple_subway_map
             return "\n".join(simple_subway_map(lines, 65))
         elif diagram_type == "hub_connections":
             # Show TestTrack as hub for quality assurance

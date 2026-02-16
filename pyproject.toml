@@ -46,6 +46,7 @@ embassy = []
 
 # Factory Annex
 factory = []
+library = []  # R&D Library for research
 
 # QA Annex
 testtrack = []
@@ -98,6 +99,7 @@ paradise-projects = "controltower.projects:main"
 paradise-sweeper = "streetsweeper.__main__:main"
 paradise-memory = "memory.cli:main"
 paradise-port = "port.client:main"
+paradise-library = "library.research:main"
 # Note: swarm, trust, customs use `python -m module` pattern
 
 [build-system]
@@ -114,6 +116,7 @@ packages = [
     "factory",
     "immigration",
     "infrastructure",
+    "library",
     "locksmith",
     "memory",
     "museum",

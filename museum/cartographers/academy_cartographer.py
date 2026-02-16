@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_tree
+from museum.cartographer_base import (
+    CartographerBase,
+    BuildingStructure,
+    simple_box,
+    simple_subway_map,
+    subway_connection_map,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -89,7 +95,9 @@ class AcademyCartographer(CartographerBase):
                 content_lines.append(f"  ...and {len(s.files) - 6} more")
         
         content_lines.append("")
-        content_lines.append(f"workflows: {', '.join(s.workflows)}")
+        content_lines.append(f"workflows: {', '.join(s.workflows[:6])}")
+        if len(s.workflows) > 6:
+            content_lines.append(f"  ...and {len(s.workflows) - 6} more")
         
         # Add metadata info
         if s.metadata.get("mode_count") is not None:
@@ -103,27 +111,27 @@ class AcademyCartographer(CartographerBase):
         return "\n".join(lines)
 
     def diagram(self, diagram_type: str) -> str:
-        """Generate Academy-specific diagrams."""
-        if diagram_type == "mode_hierarchy":
-            # Show mode organization by cluster
-            return "\n".join(simple_tree(
-                "Academy Modes",
-                {
-                    "STRATEGIC": ["01-10"],
-                    "TACTICAL": ["11-20"],
-                    "COLLABORATIVE": ["21-30"],
-                    "REFLECTIVE": ["31-40"],
-                    "DIAGNOSTIC": ["41-50"],
-                    "SYNTHESIS": ["51-80"],
-                }
-            ))
-        elif diagram_type == "catalog_flow":
-            from museum.cartographer_base import simple_flow
-            steps = [
-                ("Mode Definition", "catalog/modes.json"),
-                ("Preamble Generation", "preambles/*.md"),
-                ("Mode Activation", "runtime"),
-                ("Agent Specialization", "execution"),
+        """Generate Academy-specific subway-style diagrams."""
+        if diagram_type == "transit_map":
+            # Mode lines by cluster (like subway lines by color)
+            lines = [
+                ("●", "Strategic Line (01-10)", ["Academy", "ControlTower", "Factory"]),
+                ("▲", "Tactical Line (11-20)", ["Academy", "Postal", "Port"]),
+                ("■", "Collaborative Line (21-30)", ["Academy", "Library", "Museum"]),
+                ("◆", "Reflective Line (31-40)", ["Academy", "Memory", "TestTrack"]),
+                ("★", "Diagnostic Line (41-50)", ["Academy", "Lab", "RepairShop"]),
+                ("◉", "Synthesis Line (51-80)", ["Academy", "Infrastructure", "StreetSweeper"]),
             ]
-            return "\n".join(simple_flow(steps))
+            return "\n".join(simple_subway_map(lines, 65))
+        elif diagram_type == "hub_connections":
+            # Show Academy as central hub for modes
+            routes = {
+                "Strategic": ["ControlTower", "Factory"],
+                "Tactical": ["Postal", "Port"],
+                "Collaborative": ["Library", "Museum"],
+                "Reflective": ["Memory", "TestTrack"],
+                "Diagnostic": ["Lab", "RepairShop"],
+                "Synthesis": ["Infrastructure", "StreetSweeper"],
+            }
+            return "\n".join(subway_connection_map("Academy", routes, 65))
         return super().diagram(diagram_type)

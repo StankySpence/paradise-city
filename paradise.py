@@ -32,6 +32,7 @@ class ParadiseCity:
         self._museum = None
         self._memory = None
         self._streetsweeper = None
+        self._library = None
 
     @property
     def factory(self):
@@ -132,6 +133,14 @@ class ParadiseCity:
         from .controltower import get_governor
         return get_governor()
 
+    @property
+    def library(self):
+        """Get the Library (research and knowledge)."""
+        if self._library is None:
+            from library import Library
+            self._library = Library()
+        return self._library
+
     def status(self) -> dict:
         """Get status of all buildings."""
         return {
@@ -139,7 +148,7 @@ class ParadiseCity:
             "annexes": {
                 "command": ["controltower"],
                 "port": ["customs", "embassy", "immigration"],
-                "factory": ["factory", "rnd"],
+                "factory": ["factory", "rnd", "library"],
                 "qa": ["testtrack", "repairshop"],
                 "commons": ["memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper"],
             },
@@ -149,6 +158,7 @@ class ParadiseCity:
                 "embassy",
                 "factory",
                 "infrastructure",
+                "library",
                 "locksmith",
                 "memory",
                 "museum",

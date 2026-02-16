@@ -190,15 +190,20 @@ class TestPostalCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "postal"
 
-    def test_postal_diagram_message_flow(self, postal_cartographer):
-        diagram = postal_cartographer.diagram("message_flow")
+    def test_postal_subway_transit_map(self, postal_cartographer):
+        """Postal should generate a subway-style transit map."""
+        diagram = postal_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        # Should have subway map characteristics
+        assert "PARADISE CITY TRANSIT" in diagram or "●" in diagram or "═" in diagram
 
-    def test_postal_diagram_escalation_flow(self, postal_cartographer):
-        diagram = postal_cartographer.diagram("escalation_flow")
+    def test_postal_subway_hub_connections(self, postal_cartographer):
+        """Postal should generate a hub connection map."""
+        diagram = postal_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "HUB" in diagram or "◎" in diagram
 
     def test_postal_diagram_unsupported(self, postal_cartographer):
         with pytest.raises(NotImplementedError):
@@ -221,15 +226,19 @@ class TestTestTrackCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "testtrack"
 
-    def test_testtrack_diagram_test_lifecycle(self, testtrack_cartographer):
-        diagram = testtrack_cartographer.diagram("test_lifecycle")
+    def test_testtrack_subway_transit_map(self, testtrack_cartographer):
+        """TestTrack should generate a subway-style transit map."""
+        diagram = testtrack_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "●" in diagram or "═" in diagram
 
-    def test_testtrack_diagram_validation_flow(self, testtrack_cartographer):
-        diagram = testtrack_cartographer.diagram("validation_flow")
+    def test_testtrack_subway_hub_connections(self, testtrack_cartographer):
+        """TestTrack should generate a hub connection map."""
+        diagram = testtrack_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "TESTTRACK HUB" in diagram or "◎" in diagram
 
 
 class TestRepairShopCartographer:
@@ -249,15 +258,19 @@ class TestRepairShopCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "repairshop"
 
-    def test_repairshop_diagram_repair_lifecycle(self, repairshop_cartographer):
-        diagram = repairshop_cartographer.diagram("repair_lifecycle")
+    def test_repairshop_subway_transit_map(self, repairshop_cartographer):
+        """RepairShop should generate a subway-style transit map."""
+        diagram = repairshop_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "●" in diagram or "═" in diagram
 
-    def test_repairshop_diagram_diagnostic_flow(self, repairshop_cartographer):
-        diagram = repairshop_cartographer.diagram("diagnostic_flow")
+    def test_repairshop_subway_hub_connections(self, repairshop_cartographer):
+        """RepairShop should generate a hub connection map."""
+        diagram = repairshop_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "REPAIRSHOP HUB" in diagram or "◎" in diagram
 
 
 class TestLibraryCartographer:
@@ -277,15 +290,19 @@ class TestLibraryCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "library"
 
-    def test_library_diagram_research_flow(self, library_cartographer):
-        diagram = library_cartographer.diagram("research_flow")
+    def test_library_subway_transit_map(self, library_cartographer):
+        """Library should generate a subway-style transit map."""
+        diagram = library_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "●" in diagram or "═" in diagram
 
-    def test_library_diagram_knowledge_tree(self, library_cartographer):
-        diagram = library_cartographer.diagram("knowledge_tree")
+    def test_library_subway_hub_connections(self, library_cartographer):
+        """Library should generate a hub connection map."""
+        diagram = library_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "LIBRARY HUB" in diagram or "◎" in diagram
 
 
 class TestLabCartographer:
@@ -305,15 +322,19 @@ class TestLabCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "lab"
 
-    def test_lab_diagram_experiment_lifecycle(self, lab_cartographer):
-        diagram = lab_cartographer.diagram("experiment_lifecycle")
+    def test_lab_subway_transit_map(self, lab_cartographer):
+        """Lab should generate a subway-style transit map."""
+        diagram = lab_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "●" in diagram or "═" in diagram
 
-    def test_lab_diagram_discovery_flow(self, lab_cartographer):
-        diagram = lab_cartographer.diagram("discovery_flow")
+    def test_lab_subway_hub_connections(self, lab_cartographer):
+        """Lab should generate a hub connection map."""
+        diagram = lab_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "LAB HUB" in diagram or "◎" in diagram
 
 
 class TestAcademyCartographer:
@@ -332,15 +353,20 @@ class TestAcademyCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "academy"
 
-    def test_academy_diagram_mode_hierarchy(self, academy_cartographer):
-        diagram = academy_cartographer.diagram("mode_hierarchy")
+    def test_academy_subway_transit_map(self, academy_cartographer):
+        """Academy should generate a subway-style transit map with mode lines."""
+        diagram = academy_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        # Academy has 6 mode lines
+        assert "●" in diagram or "Strategic" in diagram or "Tactical" in diagram
 
-    def test_academy_diagram_catalog_flow(self, academy_cartographer):
-        diagram = academy_cartographer.diagram("catalog_flow")
+    def test_academy_subway_hub_connections(self, academy_cartographer):
+        """Academy should generate a hub connection map."""
+        diagram = academy_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "ACADEMY HUB" in diagram or "◎" in diagram
 
 
 class TestPortCartographer:
@@ -360,24 +386,86 @@ class TestPortCartographer:
         assert "building" in s.metadata
         assert s.metadata["building"] == "port"
 
-    def test_port_diagram_routing_flow(self, port_cartographer):
-        diagram = port_cartographer.diagram("routing_flow")
+    def test_port_subway_transit_map(self, port_cartographer):
+        """Port should generate a subway-style transit map with embassy connections."""
+        diagram = port_cartographer.diagram("transit_map")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
+        assert "●" in diagram or "Embassy" in diagram or "═" in diagram
 
-    def test_port_diagram_fallback_chain(self, port_cartographer):
-        diagram = port_cartographer.diagram("fallback_chain")
+    def test_port_subway_hub_connections(self, port_cartographer):
+        """Port should generate a hub connection map."""
+        diagram = port_cartographer.diagram("hub_connections")
         assert isinstance(diagram, str)
         assert len(diagram) > 0
-
-    def test_port_diagram_embassy_structure(self, port_cartographer):
-        diagram = port_cartographer.diagram("embassy_structure")
-        assert isinstance(diagram, str)
-        assert len(diagram) > 0
+        assert "PORT HUB" in diagram or "◎" in diagram
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Utility Function Tests
+# Subway Map Utility Tests
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestSubwayMapUtilities:
+    """Tests for subway map utility functions."""
+
+    def test_simple_subway_map_output(self):
+        """simple_subway_map should generate valid subway map."""
+        from museum.cartographer_base import simple_subway_map
+        lines = [
+            ("●", "Blue Line", ["Station A", "Station B", "Station C"]),
+            ("▲", "Red Line", ["Station B", "Station D"]),
+        ]
+        result = simple_subway_map(lines, 60)
+        assert isinstance(result, list)
+        assert len(result) > 0
+        output = "\n".join(result)
+        # Should have subway characteristics
+        assert "PARADISE CITY TRANSIT" in output
+        assert "●" in output
+        assert "Blue Line" in output
+        assert "Red Line" in output
+
+    def test_simple_subway_map_stations(self):
+        """Subway map should include station names."""
+        from museum.cartographer_base import simple_subway_map
+        lines = [
+            ("●", "Test Line", ["Alpha", "Beta", "Gamma"]),
+        ]
+        result = simple_subway_map(lines, 60)
+        output = "\n".join(result)
+        assert "Alpha" in output or "Alpha"[:6] in output
+
+    def test_subway_connection_map_output(self):
+        """subway_connection_map should generate hub map."""
+        from museum.cartographer_base import subway_connection_map
+        routes = {
+            "Route A": ["Building1", "Building2"],
+            "Route B": ["Building3", "Building4"],
+        }
+        result = subway_connection_map("Central", routes, 60)
+        assert isinstance(result, list)
+        assert len(result) > 0
+        output = "\n".join(result)
+        # Should have hub characteristics
+        assert "CENTRAL HUB" in output
+        assert "◎" in output or "Central" in output
+        assert "Route A" in output
+        assert "Route B" in output
+
+    def test_subway_connection_map_routes(self):
+        """Hub map should show connected routes."""
+        from museum.cartographer_base import subway_connection_map
+        routes = {
+            "Main Line": ["Station A", "Station B"],
+        }
+        result = subway_connection_map("Hub", routes, 60)
+        output = "\n".join(result)
+        assert "Main Line" in output
+        assert "Station A" in output or "Building" in output
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Legacy Utility Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUtilityFunctions:
