@@ -18,7 +18,6 @@ from repairshop.core import (
     CaseStatus,
     DiagnosticCase,
     DiagnosticEngine,
-    SeverityLevel,
 )
 
 
@@ -33,17 +32,6 @@ class TestCaseStatus:
         assert CaseStatus.VERIFYING.value == "verifying"
         assert CaseStatus.RESOLVED.value == "resolved"
         assert CaseStatus.ESCALATED.value == "escalated"
-
-
-class TestSeverityLevel:
-    """Tests for SeverityLevel enum."""
-
-    def test_severity_values(self):
-        """Test severity enum values."""
-        assert SeverityLevel.LOW.value == "low"
-        assert SeverityLevel.MEDIUM.value == "medium"
-        assert SeverityLevel.HIGH.value == "high"
-        assert SeverityLevel.CRITICAL.value == "critical"
 
 
 class TestDiagnosticCase:

@@ -90,7 +90,7 @@ class CheckpointManager:
 class BuildingRouter:
     """Decides which building handles what."""
     
-    def __init__(self, city: ParadiseCity):
+    def __init__(self, city: "ParadiseCity"):
         self.city = city
         self.buildings = self._discover_buildings()
     

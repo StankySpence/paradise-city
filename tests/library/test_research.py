@@ -21,10 +21,10 @@ from library.research import (
     BraveBackend,
     CacheEntry,
     Citation,
+    Library,
     ResearchBackend,
     ResearchQuery,
     ResearchResult,
-    ResearchEngine,
 )
 
 
@@ -373,44 +373,44 @@ class TestBraveBackend:
             assert "No results found" in result.content or result.content == ""
 
 
-class TestResearchEngine:
-    """Tests for ResearchEngine."""
+class TestLibrary:
+    """Tests for Library."""
 
     @pytest.fixture
-    def engine(self, mock_home_dir: Path, mock_env_vars) -> ResearchEngine:
-        """Create a ResearchEngine with temp directory."""
-        return ResearchEngine()
+    def library(self, mock_home_dir: Path, mock_env_vars) -> Library:
+        """Create a Library with temp directory."""
+        return Library()
 
-    def test_engine_initialization(self, engine: ResearchEngine):
+    def test_engine_initialization(self, library: Library):
         """Test ResearchEngine initialization."""
         assert engine is not None
-        assert engine.cache_dir is not None
+        assert library.cache_dir is not None
 
-    def test_backend_selection_auto(self, engine: ResearchEngine):
+    def test_backend_selection_auto(self, library: Library):
         """Test auto backend selection."""
         query = ResearchQuery(query="test", backend=ResearchBackend.AUTO)
         
         # Mock available backends
-        engine._backends = {
+        library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=False),
         }
         
-        backend = engine._select_backend(query)
+        backend = library._select_backend(query)
         
         # Should select enabled backend
         assert backend == ResearchBackend.BRAVE
 
-    def test_backend_selection_specific(self, engine: ResearchEngine):
+    def test_backend_selection_specific(self, library: Library):
         """Test specific backend selection."""
         query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
         
-        backend = engine._select_backend(query)
+        backend = library._select_backend(query)
         
         assert backend == ResearchBackend.BRAVE
 
     @pytest.mark.asyncio
-    async def test_research_with_caching(self, engine: ResearchEngine):
+    async def test_research_with_caching(self, library: Library):
         """Test research with result caching."""
         query = ResearchQuery(query="cached query", backend=ResearchBackend.BRAVE)
         cache_key = query.to_cache_key()
@@ -425,14 +425,14 @@ class TestResearchEngine:
         
         with patch.object(engine, '_get_from_cache', return_value=cached_result):
             with patch.object(engine, '_save_to_cache') as mock_save:
-                result = await engine.research(query)
+                result = await library.research(query)
                 
                 assert result.cached is True
                 assert result.content == "Cached content"
                 mock_save.assert_not_called()  # Should not re-save cached result
 
     @pytest.mark.asyncio
-    async def test_research_cache_miss(self, engine: ResearchEngine):
+    async def test_research_cache_miss(self, library: Library):
         """Test research with cache miss."""
         query = ResearchQuery(query="new query", backend=ResearchBackend.BRAVE)
         
@@ -446,13 +446,13 @@ class TestResearchEngine:
         with patch.object(engine, '_get_from_cache', return_value=None):
             with patch.object(engine, '_execute_search', return_value=mock_result):
                 with patch.object(engine, '_save_to_cache') as mock_save:
-                    result = await engine.research(query)
+                    result = await library.research(query)
                     
                     assert result.cached is False
                     mock_save.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_research_with_context(self, engine: ResearchEngine):
+    async def test_research_with_context(self, library: Library):
         """Test research with context."""
         query = ResearchQuery(
             query="Python",
@@ -467,23 +467,23 @@ class TestResearchEngine:
         )
         
         with patch.object(engine, '_execute_search', return_value=mock_result):
-            result = await engine.research(query)
+            result = await library.research(query)
             
             assert result is not None
 
-    def test_cache_invalidation(self, engine: ResearchEngine):
+    def test_cache_invalidation(self, library: Library):
         """Test cache invalidation."""
         cache_key = "test-key-123"
         
         with patch.object(engine, '_delete_from_cache') as mock_delete:
-            engine.invalidate_cache(cache_key)
+            library.invalidate_cache(cache_key)
             
             mock_delete.assert_called_once_with(cache_key)
 
-    def test_clear_cache(self, engine: ResearchEngine):
+    def test_clear_cache(self, library: Library):
         """Test clearing all cache."""
         with patch.object(engine, '_clear_all_cache') as mock_clear:
-            engine.clear_cache()
+            library.clear_cache()
             
             mock_clear.assert_called_once()
 
@@ -493,24 +493,24 @@ class TestBackendSelection:
 
     def test_select_brave_for_simple_queries(self):
         """Test selecting Brave for simple queries."""
-        engine = ResearchEngine()
+        library = Library()
         
         query = ResearchQuery(query="simple query", backend=ResearchBackend.AUTO)
         
         # Mock backends
-        engine._backends = {
+        library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=True),
         }
         
         # Simple queries should prefer Brave
-        backend = engine._select_backend(query)
+        backend = library._select_backend(query)
         
         assert backend == ResearchBackend.BRAVE
 
     def test_select_perplexity_for_complex_queries(self):
         """Test selecting Perplexity for complex queries."""
-        engine = ResearchEngine()
+        library = Library()
         
         query = ResearchQuery(
             query="Explain the implications of quantum computing on cryptography",
@@ -518,14 +518,14 @@ class TestBackendSelection:
         )
         
         # Mock backends
-        engine._backends = {
+        library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=True),
         }
         
         # Complex queries might prefer Perplexity
         # (actual logic depends on implementation)
-        backend = engine._select_backend(query)
+        backend = library._select_backend(query)
         
         assert backend in [ResearchBackend.BRAVE, ResearchBackend.PERPLEXITY]
 
@@ -617,15 +617,15 @@ class TestErrorHandling:
 
     def test_invalid_backend_selection(self):
         """Test handling of invalid backend selection."""
-        engine = ResearchEngine()
+        library = Library()
         
         query = ResearchQuery(query="test", backend=ResearchBackend.AUTO)
         
         # No enabled backends
-        engine._backends = {
+        library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=False),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=False),
         }
         
         with pytest.raises(Exception):
-            engine._select_backend(query)
+            library._select_backend(query)

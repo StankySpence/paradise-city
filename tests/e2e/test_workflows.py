@@ -16,9 +16,9 @@ import pytest
 
 # Import all building modules for integration testing
 from controltower.directives import DirectiveIssuer, DirectiveStatus, DirectiveType
-from factory.orchestrator import TicketManager, TicketStatus, Priority
+from factory.orchestrator import Orchestrator, TicketStatus, Priority
 from immigration.swarm_engine import SwarmEngine, SwarmCompletionPolicy
-from library.research import ResearchEngine, ResearchBackend
+from library.research import Library, ResearchBackend
 from notifications.center import NotificationCenter, AlertSeverity, NotificationType
 from repairshop.core import DiagnosticEngine, CaseStatus
 from testtrack.core import TestRunner, TestStatus
@@ -32,7 +32,7 @@ class TestFullDirectiveToCompletion:
         """Create integrated system components."""
         return {
             "directive_issuer": DirectiveIssuer(),
-            "ticket_manager": TicketManager(),
+            "ticket_manager": Orchestrator(),
             "test_runner": TestRunner(),
             "diagnostic_engine": DiagnosticEngine(),
             "notification_center": NotificationCenter(),
@@ -42,7 +42,7 @@ class TestFullDirectiveToCompletion:
     def test_implement_directive_flow(self, integrated_system):
         """Test full IMPLEMENT directive flow."""
         issuer = integrated_system["directive_issuer"]
-        ticket_mgr = integrated_system["ticket_manager"]
+        orchestrator = integrated_system["orchestrator"]
         test_runner = integrated_system["test_runner"]
         
         # Step 1: Issue directive
@@ -59,7 +59,7 @@ class TestFullDirectiveToCompletion:
         
         # Step 2: Factory creates ticket
         with patch.object(ticket_mgr, '_save_ticket'):
-            ticket_id = ticket_mgr.create_ticket(
+            ticket_id = orchestrator.create_ticket(
                 title="Add user authentication",
                 description="Implement auth feature",
                 priority=Priority.P2,
@@ -100,7 +100,7 @@ class TestFullDirectiveToCompletion:
     def test_fix_directive_with_retry(self, integrated_system):
         """Test FIX directive flow with test failure and retry."""
         issuer = integrated_system["directive_issuer"]
-        ticket_mgr = integrated_system["ticket_manager"]
+        orchestrator = integrated_system["orchestrator"]
         test_runner = integrated_system["test_runner"]
         repair_shop = integrated_system["diagnostic_engine"]
         
@@ -222,7 +222,7 @@ class TestFailureAndRecovery:
         """Create integrated system components."""
         return {
             "directive_issuer": DirectiveIssuer(),
-            "ticket_manager": TicketManager(),
+            "ticket_manager": Orchestrator(),
             "test_runner": TestRunner(),
             "repair_shop": DiagnosticEngine(),
             "notification_center": NotificationCenter(),
@@ -434,7 +434,7 @@ class TestMultiBuildingCoordination:
         """Create integrated system components."""
         return {
             "directive_issuer": DirectiveIssuer(),
-            "ticket_manager": TicketManager(),
+            "ticket_manager": Orchestrator(),
             "test_runner": TestRunner(),
             "repair_shop": DiagnosticEngine(),
             "swarm_engine": SwarmEngine(),
@@ -596,7 +596,7 @@ class TestWorkflowMetrics:
         """Create integrated system components."""
         return {
             "directive_issuer": DirectiveIssuer(),
-            "ticket_manager": TicketManager(),
+            "ticket_manager": Orchestrator(),
             "test_runner": TestRunner(),
             "repair_shop": DiagnosticEngine(),
         }

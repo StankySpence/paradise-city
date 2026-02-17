@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paradise City - Command Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --border-color: #2a2a3a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b0;
+            --text-muted: #606070;
+            --accent-primary: #00d4ff;
+            --accent-secondary: #00ff88;
+            --accent-warning: #ffcc00;
+            --accent-danger: #ff3366;
+            --status-online: #00ff88;
+            --status-warning: #ffcc00;
+            --status-offline: #ff3366;
+            --status-idle: #606070;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 28px;
+        }
+
+        .logo-text h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .logo-text span {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--status-online);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 24px;
+        }
+
+        .header-stat {
+            text-align: right;
+        }
+
+        .header-stat .label {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .header-stat .value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        /* Main Layout */
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 24px;
+            padding: 24px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* Buildings Grid - Mission Control Style */
+        .buildings-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .section-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+
+        .buildings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .building-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .building-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: var(--status-online);
+        }
+
+        .building-card.warning::before {
+            background: var(--accent-warning);
+        }
+
+        .building-card.danger::before {
+            background: var(--accent-danger);
+        }
+
+        .building-card:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-2px);
+        }
+
+        .building-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .building-icon {
+            font-size: 32px;
+        }
+
+        .building-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--status-online);
+        }
+
+        .building-status.warning {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--accent-warning);
+        }
+
+        .building-name {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .building-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .building-metrics {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .metric {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .metric-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .building-health {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .health-bar {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--status-online), var(--accent-secondary));
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .health-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Event Feed - Social Style */
+        .events-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            height: fit-content;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+
+        .events-section::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .events-section::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+        }
+
+        .events-section::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .event-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .event-card:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .event-card.critical {
+            border-color: rgba(255, 51, 102, 0.3);
+            background: rgba(255, 51, 102, 0.05);
+        }
+
+        .event-card.warning {
+            border-color: rgba(255, 204, 0, 0.3);
+            background: rgba(255, 204, 0, 0.05);
+        }
+
+        .event-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .event-time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .event-badge {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(0, 212, 255, 0.1);
+            color: var(--accent-primary);
+        }
+
+        .event-badge.critical {
+            background: rgba(255, 51, 102, 0.1);
+            color: var(--accent-danger);
+        }
+
+        .event-badge.warning {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--accent-warning);
+        }
+
+        .event-message {
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+
+        .event-source {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 1024px) {
+            .main-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .events-section {
+                max-height: 500px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                padding: 16px;
+            }
+            
+            .header-stats {
+                width: 100%;
+                justify-content: space-around;
+            }
+            
+            .buildings-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .main-container {
+                padding: 16px;
+            }
+        }
+
+        /* Loading State */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Building Detail Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 24px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-header h2 {
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            background: #00b8e6;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .btn-warning {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--accent-warning);
+            border: 1px solid rgba(255, 204, 0, 0.3);
+        }
+
+        .btn-warning:hover {
+            background: rgba(255, 204, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">🏙️</span>
+            <div class="logo-text">
+                <h1>PARADISE CITY</h1>
+                <span>Command Dashboard</span>
+            </div>
+        </div>
+        
+        <div class="system-status">
+            <span class="status-dot"></span>
+            <span>OPERATIONAL</span>
+        </div>
+        
+        <div class="header-stats">
+            <div class="header-stat">
+                <div class="label">Buildings</div>
+                <div class="value" id="buildingsOnline">9/9</div>
+            </div>
+            <div class="header-stat">
+                <div class="label">Health</div>
+                <div class="value" id="avgHealth">95%</div>
+            </div>
+            <div class="header-stat">
+                <div class="label">Active Work</div>
+                <div class="value" id="activeWork">12</div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="buildings-section">
+            <div class="section-header">
+                <h2>🏢 Active Buildings</h2>
+                <span style="color: var(--text-muted); font-size: 12px;">Click for details</span>
+            </div>
+            <div class="buildings-grid" id="buildingsGrid">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading buildings...
+                </div>
+            </div>
+        </div>
+
+        <div class="events-section">
+            <div class="section-header">
+                <h2>📡 Event Stream</h2>
+            </div>
+            <div id="eventsList">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading events...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Building Detail Modal -->
+    <div class="modal-overlay" id="buildingModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">🏭 Building Name</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modalContent">
+                <!-- Content loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Socket.io connection
+        const socket = io();
+        let buildings = {};
+        let events = [];
+
+        socket.on('connect', () => {
+            console.log('Connected to Paradise City');
+        });
+
+        socket.on('init_data', (data) => {
+            buildings = data.buildings;
+            events = data.events;
+            renderBuildings();
+            renderEvents();
+            updateHeaderStats(data.status);
+        });
+
+        socket.on('building_update', (building) => {
+            buildings[building.id] = building;
+            renderBuildings();
+        });
+
+        socket.on('new_event', (event) => {
+            events.unshift(event);
+            if (events.length > 100) events.pop();
+            renderEvents();
+        });
+
+        function renderBuildings() {
+            const grid = document.getElementById('buildingsGrid');
+            
+            const statusClasses = {
+                'online': '',
+                'warning': 'warning',
+                'offline': 'danger',
+                'idle': ''
+            };
+            
+            grid.innerHTML = Object.values(buildings).map(building => {
+                const statusClass = statusClasses[building.status] || '';
+                const firstMetric = Object.entries(building.metrics)[0];
+                
+                return `
+                    <div class="building-card ${statusClass}" onclick="openBuildingModal('${building.id}')">
+                        <div class="building-header">
+                            <span class="building-icon">${building.icon}</span>
+                            <span class="building-status ${building.status === 'warning' ? 'warning' : ''}">${building.status}</span>
+                        </div>
+                        <div class="building-name">${building.name}</div>
+                        <div class="building-desc">${building.description}</div>
+                        <div class="building-metrics">
+                            ${Object.entries(building.metrics).slice(0, 2).map(([key, value]) => `
+                                <div class="metric">
+                                    <span class="metric-label">${key.replace(/_/g, ' ')}</span>
+                                    <span class="metric-value">${value}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="building-health">
+                            <div class="health-bar">
+                                <div class="health-fill" style="width: ${building.health}%"></div>
+                            </div>
+                            <span class="health-text">${building.health}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderEvents() {
+            const list = document.getElementById('eventsList');
+            
+            const levelClasses = {
+                'critical': 'critical',
+                'warning': 'warning',
+                'error': 'critical',
+                'info': ''
+            };
+            
+            const levelLabels = {
+                'critical': 'CRIT',
+                'warning': 'WARN',
+                'error': 'ERROR',
+                'info': 'INFO',
+                'success': 'SUCCESS'
+            };
+            
+            list.innerHTML = events.slice(0, 20).map(event => {
+                const time = new Date(event.timestamp).toLocaleTimeString('en-US', { 
+                    hour12: false, 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+                
+                return `
+                    <div class="event-card ${levelClasses[event.level] || ''}">
+                        <div class="event-header">
+                            <span class="event-time">${time}</span>
+                            <span class="event-badge ${levelClasses[event.level] || ''}">${levelLabels[event.level] || 'INFO'}</span>
+                        </div>
+                        <div class="event-message">${event.message}</div>
+                        <div class="event-source">${event.source}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateHeaderStats(status) {
+            document.getElementById('buildingsOnline').textContent = `${status.buildings_online}/${status.total_buildings}`;
+            document.getElementById('avgHealth').textContent = `${status.avg_health}%`;
+        }
+
+        function openBuildingModal(buildingId) {
+            const building = buildings[buildingId];
+            if (!building) return;
+            
+            document.getElementById('modalTitle').textContent = `${building.icon} ${building.name}`;
+            
+            document.getElementById('modalContent').innerHTML = `
+                <p style="color: var(--text-secondary); margin-bottom: 24px;">${building.description}</p>
+                
+                <h3 style="font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; color: var(--text-muted);">Metrics</h3>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
+                    ${Object.entries(building.metrics).map(([key, value]) => `
+                        <div style="background: var(--bg-tertiary); padding: 16px; border-radius: 8px;">
+                            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">${key.replace(/_/g, ' ')}</div>
+                            <div style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600;">${value}</div>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <h3 style="font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; color: var(--text-muted);">Recent Activity</h3>
+                <div style="margin-bottom: 24px;">
+                    ${building.recent_activity.map(activity => `
+                        <div style="padding: 12px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 8px; font-size: 13px;">
+                            <span style="color: var(--accent-primary); font-family: 'JetBrains Mono', monospace;">${activity.time}</span>
+                            <span style="color: var(--text-secondary); margin-left: 12px;">${activity.event}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" onclick="buildingAction('${buildingId}', 'pause')">⏸️ Pause</button>
+                    <button class="btn btn-primary" onclick="buildingAction('${buildingId}', 'resume')">▶️ Resume</button>
+                    <button class="btn btn-warning" onclick="buildingAction('${buildingId}', 'restart')">🔄 Restart</button>
+                </div>
+            `;
+            
+            document.getElementById('buildingModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('buildingModal').classList.remove('active');
+        }
+
+        function buildingAction(buildingId, action) {
+            fetch(`/api/buildings/${buildingId}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action })
+            });
+            closeModal();
+        }
+
+        // Close modal on outside click
+        document.getElementById('buildingModal').addEventListener('click', (e) => {
+            if (e.target.id === 'buildingModal') closeModal();
+        });
+
+        // Close modal on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+    </script>
+</body>
+</html>

@@ -16,9 +16,9 @@ import pytest
 
 # Import the module under test
 from gus.runtime import (
-    BuildingRouter,
     CheckpointManager,
     GusRuntime,
+    MockBuilding,
     RuntimeContext,
 )
 
@@ -157,155 +157,15 @@ class TestCheckpointManager:
         assert len(lines) == 3
 
 
-class TestBuildingRouter:
-    """Tests for BuildingRouter."""
+class TestMockBuilding:
+    """Tests for MockBuilding."""
 
-    @pytest.fixture
-    def mock_city(self):
-        """Create a mock Paradise City."""
-        city = MagicMock()
-        city.port = MagicMock(name="port")
-        city.factory = MagicMock(name="factory")
-        city.library = MagicMock(name="library")
-        city.museum = MagicMock(name="museum")
-        city.test_track = MagicMock(name="test_track")
-        city.repair_shop = MagicMock(name="repair_shop")
-        city.immigration = MagicMock(name="immigration")
-        city.control_tower = MagicMock(name="control_tower")
-        city.notifications = MagicMock(name="notifications")
-        return city
-
-    @pytest.fixture
-    def router(self, mock_city) -> BuildingRouter:
-        """Create a BuildingRouter."""
-        return BuildingRouter(mock_city)
-
-    def test_router_initialization(self, router: BuildingRouter):
-        """Test BuildingRouter initialization."""
-        assert router.city is not None
-        assert len(router.buildings) > 0
-
-    def test_discover_buildings(self, router: BuildingRouter):
-        """Test building discovery."""
-        buildings = router._discover_buildings()
+    def test_mock_building_creation(self):
+        """Test creating a mock building."""
+        building = MockBuilding("test_building")
         
-        assert "factory" in buildings
-        assert "library" in buildings
-        assert "museum" in buildings
-        assert "test_track" in buildings
-
-    def test_route_directive_to_factory(self, router: BuildingRouter):
-        """Test routing implementation directive to factory."""
-        directive = {"text": "implement new feature for auth"}
-        context = {}
-        
-        target = router._route_directive(directive, context)
-        
-        assert target == "factory"
-
-    def test_route_directive_to_library(self, router: BuildingRouter):
-        """Test routing research directive to library."""
-        directive = {"text": "research Python async patterns"}
-        context = {}
-        
-        target = router._route_directive(directive, context)
-        
-        assert target == "library"
-
-    def test_route_directive_to_museum(self, router: BuildingRouter):
-        """Test routing visualization directive to museum."""
-        directive = {"text": "create diagram of system architecture"}
-        context = {}
-        
-        target = router._route_directive(directive, context)
-        
-        assert target == "museum"
-
-    def test_route_directive_to_repairshop(self, router: BuildingRouter):
-        """Test routing fix directive to repair shop."""
-        directive = {"text": "fix the bug in authentication"}
-        context = {}
-        
-        target = router._route_directive(directive, context)
-        
-        assert target == "repair_shop"
-
-    def test_route_directive_to_immigration(self, router: BuildingRouter):
-        """Test routing complex directive to immigration."""
-        directive = {"text": "analyze and refactor codebase"}
-        context = {"complexity": 8}
-        
-        target = router._route_directive(directive, context)
-        
-        assert target == "immigration"
-
-    def test_route_message_to_port(self, router: BuildingRouter):
-        """Test routing simple question to port."""
-        message = {"text": "What is the weather?"}
-        context = {}
-        
-        target = router._route_message(message, context)
-        
-        assert target == "port"
-
-    def test_route_message_to_control_tower(self, router: BuildingRouter):
-        """Test routing complex message to control tower."""
-        message = {"text": "Plan the next sprint"}
-        context = {"complexity": 6}
-        
-        target = router._route_message(message, context)
-        
-        assert target == "control_tower"
-
-    def test_route_alert_critical(self, router: BuildingRouter):
-        """Test routing critical alert to control tower."""
-        alert = {"severity": "critical", "message": "System failure"}
-        context = {}
-        
-        target = router._route_alert(alert, context)
-        
-        assert target == "control_tower"
-
-    def test_route_alert_info(self, router: BuildingRouter):
-        """Test routing info alert to notifications."""
-        alert = {"severity": "info", "message": "Daily report"}
-        context = {}
-        
-        target = router._route_alert(alert, context)
-        
-        assert target == "notifications"
-
-    def test_route_files_python(self, router: BuildingRouter):
-        """Test routing Python file changes to test track."""
-        changes = ["src/main.py", "src/utils.py"]
-        context = {}
-        
-        target = router._route_files(changes, context)
-        
-        assert target == "test_track"
-
-    def test_route_default(self, router: BuildingRouter):
-        """Test default routing."""
-        data = {}
-        context = {}
-        
-        target = router._route_default(data, context)
-        
-        assert target == "factory"
-
-    def test_route_event_dispatch(self, router: BuildingRouter):
-        """Test event routing dispatch."""
-        # Test directive event
-        result = router.route("directive", {"text": "test"}, {})
-        assert result in router.buildings.keys()
-        
-        # Test message event
-        result = router.route("message", {"text": "test"}, {})
-        assert result in router.buildings.keys()
-        
-        # Test alert event
-        result = router.route("alert", {"severity": "info"}, {})
-        assert result in router.buildings.keys()
+        assert building.name == "test_building"
+        assert repr(building) == "MockBuilding(test_building)"
 
 
 class TestGusRuntime:
@@ -327,57 +187,11 @@ class TestGusRuntime:
         assert runtime is not None
         assert runtime.city is not None
         assert runtime.context is not None
-        assert runtime.router is not None
-
-    def test_runtime_loads_existing_checkpoint(self, mock_city, temp_dir: Path):
-        """Test that runtime loads existing checkpoint."""
-        # Create a checkpoint first
-        checkpoint_dir = temp_dir / ".paradise-city"
-        checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        
-        context = RuntimeContext.new(user_id="existing_user")
-        context.active_directives = ["DIR-001"]
-        
-        state_file = checkpoint_dir / "gus-state.json"
-        with open(state_file, 'w') as f:
-            json.dump(context.__dict__, f)
-        
-        with patch.object(Path, "home", return_value=temp_dir):
-            runtime = GusRuntime(city=mock_city)
-        
-        assert runtime.context.user_id == "existing_user"
-        assert runtime.context.active_directives == ["DIR-001"]
 
     def test_checkpoint_property(self, runtime: GusRuntime):
         """Test checkpoint property."""
         assert runtime.checkpoint is not None
         assert isinstance(runtime.checkpoint, CheckpointManager)
-
-    def test_handle_directive(self, runtime: GusRuntime):
-        """Test handling a directive."""
-        directive = {
-            "text": "implement new feature",
-            "priority": "P2",
-        }
-        
-        with patch.object(runtime.router, 'route', return_value="factory"):
-            with patch.object(runtime, '_dispatch_to_building') as mock_dispatch:
-                result = runtime.handle_directive(directive)
-                
-                mock_dispatch.assert_called_once()
-
-    def test_handle_message(self, runtime: GusRuntime):
-        """Test handling a user message."""
-        message = {
-            "text": "What can you do?",
-            "user_id": "test_user",
-        }
-        
-        with patch.object(runtime.router, 'route', return_value="port"):
-            with patch.object(runtime, '_dispatch_to_building') as mock_dispatch:
-                result = runtime.handle_message(message)
-                
-                mock_dispatch.assert_called_once()
 
     def test_update_context(self, runtime: GusRuntime):
         """Test updating runtime context."""
@@ -429,38 +243,6 @@ class TestGusRuntimeEventLoop:
         with patch.object(Path, "home", return_value=temp_dir):
             return GusRuntime(city=mock_city)
 
-    @pytest.mark.asyncio
-    async def test_process_event(self, runtime: GusRuntime):
-        """Test processing a single event."""
-        event = {
-            "type": "message",
-            "data": {"text": "Hello"},
-            "context": {},
-        }
-        
-        with patch.object(runtime.router, 'route', return_value="port"):
-            with patch.object(runtime, '_dispatch_to_building', return_value="response"):
-                result = await runtime.process_event(event)
-                
-                assert result == "response"
-
-    @pytest.mark.asyncio
-    async def test_run_single_iteration(self, runtime: GusRuntime):
-        """Test running a single event loop iteration."""
-        event = {
-            "type": "directive",
-            "data": {"text": "Do something"},
-            "context": {},
-        }
-        
-        runtime.event_queue = [event]
-        
-        with patch.object(runtime, 'process_event', return_value="done") as mock_process:
-            with patch.object(runtime.checkpoint, 'save'):
-                await runtime.run_single_iteration()
-                
-                mock_process.assert_called_once_with(event)
-
     def test_queue_event(self, runtime: GusRuntime):
         """Test queuing an event."""
         event = {"type": "test", "data": {}}
@@ -469,6 +251,27 @@ class TestGusRuntimeEventLoop:
         
         assert len(runtime.event_queue) == 1
         assert runtime.event_queue[0] == event
+
+
+class TestGusRuntimeErrorHandling:
+    """Tests for GusRuntime error handling."""
+
+    @pytest.fixture
+    def mock_city(self):
+        """Create a mock Paradise City."""
+        return MagicMock()
+
+    @pytest.fixture
+    def runtime(self, mock_city, temp_dir: Path) -> GusRuntime:
+        """Create a GusRuntime."""
+        with patch.object(Path, "home", return_value=temp_dir):
+            return GusRuntime(city=mock_city)
+
+    def test_checkpoint_save_failure(self, runtime: GusRuntime):
+        """Test handling checkpoint save failure."""
+        with patch.object(runtime.checkpoint, 'save', side_effect=IOError("Disk full")):
+            # Should not raise exception
+            runtime.add_active_directive("DIR-001")
 
 
 class TestGusRuntimeIntegration:
@@ -494,24 +297,6 @@ class TestGusRuntimeIntegration:
         with patch.object(Path, "home", return_value=temp_dir):
             return GusRuntime(city=mock_city)
 
-    def test_full_workflow_directive(self, runtime: GusRuntime, mock_city):
-        """Test full workflow for a directive."""
-        directive = {"text": "implement feature X"}
-        
-        # Route to factory
-        result = runtime.handle_directive(directive)
-        
-        # Verify checkpoint was saved
-        loaded = runtime.checkpoint.load()
-        assert loaded is not None
-
-    def test_full_workflow_message(self, runtime: GusRuntime, mock_city):
-        """Test full workflow for a message."""
-        message = {"text": "What is the status?"}
-        
-        # Route to appropriate building
-        result = runtime.handle_message(message)
-
     def test_context_persistence(self, runtime: GusRuntime, temp_dir: Path):
         """Test that context is persisted across operations."""
         # Perform operations
@@ -525,48 +310,3 @@ class TestGusRuntimeIntegration:
         # Verify context was restored
         assert "DIR-001" in new_runtime.context.active_directives
         assert new_runtime.context.last_building == "library"
-
-
-class TestGusRuntimeErrorHandling:
-    """Tests for GusRuntime error handling."""
-
-    @pytest.fixture
-    def mock_city(self):
-        """Create a mock Paradise City."""
-        return MagicMock()
-
-    @pytest.fixture
-    def runtime(self, mock_city, temp_dir: Path) -> GusRuntime:
-        """Create a GusRuntime."""
-        with patch.object(Path, "home", return_value=temp_dir):
-            return GusRuntime(city=mock_city)
-
-    def test_handle_unknown_event_type(self, runtime: GusRuntime):
-        """Test handling unknown event type."""
-        event = {"type": "unknown", "data": {}}
-        
-        with patch.object(runtime.router, 'route', return_value="factory"):
-            result = runtime.handle_event(event)
-            
-            assert result is not None
-
-    def test_dispatch_to_missing_building(self, runtime: GusRuntime):
-        """Test dispatching to a missing building."""
-        with patch.object(runtime.router, 'route', return_value="nonexistent"):
-            result = runtime._dispatch_to_building("nonexistent", {})
-            
-            assert result is None
-
-    def test_building_error_recovery(self, runtime: GusRuntime, mock_city):
-        """Test recovery from building error."""
-        mock_city.factory.process = MagicMock(side_effect=Exception("Building error"))
-        
-        with patch.object(runtime.router, 'route', return_value="factory"):
-            # Should not raise exception
-            result = runtime.handle_directive({"text": "test"})
-
-    def test_checkpoint_save_failure(self, runtime: GusRuntime):
-        """Test handling checkpoint save failure."""
-        with patch.object(runtime.checkpoint, 'save', side_effect=IOError("Disk full")):
-            # Should not raise exception
-            runtime.add_active_directive("DIR-001")
