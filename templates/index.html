@@ -112,6 +112,45 @@
                 </div>
             </section>
 
+            <!-- Project Health Panel -->
+            <section class="panel project-health-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">💻</span> PROJECT HEALTH</h2>
+                    <div class="panel-actions">
+                        <button class="btn-icon" onclick="refreshProjectHealth()" title="Refresh">🔄</button>
+                        <button class="btn-icon" onclick="toggleProjectHealthDetails()" title="Details">📋</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="project-health-summary" id="projectHealthSummary">
+                        <div class="ph-overview">
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phAvgHealth">--%</span>
+                                <span class="ph-metric-label">Avg Health</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phHealthy">--</span>
+                                <span class="ph-metric-label">🟢 Healthy</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phWarning">--</span>
+                                <span class="ph-metric-label">🟡 Warning</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phCritical">--</span>
+                                <span class="ph-metric-label">🔴 Critical</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="project-health-list" id="projectHealthList">
+                        <!-- Project list rendered here -->
+                    </div>
+                    <div class="project-health-details" id="projectHealthDetails" style="display: none;">
+                        <!-- Detailed project info -->
+                    </div>
+                </div>
+            </section>
+
             <!-- Swarm Control Panel -->
             <section class="panel swarm-panel">
                 <div class="panel-header">

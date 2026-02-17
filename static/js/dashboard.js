@@ -834,3 +834,153 @@ setInterval(() => {
         updateScreensaverActivity();
     }
 }, 2000);
+
+// ============================================
+// PROJECT HEALTH DASHBOARD
+// ============================================
+
+let projectHealthData = null;
+let projectHealthDetailsVisible = false;
+
+function initProjectHealth() {
+    // Load project health on init
+    refreshProjectHealth();
+    
+    // Refresh every 60 seconds
+    setInterval(refreshProjectHealth, 60000);
+}
+
+async function refreshProjectHealth() {
+    try {
+        const response = await fetch('/api/projects/health');
+        if (response.ok) {
+            projectHealthData = await response.json();
+            renderProjectHealth();
+        }
+    } catch (error) {
+        console.error('Failed to load project health:', error);
+    }
+}
+
+function renderProjectHealth() {
+    if (!projectHealthData) return;
+    
+    const summary = projectHealthData.summary;
+    const projects = projectHealthData.projects;
+    
+    // Update summary metrics
+    document.getElementById('phAvgHealth').textContent = summary.average_health_score + '%';
+    document.getElementById('phHealthy').textContent = summary.healthy;
+    document.getElementById('phWarning').textContent = summary.warning;
+    document.getElementById('phCritical').textContent = summary.critical;
+    
+    // Color code the average health
+    const avgEl = document.getElementById('phAvgHealth');
+    if (summary.average_health_score >= 80) {
+        avgEl.style.color = '#00ff88';
+    } else if (summary.average_health_score >= 50) {
+        avgEl.style.color = '#ffcc00';
+    } else {
+        avgEl.style.color = '#ff3366';
+    }
+    
+    // Render project list
+    const listContainer = document.getElementById('projectHealthList');
+    if (listContainer) {
+        listContainer.innerHTML = projects.map(proj => {
+            const statusClass = proj.status;
+            const statusIcon = proj.status === 'healthy' ? '🟢' : 
+                              proj.status === 'warning' ? '🟡' : 
+                              proj.status === 'critical' ? '🔴' : '⚪';
+            
+            const alerts = proj.alerts || [];
+            const alertHtml = alerts.length > 0 ? 
+                `<div class="ph-alerts">${alerts.map(a => `<span class="ph-alert">⚠️ ${a}</span>`).join('')}</div>` : '';
+            
+            const testIcon = proj.test_status === 'pass' ? '✓' : 
+                            proj.test_status === 'fail' ? '✗' : 
+                            proj.test_status === 'timeout' ? '⏱' : '−';
+            
+            return `
+                <div class="ph-project ${statusClass}">
+                    <div class="ph-project-header">
+                        <span class="ph-project-icon">${statusIcon}</span>
+                        <span class="ph-project-name">${proj.name}</span>
+                        <span class="ph-project-health">${proj.health_score}%</span>
+                    </div>
+                    <div class="ph-project-meta">
+                        <span>Branch: ${proj.git_branch || 'N/A'}</span>
+                        <span>Tests: ${testIcon}</span>
+                        ${proj.open_issues !== null ? `<span>Issues: ${proj.open_issues}</span>` : ''}
+                    </div>
+                    ${alertHtml}
+                </div>
+            `;
+        }).join('');
+    }
+    
+    // Show warning if there are unhealthy projects
+    const unhealthyCount = summary.warning + summary.critical;
+    if (unhealthyCount > 0) {
+        addLocalEvent(`${unhealthyCount} project(s) need attention`, 'warning', 'project_health');
+    }
+}
+
+function toggleProjectHealthDetails() {
+    projectHealthDetailsVisible = !projectHealthDetailsVisible;
+    const list = document.getElementById('projectHealthList');
+    const details = document.getElementById('projectHealthDetails');
+    
+    if (projectHealthDetailsVisible) {
+        list.style.display = 'none';
+        details.style.display = 'block';
+        renderProjectHealthDetails();
+    } else {
+        list.style.display = 'block';
+        details.style.display = 'none';
+    }
+}
+
+function renderProjectHealthDetails() {
+    const container = document.getElementById('projectHealthDetails');
+    if (!container || !projectHealthData) return;
+    
+    container.innerHTML = projectHealthData.projects.map(proj => {
+        const statusClass = proj.status;
+        return `
+            <div class="ph-detail-card ${statusClass}">
+                <div class="ph-detail-header">
+                    <span class="ph-detail-name">${proj.name}</span>
+                    <span class="ph-detail-status ${statusClass}">${proj.status}</span>
+                </div>
+                <div class="ph-detail-stats">
+                    <div class="ph-detail-stat">
+                        <span class="ph-detail-label">Health</span>
+                        <span class="ph-detail-value">${proj.health_score}%</span>
+                    </div>
+                    <div class="ph-detail-stat">
+                        <span class="ph-detail-label">Branch</span>
+                        <span class="ph-detail-value">${proj.git_branch || 'N/A'}</span>
+                    </div>
+                    <div class="ph-detail-stat">
+                        <span class="ph-detail-label">Changes</span>
+                        <span class="ph-detail-value">+${proj.uncommitted_changes}/?${proj.untracked_files}</span>
+                    </div>
+                    <div class="ph-detail-stat">
+                        <span class="ph-detail-label">Tests</span>
+                        <span class="ph-detail-value">${proj.test_status || 'N/A'}</span>
+                    </div>
+                </div>
+                ${proj.last_commit_date ? `
+                    <div class="ph-detail-commit">
+                        <span class="ph-detail-label">Last Commit</span>
+                        <span class="ph-detail-value">${proj.last_commit_date.split('T')[0]} (${proj.days_since_commit} days ago)</span>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+// Initialize project health on load
+document.addEventListener('DOMContentLoaded', initProjectHealth);

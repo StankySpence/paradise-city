@@ -506,20 +506,110 @@ def update_agent_status():
     return jsonify({"success": True})
 
 # ============================================
+# PROJECT HEALTH API
+# ============================================
+
+_project_health_cache = {
+    "data": None,
+    "timestamp": None
+}
+
+def _get_project_health():
+    """Get project health with caching"""
+    from projects.health_dashboard import ProjectHealthMonitor
+    
+    # Check cache (30 second TTL)
+    if _project_health_cache["timestamp"]:
+        age = (datetime.now() - _project_health_cache["timestamp"]).total_seconds()
+        if age < 30 and _project_health_cache["data"]:
+            return _project_health_cache["data"]
+    
+    # Refresh cache
+    monitor = ProjectHealthMonitor()
+    monitor.check_all()
+    
+    data = {
+        "summary": monitor.get_summary(),
+        "projects": [p.to_dict() for p in monitor.results]
+    }
+    
+    _project_health_cache["data"] = data
+    _project_health_cache["timestamp"] = datetime.now()
+    
+    return data
+
+@app.route('/api/projects/health')
+def get_projects_health():
+    """Get health status of all projects"""
+    try:
+        data = _get_project_health()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/projects/health/summary')
+def get_projects_health_summary():
+    """Get summary of project health"""
+    try:
+        data = _get_project_health()
+        return jsonify(data["summary"])
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/projects/health/trend')
+def get_projects_health_trend():
+    """Get health trend over time"""
+    from projects.health_dashboard import ProjectHealthMonitor
+    
+    days = request.args.get('days', 7, type=int)
+    
+    try:
+        monitor = ProjectHealthMonitor()
+        trend = monitor.load_trend(days=days)
+        return jsonify({
+            "days": days,
+            "trend": trend
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/projects/health/refresh', methods=['POST'])
+def refresh_projects_health():
+    """Force refresh of project health data"""
+    _project_health_cache["data"] = None
+    _project_health_cache["timestamp"] = None
+    
+    try:
+        data = _get_project_health()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+# ============================================
 # SOCKET.IO EVENTS
 # ============================================
 
 @socketio.on('connect')
 def handle_connect():
     print(f"Client connected: {request.sid}")
-    emit('init_data', {
+    
+    # Include project health in init data if available
+    init_data = {
         'city_state': city_state,
         'buildings': buildings,
         'directives': directives,
         'events': events_log[:20],
         'swarm': swarm_control,
         'overrides': overrides
-    })
+    }
+    
+    try:
+        health_data = _get_project_health()
+        init_data['project_health'] = health_data
+    except Exception as e:
+        print(f"Could not load project health: {e}")
+    
+    emit('init_data', init_data)
 
 @socketio.on('disconnect')
 def handle_disconnect():
