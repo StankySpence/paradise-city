@@ -193,8 +193,19 @@ class MayorTelegramBot:
         """Stop the Telegram bot."""
         if self._application:
             logger.info("Stopping Telegram bot...")
-            # run_polling handles its own shutdown on thread exit
-            self._application = None
+            try:
+                # Properly stop the application and shutdown
+                loop = asyncio.new_event_loop()
+                try:
+                    loop.run_until_complete(self._application.stop())
+                    loop.run_until_complete(self._application.shutdown())
+                finally:
+                    loop.close()
+                logger.info("Telegram bot stopped successfully")
+            except Exception as e:
+                logger.error(f"Error stopping Telegram bot: {e}")
+            finally:
+                self._application = None
 
     def health_check(self) -> bool:
         """Check if bot can connect to Telegram API."""
