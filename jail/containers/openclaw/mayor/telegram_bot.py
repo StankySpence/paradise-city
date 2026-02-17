@@ -23,6 +23,9 @@ ALLOWED_CHAT_IDS = set()
 if _ALLOWED_CHAT_IDS_STR:
     ALLOWED_CHAT_IDS = {chat_id.strip() for chat_id in _ALLOWED_CHAT_IDS_STR.split(",") if chat_id.strip()}
 
+# Telegram message length limit
+MAX_MESSAGE_LENGTH = 4096
+
 
 class MayorTelegramBot:
     """
@@ -93,7 +96,7 @@ class MayorTelegramBot:
 
         try:
             response = self.on_message(user_id, chat_id, "what is the current trust status?")
-            await update.message.reply_text(response)
+            await self._send_long_message(update, response)
         except Exception as e:
             logger.error(f"Error handling /status: {e}")
             await update.message.reply_text(f"Error: {str(e)[:200]}")
@@ -119,7 +122,8 @@ class MayorTelegramBot:
 
         try:
             response = self.on_message(user_id, chat_id, text)
-            await update.message.reply_text(response)
+            # Handle Telegram's 4096 character limit
+            await self._send_long_message(update, response)
         except Exception as e:
             logger.error(f"Error processing message: {e}")
             await update.message.reply_text(f"Error: {str(e)[:200]}")
@@ -127,6 +131,39 @@ class MayorTelegramBot:
     async def _handle_error(self, update: object, context: ContextTypes.DEFAULT_TYPE):
         """Log errors."""
         logger.error(f"Telegram error: {context.error}")
+
+    async def _send_long_message(self, update: Update, text: str):
+        """
+        Send a message, splitting if it exceeds Telegram's length limit.
+        Telegram has a 4096 character limit per message.
+        """
+        if len(text) <= MAX_MESSAGE_LENGTH:
+            await update.message.reply_text(text)
+            return
+
+        # Split into chunks at word boundaries when possible
+        chunks = []
+        while text:
+            if len(text) <= MAX_MESSAGE_LENGTH:
+                chunks.append(text)
+                break
+
+            # Try to find a good split point (newline preferred, then space)
+            split_point = text.rfind('\n', 0, MAX_MESSAGE_LENGTH)
+            if split_point == -1:
+                split_point = text.rfind(' ', 0, MAX_MESSAGE_LENGTH)
+            if split_point == -1:
+                split_point = MAX_MESSAGE_LENGTH
+
+            chunks.append(text[:split_point])
+            text = text[split_point:].lstrip()
+
+        # Send chunks
+        for i, chunk in enumerate(chunks):
+            await update.message.reply_text(chunk)
+            # Small delay between messages to avoid rate limiting
+            if i < len(chunks) - 1:
+                await asyncio.sleep(0.1)
 
     def start(self, blocking: bool = True):
         """
