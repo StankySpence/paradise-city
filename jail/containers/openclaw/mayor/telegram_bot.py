@@ -98,8 +98,8 @@ class MayorTelegramBot:
             response = self.on_message(user_id, chat_id, "what is the current trust status?")
             await self._send_long_message(update, response)
         except Exception as e:
-            logger.error(f"Error handling /status: {e}")
-            await update.message.reply_text(f"Error: {str(e)[:200]}")
+            logger.exception(f"Error handling /status from user {user_id}: {e}")
+            await update.message.reply_text("An error occurred while processing your request.")
 
     async def _handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle incoming text messages."""
@@ -125,8 +125,8 @@ class MayorTelegramBot:
             # Handle Telegram's 4096 character limit
             await self._send_long_message(update, response)
         except Exception as e:
-            logger.error(f"Error processing message: {e}")
-            await update.message.reply_text(f"Error: {str(e)[:200]}")
+            logger.exception(f"Error processing message from user {user_id}: {e}")
+            await update.message.reply_text("An error occurred while processing your request.")
 
     async def _handle_error(self, update: object, context: ContextTypes.DEFAULT_TYPE):
         """Log errors."""
