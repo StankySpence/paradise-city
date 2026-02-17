@@ -95,7 +95,10 @@ class MayorTelegramBot:
         logger.info(f"/status from {user_id}")
 
         try:
-            response = self.on_message(user_id, chat_id, "what is the current trust status?")
+            # Wrap LLM inference in thread to avoid blocking event loop
+            response = await asyncio.to_thread(
+                self.on_message, user_id, chat_id, "what is the current trust status?"
+            )
             await self._send_long_message(update, response)
         except Exception as e:
             logger.exception(f"Error handling /status from user {user_id}: {e}")
@@ -121,7 +124,8 @@ class MayorTelegramBot:
         await update.effective_chat.send_action("typing")
 
         try:
-            response = self.on_message(user_id, chat_id, text)
+            # Wrap LLM inference in thread to avoid blocking event loop
+            response = await asyncio.to_thread(self.on_message, user_id, chat_id, text)
             # Handle Telegram's 4096 character limit
             await self._send_long_message(update, response)
         except Exception as e:
