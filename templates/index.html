@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paradise City - Mayor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <span class="logo-icon">🏙️</span>
+                    <div class="logo-text">
+                        <h1>PARADISE CITY</h1>
+                        <span class="subtitle">MAYOR DASHBOARD</span>
+                    </div>
+                </div>
+            </div>
+            <div class="header-center">
+                <div class="city-status" id="cityStatus">
+                    <span class="status-indicator operational"></span>
+                    <span class="status-text">SYSTEM OPERATIONAL</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="header-stats">
+                    <div class="stat">
+                        <span class="stat-label">POPULATION</span>
+                        <span class="stat-value" id="population">2,847,500</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">HAPPINESS</span>
+                        <span class="stat-value" id="happiness">78%</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">BUDGET</span>
+                        <span class="stat-value" id="budget">$450M</span>
+                    </div>
+                </div>
+                <div class="time-display" id="clock">00:00:00</div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <main class="main-grid">
+            <!-- Buildings Panel -->
+            <section class="panel buildings-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">🏢</span> CITY BUILDINGS</h2>
+                    <div class="panel-actions">
+                        <button class="btn-icon" onclick="refreshBuildings()" title="Refresh">🔄</button>
+                        <button class="btn-icon" onclick="toggleViewMode()" title="Toggle View">👁️</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="buildings-map" id="buildingsMap">
+                        <!-- Buildings rendered here -->
+                    </div>
+                    <div class="buildings-list" id="buildingsList" style="display: none;">
+                        <!-- List view -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Directives Panel -->
+            <section class="panel directives-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">📋</span> ACTIVE DIRECTIVES</h2>
+                    <button class="btn-primary" onclick="openDirectiveModal()">+ NEW DIRECTIVE</button>
+                </div>
+                <div class="panel-content">
+                    <div class="directives-list" id="directivesList">
+                        <!-- Directives rendered here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Event Stream Panel -->
+            <section class="panel events-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">📡</span> EVENT STREAM</h2>
+                    <div class="panel-actions">
+                        <button class="btn-icon" onclick="clearEvents()" title="Clear">🗑️</button>
+                        <button class="btn-icon" onclick="pauseEvents()" title="Pause">⏸️</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="events-log" id="eventsLog">
+                        <!-- Events rendered here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Building Health Metrics -->
+            <section class="panel metrics-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">📊</span> BUILDING HEALTH</h2>
+                </div>
+                <div class="panel-content">
+                    <div class="health-chart-container">
+                        <canvas id="healthChart"></canvas>
+                    </div>
+                    <div class="health-summary" id="healthSummary">
+                        <!-- Summary stats -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Project Health Panel -->
+            <section class="panel project-health-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">💻</span> PROJECT HEALTH</h2>
+                    <div class="panel-actions">
+                        <button class="btn-icon" onclick="refreshProjectHealth()" title="Refresh">🔄</button>
+                        <button class="btn-icon" onclick="toggleProjectHealthDetails()" title="Details">📋</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="project-health-summary" id="projectHealthSummary">
+                        <div class="ph-overview">
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phAvgHealth">--%</span>
+                                <span class="ph-metric-label">Avg Health</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phHealthy">--</span>
+                                <span class="ph-metric-label">🟢 Healthy</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phWarning">--</span>
+                                <span class="ph-metric-label">🟡 Warning</span>
+                            </div>
+                            <div class="ph-metric">
+                                <span class="ph-metric-value" id="phCritical">--</span>
+                                <span class="ph-metric-label">🔴 Critical</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="project-health-list" id="projectHealthList">
+                        <!-- Project list rendered here -->
+                    </div>
+                    <div class="project-health-details" id="projectHealthDetails" style="display: none;">
+                        <!-- Detailed project info -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Swarm Control Panel -->
+            <section class="panel swarm-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">🤖</span> SWARM CONTROL</h2>
+                </div>
+                <div class="panel-content">
+                    <div class="swarm-stats">
+                        <div class="swarm-stat">
+                            <div class="swarm-icon">🚁</div>
+                            <div class="swarm-info">
+                                <span class="swarm-label">DRONES</span>
+                                <span class="swarm-value" id="droneCount">24/30</span>
+                            </div>
+                        </div>
+                        <div class="swarm-stat">
+                            <div class="swarm-icon">🤖</div>
+                            <div class="swarm-info">
+                                <span class="swarm-label">BOTS</span>
+                                <span class="swarm-value" id="botCount">156/200</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="swarm-controls">
+                        <div class="control-group">
+                            <label>Auto-Spawn</label>
+                            <label class="toggle">
+                                <input type="checkbox" id="autoSpawn" checked onchange="updateSwarmControl('auto_spawn', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="control-group">
+                            <label>Maintenance Mode</label>
+                            <label class="toggle">
+                                <input type="checkbox" id="maintMode" onchange="updateSwarmControl('maintenance_mode', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="control-group">
+                            <label>Patrol Intensity</label>
+                            <select id="patrolIntensity" onchange="updateSwarmControl('patrol_intensity', this.value)">
+                                <option value="low">Low</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="high">High</option>
+                                <option value="maximum">Maximum</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="swarm-actions">
+                        <button class="btn-action" onclick="spawnDrones()">🚁 Deploy Drones</button>
+                        <button class="btn-action" onclick="recallSwarm()">📥 Recall All</button>
+                        <button class="btn-action" onclick="emergencySwarm()">🚨 Emergency Deploy</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Manual Overrides Panel -->
+            <section class="panel overrides-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">⚠️</span> MANUAL OVERRIDES</h2>
+                </div>
+                <div class="panel-content">
+                    <div class="override-grid">
+                        <div class="override-card" id="override-lockdown">
+                            <div class="override-icon">🔒</div>
+                            <div class="override-info">
+                                <span class="override-name">Emergency Lockdown</span>
+                                <span class="override-status">INACTIVE</span>
+                            </div>
+                            <label class="toggle override-toggle">
+                                <input type="checkbox" onchange="toggleOverride('emergency_lockdown', this.checked)">
+                                <span class="toggle-slider danger"></span>
+                            </label>
+                        </div>
+                        <div class="override-card" id="override-power">
+                            <div class="override-icon">⚡</div>
+                            <div class="override-info">
+                                <span class="override-name">Power Rationing</span>
+                                <span class="override-status">INACTIVE</span>
+                            </div>
+                            <label class="toggle override-toggle">
+                                <input type="checkbox" onchange="toggleOverride('power_rationing', this.checked)">
+                                <span class="toggle-slider warning"></span>
+                            </label>
+                        </div>
+                        <div class="override-card" id="override-water">
+                            <div class="override-icon">💧</div>
+                            <div class="override-info">
+                                <span class="override-name">Water Rationing</span>
+                                <span class="override-status">INACTIVE</span>
+                            </div>
+                            <label class="toggle override-toggle">
+                                <input type="checkbox" onchange="toggleOverride('water_rationing', this.checked)">
+                                <span class="toggle-slider warning"></span>
+                            </label>
+                        </div>
+                        <div class="override-card" id="override-traffic">
+                            <div class="override-icon">🚦</div>
+                            <div class="override-info">
+                                <span class="override-name">Traffic Manual</span>
+                                <span class="override-status">INACTIVE</span>
+                            </div>
+                            <label class="toggle override-toggle">
+                                <input type="checkbox" onchange="toggleOverride('traffic_manual', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Directive Issuer Panel -->
+            <section class="panel issuer-panel">
+                <div class="panel-header">
+                    <h2><span class="icon">✍️</span> ISSUE DIRECTIVE</h2>
+                </div>
+                <div class="panel-content">
+                    <form id="directiveForm" onsubmit="submitDirective(event)">
+                        <div class="form-group">
+                            <label>Directive Title</label>
+                            <input type="text" id="dirTitle" placeholder="Enter directive title..." required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Type</label>
+                                <select id="dirType">
+                                    <option value="emergency">🚨 Emergency</option>
+                                    <option value="maintenance">🔧 Maintenance</option>
+                                    <option value="environmental">🌱 Environmental</option>
+                                    <option value="infrastructure">🏗️ Infrastructure</option>
+                                    <option value="security">🔒 Security</option>
+                                    <option value="general">📋 General</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Priority</label>
+                                <select id="dirPriority">
+                                    <option value="low">🟢 Low</option>
+                                    <option value="medium" selected>🟡 Medium</option>
+                                    <option value="high">🟠 High</option>
+                                    <option value="critical">🔴 Critical</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Target Building</label>
+                            <select id="dirTarget">
+                                <option value="">-- All Buildings --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Description</label>
+                            <textarea id="dirDescription" rows="3" placeholder="Enter directive details..."></textarea>
+                        </div>
+                        <button type="submit" class="btn-submit">📡 ISSUE DIRECTIVE</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+
+        <!-- Building Detail Modal -->
+        <div class="modal" id="buildingModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modalBuildingName">Building Name</h3>
+                    <button class="btn-close" onclick="closeBuildingModal()">×</button>
+                </div>
+                <div class="modal-body" id="modalBuildingBody">
+                    <!-- Building details -->
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-action" onclick="repairCurrentBuilding()">🔧 Repair</button>
+                    <button class="btn-action danger" onclick="toggleCurrentBuilding()">⚡ Toggle Power</button>
+                    <button class="btn-action" onclick="closeBuildingModal()">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="footer-left">
+                <span class="connection-status" id="connectionStatus">● Connected</span>
+            </div>
+            <div class="footer-center">
+                <span>Paradise City Management System v2.4.1</span>
+            </div>
+            <div class="footer-right">
+                <span id="lastUpdate">Last update: Never</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Screensaver Mode - Agent Activity Display -->
+    <div class="screensaver" id="screensaver">
+        <div class="screensaver-content">
+            <div class="screensaver-header">
+                <div class="screensaver-logo">
+                    <span class="logo-icon">🏙️</span>
+                    <span>PARADISE CITY</span>
+                </div>
+                <div class="screensaver-clock" id="screensaverClock">00:00:00</div>
+            </div>
+            
+            <div class="screensaver-main">
+                <div class="active-agents-panel">
+                    <h2 class="panel-title">
+                        <span class="pulse-dot"></span>
+                        ACTIVE AGENTS
+                    </h2>
+                    <div class="agents-grid" id="agentsGrid">
+                        <!-- Active agents rendered here -->
+                    </div>
+                </div>
+                
+                <div class="system-stats-panel">
+                    <div class="stat-card">
+                        <div class="stat-label">ACTIVE AGENTS</div>
+                        <div class="stat-value" id="activeAgentCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TASKS COMPLETED</div>
+                        <div class="stat-value" id="tasksCompletedCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">BUILDING HEALTH</div>
+                        <div class="stat-value" id="avgHealthDisplay">0%</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">SYSTEM STATUS</div>
+                        <div class="stat-value status-operational">ONLINE</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="screensaver-footer">
+                <div class="recent-activity" id="screensaverActivity">
+                    <!-- Recent activity feed -->
+                </div>
+                <div class="touch-hint">Touch screen to return to dashboard</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>city.paradise.monitoring</string>
+    
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/gus/DEV/paradise-city/.venv/bin/python</string>
+        <string>/Users/gus/DEV/paradise-city/monitoring/health_daemon.py</string>
+    </array>
+    
+    <key>WorkingDirectory</key>
+    <string>/Users/gus/DEV/paradise-city</string>
+    
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONPATH</key>
+        <string>/Users/gus/DEV/paradise-city</string>
+        <key>TELEGRAM_BOT_TOKEN</key>
+        <string></string>
+        <key>TELEGRAM_CHAT_ID</key>
+        <string></string>
+    </dict>
+    
+    <key>RunAtLoad</key>
+    <true/>
+    
+    <key>KeepAlive</key>
+    <true/>
+    
+    <key>StandardOutPath</key>
+    <string>/Users/gus/.autonomous/paradise-city/logs/health_daemon.out</string>
+    
+    <key>StandardErrorPath</key>
+    <string>/Users/gus/.autonomous/paradise-city/logs/health_daemon.err</string>
+    
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+    
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>

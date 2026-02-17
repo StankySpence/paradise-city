@@ -1,33 +1,107 @@
 #!/usr/bin/env python3
 """
-Paradise City Project Registry
+Paradise City Project Registry v2
 
 Manages all projects that Paradise City orchestrates work for.
-Each project gets tracked, can receive directives, and has its
-work items flow through Factory, Test Track, Repair Shop, etc.
+Stores data in JSON format and provides building-to-project mappings.
 
 USAGE:
     python projects.py list                    # List all projects
     python projects.py status <project>        # Get project status
-    python projects.py add <path>              # Register a new project
+    python projects.py add <name> <repo>       # Register a new project
     python projects.py scan                    # Auto-discover projects in ~/DEV
     python projects.py work                    # Show what needs work across all
+    python projects.py buildings <project>     # Show buildings working on project
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# CONSTANTS
+# ─────────────────────────────────────────────────────────────────────────────
+
+DEFAULT_DATA_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower"
+PROJECTS_JSON_PATH = DEFAULT_DATA_DIR / "projects.json"
+
+# Buildings in Paradise City that can work on projects
+BUILDINGS = {
+    "controltower": "Command and coordination center",
+    "factory": "Task execution and code generation",
+    "testtrack": "Validation and testing",
+    "repairshop": "Debugging and fixes",
+    "academy": "Agent training and modes",
+    "rnd": "Research and development",
+    "immigration": "Agent spawning and staffing",
+    "locksmith": "Secrets and credentials",
+    "memory": "Cross-session knowledge",
+    "museum": "Documentation",
+    "postal": "Human-facing output",
+    "customs": "Integration and validation",
+    "embassy": "External integrations",
+    "infrastructure": "Dispatch and coordination",
+    "jail": "Container isolation",
+    "library": "Research storage",
+    "observability": "Monitoring and metrics",
+    "port": "External connections",
+    "qa": "Quality assurance",
+    "streetsweeper": "Cleanup and maintenance",
+}
+
+# The 7 primary external projects Paradise City manages
+KNOWN_PROJECTS = {
+    "straincellar": {
+        "repo": "local",
+        "description": "Strain management system",
+        "primary_buildings": ["factory", "testtrack"],
+    },
+    "abledumb": {
+        "repo": "local", 
+        "description": "Accessibility tools",
+        "primary_buildings": ["factory", "rnd"],
+    },
+    "vitruvian": {
+        "repo": "local",
+        "description": "Vitruvian engine sandbox",
+        "primary_buildings": ["factory", "testtrack", "rnd"],
+    },
+    "borussia": {
+        "repo": "local", 
+        "description": "Borussia minerals project",
+        "primary_buildings": ["factory", "academy"],
+    },
+    "gus-runner": {
+        "repo": "local",
+        "description": "Task runner system",
+        "primary_buildings": ["factory", "infrastructure"],
+    },
+    "math-research": {
+        "repo": "local",
+        "description": "Mathematical research tools",
+        "primary_buildings": ["rnd", "library"],
+    },
+    "paradise-city": {
+        "repo": "local",
+        "description": "Paradise City itself",
+        "primary_buildings": ["controltower", "factory", "testtrack", "repairshop"],
+    },
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ENUMS
+# ─────────────────────────────────────────────────────────────────────────────
+
 class ProjectStatus(Enum):
     """Status of a project."""
-
     ACTIVE = "active"  # Being actively worked on
     PAUSED = "paused"  # On hold
     PLANNING = "planning"  # In planning phase
@@ -37,7 +111,6 @@ class ProjectStatus(Enum):
 
 class ProjectType(Enum):
     """Type of project."""
-
     APP = "app"  # User-facing application
     PACKAGE = "package"  # Shared library/package
     TOOL = "tool"  # Developer tool
@@ -45,415 +118,362 @@ class ProjectType(Enum):
     INFRA = "infra"  # Infrastructure
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# DATA CLASSES
+# ─────────────────────────────────────────────────────────────────────────────
+
 @dataclass
 class Project:
     """A project in the Paradise City registry."""
-
-    id: str  # Unique identifier (slug)
-    name: str  # Display name
-    path: str  # Absolute path
+    name: str  # Unique identifier (slug)
+    display_name: str  # Human-readable name
+    repo: str  # Repository URL or "local"
+    local_path: Optional[str]  # Local filesystem path
     project_type: ProjectType
     status: ProjectStatus
     description: str
     tech_stack: list[str]
-    has_beads: bool  # Has .beads issue tracking
-    has_claude_md: bool  # Has CLAUDE.md
-    ts_files: int  # TypeScript file count
-    py_files: int  # Python file count
-    rs_files: int  # Rust file count
-    registered_at: datetime
-    last_activity: Optional[datetime] = None
+    primary_buildings: list[str]  # Buildings primarily responsible
+    active_buildings: list[str]  # Currently working buildings
+    tickets: list[str]  # Associated ticket IDs
+    registered_at: str
+    last_activity: Optional[str] = None
     priority: str = "P2"  # P0-P3
     notes: Optional[str] = None
 
     def to_dict(self) -> dict:
         return {
-            "id": self.id,
             "name": self.name,
-            "path": self.path,
+            "display_name": self.display_name,
+            "repo": self.repo,
+            "local_path": self.local_path,
             "project_type": self.project_type.value,
             "status": self.status.value,
             "description": self.description,
             "tech_stack": self.tech_stack,
-            "has_beads": self.has_beads,
-            "has_claude_md": self.has_claude_md,
-            "ts_files": self.ts_files,
-            "py_files": self.py_files,
-            "rs_files": self.rs_files,
-            "registered_at": self.registered_at.isoformat(),
-            "last_activity": self.last_activity.isoformat() if self.last_activity else None,
+            "primary_buildings": self.primary_buildings,
+            "active_buildings": self.active_buildings,
+            "tickets": self.tickets,
+            "registered_at": self.registered_at,
+            "last_activity": self.last_activity,
             "priority": self.priority,
             "notes": self.notes,
         }
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "Project":
+    def from_dict(cls, data: dict) -> "Project":
         return cls(
-            id=row["project_id"],
-            name=row["name"],
-            path=row["path"],
-            project_type=ProjectType(row["project_type"]),
-            status=ProjectStatus(row["status"]),
-            description=row["description"] or "",
-            tech_stack=json.loads(row["tech_stack"]) if row["tech_stack"] else [],
-            has_beads=bool(row["has_beads"]),
-            has_claude_md=bool(row["has_claude_md"]),
-            ts_files=row["ts_files"] or 0,
-            py_files=row["py_files"] or 0,
-            rs_files=row["rs_files"] or 0,
-            registered_at=datetime.fromisoformat(row["registered_at"]),
-            last_activity=datetime.fromisoformat(row["last_activity"]) if row["last_activity"] else None,
-            priority=row["priority"] or "P2",
-            notes=row["notes"],
+            name=data["name"],
+            display_name=data.get("display_name", data["name"]),
+            repo=data.get("repo", "local"),
+            local_path=data.get("local_path"),
+            project_type=ProjectType(data.get("project_type", "app")),
+            status=ProjectStatus(data.get("status", "active")),
+            description=data.get("description", ""),
+            tech_stack=data.get("tech_stack", []),
+            primary_buildings=data.get("primary_buildings", []),
+            active_buildings=data.get("active_buildings", []),
+            tickets=data.get("tickets", []),
+            registered_at=data.get("registered_at", datetime.now(timezone.utc).isoformat()),
+            last_activity=data.get("last_activity"),
+            priority=data.get("priority", "P2"),
+            notes=data.get("notes"),
         )
 
-    def code_volume(self) -> int:
-        """Total source files."""
-        return self.ts_files + self.py_files + self.rs_files
 
-    def health_score(self) -> int:
-        """0-100 health score based on various factors."""
-        score = 50  # Base
-
-        # Has documentation
-        if self.has_claude_md:
-            score += 15
-
-        # Has issue tracking
-        if self.has_beads:
-            score += 15
-
-        # Has code
-        if self.code_volume() > 0:
-            score += 10
-        if self.code_volume() > 50:
-            score += 10
-
-        return min(score, 100)
-
+# ─────────────────────────────────────────────────────────────────────────────
+# PROJECT REGISTRY
+# ─────────────────────────────────────────────────────────────────────────────
 
 class ProjectRegistry:
     """
     Registry of all projects Paradise City manages.
+    
+    Data Structure (projects.json):
+    {
+        "version": "2.0",
+        "last_updated": "2026-02-16T20:59:00Z",
+        "projects": {
+            "straincellar": { ... },
+            "abledumb": { ... }
+        },
+        "building_assignments": {
+            "factory": ["straincellar", "abledumb"],
+            "testtrack": ["straincellar", "vitruvian"]
+        }
+    }
     """
 
-    DEFAULT_DB_PATH = (
-        Path.home() / ".autonomous" / "paradise-city" / "controltower" / "projects.db"
-    )
+    def __init__(self, json_path: Optional[Path] = None):
+        self.json_path = Path(json_path) if json_path else PROJECTS_JSON_PATH
+        self.json_path.parent.mkdir(parents=True, exist_ok=True)
+        self._data = self._load_data()
 
-    def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = Path(db_path) if db_path else self.DEFAULT_DB_PATH
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+    def _load_data(self) -> dict:
+        """Load data from JSON file or create default structure."""
+        if self.json_path.exists():
+            with open(self.json_path, 'r') as f:
+                return json.load(f)
+        
+        return {
+            "version": "2.0",
+            "last_updated": datetime.now(timezone.utc).isoformat(),
+            "projects": {},
+            "building_assignments": {building: [] for building in BUILDINGS.keys()},
+        }
 
-    def _init_db(self) -> None:
-        """Initialize the SQLite database."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.executescript("""
-                CREATE TABLE IF NOT EXISTS projects (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    project_id TEXT UNIQUE NOT NULL,
-                    name TEXT NOT NULL,
-                    path TEXT UNIQUE NOT NULL,
-                    project_type TEXT NOT NULL,
-                    status TEXT NOT NULL DEFAULT 'active',
-                    description TEXT,
-                    tech_stack TEXT,
-                    has_beads INTEGER DEFAULT 0,
-                    has_claude_md INTEGER DEFAULT 0,
-                    ts_files INTEGER DEFAULT 0,
-                    py_files INTEGER DEFAULT 0,
-                    rs_files INTEGER DEFAULT 0,
-                    registered_at TEXT NOT NULL,
-                    last_activity TEXT,
-                    priority TEXT DEFAULT 'P2',
-                    notes TEXT
-                );
+    def _save_data(self) -> None:
+        """Save data to JSON file."""
+        self._data["last_updated"] = datetime.now(timezone.utc).isoformat()
+        with open(self.json_path, 'w') as f:
+            json.dump(self._data, f, indent=2)
 
-                CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
-                CREATE INDEX IF NOT EXISTS idx_projects_type ON projects(project_type);
-            """)
+    def _update_building_assignments(self) -> None:
+        """Rebuild building assignments from project data."""
+        self._data["building_assignments"] = {building: [] for building in BUILDINGS.keys()}
+        
+        for project_name, project_data in self._data["projects"].items():
+            for building in project_data.get("active_buildings", []):
+                if building in self._data["building_assignments"]:
+                    if project_name not in self._data["building_assignments"][building]:
+                        self._data["building_assignments"][building].append(project_name)
 
-    def _count_files(self, path: Path, extension: str) -> int:
-        """Count files with given extension using pathlib (safe)."""
-        try:
-            # SECURITY: Use pathlib instead of shell command
-            count = sum(1 for _ in path.rglob(f"*.{extension}"))
-            return count
-        except (OSError, PermissionError):
-            return 0
+    # ─────────────────────────────────────────────────────────────────────────
+    # Core Registry Methods
+    # ─────────────────────────────────────────────────────────────────────────
 
-    def _detect_tech_stack(self, path: Path) -> list[str]:
-        """Detect tech stack from project files."""
-        stack = []
-
-        if (path / "package.json").exists():
-            try:
-                pkg = json.loads((path / "package.json").read_text())
-                deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
-
-                if "next" in deps:
-                    stack.append("Next.js")
-                elif "react" in deps:
-                    stack.append("React")
-                if "vite" in deps:
-                    stack.append("Vite")
-                if "typescript" in deps:
-                    stack.append("TypeScript")
-                if "tailwindcss" in deps:
-                    stack.append("Tailwind")
-                if "drizzle-orm" in deps:
-                    stack.append("Drizzle")
-                if "prisma" in deps:
-                    stack.append("Prisma")
-            except (json.JSONDecodeError, OSError):
-                stack.append("Node.js")
-
-        if (path / "pyproject.toml").exists():
-            stack.append("Python")
-            try:
-                content = (path / "pyproject.toml").read_text()
-                if "fastapi" in content.lower():
-                    stack.append("FastAPI")
-                if "flask" in content.lower():
-                    stack.append("Flask")
-                if "sqlalchemy" in content.lower():
-                    stack.append("SQLAlchemy")
-            except OSError:
-                pass
-
-        if (path / "Cargo.toml").exists():
-            stack.append("Rust")
-
-        if (path / "docker-compose.yml").exists() or (path / "docker-compose.yaml").exists():
-            stack.append("Docker")
-
-        return stack or ["Unknown"]
-
-    def _detect_type(self, path: Path, name: str) -> ProjectType:
-        """Detect project type."""
-        path_str = str(path).lower()
-
-        if "/apps/" in path_str:
-            return ProjectType.APP
-        if "/packages/" in path_str:
-            return ProjectType.PACKAGE
-        if "/tools/" in path_str:
-            return ProjectType.TOOL
-        if "protocol" in name.lower():
-            return ProjectType.PROTOCOL
-        if name in ("paradise-city", "factory-protocol", "dbnt"):
-            return ProjectType.INFRA
-
-        return ProjectType.APP
-
-    def add(
+    def register_project(
         self,
-        path: str | Path,
-        name: Optional[str] = None,
+        name: str,
+        repo: str,
+        local_path: Optional[str] = None,
+        display_name: Optional[str] = None,
         description: Optional[str] = None,
-        project_type: Optional[ProjectType] = None,
+        project_type: ProjectType = ProjectType.APP,
         status: ProjectStatus = ProjectStatus.ACTIVE,
         priority: str = "P2",
+        primary_buildings: Optional[list[str]] = None,
     ) -> Project:
         """
-        Add a project to the registry.
+        Register a new project in the registry.
 
         Args:
-            path: Path to project root
-            name: Display name (defaults to directory name)
+            name: Unique project identifier (slug)
+            repo: Repository URL or "local"
+            local_path: Local filesystem path
+            display_name: Human-readable name
             description: Project description
-            project_type: Type of project (auto-detected if not specified)
+            project_type: Type of project
             status: Initial status
             priority: Priority level P0-P3
+            primary_buildings: Buildings primarily responsible for this project
 
         Returns:
             The registered Project
         """
-        path = Path(path).expanduser().resolve()
-
-        if not path.exists():
-            raise ValueError(f"Path does not exist: {path}")
-
-        name = name or path.name
-        project_id = name.lower().replace(" ", "-").replace("_", "-")
-
-        # Detect properties
-        tech_stack = self._detect_tech_stack(path)
-        detected_type = project_type or self._detect_type(path, name)
-        has_beads = (path / ".beads").exists()
-        has_claude_md = (path / "CLAUDE.md").exists()
-
-        # Count files
-        ts_files = self._count_files(path, "ts") + self._count_files(path, "tsx")
-        py_files = self._count_files(path, "py")
-        rs_files = self._count_files(path, "rs")
-
-        # Get description from CLAUDE.md if not provided
-        if not description and has_claude_md:
-            try:
-                content = (path / "CLAUDE.md").read_text()
-                # First non-header, non-empty line
-                for line in content.split("\n"):
-                    line = line.strip()
-                    if line and not line.startswith("#") and not line.startswith("|"):
-                        description = line[:200]
-                        break
-            except OSError:
-                pass
-
-        description = description or f"{name} project"
-        now = datetime.now(timezone.utc)
-
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                INSERT OR REPLACE INTO projects (
-                    project_id, name, path, project_type, status,
-                    description, tech_stack, has_beads, has_claude_md,
-                    ts_files, py_files, rs_files, registered_at, priority
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                project_id, name, str(path), detected_type.value, status.value,
-                description, json.dumps(tech_stack), has_beads, has_claude_md,
-                ts_files, py_files, rs_files, now.isoformat(), priority,
-            ))
-
-        return Project(
-            id=project_id,
-            name=name,
-            path=str(path),
-            project_type=detected_type,
+        now = datetime.now(timezone.utc).isoformat()
+        
+        # Use known project data if available
+        known = KNOWN_PROJECTS.get(name.lower(), {})
+        
+        project = Project(
+            name=name.lower().replace(" ", "-").replace("_", "-"),
+            display_name=display_name or name,
+            repo=repo,
+            local_path=local_path,
+            project_type=project_type,
             status=status,
-            description=description,
-            tech_stack=tech_stack,
-            has_beads=has_beads,
-            has_claude_md=has_claude_md,
-            ts_files=ts_files,
-            py_files=py_files,
-            rs_files=rs_files,
+            description=description or known.get("description", f"{name} project"),
+            tech_stack=[],
+            primary_buildings=primary_buildings or known.get("primary_buildings", ["factory"]),
+            active_buildings=[],
+            tickets=[],
             registered_at=now,
             priority=priority,
         )
 
-    def scan(self, base_path: str | Path = "~/DEV") -> list[Project]:
+        self._data["projects"][project.name] = project.to_dict()
+        self._update_building_assignments()
+        self._save_data()
+        
+        return project
+
+    def get_project(self, name: str) -> Optional[Project]:
+        """Get a project by name."""
+        name = name.lower().replace(" ", "-").replace("_", "-")
+        if name in self._data["projects"]:
+            return Project.from_dict(self._data["projects"][name])
+        return None
+
+    def list_active_projects(self) -> list[Project]:
+        """List all active projects."""
+        active = []
+        for project_data in self._data["projects"].values():
+            if project_data.get("status") == ProjectStatus.ACTIVE.value:
+                active.append(Project.from_dict(project_data))
+        return sorted(active, key=lambda p: (p.priority != "P0", p.priority != "P1", p.priority != "P2", p.name))
+
+    def list_all_projects(self) -> list[Project]:
+        """List all projects regardless of status."""
+        projects = [Project.from_dict(data) for data in self._data["projects"].values()]
+        return sorted(projects, key=lambda p: (p.status.value != "active", p.priority, p.name))
+
+    def update_project_status(self, name: str, status: ProjectStatus) -> bool:
+        """Update project status."""
+        name = name.lower().replace(" ", "-").replace("_", "-")
+        if name not in self._data["projects"]:
+            return False
+        
+        self._data["projects"][name]["status"] = status.value
+        self._data["projects"][name]["last_activity"] = datetime.now(timezone.utc).isoformat()
+        self._save_data()
+        return True
+
+    def update_project_buildings(self, name: str, buildings: list[str]) -> bool:
+        """Update which buildings are actively working on a project."""
+        name = name.lower().replace(" ", "-").replace("_", "-")
+        if name not in self._data["projects"]:
+            return False
+        
+        # Validate building names
+        valid_buildings = [b for b in buildings if b in BUILDINGS]
+        
+        self._data["projects"][name]["active_buildings"] = valid_buildings
+        self._data["projects"][name]["last_activity"] = datetime.now(timezone.utc).isoformat()
+        self._update_building_assignments()
+        self._save_data()
+        return True
+
+    def get_project_buildings(self, name: str) -> dict:
         """
-        Auto-discover and register projects.
-
-        Args:
-            base_path: Base directory to scan
-
+        Get information about which buildings are working on a project.
+        
         Returns:
-            List of discovered/registered projects
+            Dict with:
+                - primary: List of primary responsible buildings
+                - active: List of currently active buildings
+                - available: List of buildings that could work on it
         """
-        base = Path(base_path).expanduser().resolve()
+        name = name.lower().replace(" ", "-").replace("_", "-")
+        if name not in self._data["projects"]:
+            return {"primary": [], "active": [], "available": []}
+        
+        project_data = self._data["projects"][name]
+        primary = project_data.get("primary_buildings", [])
+        active = project_data.get("active_buildings", [])
+        
+        # Available = all buildings not currently active on this project
+        available = [b for b in BUILDINGS.keys() if b not in active]
+        
+        return {
+            "primary": primary,
+            "active": active,
+            "available": available,
+        }
+
+    def add_ticket_to_project(self, project_name: str, ticket_id: str) -> bool:
+        """Associate a Factory ticket with a project."""
+        name = project_name.lower().replace(" ", "-").replace("_", "-")
+        if name not in self._data["projects"]:
+            return False
+        
+        tickets = self._data["projects"][name].get("tickets", [])
+        if ticket_id not in tickets:
+            tickets.append(ticket_id)
+            self._data["projects"][name]["tickets"] = tickets
+            self._data["projects"][name]["last_activity"] = datetime.now(timezone.utc).isoformat()
+            self._save_data()
+        return True
+
+    def get_project_tickets(self, name: str) -> list[str]:
+        """Get all ticket IDs associated with a project."""
+        name = name.lower().replace(" ", "-").replace("_", "-")
+        if name not in self._data["projects"]:
+            return []
+        return self._data["projects"][name].get("tickets", [])
+
+    def get_building_projects(self, building: str) -> list[Project]:
+        """Get all projects assigned to a specific building."""
+        if building not in BUILDINGS:
+            return []
+        
+        project_names = self._data["building_assignments"].get(building, [])
         projects = []
-
-        # Scan apps/
-        apps_dir = base / "apps"
-        if apps_dir.exists():
-            for app_dir in apps_dir.iterdir():
-                if app_dir.is_dir() and not app_dir.name.startswith("."):
-                    try:
-                        proj = self.add(app_dir)
-                        projects.append(proj)
-                    except Exception as e:
-                        print(f"Skipping {app_dir}: {e}")
-
-        # Scan packages/
-        pkg_dir = base / "packages"
-        if pkg_dir.exists():
-            for pkg in pkg_dir.iterdir():
-                if pkg.is_dir() and not pkg.name.startswith("."):
-                    try:
-                        proj = self.add(pkg)
-                        projects.append(proj)
-                    except Exception as e:
-                        print(f"Skipping {pkg}: {e}")
-
-        # Scan specific known projects at root level
-        for name in ["paradise-city", "factory-protocol", "dbnt", "art-museum"]:
-            proj_dir = base / name
-            if proj_dir.exists():
-                try:
-                    proj = self.add(proj_dir)
-                    projects.append(proj)
-                except Exception as e:
-                    print(f"Skipping {proj_dir}: {e}")
-
+        for name in project_names:
+            if name in self._data["projects"]:
+                projects.append(Project.from_dict(self._data["projects"][name]))
         return projects
 
-    def get(self, project_id: str) -> Optional[Project]:
-        """Get a project by ID."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            row = conn.execute(
-                "SELECT * FROM projects WHERE project_id = ?",
-                (project_id,)
-            ).fetchone()
-            return Project.from_row(row) if row else None
+    # ─────────────────────────────────────────────────────────────────────────
+    # Factory Integration
+    # ─────────────────────────────────────────────────────────────────────────
 
-    def list(
-        self,
-        status: Optional[ProjectStatus] = None,
-        project_type: Optional[ProjectType] = None,
-    ) -> list[Project]:
-        """List all registered projects."""
-        query = "SELECT * FROM projects WHERE 1=1"
-        params = []
+    def sync_with_factory_tickets(self) -> dict:
+        """
+        Sync project tickets with Factory ticket database.
+        
+        Returns:
+            Summary of sync operation
+        """
+        factory_db = Path.home() / ".autonomous" / "factory" / "orchestrator.db"
+        if not factory_db.exists():
+            return {"error": "Factory database not found"}
+        
+        synced = 0
+        errors = []
+        
+        try:
+            with sqlite3.connect(factory_db) as conn:
+                conn.row_factory = sqlite3.Row
+                # Get all tickets with project metadata
+                rows = conn.execute(
+                    "SELECT id, metadata FROM tickets WHERE metadata LIKE '%project%'"
+                ).fetchall()
+                
+                for row in rows:
+                    try:
+                        metadata = json.loads(row["metadata"] or "{}")
+                        project_name = metadata.get("project")
+                        if project_name:
+                            if self.add_ticket_to_project(project_name, row["id"]):
+                                synced += 1
+                    except Exception as e:
+                        errors.append(f"{row['id']}: {e}")
+        except Exception as e:
+            return {"error": str(e)}
+        
+        return {"synced": synced, "errors": errors}
 
-        if status:
-            query += " AND status = ?"
-            params.append(status.value)
+    # ─────────────────────────────────────────────────────────────────────────
+    # Initialization
+    # ─────────────────────────────────────────────────────────────────────────
 
-        if project_type:
-            query += " AND project_type = ?"
-            params.append(project_type.value)
+    def initialize_known_projects(self) -> list[Project]:
+        """Register all known projects if not already present."""
+        registered = []
+        
+        for name, info in KNOWN_PROJECTS.items():
+            if name not in self._data["projects"]:
+                local_path = str(Path.home() / "DEV" / name)
+                if not Path(local_path).exists():
+                    local_path = None
+                
+                project = self.register_project(
+                    name=name,
+                    repo=info.get("repo", "local"),
+                    local_path=local_path,
+                    display_name=name.replace("-", " ").title(),
+                    description=info.get("description"),
+                    primary_buildings=info.get("primary_buildings", ["factory"]),
+                )
+                registered.append(project)
+        
+        return registered
 
-        query += " ORDER BY priority, name"
 
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute(query, params).fetchall()
-            return [Project.from_row(row) for row in rows]
-
-    def update_status(self, project_id: str, status: ProjectStatus) -> None:
-        """Update project status."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                "UPDATE projects SET status = ? WHERE project_id = ?",
-                (status.value, project_id)
-            )
-
-    def update_priority(self, project_id: str, priority: str) -> None:
-        """Update project priority."""
-        if priority not in ("P0", "P1", "P2", "P3"):
-            raise ValueError(f"Invalid priority: {priority}")
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                "UPDATE projects SET priority = ? WHERE project_id = ?",
-                (priority, project_id)
-            )
-
-    def needs_work(self) -> list[Project]:
-        """Get projects that need work (no CLAUDE.md, no beads, low code volume)."""
-        projects = self.list(status=ProjectStatus.ACTIVE)
-
-        needs_attention = []
-        for p in projects:
-            reasons = []
-            if not p.has_claude_md:
-                reasons.append("needs CLAUDE.md")
-            if not p.has_beads:
-                reasons.append("needs beads tracking")
-            if p.code_volume() < 10:
-                reasons.append("needs implementation")
-
-            if reasons:
-                p.notes = ", ".join(reasons)
-                needs_attention.append(p)
-
-        return sorted(needs_attention, key=lambda p: (p.priority, -len(p.notes or "")))
-
+# ─────────────────────────────────────────────────────────────────────────────
+# CLI OUTPUT HELPERS
+# ─────────────────────────────────────────────────────────────────────────────
 
 def print_projects(projects: list[Project], verbose: bool = False):
     """Print project list."""
@@ -474,58 +494,121 @@ def print_projects(projects: list[Project], verbose: bool = False):
             ProjectStatus.ARCHIVED: "📦",
         }.get(p.status, "⚪")
 
-        health = p.health_score()
-        health_bar = "█" * (health // 10) + "░" * (10 - health // 10)
-
-        print(f"  {status_icon} [{p.priority}] {p.name}")
-        print(f"     Type: {p.project_type.value} | Health: {health_bar} {health}%")
-        print(f"     Tech: {', '.join(p.tech_stack[:4])}")
-        print(f"     Code: {p.ts_files} TS, {p.py_files} PY, {p.rs_files} RS")
+        print(f"  {status_icon} [{p.priority}] {p.display_name}")
+        print(f"     ID: {p.name}")
+        print(f"     Status: {p.status.value}")
+        print(f"     Primary Buildings: {', '.join(p.primary_buildings)}")
+        
+        if p.active_buildings:
+            print(f"     Active Buildings: {', '.join(p.active_buildings)}")
+        
+        if p.tech_stack:
+            print(f"     Tech: {', '.join(p.tech_stack)}")
+        
+        if p.tickets:
+            print(f"     Tickets: {len(p.tickets)}")
 
         if verbose:
-            print(f"     Path: {p.path}")
-            print(f"     Beads: {'✓' if p.has_beads else '✗'} | CLAUDE.md: {'✓' if p.has_claude_md else '✗'}")
+            print(f"     Repo: {p.repo}")
+            print(f"     Path: {p.local_path or 'N/A'}")
+            print(f"     Description: {p.description}")
             if p.notes:
                 print(f"     Notes: {p.notes}")
 
         print()
 
 
+def print_building_info(registry: ProjectRegistry, project_name: str):
+    """Print building information for a project."""
+    buildings = registry.get_project_buildings(project_name)
+    project = registry.get_project(project_name)
+    
+    if not project:
+        print(f"Project not found: {project_name}")
+        return
+
+    print(f"\n{'=' * 70}")
+    print(f" BUILDINGS FOR: {project.display_name}")
+    print(f"{'=' * 70}\n")
+
+    print("  🏢 PRIMARY BUILDINGS (Responsible)")
+    print("  " + "-" * 50)
+    for building in buildings["primary"]:
+        desc = BUILDINGS.get(building, "Unknown")
+        print(f"    • {building:<20} - {desc}")
+    
+    print(f"\n  🔨 ACTIVE BUILDINGS (Currently Working)")
+    print("  " + "-" * 50)
+    if buildings["active"]:
+        for building in buildings["active"]:
+            desc = BUILDINGS.get(building, "Unknown")
+            print(f"    • {building:<20} - {desc}")
+    else:
+        print("    (No buildings currently active)")
+    
+    print(f"\n  📋 AVAILABLE BUILDINGS (Can Be Assigned)")
+    print("  " + "-" * 50)
+    for building in buildings["available"][:10]:  # Limit to first 10
+        desc = BUILDINGS.get(building, "Unknown")
+        print(f"    • {building:<20} - {desc}")
+    
+    if len(buildings["available"]) > 10:
+        print(f"    ... and {len(buildings['available']) - 10} more")
+
+    print()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MAIN CLI
+# ─────────────────────────────────────────────────────────────────────────────
+
 def main():
-    parser = argparse.ArgumentParser(description="Paradise City Project Registry")
+    parser = argparse.ArgumentParser(description="Paradise City Project Registry v2")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # list command
     list_parser = subparsers.add_parser("list", help="List all projects")
     list_parser.add_argument("--status", "-s", help="Filter by status")
-    list_parser.add_argument("--type", "-t", help="Filter by type")
     list_parser.add_argument("--verbose", "-v", action="store_true")
     list_parser.add_argument("--json", "-j", action="store_true")
 
     # status command
     status_parser = subparsers.add_parser("status", help="Get project status")
-    status_parser.add_argument("project", help="Project ID")
+    status_parser.add_argument("project", help="Project name/ID")
+    status_parser.add_argument("--json", "-j", action="store_true")
 
     # add command
     add_parser = subparsers.add_parser("add", help="Add a project")
-    add_parser.add_argument("path", help="Path to project")
-    add_parser.add_argument("--name", "-n", help="Display name")
-    add_parser.add_argument("--priority", "-p", default="P2", help="Priority P0-P3")
+    add_parser.add_argument("name", help="Project name")
+    add_parser.add_argument("repo", help="Repository URL or 'local'")
+    add_parser.add_argument("--path", "-p", help="Local path")
+    add_parser.add_argument("--description", "-d", help="Description")
+    add_parser.add_argument("--priority", default="P2", help="Priority P0-P3")
+    add_parser.add_argument("--buildings", "-b", help="Comma-separated building list")
 
-    # scan command
-    scan_parser = subparsers.add_parser("scan", help="Auto-discover projects")
-    scan_parser.add_argument("--path", default="~/DEV", help="Base path to scan")
+    # init command - register known projects
+    subparsers.add_parser("init", help="Initialize with known projects")
 
-    # work command
-    subparsers.add_parser("work", help="Show projects needing work")
+    # buildings command
+    buildings_parser = subparsers.add_parser("buildings", help="Show buildings for a project")
+    buildings_parser.add_argument("project", help="Project name/ID")
+
+    # sync command
+    subparsers.add_parser("sync", help="Sync with Factory tickets")
+
+    # tickets command
+    tickets_parser = subparsers.add_parser("tickets", help="Show tickets for a project")
+    tickets_parser.add_argument("project", help="Project name/ID")
 
     args = parser.parse_args()
     registry = ProjectRegistry()
 
     if args.command == "list":
-        status = ProjectStatus(args.status) if args.status else None
-        ptype = ProjectType(args.type) if args.type else None
-        projects = registry.list(status=status, project_type=ptype)
+        if args.status:
+            status = ProjectStatus(args.status)
+            projects = [p for p in registry.list_all_projects() if p.status == status]
+        else:
+            projects = registry.list_all_projects()
 
         if args.json:
             print(json.dumps([p.to_dict() for p in projects], indent=2))
@@ -533,35 +616,86 @@ def main():
             print_projects(projects, verbose=args.verbose)
 
     elif args.command == "status":
-        project = registry.get(args.project)
+        project = registry.get_project(args.project)
         if project:
-            print(json.dumps(project.to_dict(), indent=2))
+            if args.json:
+                print(json.dumps(project.to_dict(), indent=2))
+            else:
+                print(f"\n{'=' * 70}")
+                print(f" PROJECT STATUS: {project.display_name}")
+                print(f"{'=' * 70}\n")
+                print(f"  ID:          {project.name}")
+                print(f"  Status:      {project.status.value}")
+                print(f"  Priority:    {project.priority}")
+                print(f"  Type:        {project.project_type.value}")
+                print(f"  Repository:  {project.repo}")
+                print(f"  Local Path:  {project.local_path or 'N/A'}")
+                print(f"  Description: {project.description}")
+                print(f"  Tech Stack:  {', '.join(project.tech_stack) or 'Unknown'}")
+                print(f"  Buildings:   {', '.join(project.primary_buildings)}")
+                print(f"  Tickets:     {len(project.tickets)}")
+                print(f"  Registered:  {project.registered_at}")
+                if project.last_activity:
+                    print(f"  Last Active: {project.last_activity}")
+                print()
         else:
             print(f"Project not found: {args.project}")
+            return 1
 
     elif args.command == "add":
-        project = registry.add(args.path, name=args.name, priority=args.priority)
-        print(f"Added project: {project.name}")
-        print(f"  ID: {project.id}")
-        print(f"  Tech: {', '.join(project.tech_stack)}")
-        print(f"  Health: {project.health_score()}%")
+        buildings = args.buildings.split(",") if args.buildings else None
+        project = registry.register_project(
+            name=args.name,
+            repo=args.repo,
+            local_path=args.path,
+            description=args.description,
+            priority=args.priority,
+            primary_buildings=buildings,
+        )
+        print(f"✓ Added project: {project.display_name}")
+        print(f"  ID: {project.name}")
+        print(f"  Primary Buildings: {', '.join(project.primary_buildings)}")
 
-    elif args.command == "scan":
-        print(f"Scanning {args.path}...")
-        projects = registry.scan(args.path)
-        print(f"Discovered {len(projects)} projects")
-        print_projects(projects)
-
-    elif args.command == "work":
-        projects = registry.needs_work()
-        if projects:
-            print("\n PROJECTS NEEDING WORK")
-            print("=" * 50)
-            for p in projects:
-                print(f"  [{p.priority}] {p.name}: {p.notes}")
+    elif args.command == "init":
+        print("Initializing known projects...")
+        registered = registry.initialize_known_projects()
+        if registered:
+            print(f"✓ Registered {len(registered)} projects:")
+            for p in registered:
+                print(f"  - {p.display_name}")
         else:
-            print("All projects are healthy!")
+            print("No new projects to register (all already exist)")
+
+    elif args.command == "buildings":
+        print_building_info(registry, args.project)
+
+    elif args.command == "sync":
+        print("Syncing with Factory tickets...")
+        result = registry.sync_with_factory_tickets()
+        if "error" in result:
+            print(f"✗ Error: {result['error']}")
+            return 1
+        print(f"✓ Synced {result['synced']} tickets")
+        if result['errors']:
+            print(f"  ({len(result['errors'])} errors)")
+
+    elif args.command == "tickets":
+        project = registry.get_project(args.project)
+        if not project:
+            print(f"Project not found: {args.project}")
+            return 1
+        
+        tickets = registry.get_project_tickets(args.project)
+        print(f"\n  Tickets for {project.display_name}:")
+        if tickets:
+            for ticket_id in tickets:
+                print(f"    • {ticket_id}")
+        else:
+            print("    (No tickets)")
+        print()
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    exit(main())

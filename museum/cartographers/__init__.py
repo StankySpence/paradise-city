@@ -15,6 +15,8 @@ from museum.cartographer_base import (
     simple_box,
     simple_tree,
     simple_flow,
+    simple_subway_map,
+    subway_connection_map,
 )
 
 # Core buildings
@@ -40,6 +42,9 @@ from museum.cartographers.embassy_cartographer import EmbassyCartographer
 # Deprecated cartographers (kept for backwards compatibility)
 from museum.cartographers.library_cartographer import LibraryCartographer
 from museum.cartographers.lab_cartographer import LabCartographer
+
+# Wave 2A: Academy cartographer
+from museum.cartographers.academy_cartographer import AcademyCartographer
 
 # Backwards compatibility aliases
 TestTrackCartographer = ValidationTrackCartographer
@@ -67,6 +72,8 @@ _CARTOGRAPHER_MAP: dict[str, type[CartographerBase]] = {
     "customs": CustomsCartographer,
     "immigration": ImmigrationCartographer,
     "embassy": EmbassyCartographer,
+    # Wave 2A: Academy cartographer
+    "academy": AcademyCartographer,
     # Deprecated (but still accessible)
     "library": LibraryCartographer,
     "lab": LabCartographer,
@@ -112,6 +119,8 @@ __all__ = [
     "simple_box",
     "simple_tree",
     "simple_flow",
+    "simple_subway_map",
+    "subway_connection_map",
     # Core buildings
     "ControlTowerCartographer",
     "FactoryCartographer",
@@ -130,6 +139,8 @@ __all__ = [
     "CustomsCartographer",
     "ImmigrationCartographer",
     "EmbassyCartographer",
+    # Wave 2A: Academy cartographer
+    "AcademyCartographer",
     # Deprecated
     "LibraryCartographer",
     "LabCartographer",

@@ -1,0 +1,157 @@
+{
+  "timestamp": "2026-02-16T23:00:03.274219",
+  "summary": {
+    "total_projects": 7,
+    "healthy": 4,
+    "warning": 3,
+    "critical": 0,
+    "unknown": 0,
+    "average_health_score": 77.7,
+    "total_uncommitted_changes": 12,
+    "total_untracked_files": 22,
+    "total_open_issues": 9,
+    "timestamp": "2026-02-16T23:00:03.274246"
+  },
+  "projects": [
+    {
+      "name": "paradise-city",
+      "path": "~/DEV/paradise-city",
+      "status": "warning",
+      "git_branch": "feat/reflection-agent",
+      "git_clean": false,
+      "uncommitted_changes": 4,
+      "untracked_files": 2,
+      "last_commit_date": "2026-02-16T21:54:26-07:00",
+      "last_commit_message": "feat: Health monitoring, building docs, examples, test fixes",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "no-tests",
+      "test_coverage": null,
+      "open_issues": 0,
+      "health_score": 76,
+      "alerts": [
+        "4 uncommitted change(s)"
+      ]
+    },
+    {
+      "name": "straincellar",
+      "path": "~/DEV/straincellar",
+      "status": "healthy",
+      "git_branch": "feat/enrichment-pipeline",
+      "git_clean": false,
+      "uncommitted_changes": 1,
+      "untracked_files": 3,
+      "last_commit_date": "2026-02-16T17:56:30-07:00",
+      "last_commit_message": "feat: Complete mobile app - React Native with all core features",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "pass",
+      "test_coverage": null,
+      "open_issues": 0,
+      "health_score": 89,
+      "alerts": [
+        "1 uncommitted change(s)"
+      ]
+    },
+    {
+      "name": "abledumb",
+      "path": "~/DEV/abledumb",
+      "status": "warning",
+      "git_branch": "feat/ai-arrangement-system",
+      "git_clean": false,
+      "uncommitted_changes": 2,
+      "untracked_files": 2,
+      "last_commit_date": "2026-02-16T18:07:28-07:00",
+      "last_commit_message": "feat: Complete modular audio synthesis engine",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "fail",
+      "test_coverage": null,
+      "open_issues": 9,
+      "health_score": 56,
+      "alerts": [
+        "2 uncommitted change(s)",
+        "Tests failing"
+      ]
+    },
+    {
+      "name": "vitruvian-engine-sandbox",
+      "path": "~/DEV/vitruvian-engine-sandbox",
+      "status": "warning",
+      "git_branch": "gus/backend-api-improvements",
+      "git_clean": false,
+      "uncommitted_changes": 2,
+      "untracked_files": 0,
+      "last_commit_date": "2026-02-16T22:01:46-07:00",
+      "last_commit_message": "feat: Backend API improvements",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "fail",
+      "test_coverage": null,
+      "open_issues": 0,
+      "health_score": 60,
+      "alerts": [
+        "2 uncommitted change(s)",
+        "Tests failing"
+      ]
+    },
+    {
+      "name": "borussia-minerals",
+      "path": "~/DEV/borussia-minerals",
+      "status": "healthy",
+      "git_branch": "feat/admin-dashboard",
+      "git_clean": false,
+      "uncommitted_changes": 2,
+      "untracked_files": 9,
+      "last_commit_date": "2026-02-16T15:21:41-07:00",
+      "last_commit_message": "feat: Add FilterBar and Catalog page for mineral browsing",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "no-tests",
+      "test_coverage": null,
+      "open_issues": 0,
+      "health_score": 80,
+      "alerts": [
+        "2 uncommitted change(s)"
+      ]
+    },
+    {
+      "name": "gus-runner",
+      "path": "~/DEV/gus-runner",
+      "status": "healthy",
+      "git_branch": "main",
+      "git_clean": false,
+      "uncommitted_changes": 1,
+      "untracked_files": 5,
+      "last_commit_date": "2026-02-16T22:03:09-07:00",
+      "last_commit_message": "docs: Math research system status and verification",
+      "days_since_commit": 0,
+      "has_tests": true,
+      "test_status": "no-tests",
+      "test_coverage": null,
+      "open_issues": null,
+      "health_score": 85,
+      "alerts": [
+        "1 uncommitted change(s)"
+      ]
+    },
+    {
+      "name": "math-research",
+      "path": "~/DEV/math-research",
+      "status": "healthy",
+      "git_branch": "main",
+      "git_clean": false,
+      "uncommitted_changes": 0,
+      "untracked_files": 1,
+      "last_commit_date": "2026-02-16T16:29:55-07:00",
+      "last_commit_message": "Initial commit: math research repository",
+      "days_since_commit": 0,
+      "has_tests": false,
+      "test_status": null,
+      "test_coverage": null,
+      "open_issues": null,
+      "health_score": 98,
+      "alerts": []
+    }
+  ]
+}

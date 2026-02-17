@@ -1,9 +1,10 @@
-# Mac Mini Setup Guide
+# Paradise Mini Setup Guide
 
-Complete guide for setting up the Mac Mini as an always-on execution engine.
+Complete guide for setting up Paradise Mini as the always-on execution engine for Paradise City.
 
-**Hardware:** Mac Mini M4 24GB RAM, 512GB SSD
-**Purpose:** Finance Sentinel + Paradise City daemon running 24/7
+**Hardware:** Mac Mini M4 24GB RAM, 512GB SSD  
+**Hostname:** paradise-mini  
+**Purpose:** Mayor and Operator of Paradise City - running the autonomous agent infrastructure 24/7
 
 ---
 
@@ -12,10 +13,10 @@ Complete guide for setting up the Mac Mini as an always-on execution engine.
 ### 1.1 Initial Configuration
 
 ```bash
-# Set computer name
-sudo scutil --set ComputerName "mini"
-sudo scutil --set HostName "mini"
-sudo scutil --set LocalHostName "mini"
+# Set computer name to paradise-mini
+sudo scutil --set ComputerName "paradise-mini"
+sudo scutil --set HostName "paradise-mini"
+sudo scutil --set LocalHostName "paradise-mini"
 ```
 
 ### 1.2 Energy Settings (Never Sleep)
@@ -166,10 +167,10 @@ Write this down - you'll use it on your laptop.
 ### 4.4 Set Machine Name (Optional)
 
 In Tailscale admin console (https://login.tailscale.com/admin/machines):
-- Find your Mini
-- Click "..." → Edit machine name → "mini"
+- Find your Paradise Mini
+- Click "..." → Edit machine name → "paradise-mini"
 
-Now you can use `mini` instead of the IP address.
+Now you can use `paradise-mini` instead of the IP address.
 
 ---
 
@@ -197,8 +198,8 @@ git clone git@github.com:idirectships/finance-sentinel.git
 
 **On your LAPTOP:**
 ```bash
-# Copy MASTER_KEYS.env to Mini (replace mini with Tailscale IP if needed)
-scp ~/.secrets/MASTER_KEYS.env mini:~/.secrets/
+# Copy MASTER_KEYS.env to Paradise Mini
+scp ~/.secrets/MASTER_KEYS.env paradise-mini:~/.secrets/
 ```
 
 ### 5.4 Configure Shell
@@ -330,15 +331,15 @@ tailscale up
 Add to `~/.ssh/config` on your **LAPTOP**:
 
 ```
-Host mini
-    HostName mini  # Or use 100.x.x.x Tailscale IP
+Host paradise-mini
+    HostName paradise-mini  # Or use 100.x.x.x Tailscale IP
     User dru
     IdentityFile ~/.ssh/id_ed25519
 ```
 
 Test:
 ```bash
-ssh mini
+ssh paradise-mini
 # Should connect without password prompt
 ```
 
@@ -347,14 +348,14 @@ ssh mini
 Add to `~/.zshrc` on your **LAPTOP**:
 
 ```bash
-# Mini control commands
+# Paradise Mini control commands
 source ~/DEV/paradise-city/scripts/mini/mini-control.sh
 ```
 
 Then:
 ```bash
 source ~/.zshrc
-mini-status  # Should show Mini's status
+paradise-mini-status  # Should show Paradise Mini's status
 ```
 
 ---
@@ -402,16 +403,16 @@ mini-pull  # Should show update
 
 | Command | What it does |
 |---------|--------------|
-| `mini-status` | Check all services |
-| `mini-finance-logs` | View finance sentinel logs |
-| `mini-paradise-logs` | View paradise city logs |
-| `mini-restart-daemon` | Restart paradise city |
-| `mini-restart-finance` | Restart finance sentinel |
-| `mini-pull` | Force git pull |
-| `mini-ollama` | Check Ollama models |
-| `mini-deploy` | Push changes + trigger pull |
+| `paradise-mini-status` | Check all services on Paradise Mini |
+| `paradise-mini-finance-logs` | View finance sentinel logs |
+| `paradise-mini-paradise-logs` | View paradise city logs |
+| `paradise-mini-restart-daemon` | Restart paradise city |
+| `paradise-mini-restart-finance` | Restart finance sentinel |
+| `paradise-mini-pull` | Force git pull |
+| `paradise-mini-ollama` | Check Ollama models |
+| `paradise-mini-deploy` | Push changes + trigger pull |
 
-### Create Work for Mini
+### Create Work for Paradise Mini
 
 ```bash
 # From laptop
@@ -419,7 +420,7 @@ cd ~/DEV/paradise-city
 ./scripts/mini/create-ticket.sh "Implement feature X"
 git add . && git commit -m "Add ticket" && git push
 
-# Mini will pick it up within 5 minutes (or run mini-pull)
+# Paradise Mini (Gus, the Mayor) will pick it up within 5 minutes
 ```
 
 ---
@@ -476,13 +477,14 @@ git reset --hard origin/main  # CAUTION: discards local changes
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                            LAPTOP                                       │
+│                         DIRECTOR (Drew)                                 │
+│                         MacBook Pro - The Cockpit                       │
 │                                                                        │
-│  You + Claude Code                                                     │
-│  ├── Plan tasks                                                        │
-│  ├── Create tickets → git push                                         │
-│  ├── Review results ← git pull                                         │
-│  └── Control via SSH: mini-status, mini-restart-*, mini-logs           │
+│  Strategic Direction                                                   │
+│  ├── Plan high-level tasks                                             │
+│  ├── Review Mayor's work                                               │
+│  ├── Issue directives to Paradise City                                 │
+│  └── Monitor via Mission Control Dashboard                             │
 │                                                                        │
 └───────────────────────────────┬────────────────────────────────────────┘
                                 │
@@ -490,24 +492,39 @@ git reset --hard origin/main  # CAUTION: discards local changes
                           (encrypted tunnel)
                                 │
 ┌───────────────────────────────▼────────────────────────────────────────┐
-│                            MAC MINI                                     │
+│                      PARADISE MINI (Gus)                                │
+│                      Mayor & Operator of Paradise City                  │
 │                                                                        │
-│  LaunchAgents (auto-start on boot):                                    │
-│  ├── com.paradise-city.daemon      → Process tickets, spawn agents     │
-│  ├── com.paradise-city.git-poller  → Pull repos every 5 min            │
-│  ├── com.financesentinel.reddit    → Reddit intel every 2 hours        │
-│  └── com.financesentinel.weather   → Weather bot daily 6 AM            │
+│  Paradise City (9 Buildings):                                          │
+│  ├── Control Tower (Governor, Directives)    ← Receives orders         │
+│  ├── Factory (Task Execution)                ← Does the work           │
+│  ├── Immigration (Swarm/Agents)              ← Spawns sub-agents       │
+│  ├── Library (Research)                      ← Gathers knowledge       │
+│  ├── Museum (Documentation)                  ← Creates artifacts       │
+│  ├── Test Track (Validation)                 ← Tests everything        │
+│  ├── Repair Shop (Debugging)                 ← Fixes failures          │
+│  ├── Memory (Knowledge)                      ← Remembers              │
+│  └── Notifications (Alerts)                  ← Reports to Director    │
 │                                                                        │
-│  Ollama (local LLM):                                                   │
-│  ├── llama3.2:13b      → Main reasoning                                │
-│  ├── nemotron-mini     → Fast tasks                                    │
-│  ├── codellama:7b      → Code generation                               │
-│  └── nomic-embed-text  → Embeddings                                    │
+│  Gus Runtime:                                                          │
+│  perceive → orient → decide → act → learn                              │
 │                                                                        │
-│  Data (local, encrypted):                                              │
-│  ├── ~/.autonomous/    → Paradise City state                           │
-│  ├── ~/DEV/           → Code repositories                              │
-│  └── ~/.secrets/      → API keys                                       │
+│  LaunchAgents:                                                         │
+│  ├── com.paradise-city.daemon        → Mayor's heartbeat (10s)        │
+│  ├── com.paradise-city.git-poller    → Sync with Director (5min)      │
+│  ├── com.gus-runner.daemon           → Background tasks (60s)         │
+│  └── com.financesentinel.*           → Finance monitoring             │
+│                                                                        │
+│  Ollama (AI Brain):                                                    │
+│  ├── llama3.2:3b/13b  → Reasoning, research, analysis                 │
+│  ├── codellama:7b     → Code generation                               │
+│  └── nomic-embed-text → Memory embeddings                             │
+│                                                                        │
+│  Data (encrypted, local):                                              │
+│  ├── ~/.autonomous/paradise-city/  ← City state, buildings, memory    │
+│  ├── ~/.openclaw/workspace/        ← SOUL, IDENTITY, configs          │
+│  ├── ~/DEV/                        ← Code repositories                │
+│  └── ~/.secrets/                   ← API keys, credentials            │
 │                                                                        │
 └────────────────────────────────────────────────────────────────────────┘
 ```

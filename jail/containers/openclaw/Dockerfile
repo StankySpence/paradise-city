@@ -13,8 +13,7 @@ RUN pip install --no-cache-dir \
     cerebras-cloud-sdk \
     httpx \
     pydantic \
-    slack-bolt \
-    slack-sdk
+    python-telegram-bot
 
 # Create non-root user for security
 RUN useradd -m -s /bin/bash mayor

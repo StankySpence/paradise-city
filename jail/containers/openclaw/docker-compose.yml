@@ -9,8 +9,7 @@ services:
     restart: unless-stopped
     environment:
       - CEREBRAS_API_KEY=${CEREBRAS_API_KEY}
-      - SLACK_BOT_TOKEN=${SLACK_BOT_MAYOR}
-      - SLACK_APP_TOKEN=${SLACK_APP_MAYOR}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - OLLAMA_HOST=http://host.docker.internal:11434
       - SUGGESTIONS_API_URL=http://host.docker.internal:8100
       - OPENCLAW_SUGGESTIONS_SECRET=${OPENCLAW_SUGGESTIONS_SECRET}

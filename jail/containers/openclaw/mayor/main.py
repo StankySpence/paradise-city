@@ -1,7 +1,7 @@
 """
 OpenClaw Mayor - Main entry point.
 
-Runs the Mayor loop: receive tasks via Slack, suggest directives, monitor progress.
+Runs the Mayor loop: receive tasks via Telegram, suggest directives, monitor progress.
 Uses Cerebras for ultra-fast LLM inference.
 """
 
@@ -20,7 +20,7 @@ import httpx
 
 from .cerebras_client import MayorCerebrasClient
 from .message_processor import MessageProcessor
-from .slack_bot import MayorSlackBot
+from .telegram_bot import MayorTelegramBot
 from .tool_handlers import (
     TOOL_HANDLERS,
     set_get_trust_status_handler,
@@ -191,16 +191,16 @@ async def main():
     set_suggest_directive_handler(_sync_suggest_directive)
     set_get_trust_status_handler(_sync_get_trust_status)
 
-    slack_bot: Optional[MayorSlackBot] = None
+    telegram_bot: Optional[MayorTelegramBot] = None
     processor: Optional[MessageProcessor] = None
 
     try:
         # Load system prompt (will be used when processing tasks)
         system_prompt_path = Path("/app/system_prompt.txt")
         if system_prompt_path.exists():
-            _system_prompt = system_prompt_path.read_text()  # noqa: F841
+            _system_prompt = system_prompt_path.read_text()
         else:
-            _system_prompt = "You are The Mayor of Paradise City."  # noqa: F841
+            _system_prompt = "You are The Mayor of Paradise City."
 
         # Get initial trust status
         try:
@@ -224,39 +224,37 @@ async def main():
             raise
 
         # Initialize message processor
-        processor = MessageProcessor(cerebras_client)
+        processor = MessageProcessor(cerebras_client, system_prompt=_system_prompt)
         for tool_name, handler in TOOL_HANDLERS.items():
             processor.register_tool_handler(tool_name, handler)
         logger.info(f"Message processor initialized with {len(TOOL_HANDLERS)} tool handlers")
 
-        # Initialize Slack bot
-        slack_bot_token = os.environ.get("SLACK_BOT_TOKEN")
-        slack_app_token = os.environ.get("SLACK_APP_TOKEN")
+        # Initialize Telegram bot
+        telegram_token = os.environ.get("TELEGRAM_BOT_TOKEN")
 
-        if slack_bot_token and slack_app_token:
+        if telegram_token:
             def on_message(user_id: str, channel_id: str, message: str) -> str:
-                """Callback for Slack messages."""
+                """Callback for Telegram messages."""
                 return processor.process(message, user_id, channel_id)
 
-            slack_bot = MayorSlackBot(on_message_callback=on_message)
+            telegram_bot = MayorTelegramBot(
+                on_message_callback=on_message, bot_token=telegram_token
+            )
 
-            # Health check Slack
-            if slack_bot.health_check():
-                logger.info("Slack health check passed")
-                # Start Slack bot in background thread
-                slack_bot.start(blocking=False)
-                logger.info("Slack bot started (Socket Mode)")
+            if telegram_bot.health_check():
+                logger.info("Telegram health check passed")
+                telegram_bot.start(blocking=False)
+                logger.info("Telegram bot started (long polling)")
             else:
-                logger.warning("Slack health check failed - running without Slack")
-                slack_bot = None
+                logger.warning("Telegram health check failed - running without Telegram")
+                telegram_bot = None
         else:
-            logger.warning("Slack tokens not configured - running without Slack")
-            logger.warning("Set SLACK_BOT_TOKEN and SLACK_APP_TOKEN to enable Slack integration")
+            logger.warning("TELEGRAM_BOT_TOKEN not set - running without Telegram")
 
         logger.info("Mayor ready. Awaiting instructions...")
         logger.info(f"Available tools: {[t['name'] for t in MAYOR_TOOLS]}")
 
-        # Main loop - keep alive while Slack bot runs in background
+        # Main loop - keep alive while Telegram bot runs in background
         while not _shutdown_requested:
             await asyncio.sleep(60)  # Heartbeat every minute
             logger.debug("Mayor heartbeat - awaiting work")
@@ -266,9 +264,9 @@ async def main():
         raise
     finally:
         # Cleanup
-        if slack_bot:
-            slack_bot.stop()
-            logger.info("Slack bot stopped")
+        if telegram_bot:
+            telegram_bot.stop()
+            logger.info("Telegram bot stopped")
 
         await close_http_client()
         logger.info("HTTP client closed")
