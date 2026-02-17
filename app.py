@@ -312,8 +312,9 @@ def simulation_loop():
                 else:
                     building["status"] = "online"
                 
-                # Fluctuate occupancy
-                building["occupancy"] = max(0, min(100, building["occupancy"] + random.randint(-5, 5)))
+                # Fluctuate occupancy (if applicable)
+                if "occupancy" in building:
+                    building["occupancy"] = max(0, min(100, building["occupancy"] + random.randint(-5, 5)))
         
         # Random events
         if random.random() < 0.05:
@@ -484,4 +485,4 @@ def handle_ping():
 # ============================================
 
 if __name__ == '__main__':
-    socketio.run(app, host='0.0.0.0', port=5000, debug=True)
+    socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)
