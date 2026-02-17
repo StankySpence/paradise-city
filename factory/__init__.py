@@ -71,6 +71,15 @@ except (ImportError, TypeError):
     STATION_MAP = None
     HEAT_LEVEL_MAP = None
 
+try:
+    from factory.project_integration import (
+        ProjectTicketIntegration,
+        ProjectTicket,
+    )
+except (ImportError, TypeError):
+    ProjectTicketIntegration = None
+    ProjectTicket = None
+
 __all__ = [
     # Core
     "Orchestrator",
@@ -103,6 +112,9 @@ __all__ = [
     # Protocol
     "STATION_MAP",
     "HEAT_LEVEL_MAP",
+    # Project Integration
+    "ProjectTicketIntegration",
+    "ProjectTicket",
 ]
 
 __version__ = "3.0.0"
