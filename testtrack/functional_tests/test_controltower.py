@@ -10,7 +10,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
@@ -39,7 +39,7 @@ class TestAnomalyDetector:
             assert result is None  # Normal value, no anomaly
 
     def test_detect_anomaly_fires_callback(self):
-        from controltower.monitoring import AnomalyDetector, Metric, MetricType, Anomaly
+        from controltower.monitoring import Anomaly, AnomalyDetector, Metric, MetricType
 
         with tempfile.TemporaryDirectory() as tmpdir:
             detector = AnomalyDetector(log_path=Path(tmpdir) / "anomalies.jsonl")
@@ -79,7 +79,7 @@ class TestNotionSync:
         assert state.synced_directives == {}
 
     def test_sync_state_save_load(self):
-        from controltower.notion_sync import SyncState, SYNC_STATE_FILE
+        from controltower.notion_sync import SyncState
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_file = Path(tmpdir) / "sync_state.json"
@@ -104,6 +104,7 @@ class TestNotionSyncAPI:
         with patch.dict("os.environ", {}, clear=True):
             # Remove any existing key
             import os
+
             os.environ.pop("NOTION_API_KEY", None)
             result = sync._call_notion_api("GET", "/v1/databases")
             assert result.get("status") == "no_api_key"
@@ -171,7 +172,7 @@ class TestModelCatalog:
     """Test Embassy model catalogs."""
 
     def test_grok_model_catalog(self):
-        from embassy.grok.adapter import MODEL_CATALOG, GrokAdapter
+        from embassy.grok.adapter import MODEL_CATALOG
 
         assert "grok-4.1" in MODEL_CATALOG
         assert "grok-4" in MODEL_CATALOG
@@ -186,6 +187,7 @@ class TestModelCatalog:
 
         with patch.dict("os.environ", {}, clear=True):
             import os
+
             os.environ.pop("XAI_API_KEY", None)
             adapter = GrokAdapter(api_key=None)
             # With no key in env or secrets, adapter should report unavailable
@@ -202,8 +204,8 @@ class TestModelCatalog:
         assert len(models) >= 3
 
     def test_grok_capabilities(self):
-        from embassy.grok.adapter import GrokAdapter
         from embassy.base import Capability
+        from embassy.grok.adapter import GrokAdapter
 
         adapter = GrokAdapter(api_key="fake")
         caps = adapter.capabilities
@@ -216,15 +218,18 @@ class TestMemoryV2Init:
 
     def test_memory_import(self):
         from memory import Memory
+
         assert Memory is not None
 
     def test_deprecated_cognee_raises(self):
         import pytest
+
         with pytest.raises(ImportError, match="removed"):
-            from memory import CogneeMemory
+            pass
 
     def test_memory_entry_import(self):
         from memory.core.entry import MemoryEntry, MemoryState
+
         assert MemoryEntry is not None
         assert MemoryState is not None
 

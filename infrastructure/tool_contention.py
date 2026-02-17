@@ -39,21 +39,20 @@ USAGE:
         handle_contention()
 """
 
-import fcntl
-import time
-from contextlib import contextmanager, asynccontextmanager
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from enum import Enum
-from pathlib import Path
-from typing import Any, Optional
 import asyncio
+import fcntl
 import hashlib
 import json
 import logging
 import os
 import threading
-
+import time
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Optional
 
 # Configuration
 LOCKS_DIR = Path.home() / ".autonomous" / "paradise-city" / "infrastructure" / "locks"
@@ -63,14 +62,16 @@ CONTENTION_THRESHOLD = 3  # 3+ agents trying same tool = contention
 
 class ContentionPolicy(Enum):
     """How to handle tool contention."""
-    WAIT = "wait"          # Wait for lock
+
+    WAIT = "wait"  # Wait for lock
     FAIL_FAST = "fail_fast"  # Fail immediately if contended
-    QUEUE = "queue"        # Add to queue
+    QUEUE = "queue"  # Add to queue
     FALLBACK = "fallback"  # Use alternative tool/resource
 
 
 class LockStatus(Enum):
     """Status of a lock attempt."""
+
     ACQUIRED = "acquired"
     WAITING = "waiting"
     FAILED = "failed"
@@ -80,6 +81,7 @@ class LockStatus(Enum):
 @dataclass
 class LockHolder:
     """Information about who holds a lock."""
+
     agent_id: str
     acquired_at: datetime
     resource: str
@@ -101,7 +103,9 @@ class LockHolder:
             agent_id=data["agent_id"],
             acquired_at=datetime.fromisoformat(data["acquired_at"]),
             resource=data["resource"],
-            timeout_at=datetime.fromisoformat(data["timeout_at"]) if data.get("timeout_at") else None,
+            timeout_at=datetime.fromisoformat(data["timeout_at"])
+            if data.get("timeout_at")
+            else None,
             pid=data.get("pid", 0),
         )
 
@@ -306,6 +310,7 @@ class ToolQueue:
 @dataclass
 class ContentionEvent:
     """Record of a contention event."""
+
     tool_name: str
     agent_id: str
     timestamp: datetime
@@ -501,8 +506,7 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Tool Contention Manager")
-    parser.add_argument("command", choices=["status", "locks", "test"],
-                        help="Command to run")
+    parser.add_argument("command", choices=["status", "locks", "test"], help="Command to run")
     parser.add_argument("--tool", "-t", help="Tool name")
 
     args = parser.parse_args()

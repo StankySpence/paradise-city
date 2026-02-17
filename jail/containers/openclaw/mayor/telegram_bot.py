@@ -19,7 +19,9 @@ logger = logging.getLogger(__name__)
 _ALLOWED_CHAT_IDS_STR = os.environ.get("ALLOWED_CHAT_IDS", "")
 ALLOWED_CHAT_IDS = set()
 if _ALLOWED_CHAT_IDS_STR:
-    ALLOWED_CHAT_IDS = {chat_id.strip() for chat_id in _ALLOWED_CHAT_IDS_STR.split(",") if chat_id.strip()}
+    ALLOWED_CHAT_IDS = {
+        chat_id.strip() for chat_id in _ALLOWED_CHAT_IDS_STR.split(",") if chat_id.strip()
+    }
 
 # Telegram message length limit
 MAX_MESSAGE_LENGTH = 4096
@@ -66,9 +68,7 @@ class MayorTelegramBot:
         app.add_handler(CommandHandler("status", self._handle_status))
 
         # All text messages
-        app.add_handler(
-            MessageHandler(filters.TEXT & ~filters.COMMAND, self._handle_message)
-        )
+        app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self._handle_message))
 
         # Error handler
         app.add_error_handler(self._handle_error)
@@ -82,7 +82,7 @@ class MayorTelegramBot:
         await update.message.reply_text(
             "I'm The Mayor of Paradise City.\n"
             "Send me a message and I'll help manage the city.\n\n"
-            "Try: \"what's the trust status?\" or \"suggest improving the factory\""
+            'Try: "what\'s the trust status?" or "suggest improving the factory"'
         )
 
     async def _handle_status(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -113,7 +113,9 @@ class MayorTelegramBot:
 
         # Access control check
         if ALLOWED_CHAT_IDS and chat_id not in ALLOWED_CHAT_IDS:
-            logger.warning(f"Rejected message from unauthorized chat_id: {chat_id} (user: {user_id})")
+            logger.warning(
+                f"Rejected message from unauthorized chat_id: {chat_id} (user: {user_id})"
+            )
             return
 
         logger.info(f"Message from {user_id} in {chat_id}: {text[:100]}...")
@@ -151,9 +153,9 @@ class MayorTelegramBot:
                 break
 
             # Try to find a good split point (newline preferred, then space)
-            split_point = text.rfind('\n', 0, MAX_MESSAGE_LENGTH)
+            split_point = text.rfind("\n", 0, MAX_MESSAGE_LENGTH)
             if split_point == -1:
-                split_point = text.rfind(' ', 0, MAX_MESSAGE_LENGTH)
+                split_point = text.rfind(" ", 0, MAX_MESSAGE_LENGTH)
             if split_point == -1:
                 split_point = MAX_MESSAGE_LENGTH
 

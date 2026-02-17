@@ -16,15 +16,14 @@ import re
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Optional
 
-from ..sweeper import CheckResult, CheckStatus
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
+from ..sweeper import CheckResult, CheckStatus
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -34,12 +33,12 @@ CREDENTIAL_PATTERNS = [
     (r'(?i)secret[_-]?key\s*=\s*["\']([a-zA-Z0-9_\-]{20,})["\']', "Secret Key"),
     (r'(?i)password\s*=\s*["\']([^"\']{8,})["\']', "Hardcoded Password"),
     (r'(?i)token\s*=\s*["\']([a-zA-Z0-9_\-\.]{20,})["\']', "Auth Token"),
-    (r'(?i)bearer\s+([a-zA-Z0-9_\-\.]{20,})', "Bearer Token"),
-    (r'sk-[a-zA-Z0-9]{32,}', "OpenAI API Key"),
-    (r'xox[baprs]-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24,}', "Slack Token"),
-    (r'ghp_[a-zA-Z0-9]{36,}', "GitHub Personal Access Token"),
-    (r'AIza[0-9A-Za-z_\-]{35}', "Google API Key"),
-    (r'AKIA[0-9A-Z]{16}', "AWS Access Key"),
+    (r"(?i)bearer\s+([a-zA-Z0-9_\-\.]{20,})", "Bearer Token"),
+    (r"sk-[a-zA-Z0-9]{32,}", "OpenAI API Key"),
+    (r"xox[baprs]-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24,}", "Slack Token"),
+    (r"ghp_[a-zA-Z0-9]{36,}", "GitHub Personal Access Token"),
+    (r"AIza[0-9A-Za-z_\-]{35}", "Google API Key"),
+    (r"AKIA[0-9A-Z]{16}", "AWS Access Key"),
 ]
 
 # Deprecated APIs in common libraries
@@ -59,10 +58,24 @@ DEPRECATED_APIS = {
 
 # Known internal buildings
 INTERNAL_MODULES = {
-    "controltower", "port", "customs", "immigration", "embassy",
-    "factory", "rnd", "testtrack", "repairshop",
-    "memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper",
-    "core", "shared", "artstudio",
+    "controltower",
+    "port",
+    "customs",
+    "immigration",
+    "embassy",
+    "factory",
+    "rnd",
+    "testtrack",
+    "repairshop",
+    "memory",
+    "museum",
+    "locksmith",
+    "postal",
+    "infrastructure",
+    "streetsweeper",
+    "core",
+    "shared",
+    "artstudio",
 }
 
 
@@ -103,55 +116,65 @@ def get_remediation_plan() -> RemediationPlan:
                 if category == "circular_imports":
                     cycles = details.get("cycles", [])
                     if cycles:
-                        plan.actions.append(RemediationAction(
-                            action_type="manual_review",
-                            target=category,
-                            description=f"Review {len(cycles)} circular import chain(s) - manual refactoring required",
-                            reversible=False,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="manual_review",
+                                target=category,
+                                description=f"Review {len(cycles)} circular import chain(s) - manual refactoring required",
+                                reversible=False,
+                                destructive=False,
+                            )
+                        )
 
                 elif category == "dead_code":
                     unused = details.get("unused", [])
                     if unused:
-                        plan.actions.append(RemediationAction(
-                            action_type="manual_review",
-                            target=category,
-                            description=f"Review {len(unused)} potentially unused definition(s) - verify before removal",
-                            reversible=False,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="manual_review",
+                                target=category,
+                                description=f"Review {len(unused)} potentially unused definition(s) - verify before removal",
+                                reversible=False,
+                                destructive=False,
+                            )
+                        )
 
                 elif category == "credential_leaks":
                     findings = details.get("findings", [])
                     if findings:
-                        plan.actions.append(RemediationAction(
-                            action_type="manual_review",
-                            target=category,
-                            description=f"SECURITY: Review {len(findings)} potential credential leak(s) - immediate action required",
-                            reversible=False,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="manual_review",
+                                target=category,
+                                description=f"SECURITY: Review {len(findings)} potential credential leak(s) - immediate action required",
+                                reversible=False,
+                                destructive=False,
+                            )
+                        )
 
                 elif category == "deprecated_apis":
                     findings = details.get("findings", [])
                     if findings:
-                        plan.actions.append(RemediationAction(
-                            action_type="manual_review",
-                            target=category,
-                            description=f"Review {len(findings)} deprecated API usage(s) - migration recommended",
-                            reversible=False,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="manual_review",
+                                target=category,
+                                description=f"Review {len(findings)} deprecated API usage(s) - migration recommended",
+                                reversible=False,
+                                destructive=False,
+                            )
+                        )
 
     except Exception as e:
-        plan.actions.append(RemediationAction(
-            action_type="error",
-            target="deep_analysis",
-            description=f"Failed to analyze: {e}",
-            reversible=False,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="error",
+                target="deep_analysis",
+                description=f"Failed to analyze: {e}",
+                reversible=False,
+                destructive=False,
+            )
+        )
 
     return plan
 
@@ -259,7 +282,10 @@ def check_circular_imports() -> CheckResult:
 
     for py_file in PARADISE_ROOT.rglob("*.py"):
         # Skip tests, venv, cache
-        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/", ".archive/"]):
+        if any(
+            skip in str(py_file)
+            for skip in ["__pycache__", "venv", ".venv", "test_", "tests/", ".archive/"]
+        ):
             continue
 
         try:
@@ -363,7 +389,10 @@ def check_dead_code() -> CheckResult:
     # Extract definitions and count references
     for py_file in PARADISE_ROOT.rglob("*.py"):
         # Skip tests, venv, cache
-        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/", ".archive/"]):
+        if any(
+            skip in str(py_file)
+            for skip in ["__pycache__", "venv", ".venv", "test_", "tests/", ".archive/"]
+        ):
             continue
 
         try:
@@ -377,13 +406,21 @@ def check_dead_code() -> CheckResult:
                     # Skip private functions, dunder methods, and common entry points
                     if not node.name.startswith("_") and node.name not in ("main", "run", "cli"):
                         key = f"{py_file.name}:{node.name}"
-                        definitions[key] = (str(py_file.relative_to(PARADISE_ROOT)), node.lineno, "function")
+                        definitions[key] = (
+                            str(py_file.relative_to(PARADISE_ROOT)),
+                            node.lineno,
+                            "function",
+                        )
 
                 elif isinstance(node, ast.ClassDef):
                     # Skip private classes
                     if not node.name.startswith("_"):
                         key = f"{py_file.name}:{node.name}"
-                        definitions[key] = (str(py_file.relative_to(PARADISE_ROOT)), node.lineno, "class")
+                        definitions[key] = (
+                            str(py_file.relative_to(PARADISE_ROOT)),
+                            node.lineno,
+                            "class",
+                        )
 
             # Count references (simple string search - not 100% accurate but fast)
             for key in definitions.keys():
@@ -452,13 +489,15 @@ def check_credential_leaks() -> CheckResult:
 
             for pattern, secret_type in CREDENTIAL_PATTERNS:
                 for match in re.finditer(pattern, content):
-                    lineno = content[:match.start()].count("\n") + 1
-                    findings.append({
-                        "file": str(py_file.relative_to(PARADISE_ROOT)),
-                        "line": lineno,
-                        "type": secret_type,
-                        "preview": content[match.start():match.end()][:50],  # First 50 chars
-                    })
+                    lineno = content[: match.start()].count("\n") + 1
+                    findings.append(
+                        {
+                            "file": str(py_file.relative_to(PARADISE_ROOT)),
+                            "line": lineno,
+                            "type": secret_type,
+                            "preview": content[match.start() : match.end()][:50],  # First 50 chars
+                        }
+                    )
 
         except Exception:
             continue
@@ -518,13 +557,15 @@ def check_deprecated_apis() -> CheckResult:
                         # Find line numbers
                         for lineno, line in enumerate(content.splitlines(), 1):
                             if deprecated_api in line:
-                                findings.append({
-                                    "file": str(py_file.relative_to(PARADISE_ROOT)),
-                                    "line": lineno,
-                                    "library": library,
-                                    "deprecated": deprecated_api,
-                                    "replacement": replacement,
-                                })
+                                findings.append(
+                                    {
+                                        "file": str(py_file.relative_to(PARADISE_ROOT)),
+                                        "line": lineno,
+                                        "library": library,
+                                        "deprecated": deprecated_api,
+                                        "replacement": replacement,
+                                    }
+                                )
 
         except Exception:
             continue

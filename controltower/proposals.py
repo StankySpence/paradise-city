@@ -24,10 +24,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
-
 # ---------------------------------------------------------------------------
 # Enums
 # ---------------------------------------------------------------------------
+
 
 class ProposalType(Enum):
     IMPROVEMENT = "improvement"
@@ -49,6 +49,7 @@ class ProposalStatus(Enum):
 # ---------------------------------------------------------------------------
 # Dataclass
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class Proposal:
@@ -136,9 +137,7 @@ class Proposal:
 # ProposalManager
 # ---------------------------------------------------------------------------
 
-DEFAULT_DB_PATH = (
-    Path.home() / ".autonomous" / "paradise-city" / "controltower" / "proposals.db"
-)
+DEFAULT_DB_PATH = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "proposals.db"
 
 POLICY_PATH = Path(__file__).parent / "config" / "policy.json"
 
@@ -207,7 +206,12 @@ class ProposalManager:
             else:
                 self._policy = {
                     "proposals": {
-                        "auto_approve_rules": {"L3": ["P2", "P3"], "L2": ["P3"], "L1": [], "L0": []},
+                        "auto_approve_rules": {
+                            "L3": ["P2", "P3"],
+                            "L2": ["P3"],
+                            "L1": [],
+                            "L0": [],
+                        },
                         "always_human_review": ["P0", "P1"],
                         "max_pending_per_agent": 5,
                         "review_timeout_hours": 24,
@@ -336,26 +340,35 @@ class ProposalManager:
         now = datetime.now(timezone.utc).isoformat()
         review_notes = self._append_review_note(proposal_id, reason, reviewer)
 
-        return self._update_proposal(proposal_id, {
-            "status": ProposalStatus.REJECTED.value,
-            "reviewed_by": reviewer,
-            "reviewed_at": now,
-            "review_notes": review_notes,
-        })
+        return self._update_proposal(
+            proposal_id,
+            {
+                "status": ProposalStatus.REJECTED.value,
+                "reviewed_by": reviewer,
+                "reviewed_at": now,
+                "review_notes": review_notes,
+            },
+        )
 
     def mark_implementing(self, proposal_id: str) -> bool:
         """Mark a proposal as being implemented."""
-        return self._update_proposal(proposal_id, {
-            "status": ProposalStatus.IMPLEMENTING.value,
-        })
+        return self._update_proposal(
+            proposal_id,
+            {
+                "status": ProposalStatus.IMPLEMENTING.value,
+            },
+        )
 
     def mark_completed(self, proposal_id: str) -> bool:
         """Mark a proposal as completed."""
         now = datetime.now(timezone.utc).isoformat()
-        return self._update_proposal(proposal_id, {
-            "status": ProposalStatus.COMPLETED.value,
-            "completed_at": now,
-        })
+        return self._update_proposal(
+            proposal_id,
+            {
+                "status": ProposalStatus.COMPLETED.value,
+                "completed_at": now,
+            },
+        )
 
     # -- Auto-Approve Logic -------------------------------------------------
 
@@ -487,10 +500,7 @@ class ProposalManager:
                 }
                 for r in agent_rows
             ],
-            "by_type": [
-                {"type": r["type"], "count": r["count"]}
-                for r in type_rows
-            ],
+            "by_type": [{"type": r["type"], "count": r["count"]} for r in type_rows],
         }
 
     # -- Internal Helpers ---------------------------------------------------
@@ -523,9 +533,7 @@ class ProposalManager:
         ).fetchone()
         return row["cnt"] if row else 0
 
-    def _append_review_note(
-        self, proposal_id: str, note: str, reviewer: str
-    ) -> str:
+    def _append_review_note(self, proposal_id: str, note: str, reviewer: str) -> str:
         """Append a review note to the JSON array. Returns updated JSON string."""
         conn = self._get_conn()
         row = conn.execute(
@@ -540,11 +548,13 @@ class ProposalManager:
             except json.JSONDecodeError:
                 existing = []
 
-        existing.append({
-            "reviewer": reviewer,
-            "note": note,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        existing.append(
+            {
+                "reviewer": reviewer,
+                "note": note,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
         return json.dumps(existing)
 
 
@@ -674,7 +684,9 @@ def main():
         if s["by_agent"]:
             print("\n  By Agent:")
             for a in s["by_agent"]:
-                print(f"    {a['agent_id']}: {a['total']} total, {a['approved']} approved, {a['rejected']} rejected")
+                print(
+                    f"    {a['agent_id']}: {a['total']} total, {a['approved']} approved, {a['rejected']} rejected"
+                )
 
         if s["by_type"]:
             print("\n  By Type:")

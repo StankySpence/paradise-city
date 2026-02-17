@@ -6,7 +6,6 @@ Target: 90%+ coverage
 """
 
 import asyncio
-import json
 import os
 import sys
 import tempfile
@@ -14,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Generator
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -27,6 +26,7 @@ if str(_root) not in sys.path:
 # =============================================================================
 # Path Fixtures
 # =============================================================================
+
 
 @pytest.fixture
 def temp_dir() -> Generator[Path, None, None]:
@@ -52,6 +52,7 @@ def paradise_root() -> Path:
 # =============================================================================
 # Mock Data Fixtures
 # =============================================================================
+
 
 @pytest.fixture
 def sample_ticket_data() -> dict:
@@ -131,6 +132,7 @@ def sample_notification_data() -> dict:
 # Async Fixtures
 # =============================================================================
 
+
 @pytest.fixture
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     """Create an event loop for async tests."""
@@ -143,19 +145,21 @@ def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
 async def async_client():
     """Mock async HTTP client."""
     mock = MagicMock()
-    mock.get = MagicMock(return_value=MagicMock(
-        __aenter__=MagicMock(return_value=MagicMock(
-            status=200,
-            json=MagicMock(return_value={"success": True})
-        )),
-        __aexit__=MagicMock(return_value=False)
-    ))
+    mock.get = MagicMock(
+        return_value=MagicMock(
+            __aenter__=MagicMock(
+                return_value=MagicMock(status=200, json=MagicMock(return_value={"success": True}))
+            ),
+            __aexit__=MagicMock(return_value=False),
+        )
+    )
     return mock
 
 
 # =============================================================================
 # Mock Building Fixtures
 # =============================================================================
+
 
 @pytest.fixture
 def mock_factory() -> MagicMock:
@@ -263,6 +267,7 @@ def mock_paradise_city(
 # Utility Fixtures
 # =============================================================================
 
+
 @pytest.fixture
 def mock_datetime_now() -> Generator[datetime, None, None]:
     """Mock datetime.now() for consistent testing."""
@@ -284,6 +289,7 @@ def capture_logs(caplog) -> Generator[list, None, None]:
 # Database Fixtures
 # =============================================================================
 
+
 @pytest.fixture
 def temp_db_path(temp_dir: Path) -> Path:
     """Create a temporary database path."""
@@ -294,6 +300,7 @@ def temp_db_path(temp_dir: Path) -> Path:
 def mock_db_connection(temp_db_path: Path) -> Generator[Any, None, None]:
     """Create a mock database connection."""
     import sqlite3
+
     conn = sqlite3.connect(str(temp_db_path))
     conn.row_factory = sqlite3.Row
     yield conn
@@ -303,6 +310,7 @@ def mock_db_connection(temp_db_path: Path) -> Generator[Any, None, None]:
 # =============================================================================
 # Environment Fixtures
 # =============================================================================
+
 
 @pytest.fixture
 def mock_env_vars() -> Generator[dict, None, None]:
@@ -322,6 +330,7 @@ def mock_env_vars() -> Generator[dict, None, None]:
 # Helper Functions
 # =============================================================================
 
+
 def create_mock_response(status: int = 200, json_data: dict = None, text: str = None):
     """Create a mock aiohttp response."""
     mock = MagicMock()
@@ -335,6 +344,8 @@ def create_mock_response(status: int = 200, json_data: dict = None, text: str = 
 
 def async_return(value):
     """Create an async function that returns a value."""
+
     async def _async_return(*args, **kwargs):
         return value
+
     return _async_return

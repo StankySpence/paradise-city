@@ -49,7 +49,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
-
 # =============================================================================
 # Data Classes
 # =============================================================================
@@ -147,8 +146,7 @@ class DiscoveryCache:
 
     def __init__(self, cache_dir: Optional[Path] = None):
         self.cache_dir = (
-            cache_dir
-            or Path.home() / ".autonomous" / "paradise-city" / "lab" / "cache"
+            cache_dir or Path.home() / ".autonomous" / "paradise-city" / "lab" / "cache"
         )
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._hashes: dict[str, str] = {}
@@ -325,11 +323,7 @@ class UnifiedScanner:
             for pattern, desc, imp_type, severity in self.PATTERNS:
                 match = re.search(pattern, line, re.IGNORECASE)
                 if match:
-                    detail = (
-                        match.group(1).strip()[:100]
-                        if match.lastindex
-                        else line.strip()[:80]
-                    )
+                    detail = match.group(1).strip()[:100] if match.lastindex else line.strip()[:80]
                     improvements.append(
                         Improvement(
                             id=self._generate_id(),
@@ -463,7 +457,7 @@ def _get_existing_bead_titles(beads_dir: Path) -> set[str]:
             for line in content.split("\n"):
                 if line.startswith("title:"):
                     # Extract title from YAML
-                    title = line.split(":", 1)[1].strip().strip('"\'')
+                    title = line.split(":", 1)[1].strip().strip("\"'")
                     titles.add(title)
                     break
         except OSError:
@@ -592,9 +586,7 @@ class DiscoveryEngine:
         # Scan files
         if self.parallel and len(all_files) > 10:
             with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-                futures = {
-                    executor.submit(scanner.scan_file, f): (f, p) for f, p in all_files
-                }
+                futures = {executor.submit(scanner.scan_file, f): (f, p) for f, p in all_files}
                 for future in as_completed(futures):
                     filepath, project_name = futures[future]
                     try:
@@ -647,8 +639,21 @@ class DiscoveryEngine:
 # =============================================================================
 
 # Directories to skip during scanning
-SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".archive",
-             "dist", "build", ".next", ".turbo", ".cache", "coverage", ".nyc_output"}
+SKIP_DIRS = {
+    ".git",
+    "__pycache__",
+    "node_modules",
+    ".venv",
+    "venv",
+    ".archive",
+    "dist",
+    "build",
+    ".next",
+    ".turbo",
+    ".cache",
+    "coverage",
+    ".nyc_output",
+}
 
 
 def _scan_complexity(file_path: str) -> dict:
@@ -680,7 +685,7 @@ def _scan_complexity(file_path: str) -> dict:
         if isinstance(node, ast.FunctionDef):
             function_count += 1
             # Calculate function length
-            if hasattr(node, 'end_lineno') and hasattr(node, 'lineno'):
+            if hasattr(node, "end_lineno") and hasattr(node, "lineno"):
                 length = node.end_lineno - node.lineno + 1
                 max_function_length = max(max_function_length, length)
                 if length > 50:
@@ -730,12 +735,14 @@ def _find_todos(codebase_path: str) -> list[dict]:
                 if match:
                     marker_type = match.group(1).lower()
                     description = match.group(2).strip()
-                    results.append({
-                        "type": marker_type,
-                        "file": str(py_file.relative_to(base_path)),
-                        "line": line_num,
-                        "description": description,
-                    })
+                    results.append(
+                        {
+                            "type": marker_type,
+                            "file": str(py_file.relative_to(base_path)),
+                            "line": line_num,
+                            "description": description,
+                        }
+                    )
         except (OSError, UnicodeDecodeError):
             continue
 
@@ -793,11 +800,13 @@ def _find_untested(codebase_path: str) -> list[dict]:
         has_test = any(name in test_files for name in expected_names)
 
         if not has_test:
-            results.append({
-                "type": "untested",
-                "file": str(source_file.relative_to(base_path)),
-                "description": "No test file found",
-            })
+            results.append(
+                {
+                    "type": "untested",
+                    "file": str(source_file.relative_to(base_path)),
+                    "description": "No test file found",
+                }
+            )
 
     return results
 
@@ -832,13 +841,15 @@ def discover_opportunities(codebase_path: str) -> list[dict]:
     # 1. Find TODO/FIXME comments
     todos = _find_todos(codebase_path)
     for todo in todos:
-        opportunities.append({
-            "type": todo["type"],
-            "file": todo["file"],
-            "line": todo["line"],
-            "description": todo["description"],
-            "priority": "P3" if todo["type"] == "todo" else "P2",
-        })
+        opportunities.append(
+            {
+                "type": todo["type"],
+                "file": todo["file"],
+                "line": todo["line"],
+                "description": todo["description"],
+                "priority": "P3" if todo["type"] == "todo" else "P2",
+            }
+        )
 
     # 2. Find long functions via complexity analysis
     for py_file in base_path.rglob("*.py"):
@@ -848,24 +859,28 @@ def discover_opportunities(codebase_path: str) -> list[dict]:
         complexity = _scan_complexity(str(py_file))
         if complexity and complexity.get("long_functions"):
             for func_name, length in complexity["long_functions"]:
-                opportunities.append({
-                    "type": "long_function",
-                    "file": str(py_file.relative_to(base_path)),
-                    "line": None,
-                    "description": f"Function '{func_name}' is {length} lines (>50 line threshold)",
-                    "priority": "P2" if length > 100 else "P3",
-                })
+                opportunities.append(
+                    {
+                        "type": "long_function",
+                        "file": str(py_file.relative_to(base_path)),
+                        "line": None,
+                        "description": f"Function '{func_name}' is {length} lines (>50 line threshold)",
+                        "priority": "P2" if length > 100 else "P3",
+                    }
+                )
 
     # 3. Find untested files
     untested = _find_untested(codebase_path)
     for item in untested:
-        opportunities.append({
-            "type": item["type"],
-            "file": item["file"],
-            "line": None,
-            "description": item["description"],
-            "priority": "P2",
-        })
+        opportunities.append(
+            {
+                "type": item["type"],
+                "file": item["file"],
+                "line": None,
+                "description": item["description"],
+                "priority": "P2",
+            }
+        )
 
     # 4. Basic circular import detection (import graph analysis)
     # Scan for files that import each other
@@ -907,13 +922,15 @@ def discover_opportunities(codebase_path: str) -> list[dict]:
                         pair = tuple(sorted([file_a, file_b]))
                         if pair not in checked:
                             checked.add(pair)
-                            opportunities.append({
-                                "type": "circular_import",
-                                "file": file_a,
-                                "line": None,
-                                "description": f"Potential circular import with {file_b}",
-                                "priority": "P1",
-                            })
+                            opportunities.append(
+                                {
+                                    "type": "circular_import",
+                                    "file": file_a,
+                                    "line": None,
+                                    "description": f"Potential circular import with {file_b}",
+                                    "priority": "P1",
+                                }
+                            )
 
     # Sort by priority
     priority_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
@@ -997,9 +1014,7 @@ def main():
     discover_parser.add_argument(
         "--create-beads", action="store_true", help="Create beads from discoveries"
     )
-    discover_parser.add_argument(
-        "--json", "-j", action="store_true", help="JSON output"
-    )
+    discover_parser.add_argument("--json", "-j", action="store_true", help="JSON output")
 
     # summary command
     subparsers.add_parser("summary", help="Show discovery summary")
@@ -1038,9 +1053,7 @@ def main():
 
         for imp in improvements:
             by_severity[imp.severity] = by_severity.get(imp.severity, 0) + 1
-            by_type[imp.improvement_type.value] = (
-                by_type.get(imp.improvement_type.value, 0) + 1
-            )
+            by_type[imp.improvement_type.value] = by_type.get(imp.improvement_type.value, 0) + 1
 
         print(f"\nTotal: {len(improvements)}\n")
         print("By Severity:")

@@ -36,17 +36,17 @@ Usage:
 """
 
 from .base import (
+    Capability,
     CapabilityNotSupportedError,
+    CostEstimate,
     EmbassyAdapter,
     ExecutionRequest,
     ExecutionResponse,
-    StreamChunk,
     HealthStatus,
     ModelInfo,
-    CostEstimate,
     ProviderCapabilities,
     ProviderType,
-    Capability,
+    StreamChunk,
 )
 
 # Lazy imports to avoid loading all adapters at startup
@@ -64,6 +64,7 @@ def get_ollama_adapter(host: str = "http://localhost:11434"):
     global _ollama_adapter
     if _ollama_adapter is None:
         from .ollama import OllamaAdapter
+
         _ollama_adapter = OllamaAdapter(host=host)
     return _ollama_adapter
 
@@ -73,6 +74,7 @@ def get_claude_adapter(api_key: str = None, use_port: bool = True):
     global _claude_adapter
     if _claude_adapter is None:
         from .claude import ClaudeAdapter
+
         _claude_adapter = ClaudeAdapter(api_key=api_key, use_port=use_port)
     return _claude_adapter
 
@@ -82,6 +84,7 @@ def get_gemini_adapter(api_key: str = None, use_port: bool = True):
     global _gemini_adapter
     if _gemini_adapter is None:
         from .gemini import GeminiAdapter
+
         _gemini_adapter = GeminiAdapter(api_key=api_key, use_port=use_port)
     return _gemini_adapter
 
@@ -95,6 +98,7 @@ def get_kiro_adapter(host: str = None):
     global _kiro_adapter
     if _kiro_adapter is None:
         from .kiro import KiroAdapter
+
         _kiro_adapter = KiroAdapter(host=host)
     return _kiro_adapter
 
@@ -108,6 +112,7 @@ def get_antigrav_adapter(host: str = None):
     global _antigrav_adapter
     if _antigrav_adapter is None:
         from .antigrav import AntigravAdapter
+
         _antigrav_adapter = AntigravAdapter(host=host)
     return _antigrav_adapter
 
@@ -122,6 +127,7 @@ def get_mlx_adapter(model_tier: str = "balanced"):
     global _mlx_adapter
     if _mlx_adapter is None:
         from .mlx import MLXAdapter
+
         _mlx_adapter = MLXAdapter(model_tier=model_tier)
     return _mlx_adapter
 
@@ -136,19 +142,19 @@ def get_grok_adapter(api_key: str = None):
     global _grok_adapter
     if _grok_adapter is None:
         from .grok import GrokAdapter
+
         _grok_adapter = GrokAdapter(api_key=api_key)
     return _grok_adapter
 
 
 # Eager imports for direct access (optional - users can import from submodules)
-from .ollama import OllamaAdapter
+from .antigrav import AntigravAdapter
 from .claude import ClaudeAdapter
 from .gemini import GeminiAdapter
-from .kiro import KiroAdapter
-from .antigrav import AntigravAdapter
-from .mlx import MLXAdapter, MLX_AVAILABLE
 from .grok import GrokAdapter
-
+from .kiro import KiroAdapter
+from .mlx import MLX_AVAILABLE, MLXAdapter
+from .ollama import OllamaAdapter
 
 __all__ = [
     # Base classes and data models

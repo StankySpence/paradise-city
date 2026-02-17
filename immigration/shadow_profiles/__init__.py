@@ -1,7 +1,8 @@
 """Shadow worker spawn profiles."""
-from pathlib import Path
+
 import json
 import random
+from pathlib import Path
 
 PROFILES_DIR = Path(__file__).parent
 

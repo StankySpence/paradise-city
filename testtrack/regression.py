@@ -99,9 +99,7 @@ class RegressionDetector:
             data = json.load(f)
             return data["results"]
 
-    def detect_new_failures(
-        self, current: list[dict], baseline: list[dict]
-    ) -> list[str]:
+    def detect_new_failures(self, current: list[dict], baseline: list[dict]) -> list[str]:
         """Find tests that passed in baseline but fail now.
 
         Args:
@@ -222,9 +220,7 @@ class RegressionDetector:
         # Detect performance regressions
         current_perf = {r["name"]: r["duration_ms"] for r in current_results}
         baseline_perf = {r["name"]: r["duration_ms"] for r in baseline}
-        perf_regressions = self.detect_performance_regressions(
-            current_perf, baseline_perf
-        )
+        perf_regressions = self.detect_performance_regressions(current_perf, baseline_perf)
 
         # Build summary
         summary_parts = []

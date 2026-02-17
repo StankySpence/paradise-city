@@ -5,18 +5,18 @@ Feedback Module - Tracks task outcomes and adjusts routing.
 Collects success/failure rates and recommends routing adjustments.
 """
 
-import json
 import sqlite3
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
-from collections import defaultdict
 
 
 @dataclass
 class TaskOutcome:
     """Record of a task execution outcome."""
+
     task_id: str
     building: str
     task_type: str
@@ -33,6 +33,7 @@ class TaskOutcome:
 @dataclass
 class SuccessRate:
     """Success rate for a model/task combination."""
+
     model: str
     task_type: str
     total: int
@@ -46,6 +47,7 @@ class SuccessRate:
 @dataclass
 class RoutingAdjustment:
     """Recommended routing adjustment."""
+
     task_type: str
     current_model: str
     recommended_model: str
@@ -135,16 +137,27 @@ class Feedback:
             error: Error message if failed
         """
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT OR REPLACE INTO outcomes
                 (task_id, building, task_type, model, provider, tier,
                  success, cost, duration_seconds, error, timestamp)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                task_id, building, task_type, model, provider, tier,
-                1 if success else 0, cost, duration_seconds, error,
-                datetime.now(timezone.utc).isoformat(),
-            ))
+            """,
+                (
+                    task_id,
+                    building,
+                    task_type,
+                    model,
+                    provider,
+                    tier,
+                    1 if success else 0,
+                    cost,
+                    duration_seconds,
+                    error,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
 
     def get_outcomes(
         self,
@@ -183,12 +196,15 @@ class Feedback:
 
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
-            cursor = conn.execute(f"""
+            cursor = conn.execute(
+                f"""
                 SELECT * FROM outcomes
                 WHERE {where}
                 ORDER BY timestamp DESC
                 LIMIT ?
-            """, params)
+            """,
+                params,
+            )
 
             return [
                 TaskOutcome(
@@ -223,7 +239,8 @@ class Feedback:
         min_samples = min_samples or self.MIN_SAMPLES
 
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT
                     model,
                     task_type,
@@ -235,7 +252,9 @@ class Feedback:
                 GROUP BY model, task_type
                 HAVING COUNT(*) >= ?
                 ORDER BY model, task_type
-            """, (min_samples,))
+            """,
+                (min_samples,),
+            )
 
             return [
                 SuccessRate(
@@ -280,13 +299,15 @@ class Feedback:
                         current_idx = tier_order.index(rate.model)
                         if current_idx < len(tier_order) - 1:
                             next_model = tier_order[current_idx + 1]
-                            adjustments.append(RoutingAdjustment(
-                                task_type=task_type,
-                                current_model=rate.model,
-                                recommended_model=next_model,
-                                reason=f"High failure rate ({rate.rate:.1%})",
-                                confidence=min(1.0, rate.total / 20),
-                            ))
+                            adjustments.append(
+                                RoutingAdjustment(
+                                    task_type=task_type,
+                                    current_model=rate.model,
+                                    recommended_model=next_model,
+                                    reason=f"High failure rate ({rate.rate:.1%})",
+                                    confidence=min(1.0, rate.total / 20),
+                                )
+                            )
                     except ValueError:
                         pass
 
@@ -296,13 +317,15 @@ class Feedback:
                         current_idx = tier_order.index(rate.model)
                         if current_idx > 0:
                             prev_model = tier_order[current_idx - 1]
-                            adjustments.append(RoutingAdjustment(
-                                task_type=task_type,
-                                current_model=rate.model,
-                                recommended_model=prev_model,
-                                reason=f"High success ({rate.rate:.1%}), potential cost savings",
-                                confidence=min(1.0, rate.total / 30),
-                            ))
+                            adjustments.append(
+                                RoutingAdjustment(
+                                    task_type=task_type,
+                                    current_model=rate.model,
+                                    recommended_model=prev_model,
+                                    reason=f"High success ({rate.rate:.1%}), potential cost savings",
+                                    confidence=min(1.0, rate.total / 30),
+                                )
+                            )
                     except ValueError:
                         pass
 
@@ -357,7 +380,8 @@ class Feedback:
         cutoff_iso = datetime.fromtimestamp(cutoff, tz=timezone.utc).isoformat()
 
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT
                     building,
                     error,
@@ -370,7 +394,9 @@ class Feedback:
                 GROUP BY building, error
                 ORDER BY count DESC
                 LIMIT 5
-            """, (cutoff_iso,))
+            """,
+                (cutoff_iso,),
+            )
 
             return [
                 {
@@ -439,7 +465,8 @@ class Feedback:
         """
         with sqlite3.connect(self.db_path) as conn:
             # Overall stats for building
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT
                     COUNT(*) as total,
                     SUM(success) as successes,
@@ -447,7 +474,9 @@ class Feedback:
                     AVG(duration_seconds) as avg_duration
                 FROM outcomes
                 WHERE building = ?
-            """, (building,))
+            """,
+                (building,),
+            )
             row = cursor.fetchone()
 
             total_tasks = row[0] or 0
@@ -457,14 +486,17 @@ class Feedback:
             avg_duration = row[3] or 0.0
 
             # Recent failures (last 5)
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT task_id, error, timestamp
                 FROM outcomes
                 WHERE building = ?
                   AND success = 0
                 ORDER BY timestamp DESC
                 LIMIT 5
-            """, (building,))
+            """,
+                (building,),
+            )
 
             recent_failures = [
                 {
@@ -476,13 +508,16 @@ class Feedback:
             ]
 
             # Trend: compare last 10 vs previous 10
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT success
                 FROM outcomes
                 WHERE building = ?
                 ORDER BY timestamp DESC
                 LIMIT 20
-            """, (building,))
+            """,
+                (building,),
+            )
 
             outcomes = [row[0] for row in cursor.fetchall()]
 
@@ -605,7 +640,9 @@ if __name__ == "__main__":
             print(f"Recurring Failure Patterns (last {args.days} days):")
             for pattern in patterns:
                 print(f"  {pattern['building']}: {pattern['error_pattern']}")
-                print(f"    Count: {pattern['count']}, First: {pattern['first_seen']}, Last: {pattern['last_seen']}")
+                print(
+                    f"    Count: {pattern['count']}, First: {pattern['first_seen']}, Last: {pattern['last_seen']}"
+                )
         else:
             print("No recurring patterns detected")
 
@@ -617,9 +654,9 @@ if __name__ == "__main__":
         print(f"  Avg Cost: ${health['avg_cost']:.4f}")
         print(f"  Avg Duration: {health['avg_duration']:.1f}s")
         print(f"  Trend: {health['trend']}")
-        if health['recent_failures']:
+        if health["recent_failures"]:
             print(f"  Recent Failures ({len(health['recent_failures'])}):")
-            for failure in health['recent_failures']:
+            for failure in health["recent_failures"]:
                 print(f"    - {failure['task_id']}: {failure['error']}")
         else:
             print("  No recent failures")

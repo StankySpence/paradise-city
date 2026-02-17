@@ -1,16 +1,14 @@
 """Tests for Art Studio diagram generators and renderer."""
 
-import pytest
-
 from artstudio.diagrams import (
-    city_map_mermaid,
-    city_map_ascii,
-    self_improvement_mermaid,
-    self_improvement_ascii,
-    port_routing_mermaid,
     building_connections_mermaid,
+    city_map_ascii,
+    city_map_mermaid,
+    port_routing_mermaid,
+    self_improvement_ascii,
+    self_improvement_mermaid,
 )
-from artstudio.renderer import render, mermaid_fence
+from artstudio.renderer import mermaid_fence, render
 
 
 def test_city_map_mermaid():

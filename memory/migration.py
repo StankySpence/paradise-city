@@ -30,8 +30,8 @@ from datetime import datetime
 from pathlib import Path
 
 from memory.core.config import get_config
-from memory.core.storage import Storage
 from memory.core.entry import MemoryEntry, MemoryState
+from memory.core.storage import Storage
 
 
 def load_v1_cache(cache_path: Path) -> list[dict]:
@@ -172,7 +172,7 @@ def run_migration(
             existing = storage.get(entry.get("id", ""))
             if existing:
                 if verbose:
-                    print(f"    Skipping (already exists)")
+                    print("    Skipping (already exists)")
                 result["skipped"] += 1
                 continue
 
@@ -208,7 +208,7 @@ def run_migration(
     # Suggest backup
     if result["migrated"] > 0:
         backup_path = cache_path.with_suffix(".json.bak")
-        print(f"\nBackup recommendation:")
+        print("\nBackup recommendation:")
         print(f"  mv {cache_path} {backup_path}")
 
     return result
@@ -225,7 +225,8 @@ def main():
         help="Preview migration without making changes",
     )
     parser.add_argument(
-        "-v", "--verbose",
+        "-v",
+        "--verbose",
         action="store_true",
         help="Print detailed progress",
     )

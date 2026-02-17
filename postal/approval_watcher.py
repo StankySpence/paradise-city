@@ -49,6 +49,7 @@ from slack_sdk.errors import SlackApiError
 
 class ApprovalDecision(Enum):
     """Possible approval decisions."""
+
     PENDING = "pending"
     APPROVED = "approved"
     DENIED = "denied"
@@ -74,6 +75,7 @@ APPROVAL_REACTIONS = {
 @dataclass
 class PendingApproval:
     """A pending approval request."""
+
     escalation_id: str
     message_ts: str
     channel: str
@@ -98,7 +100,9 @@ class PendingApproval:
             message_ts=data["message_ts"],
             channel=data["channel"],
             created_at=datetime.fromisoformat(data["created_at"]),
-            timeout_at=datetime.fromisoformat(data["timeout_at"]) if data.get("timeout_at") else None,
+            timeout_at=datetime.fromisoformat(data["timeout_at"])
+            if data.get("timeout_at")
+            else None,
             context=data.get("context", {}),
         )
 
@@ -106,6 +110,7 @@ class PendingApproval:
 @dataclass
 class ApprovalResponse:
     """A resolved approval decision."""
+
     escalation_id: str
     decision: ApprovalDecision
     responder: Optional[str] = None  # Slack user ID
@@ -146,7 +151,9 @@ class ApprovalWatcher:
 
         # Storage path for pending approvals
         if storage_path is None:
-            storage_path = Path.home() / ".autonomous" / "paradise-city" / "postal" / "pending_approvals.json"
+            storage_path = (
+                Path.home() / ".autonomous" / "paradise-city" / "postal" / "pending_approvals.json"
+            )
         self.storage_path = storage_path
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -190,10 +197,7 @@ class ApprovalWatcher:
         if self.storage_path.exists():
             try:
                 data = json.loads(self.storage_path.read_text())
-                self._pending = {
-                    k: PendingApproval.from_dict(v)
-                    for k, v in data.items()
-                }
+                self._pending = {k: PendingApproval.from_dict(v) for k, v in data.items()}
                 self.logger.info(f"Loaded {len(self._pending)} pending approvals")
             except (json.JSONDecodeError, KeyError) as e:
                 self.logger.error(f"Failed to load pending approvals: {e}")
@@ -229,6 +233,7 @@ class ApprovalWatcher:
         timeout_at = None
         if timeout_minutes > 0:
             from datetime import timedelta
+
             timeout_at = now + timedelta(minutes=timeout_minutes)
 
         approval = PendingApproval(
@@ -264,10 +269,12 @@ class ApprovalWatcher:
         for escalation_id, approval in self._pending.items():
             # Check for timeout first
             if approval.timeout_at and now > approval.timeout_at:
-                responses.append(ApprovalResponse(
-                    escalation_id=escalation_id,
-                    decision=ApprovalDecision.TIMEOUT,
-                ))
+                responses.append(
+                    ApprovalResponse(
+                        escalation_id=escalation_id,
+                        decision=ApprovalDecision.TIMEOUT,
+                    )
+                )
                 resolved_ids.append(escalation_id)
                 self.logger.info(f"Approval {escalation_id} timed out")
                 continue
@@ -281,6 +288,7 @@ class ApprovalWatcher:
                 # If deferred, extend timeout instead of removing
                 if response.decision == ApprovalDecision.DEFERRED:
                     from datetime import timedelta
+
                     approval.timeout_at = now + timedelta(minutes=30)
                     resolved_ids.remove(escalation_id)  # Keep tracking
                     self._save_pending()
@@ -421,7 +429,9 @@ class ApprovalWatcher:
             target = context.get("target", "unknown")
             version = context.get("version", "unknown")
             changes = context.get("changes", [])
-            changes_text = "\n".join([f"  • {c}" for c in changes]) if changes else "  • No changes listed"
+            changes_text = (
+                "\n".join([f"  • {c}" for c in changes]) if changes else "  • No changes listed"
+            )
             return (
                 f"{header}\n"
                 f"🚀 *Deployment Approval*\n"
@@ -463,11 +473,7 @@ class ApprovalWatcher:
             )
 
         else:  # default template
-            return (
-                f"{header}\n"
-                f"{description}\n\n"
-                f"React: 👍 approve | 👎 deny | ⏸️ defer"
-            )
+            return f"{header}\n{description}\n\nReact: 👍 approve | 👎 deny | ⏸️ defer"
 
     def get_pending_approvals_summary(self) -> dict:
         """
@@ -523,11 +529,13 @@ class ApprovalWatcher:
             if approval.timeout_at:
                 time_remaining = approval.timeout_at - now
                 if time_remaining.total_seconds() / 60 < 10:
-                    summary["expiring_soon"].append({
-                        "escalation_id": approval.escalation_id,
-                        "minutes_remaining": time_remaining.total_seconds() / 60,
-                        "age_minutes": age_minutes,
-                    })
+                    summary["expiring_soon"].append(
+                        {
+                            "escalation_id": approval.escalation_id,
+                            "minutes_remaining": time_remaining.total_seconds() / 60,
+                            "age_minutes": age_minutes,
+                        }
+                    )
 
         # Add oldest approval details
         if oldest_approval:
@@ -576,10 +584,12 @@ class ApprovalWatcher:
                 )
 
             except Exception as e:
-                result["errors"].append({
-                    "escalation_id": escalation_id,
-                    "error": str(e),
-                })
+                result["errors"].append(
+                    {
+                        "escalation_id": escalation_id,
+                        "error": str(e),
+                    }
+                )
                 self.logger.error(f"Failed to bulk approve {escalation_id}: {e}")
 
         # Save updated pending state
@@ -711,7 +721,7 @@ def main():
             )
             print(f"Test approval sent: {escalation_id}")
             print(f"Message: {ts}")
-            print(f"\nReact with 👍 or 👎 then run: python -m postal.approval_watcher check")
+            print("\nReact with 👍 or 👎 then run: python -m postal.approval_watcher check")
         else:
             print("Failed to send test approval")
 

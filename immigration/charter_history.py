@@ -1,15 +1,16 @@
 """Charter version history tracking."""
+
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
-import sqlite3
-import shutil
+
 
 @dataclass
 class CharterVersion:
     """A charter version entry."""
+
     building: str
     version: str
     content_hash: str
@@ -17,13 +18,17 @@ class CharterVersion:
     changes_summary: str
     author: str = "system"
 
+
 class CharterHistory:
     """
     Track charter version history with rollback support.
     """
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or Path.home() / ".autonomous" / "paradise-city" / "immigration" / "charter_history.db"
+        self.db_path = (
+            db_path
+            or Path.home() / ".autonomous" / "paradise-city" / "immigration" / "charter_history.db"
+        )
         self.backup_dir = self.db_path.parent / "charter_backups"
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.backup_dir.mkdir(parents=True, exist_ok=True)
@@ -49,14 +54,17 @@ class CharterHistory:
         # Set secure permissions
         try:
             from core.security import secure_db_permissions
+
             secure_db_permissions(self.db_path)
         except ImportError:
             import os
+
             os.chmod(self.db_path, 0o600)
 
     def _compute_hash(self, content: str) -> str:
         """Compute content hash."""
         import hashlib
+
         return hashlib.sha256(content.encode()).hexdigest()[:16]
 
     def record_version(
@@ -65,7 +73,7 @@ class CharterHistory:
         version: str,
         content: str,
         changes_summary: str,
-        author: str = "system"
+        author: str = "system",
     ) -> None:
         """
         Record a new charter version.
@@ -85,21 +93,27 @@ class CharterHistory:
         backup_path.write_text(content)
 
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO versions (building, version, content_hash, created_at, changes_summary, author)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (building, version, content_hash, now.isoformat(), changes_summary, author))
+            """,
+                (building, version, content_hash, now.isoformat(), changes_summary, author),
+            )
 
     def get_history(self, building: str, limit: int = 10) -> list[CharterVersion]:
         """Get version history for a building."""
         with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute("""
+            rows = conn.execute(
+                """
                 SELECT building, version, content_hash, created_at, changes_summary, author
                 FROM versions
                 WHERE building = ?
                 ORDER BY created_at DESC
                 LIMIT ?
-            """, (building, limit)).fetchall()
+            """,
+                (building, limit),
+            ).fetchall()
 
         return [
             CharterVersion(
@@ -144,7 +158,7 @@ class CharterHistory:
                 version="pre-rollback",
                 content=current,
                 changes_summary=f"Backup before rollback to {version}",
-                author="system"
+                author="system",
             )
 
         # Write rollback content
@@ -156,7 +170,7 @@ class CharterHistory:
             version=version,
             content=content,
             changes_summary=f"Rollback to version {version}",
-            author="system"
+            author="system",
         )
 
         return True

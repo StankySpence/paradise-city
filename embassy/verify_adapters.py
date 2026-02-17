@@ -2,9 +2,11 @@
 """Verify that Grok and MLX adapters properly extend EmbassyAdapter."""
 
 import sys
+
 from embassy.base import EmbassyAdapter
 from embassy.grok.adapter import GrokAdapter
 from embassy.mlx.adapter import MLXAdapter
+
 
 def verify_adapter(adapter_class, name):
     """Verify adapter implements all required methods."""
@@ -16,7 +18,7 @@ def verify_adapter(adapter_class, name):
         return errors
 
     # Check required abstract methods
-    required_methods = ['execute', 'health_check', 'get_models', 'estimate_cost']
+    required_methods = ["execute", "health_check", "get_models", "estimate_cost"]
     for method_name in required_methods:
         if not hasattr(adapter_class, method_name):
             errors.append(f"{name} missing method: {method_name}")
@@ -24,18 +26,19 @@ def verify_adapter(adapter_class, name):
             errors.append(f"{name}.{method_name} is not callable")
 
     # Check optional overrides
-    optional_methods = ['execute_stream', 'capabilities']
+    optional_methods = ["execute_stream", "capabilities"]
     for method_name in optional_methods:
         if not hasattr(adapter_class, method_name):
             print(f"  Warning: {name} does not override {method_name}")
 
     # Check class attributes
-    if not hasattr(adapter_class, 'provider_name'):
+    if not hasattr(adapter_class, "provider_name"):
         errors.append(f"{name} missing class attribute: provider_name")
-    if not hasattr(adapter_class, 'provider_type'):
+    if not hasattr(adapter_class, "provider_type"):
         errors.append(f"{name} missing class attribute: provider_type")
 
     return errors
+
 
 def main():
     print("Verifying Embassy Adapters...")
@@ -77,6 +80,7 @@ def main():
     else:
         print("✅ SUCCESS: All adapters properly extend EmbassyAdapter")
         return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

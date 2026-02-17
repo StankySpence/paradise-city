@@ -34,9 +34,9 @@ import json
 import os
 import sys
 import time
-import urllib.request
 import urllib.error
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generator
@@ -138,7 +138,9 @@ class GeminiAdapter:
             use_port: If True, delegate calls to Port for Governor tracking.
                      Defaults to True for cloud cost management.
         """
-        self.api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        self.api_key = (
+            api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        )
         self._client = None
         self._genai = None
         self._use_port = use_port
@@ -190,33 +192,21 @@ class GeminiAdapter:
         url = f"{self._base_url}/{model}:generateContent?key={self.api_key}"
 
         # Build request payload
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": prompt}
-                    ]
-                }
-            ]
-        }
+        payload = {"contents": [{"parts": [{"text": prompt}]}]}
 
         if generation_config:
             payload["generationConfig"] = generation_config
 
         # Make HTTP request
-        data = json.dumps(payload).encode('utf-8')
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={'Content-Type': 'application/json'}
-        )
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
 
         try:
             with urllib.request.urlopen(req, timeout=30) as response:
-                result = json.loads(response.read().decode('utf-8'))
+                result = json.loads(response.read().decode("utf-8"))
                 return result
         except urllib.error.HTTPError as e:
-            error_body = e.read().decode('utf-8') if e.fp else str(e)
+            error_body = e.read().decode("utf-8") if e.fp else str(e)
             raise RuntimeError(f"Gemini API HTTP error {e.code}: {error_body}")
         except urllib.error.URLError as e:
             raise RuntimeError(f"Gemini API network error: {e.reason}")
@@ -401,9 +391,7 @@ class GeminiAdapter:
         try:
             # Make API request
             response = self._make_request(
-                actual_model,
-                prompt,
-                generation_config if generation_config else None
+                actual_model, prompt, generation_config if generation_config else None
             )
 
             # Extract text from response
@@ -482,7 +470,7 @@ class GeminiAdapter:
         chunk_size = 100  # Characters per chunk
 
         for i in range(0, len(output_text), chunk_size):
-            chunk = output_text[i:i + chunk_size]
+            chunk = output_text[i : i + chunk_size]
             yield chunk
 
         return result
@@ -588,7 +576,7 @@ class GeminiAdapter:
 
             req = urllib.request.Request(url)
             with urllib.request.urlopen(req, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
+                result = json.loads(response.read().decode("utf-8"))
 
             latency_ms = int((time.time() - start_time) * 1000)
 
@@ -610,7 +598,7 @@ class GeminiAdapter:
 
         except urllib.error.HTTPError as e:
             latency_ms = int((time.time() - start_time) * 1000)
-            error_body = e.read().decode('utf-8') if e.fp else str(e)
+            error_body = e.read().decode("utf-8") if e.fp else str(e)
             return {
                 "available": False,
                 "api_key_configured": True,

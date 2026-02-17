@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 """
 Postal Inbox Daemon — Process messages from ~/.autonomous/paradise-city/postal/inbox/
 
@@ -38,7 +39,6 @@ import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger("paradise.postal.inbox_daemon")
 
@@ -69,6 +69,7 @@ class InboxDaemon:
         if self._slack is None:
             try:
                 from postal.slack_channel import SlackChannel
+
                 self._slack = SlackChannel()
                 logger.info("SlackChannel loaded")
             except ImportError as e:
@@ -82,6 +83,7 @@ class InboxDaemon:
         if self._grid is None:
             try:
                 from controltower.grid import get_grid
+
                 self._grid = get_grid()
                 logger.info("Grid loaded")
             except ImportError as e:
@@ -98,10 +100,7 @@ class InboxDaemon:
             List of message file paths
         """
         try:
-            messages = sorted(
-                self.inbox.glob("*.json"),
-                key=lambda p: p.stat().st_mtime
-            )
+            messages = sorted(self.inbox.glob("*.json"), key=lambda p: p.stat().st_mtime)
             logger.info(f"Found {len(messages)} messages in inbox")
             return messages
         except Exception as e:
@@ -154,7 +153,9 @@ class InboxDaemon:
             logger.error(f"Failed to process {filepath}: {e}")
             return False
 
-    def _route_urgent(self, message_id: str, from_building: str, subject: str, body: str, urgency: str):
+    def _route_urgent(
+        self, message_id: str, from_building: str, subject: str, body: str, urgency: str
+    ):
         """Route urgent message to multiple channels."""
         message_text = (
             f"🚨 Urgent message from {from_building}\n"
@@ -170,16 +171,16 @@ class InboxDaemon:
                 slack.send_alert(
                     f"#paradise-{from_building}",
                     message_text,
-                    "critical" if urgency == "critical" else "warning"
+                    "critical" if urgency == "critical" else "warning",
                 )
                 logger.info(f"Sent urgent message to Slack: {message_id}")
             except Exception as e:
                 logger.error(f"Failed to send to Slack: {e}")
 
         # Also print to stdout
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(message_text)
-        print('='*60 + "\n")
+        print("=" * 60 + "\n")
 
         # Publish to Grid if available
         grid = self._load_grid()
@@ -193,29 +194,24 @@ class InboxDaemon:
                         "subject": subject,
                         "urgency": urgency,
                     },
-                    source="postal"
+                    source="postal",
                 )
             except Exception as e:
                 logger.error(f"Failed to publish to Grid: {e}")
 
-    def _route_normal(self, message_id: str, from_building: str, subject: str, body: str, urgency: str):
+    def _route_normal(
+        self, message_id: str, from_building: str, subject: str, body: str, urgency: str
+    ):
         """Route normal message to standard channels."""
         message_text = (
-            f"📬 Message from {from_building}\n"
-            f"ID: {message_id}\n"
-            f"Subject: {subject}\n\n"
-            f"{body}"
+            f"📬 Message from {from_building}\nID: {message_id}\nSubject: {subject}\n\n{body}"
         )
 
         # Try Slack
         slack = self._load_slack()
         if slack:
             try:
-                slack.send_alert(
-                    f"#paradise-{from_building}",
-                    message_text,
-                    "info"
-                )
+                slack.send_alert(f"#paradise-{from_building}", message_text, "info")
                 logger.info(f"Sent message to Slack: {message_id}")
             except Exception as e:
                 logger.error(f"Failed to send to Slack: {e}")
@@ -235,12 +231,14 @@ class InboxDaemon:
                         "subject": subject,
                         "urgency": urgency,
                     },
-                    source="postal"
+                    source="postal",
                 )
             except Exception as e:
                 logger.error(f"Failed to publish to Grid: {e}")
 
-    def _log_message(self, message_id: str, from_building: str, subject: str, body: str, urgency: str):
+    def _log_message(
+        self, message_id: str, from_building: str, subject: str, body: str, urgency: str
+    ):
         """Log processed message to file."""
         try:
             log_dir = Path.home() / ".autonomous" / "paradise-city" / "postal" / "logs"
@@ -353,17 +351,20 @@ def main():
 
     # daemon command
     daemon_parser = subparsers.add_parser("daemon", help="Run as daemon")
-    daemon_parser.add_argument("--interval", "-i", type=int, default=30, help="Poll interval in seconds")
+    daemon_parser.add_argument(
+        "--interval", "-i", type=int, default=30, help="Poll interval in seconds"
+    )
     daemon_parser.add_argument("--verbose", "-v", action="store_true", help="Verbose logging")
 
     args = parser.parse_args()
 
     # Set up logging
-    log_level = logging.DEBUG if args.command == "daemon" and getattr(args, "verbose", False) else logging.INFO
-    logging.basicConfig(
-        level=log_level,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    log_level = (
+        logging.DEBUG
+        if args.command == "daemon" and getattr(args, "verbose", False)
+        else logging.INFO
     )
+    logging.basicConfig(level=log_level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
     daemon = InboxDaemon()
 

@@ -19,9 +19,7 @@ USAGE:
 """
 
 import argparse
-import json
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -42,7 +40,7 @@ def test_directive_issue(verbose: bool = False) -> tuple[bool, str]:
     Returns:
         Tuple of (success, directive_id or error)
     """
-    from directives import DirectiveIssuer, DirectiveType, DirectiveStatus
+    from directives import DirectiveIssuer, DirectiveStatus, DirectiveType
 
     if verbose:
         print("\n[Test 1] Issuing directive from Control Tower...")
@@ -113,12 +111,12 @@ def step_postal_delivery(directive_id: str, verbose: bool = False) -> tuple[bool
             # This is expected - Control Tower may have already sent the plan
             # and Factory may have already accepted it
             if verbose:
-                print(f"    No pending execution plan (may have been accepted)")
+                print("    No pending execution plan (may have been accepted)")
             return True, "execution_plan_processed"
 
         if verbose:
             print(f"    Handoff ID: {handoff_id}")
-            print(f"    Route: controltower -> factory")
+            print("    Route: controltower -> factory")
             print(f"    Status: {handoff.status.value}")
 
         return True, handoff_id
@@ -135,7 +133,7 @@ def step_factory_processing(directive_id: str, verbose: bool = False) -> tuple[b
         Tuple of (success, ticket_id or error)
     """
     from directives import DirectiveIssuer, DirectiveStatus
-    from orchestrator import Orchestrator, Ticket, TicketStatus
+    from orchestrator import Orchestrator
 
     if verbose:
         print("\n[Test 3] Simulating Factory processing...")
@@ -151,7 +149,7 @@ def step_factory_processing(directive_id: str, verbose: bool = False) -> tuple[b
         # Factory receives them via receive_execution_plan()
         # For testing, we'll simulate this by creating a simple execution plan
         orchestrator = Orchestrator()
-        
+
         # Create a mock execution plan (normally comes from Control Tower)
         execution_plan = {
             "plan_id": f"plan-{directive_id}",
@@ -162,15 +160,12 @@ def step_factory_processing(directive_id: str, verbose: bool = False) -> tuple[b
                 {
                     "name": "implementation",
                     "station": "builder",
-                    "description": directive.description
+                    "description": directive.description,
                 }
             ],
-            "thresholds": {
-                "time_max_minutes": 10,
-                "cost_max_dollars": 0.50
-            }
+            "thresholds": {"time_max_minutes": 10, "cost_max_dollars": 0.50},
         }
-        
+
         # Factory receives the execution plan
         ticket = orchestrator.receive_execution_plan(execution_plan)
 
@@ -313,16 +308,14 @@ def test_self_improvement(verbose: bool = False) -> tuple[bool, str]:
     Returns:
         Tuple of (success, directive_id or error)
     """
-    from directives import DirectiveIssuer, DirectiveStatus
+    from directives import DirectiveIssuer
 
     if verbose:
         print("\n[Self-Improvement Test] Launching self-improvement flow...")
 
     try:
         issuer = DirectiveIssuer()
-        directive_id = issuer.self_improve(
-            "Add verbose logging to postal.py for debugging"
-        )
+        directive_id = issuer.self_improve("Add verbose logging to postal.py for debugging")
 
         directive = issuer.status(directive_id)
         if directive is None:

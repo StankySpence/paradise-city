@@ -48,18 +48,20 @@ DEFAULT_TTL_SECONDS = 300  # Default expected agent lifetime
 
 class AgentState(Enum):
     """Agent lifecycle states for watchdog."""
-    SPAWNED = "spawned"              # Just spawned, awaiting initial heartbeat
-    ACTIVE = "active"                # Initial heartbeat received, working
-    COMPLETED = "completed"          # Agent completed successfully
-    FAILED = "failed"                # Agent reported failure
-    ORPHANED = "orphaned"            # Never received initial heartbeat
-    TIMEOUT = "timeout"              # Exceeded expected TTL
-    TERMINATED = "terminated"        # Forcefully terminated
+
+    SPAWNED = "spawned"  # Just spawned, awaiting initial heartbeat
+    ACTIVE = "active"  # Initial heartbeat received, working
+    COMPLETED = "completed"  # Agent completed successfully
+    FAILED = "failed"  # Agent reported failure
+    ORPHANED = "orphaned"  # Never received initial heartbeat
+    TIMEOUT = "timeout"  # Exceeded expected TTL
+    TERMINATED = "terminated"  # Forcefully terminated
 
 
 @dataclass
 class TrackedAgent:
     """An agent being tracked by the watchdog."""
+
     agent_id: str
     building: str
     ticket_id: Optional[str]
@@ -81,8 +83,12 @@ class TrackedAgent:
             "state": self.state.value,
             "spawned_at": self.spawned_at.isoformat(),
             "expected_ttl_seconds": self.expected_ttl_seconds,
-            "initial_heartbeat_at": self.initial_heartbeat_at.isoformat() if self.initial_heartbeat_at else None,
-            "last_heartbeat_at": self.last_heartbeat_at.isoformat() if self.last_heartbeat_at else None,
+            "initial_heartbeat_at": self.initial_heartbeat_at.isoformat()
+            if self.initial_heartbeat_at
+            else None,
+            "last_heartbeat_at": self.last_heartbeat_at.isoformat()
+            if self.last_heartbeat_at
+            else None,
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "error_message": self.error_message,
             "respawn_count": self.respawn_count,
@@ -98,9 +104,15 @@ class TrackedAgent:
             state=AgentState(data["state"]),
             spawned_at=datetime.fromisoformat(data["spawned_at"]),
             expected_ttl_seconds=data.get("expected_ttl_seconds", DEFAULT_TTL_SECONDS),
-            initial_heartbeat_at=datetime.fromisoformat(data["initial_heartbeat_at"]) if data.get("initial_heartbeat_at") else None,
-            last_heartbeat_at=datetime.fromisoformat(data["last_heartbeat_at"]) if data.get("last_heartbeat_at") else None,
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            initial_heartbeat_at=datetime.fromisoformat(data["initial_heartbeat_at"])
+            if data.get("initial_heartbeat_at")
+            else None,
+            last_heartbeat_at=datetime.fromisoformat(data["last_heartbeat_at"])
+            if data.get("last_heartbeat_at")
+            else None,
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             error_message=data.get("error_message"),
             respawn_count=data.get("respawn_count", 0),
             metadata=data.get("metadata", {}),
@@ -156,7 +168,9 @@ class AgentWatchdog:
         )
 
         self._save_agent(agent, "active")
-        self.logger.info(f"Registered spawn: {agent_id} for {building} (TTL: {expected_ttl_seconds}s)")
+        self.logger.info(
+            f"Registered spawn: {agent_id} for {building} (TTL: {expected_ttl_seconds}s)"
+        )
         return agent
 
     def record_initial_heartbeat(self, agent_id: str) -> bool:
@@ -336,7 +350,11 @@ class AgentWatchdog:
 
                     # Count by building
                     if agent.building not in stats["by_building"]:
-                        stats["by_building"][agent.building] = {"active": 0, "completed": 0, "failed": 0}
+                        stats["by_building"][agent.building] = {
+                            "active": 0,
+                            "completed": 0,
+                            "failed": 0,
+                        }
                     if agent.state == AgentState.ACTIVE or agent.state == AgentState.SPAWNED:
                         stats["by_building"][agent.building]["active"] += 1
                     elif agent.state == AgentState.COMPLETED:
@@ -379,12 +397,9 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Immigration Agent Watchdog")
-    parser.add_argument("command", choices=["check", "stats", "cleanup"],
-                        help="Watchdog command")
-    parser.add_argument("--escalate", action="store_true",
-                        help="Escalate issues to Street Sweeper")
-    parser.add_argument("--verbose", "-v", action="store_true",
-                        help="Verbose output")
+    parser.add_argument("command", choices=["check", "stats", "cleanup"], help="Watchdog command")
+    parser.add_argument("--escalate", action="store_true", help="Escalate issues to Street Sweeper")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
 
     args = parser.parse_args()
 
@@ -422,7 +437,10 @@ def main():
             count = 0
             for agent_file in dir_path.glob("*.json"):
                 # Keep files less than 24 hours old
-                if (datetime.now(timezone.utc) - datetime.fromtimestamp(agent_file.stat().st_mtime, tz=timezone.utc)) > timedelta(hours=24):
+                if (
+                    datetime.now(timezone.utc)
+                    - datetime.fromtimestamp(agent_file.stat().st_mtime, tz=timezone.utc)
+                ) > timedelta(hours=24):
                     agent_file.unlink()
                     count += 1
             print(f"Cleaned up {count} old files from {subdir}/")

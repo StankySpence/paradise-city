@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 """
 Port Client - Unified LLM API Client
 
@@ -33,7 +34,7 @@ from typing import Dict, Optional, Tuple
 import aiohttp
 
 from jail.circuit_breaker.breaker import CircuitBreaker, CircuitBreakerOpen
-from observability import get_tracer, TraceExporter
+from observability import TraceExporter, get_tracer
 
 logger = logging.getLogger(__name__)
 
@@ -203,8 +204,7 @@ class PortClient:
         try:
             session = await self._get_session()
             async with session.get(
-                f"{self.OLLAMA_URL}/api/tags",
-                timeout=aiohttp.ClientTimeout(total=5.0)
+                f"{self.OLLAMA_URL}/api/tags", timeout=aiohttp.ClientTimeout(total=5.0)
             ) as resp:
                 is_healthy = resp.status == 200
                 self._health_cache = (is_healthy, now)
@@ -271,8 +271,7 @@ class PortClient:
         try:
             session = await self._get_session()
             async with session.get(
-                f"{self.OLLAMA_URL}/api/tags",
-                timeout=aiohttp.ClientTimeout(total=5.0)
+                f"{self.OLLAMA_URL}/api/tags", timeout=aiohttp.ClientTimeout(total=5.0)
             ) as resp:
                 if resp.status != 200:
                     self._model_cache[model] = (False, now)
@@ -460,7 +459,7 @@ class PortClient:
                         tier=fallback_tier,
                         max_tokens=max_tokens,
                         temperature=temperature,
-                        **kwargs
+                        **kwargs,
                     )
             except (aiohttp.ClientError, ConnectionError) as e:
                 # Catch-all for non-connector errors that should still trigger cloud fallback
@@ -731,12 +730,15 @@ class PortClient:
         breaker = self.get_provider_breaker("ollama")
 
         with breaker:
-            with _tracer.span("ollama.generate", {
-                "model": model,
-                "tier": tier,
-                "max_tokens": max_tokens,
-                "prompt_length": len(prompt),
-            }) as span:
+            with _tracer.span(
+                "ollama.generate",
+                {
+                    "model": model,
+                    "tier": tier,
+                    "max_tokens": max_tokens,
+                    "prompt_length": len(prompt),
+                },
+            ) as span:
                 start = datetime.now()
 
                 payload = {
@@ -799,12 +801,15 @@ class PortClient:
         breaker = self.get_provider_breaker("ollama")
 
         with breaker:
-            with _tracer.span("ollama.chat", {
-                "model": model,
-                "tier": tier,
-                "max_tokens": max_tokens,
-                "message_count": len(messages),
-            }) as span:
+            with _tracer.span(
+                "ollama.chat",
+                {
+                    "model": model,
+                    "tier": tier,
+                    "max_tokens": max_tokens,
+                    "message_count": len(messages),
+                },
+            ) as span:
                 start = datetime.now()
 
                 payload = {

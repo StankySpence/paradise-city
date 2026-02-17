@@ -14,8 +14,7 @@ Default log location: ~/.autonomous/paradise-city/locksmith/audit/audit.jsonl
 from __future__ import annotations
 
 import json
-import os
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -131,9 +130,7 @@ class AuditLog:
         with open(self.log_path, "a") as f:
             f.write(json.dumps(entry.to_dict()) + "\n")
 
-    def get_access_log(
-        self, key_name: Optional[str] = None, days: int = 30
-    ) -> List[AuditEntry]:
+    def get_access_log(self, key_name: Optional[str] = None, days: int = 30) -> List[AuditEntry]:
         """Read access log entries.
 
         Args:
@@ -243,7 +240,9 @@ class AuditLog:
                             "type": "high_frequency_access",
                             "severity": "high",
                             "key": key,
-                            "count": len([t for t in sorted_times if window_start <= t <= window_end]),
+                            "count": len(
+                                [t for t in sorted_times if window_start <= t <= window_end]
+                            ),
                             "time_window": f"{window_start.isoformat()} to {window_end.isoformat()}",
                             "detail": f"Key '{key}' accessed >10 times within 1 hour",
                         }

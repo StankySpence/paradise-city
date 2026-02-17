@@ -124,9 +124,7 @@ class CityRegistry:
             registry_path: Path to the registry JSON file. Defaults to
                           ~/.autonomous/paradise-city/controltower/registry.json
         """
-        self.registry_path = (
-            Path(registry_path) if registry_path else self.DEFAULT_REGISTRY_PATH
-        )
+        self.registry_path = Path(registry_path) if registry_path else self.DEFAULT_REGISTRY_PATH
         self._ensure_registry()
 
     def _ensure_registry(self) -> None:
@@ -146,9 +144,7 @@ class CityRegistry:
         return {
             k: v
             for k, v in registry.items()
-            if k not in REGISTRY_METADATA_KEYS
-            and isinstance(v, dict)
-            and "building" in v
+            if k not in REGISTRY_METADATA_KEYS and isinstance(v, dict) and "building" in v
         }
 
     def _save_registry(self, registry: dict[str, dict]) -> None:
@@ -299,9 +295,7 @@ class CityRegistry:
         for data in work_items.values():
             # By building
             building = data["building"]
-            summary["by_building"][building] = (
-                summary["by_building"].get(building, 0) + 1
-            )
+            summary["by_building"][building] = summary["by_building"].get(building, 0) + 1
 
             # By status
             status = data["status"]
@@ -313,9 +307,7 @@ class CityRegistry:
 
             # By priority
             priority = data.get("priority", "normal")
-            summary["by_priority"][priority] = (
-                summary["by_priority"].get(priority, 0) + 1
-            )
+            summary["by_priority"][priority] = summary["by_priority"].get(priority, 0) + 1
 
             # Special counters
             if status == "active":
@@ -357,9 +349,7 @@ Examples:
     # register command
     register_parser = subparsers.add_parser("register", help="Register a work item")
     register_parser.add_argument("--id", "-i", required=True, help="Work item ID")
-    register_parser.add_argument(
-        "--building", "-b", required=True, help="Building name"
-    )
+    register_parser.add_argument("--building", "-b", required=True, help="Building name")
     register_parser.add_argument(
         "--type",
         "-t",
@@ -433,9 +423,7 @@ Examples:
         if item:
             print(f"Updated: {args.id}")
             print(f"  Status: {item.status}")
-            print(
-                f"  Updated at: {item.updated_at.isoformat() if item.updated_at else 'N/A'}"
-            )
+            print(f"  Updated at: {item.updated_at.isoformat() if item.updated_at else 'N/A'}")
         else:
             print(f"Work item not found: {args.id}", file=sys.stderr)
             sys.exit(1)
@@ -551,6 +539,7 @@ Examples:
 @dataclass
 class ActiveWork:
     """An active work item being tracked for conflicts."""
+
     work_id: str
     building: str
     topics: list[str]
@@ -574,7 +563,9 @@ class ActiveWork:
             work_id=data["work_id"],
             building=data["building"],
             topics=data.get("topics", []),
-            started_at=datetime.fromisoformat(data["started_at"]) if data.get("started_at") else datetime.now(),
+            started_at=datetime.fromisoformat(data["started_at"])
+            if data.get("started_at")
+            else datetime.now(),
             estimated_cost=data.get("estimated_cost", 0.0),
             description=data.get("description", ""),
         )
@@ -604,7 +595,9 @@ class WorkRegistry:
         registry.complete_work("TKT-001")
     """
 
-    DEFAULT_PATH = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "active_work.json"
+    DEFAULT_PATH = (
+        Path.home() / ".autonomous" / "paradise-city" / "controltower" / "active_work.json"
+    )
 
     def __init__(self, path: Optional[Path] = None):
         self.path = Path(path) if path else self.DEFAULT_PATH

@@ -13,7 +13,6 @@ Usage:
 
 import json
 import time
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -34,6 +33,7 @@ class RepairShopDaemon:
         """Lazily load the DiagnosticEngine."""
         if self._engine is None:
             from .core import DiagnosticEngine
+
             self._engine = DiagnosticEngine()
         return self._engine
 
@@ -113,6 +113,7 @@ class RepairShopDaemon:
             return
         try:
             from postal.postal import PostalService
+
             postal = PostalService()
             postal.deliver(handoff_id)
         except Exception as e:

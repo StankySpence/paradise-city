@@ -47,6 +47,7 @@ def get_governor():
     if _governor is None:
         try:
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -59,6 +60,7 @@ def get_work_registry():
     if _work_registry is None:
         try:
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
@@ -75,6 +77,7 @@ def get_grid():
     if _grid is None:
         try:
             from controltower.grid import get_grid as _get_grid
+
             _grid = _get_grid(persist=True)
         except ImportError:
             _grid = None
@@ -91,6 +94,7 @@ def get_memory():
     if _memory is None:
         try:
             from memory import Memory
+
             _memory = Memory()
         except (ImportError, Exception):
             _memory = None
@@ -107,6 +111,7 @@ def _get_slack_alerter():
     if _slack_alerter is None:
         try:
             from controltower.slack_alerter import SlackAlerter
+
             _slack_alerter = SlackAlerter()
         except ImportError:
             _slack_alerter = False  # Mark as unavailable
@@ -119,6 +124,7 @@ def _notify_slack(severity: str, title: str, message: str, context: dict = None)
     if alerter and alerter.enabled:
         try:
             from postal.slack_channel import AlertSeverity
+
             severity_map = {
                 "info": AlertSeverity.INFO,
                 "warning": AlertSeverity.WARNING,
@@ -149,6 +155,7 @@ def publish_event(topic: str, data: dict, source: str = "repairshop"):
 
 class CaseStatus(Enum):
     """Status of a diagnostic case."""
+
     INTAKE = "intake"
     DIAGNOSING = "diagnosing"
     FIX_READY = "fix_ready"
@@ -160,6 +167,7 @@ class CaseStatus(Enum):
 @dataclass
 class DiagnosticCase:
     """A case being diagnosed by the Repair Shop."""
+
     id: str
     ticket_id: str
     error_type: str
@@ -211,7 +219,9 @@ class DiagnosticCase:
             diagnosis=data.get("diagnosis"),
             fix_recommendation=data.get("fix_recommendation"),
             created_at=datetime.fromisoformat(data["created_at"]),
-            resolved_at=datetime.fromisoformat(data["resolved_at"]) if data.get("resolved_at") else None,
+            resolved_at=datetime.fromisoformat(data["resolved_at"])
+            if data.get("resolved_at")
+            else None,
             escalation_reason=data.get("escalation_reason"),
             matched_patterns=data.get("matched_patterns", []),
             applied_modes=data.get("applied_modes", []),
@@ -360,7 +370,9 @@ class DiagnosticEngine:
             print(f"Warning: Failed to store fix pattern in Memory: {e}", file=sys.stderr)
             return None
 
-    def recall_similar_fixes(self, error_type: str, error_message: str, limit: int = 3) -> list[dict]:
+    def recall_similar_fixes(
+        self, error_type: str, error_message: str, limit: int = 3
+    ) -> list[dict]:
         """
         Recall similar fix patterns from Memory.
 
@@ -387,8 +399,7 @@ class DiagnosticEngine:
 
             # Filter to only fix patterns
             fix_patterns = [
-                r for r in results
-                if r.get("metadata", {}).get("type") == "fix_pattern"
+                r for r in results if r.get("metadata", {}).get("type") == "fix_pattern"
             ]
 
             return fix_patterns
@@ -419,7 +430,7 @@ class DiagnosticEngine:
             # Log warning but use defaults
             print(
                 f"Warning: diagnostic_modes.json not found at {config_paths}. Using defaults.",
-                file=sys.stderr
+                file=sys.stderr,
             )
             self.modes = {
                 "41": {"name": "Root Cause Analysis", "prompt": "Identify the root cause..."},
@@ -440,7 +451,9 @@ class DiagnosticEngine:
         """Generate a unique case ID."""
         return f"CASE-{uuid.uuid4().hex[:8].upper()}"
 
-    def _find_case_file(self, case_id: str, status_hint: Optional[CaseStatus] = None) -> Optional[Path]:
+    def _find_case_file(
+        self, case_id: str, status_hint: Optional[CaseStatus] = None
+    ) -> Optional[Path]:
         """
         Find the file for a given case ID.
 
@@ -474,7 +487,9 @@ class DiagnosticEngine:
         with open(case_file) as f:
             return DiagnosticCase.from_dict(json.load(f))
 
-    def _save_case(self, case: DiagnosticCase, previous_status: Optional[CaseStatus] = None) -> None:
+    def _save_case(
+        self, case: DiagnosticCase, previous_status: Optional[CaseStatus] = None
+    ) -> None:
         """
         Save a case to the appropriate directory based on status.
 
@@ -538,11 +553,14 @@ class DiagnosticEngine:
 
     def _notify_control_tower(self, case: DiagnosticCase, reason: str) -> None:
         """Notify control tower of escalation (backward compatibility with tests)."""
-        publish_event("repairshop.case.escalated", {
-            "case_id": case.id,
-            "ticket_id": case.ticket_id,
-            "reason": reason,
-        })
+        publish_event(
+            "repairshop.case.escalated",
+            {
+                "case_id": case.id,
+                "ticket_id": case.ticket_id,
+                "reason": reason,
+            },
+        )
 
     def _notify_slack(self, message: str) -> None:
         """Notify Slack (backward compatibility with tests)."""
@@ -552,7 +570,9 @@ class DiagnosticEngine:
         """Publish event to Grid (backward compatibility with tests)."""
         publish_event(topic, data)
 
-    def _match_error_patterns(self, error_message: str, error_type: str) -> tuple[list[str], list[str], str]:
+    def _match_error_patterns(
+        self, error_message: str, error_type: str
+    ) -> tuple[list[str], list[str], str]:
         """
         Match error against known patterns using pre-compiled regex.
 
@@ -601,31 +621,37 @@ class DiagnosticEngine:
         error_lower = error_message.lower()
 
         # Check for import-related errors
-        if re.search(r'\bimport\s*error\b|module\s*not\s*found', error_lower, re.IGNORECASE):
+        if re.search(r"\bimport\s*error\b|module\s*not\s*found", error_lower, re.IGNORECASE):
             return "import_error"
 
         # Check for attribute errors
-        if re.search(r'\battribute\s*error\b|has\s+no\s+attribute', error_lower, re.IGNORECASE):
+        if re.search(r"\battribute\s*error\b|has\s+no\s+attribute", error_lower, re.IGNORECASE):
             return "attribute_error"
 
         # Check for type errors
-        if re.search(r'\btype\s*error\b|nonetype|unexpected\s+type', error_lower, re.IGNORECASE):
+        if re.search(r"\btype\s*error\b|nonetype|unexpected\s+type", error_lower, re.IGNORECASE):
             return "type_error"
 
         # Check for timeout errors
-        if re.search(r'\btimeout\b|timed?\s+out', error_lower, re.IGNORECASE):
+        if re.search(r"\btimeout\b|timed?\s+out", error_lower, re.IGNORECASE):
             return "timeout"
 
         # Check for file not found errors
-        if re.search(r'\bfile\s+not\s+found\b|no\s+such\s+file', error_lower, re.IGNORECASE):
+        if re.search(r"\bfile\s+not\s+found\b|no\s+such\s+file", error_lower, re.IGNORECASE):
             return "file_not_found"
 
         # Check for permission errors
-        if re.search(r'\bpermission\s+(denied|error)\b|access\s+denied', error_lower, re.IGNORECASE):
+        if re.search(
+            r"\bpermission\s+(denied|error)\b|access\s+denied", error_lower, re.IGNORECASE
+        ):
             return "permission_error"
 
         # Check for runtime errors (catch-all for other exceptions)
-        if re.search(r'\b(runtime|execution|assertion|key|value|index|zero\s*division)\s*error\b', error_lower, re.IGNORECASE):
+        if re.search(
+            r"\b(runtime|execution|assertion|key|value|index|zero\s*division)\s*error\b",
+            error_lower,
+            re.IGNORECASE,
+        ):
             return "runtime_error"
 
         # Unknown category
@@ -646,83 +672,101 @@ class DiagnosticEngine:
         suggestions = []
 
         if error_category == "import_error":
-            suggestions.extend([
-                "Check module path and ensure package is installed",
-                "Verify __init__.py exists in package directories",
-                "Check PYTHONPATH environment variable",
-                "Look for circular import dependencies",
-                "Verify module name spelling and case sensitivity",
-            ])
+            suggestions.extend(
+                [
+                    "Check module path and ensure package is installed",
+                    "Verify __init__.py exists in package directories",
+                    "Check PYTHONPATH environment variable",
+                    "Look for circular import dependencies",
+                    "Verify module name spelling and case sensitivity",
+                ]
+            )
 
         elif error_category == "attribute_error":
-            suggestions.extend([
-                "Check object type matches expected type",
-                "Verify attribute name spelling",
-                "Ensure object is properly initialized before use",
-                "Check for None values - add null checks",
-                "Review API changes if using external library",
-            ])
+            suggestions.extend(
+                [
+                    "Check object type matches expected type",
+                    "Verify attribute name spelling",
+                    "Ensure object is properly initialized before use",
+                    "Check for None values - add null checks",
+                    "Review API changes if using external library",
+                ]
+            )
 
         elif error_category == "type_error":
-            suggestions.extend([
-                "Add type hints and run static type checker",
-                "Add None checks before using values",
-                "Verify function argument types match signature",
-                "Check for implicit type conversions",
-                "Review recent changes to data structures",
-            ])
+            suggestions.extend(
+                [
+                    "Add type hints and run static type checker",
+                    "Add None checks before using values",
+                    "Verify function argument types match signature",
+                    "Check for implicit type conversions",
+                    "Review recent changes to data structures",
+                ]
+            )
 
         elif error_category == "timeout":
-            suggestions.extend([
-                "Profile the operation to identify bottleneck",
-                "Increase timeout threshold if operation is legitimately slow",
-                "Check for infinite loops or recursive calls",
-                "Add retry logic with exponential backoff",
-                "Consider async or parallel processing",
-            ])
+            suggestions.extend(
+                [
+                    "Profile the operation to identify bottleneck",
+                    "Increase timeout threshold if operation is legitimately slow",
+                    "Check for infinite loops or recursive calls",
+                    "Add retry logic with exponential backoff",
+                    "Consider async or parallel processing",
+                ]
+            )
 
         elif error_category == "file_not_found":
-            suggestions.extend([
-                "Verify file path is correct (check for typos)",
-                "Ensure file exists before trying to open",
-                "Use absolute paths instead of relative paths",
-                "Check file permissions",
-                "Verify working directory is as expected",
-            ])
+            suggestions.extend(
+                [
+                    "Verify file path is correct (check for typos)",
+                    "Ensure file exists before trying to open",
+                    "Use absolute paths instead of relative paths",
+                    "Check file permissions",
+                    "Verify working directory is as expected",
+                ]
+            )
 
         elif error_category == "permission_error":
-            suggestions.extend([
-                "Check file/directory permissions with ls -la",
-                "Verify user has read/write access",
-                "Check if file is locked by another process",
-                "Run with appropriate privileges if needed",
-                "Review security policies and access controls",
-            ])
+            suggestions.extend(
+                [
+                    "Check file/directory permissions with ls -la",
+                    "Verify user has read/write access",
+                    "Check if file is locked by another process",
+                    "Run with appropriate privileges if needed",
+                    "Review security policies and access controls",
+                ]
+            )
 
         elif error_category == "runtime_error":
-            suggestions.extend([
-                "Add debug logging around the failure point",
-                "Review recent code changes",
-                "Check input data validation",
-                "Add error handling and graceful degradation",
-                "Create minimal reproduction case",
-            ])
+            suggestions.extend(
+                [
+                    "Add debug logging around the failure point",
+                    "Review recent code changes",
+                    "Check input data validation",
+                    "Add error handling and graceful degradation",
+                    "Create minimal reproduction case",
+                ]
+            )
 
         else:  # unknown
-            suggestions.extend([
-                "Review error message and stack trace carefully",
-                "Search error message in documentation/issues",
-                "Add debug logging to narrow down cause",
-                "Create minimal reproduction case",
-                "Check for recent dependency updates",
-            ])
+            suggestions.extend(
+                [
+                    "Review error message and stack trace carefully",
+                    "Search error message in documentation/issues",
+                    "Add debug logging to narrow down cause",
+                    "Create minimal reproduction case",
+                    "Check for recent dependency updates",
+                ]
+            )
 
         # Add context-specific suggestions if provided
         if context.get("stack_trace"):
             suggestions.append("Examine stack trace for call chain context")
 
         if context.get("retry_count", 0) > 0:
-            suggestions.append(f"This is retry attempt {context['retry_count']} - consider alternative approach")
+            suggestions.append(
+                f"This is retry attempt {context['retry_count']} - consider alternative approach"
+            )
 
         return suggestions
 
@@ -746,7 +790,10 @@ class DiagnosticEngine:
                     case_data = json.load(f)
 
                 # Skip if building filter doesn't match
-                if building and case_data.get("ticket_id", "").split("-")[0].lower() != building.lower():
+                if (
+                    building
+                    and case_data.get("ticket_id", "").split("-")[0].lower() != building.lower()
+                ):
                     continue
 
                 error_type = case_data.get("error_type", "unknown")
@@ -769,28 +816,35 @@ class DiagnosticEngine:
                     if first_fix and first_fix not in error_type_counter[error_type]["fixes"]:
                         error_type_counter[error_type]["fixes"].append(first_fix)
 
-            except (json.JSONDecodeError, KeyError) as e:
+            except (json.JSONDecodeError, KeyError):
                 # Skip malformed case files
                 continue
 
         # Convert to sorted list
         for error_type, data in error_type_counter.items():
-            repairs.append({
-                "error_type": error_type,
-                "category": data["category"],
-                "count": data["count"],
-                "common_fixes": data["fixes"][:3],  # Top 3 fixes
-                "severity": data["severity"],
-            })
+            repairs.append(
+                {
+                    "error_type": error_type,
+                    "category": data["category"],
+                    "count": data["count"],
+                    "common_fixes": data["fixes"][:3],  # Top 3 fixes
+                    "severity": data["severity"],
+                }
+            )
 
         # Sort by frequency (most common first)
         repairs.sort(key=lambda r: r["count"], reverse=True)
 
         return repairs
 
-    def intake(self, ticket_id: str, error_message: str = None,
-               error_type: str = "unknown", stack_trace: str = None,
-               error: str = None) -> str:
+    def intake(
+        self,
+        ticket_id: str,
+        error_message: str = None,
+        error_type: str = "unknown",
+        stack_trace: str = None,
+        error: str = None,
+    ) -> str:
         """
         Create a diagnostic case.
 
@@ -811,9 +865,7 @@ class DiagnosticEngine:
         case_id = self._generate_case_id()
 
         # Match error patterns to determine modes and severity
-        matched_patterns, applied_modes, severity = self._match_error_patterns(
-            msg, error_type
-        )
+        matched_patterns, applied_modes, severity = self._match_error_patterns(msg, error_type)
 
         case = DiagnosticCase(
             id=case_id,
@@ -830,12 +882,15 @@ class DiagnosticEngine:
         self._save_case(case)
 
         # Publish Grid event
-        publish_event("repairshop.case.created", {
-            "case_id": case_id,
-            "ticket_id": ticket_id,
-            "error_type": error_type,
-            "severity": severity,
-        })
+        publish_event(
+            "repairshop.case.created",
+            {
+                "case_id": case_id,
+                "ticket_id": ticket_id,
+                "error_type": error_type,
+                "severity": severity,
+            },
+        )
 
         # Notify Slack for high-severity cases
         if severity in ("critical", "high"):
@@ -1112,11 +1167,14 @@ class DiagnosticEngine:
 
         # Publish Grid event for status change
         if case.status == CaseStatus.RESOLVED:
-            publish_event("repairshop.case.resolved", {
-                "case_id": case.id,
-                "ticket_id": case.ticket_id,
-                "retry_count": case.retry_count,
-            })
+            publish_event(
+                "repairshop.case.resolved",
+                {
+                    "case_id": case.id,
+                    "ticket_id": case.ticket_id,
+                    "retry_count": case.retry_count,
+                },
+            )
             # Notify Slack of fix verified
             fix_summary = case.fix_recommendation[:80] if case.fix_recommendation else "N/A"
             _notify_slack(
@@ -1132,11 +1190,14 @@ class DiagnosticEngine:
                 },
             )
         elif case.status == CaseStatus.ESCALATED:
-            publish_event("repairshop.case.escalated", {
-                "case_id": case.id,
-                "ticket_id": case.ticket_id,
-                "reason": case.escalation_reason,
-            })
+            publish_event(
+                "repairshop.case.escalated",
+                {
+                    "case_id": case.id,
+                    "ticket_id": case.ticket_id,
+                    "reason": case.escalation_reason,
+                },
+            )
             # Notify Slack of escalation
             _notify_slack(
                 severity="error",
@@ -1272,11 +1333,14 @@ class DiagnosticEngine:
 
     def _notify_factory(self, ticket_id: str, case_id: str, status: CaseStatus) -> None:
         """Notify factory of case resolution (backward compatibility with tests)."""
-        publish_event("repairshop.case.resolved", {
-            "ticket_id": ticket_id,
-            "case_id": case_id,
-            "status": status.value,
-        })
+        publish_event(
+            "repairshop.case.resolved",
+            {
+                "ticket_id": ticket_id,
+                "case_id": case_id,
+                "status": status.value,
+            },
+        )
 
     def _maybe_notify_slack(self, case: DiagnosticCase) -> None:
         """Maybe notify Slack based on severity (backward compatibility with tests)."""
@@ -1524,7 +1588,7 @@ Examples:
   %(prog)s escalate --case CASE-12345678 --reason "Too complex"
   %(prog)s metrics
   %(prog)s rotate --days 30
-        """
+        """,
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Command to run")
@@ -1533,7 +1597,9 @@ Examples:
     intake_parser = subparsers.add_parser("intake", help="Create a diagnostic case")
     intake_parser.add_argument("--ticket", required=True, help="Ticket ID from Test Track")
     intake_parser.add_argument("--error", required=True, help="Error message")
-    intake_parser.add_argument("--type", default="unknown", help="Error type (e.g., AssertionError)")
+    intake_parser.add_argument(
+        "--type", default="unknown", help="Error type (e.g., AssertionError)"
+    )
     intake_parser.add_argument("--trace", help="Stack trace")
 
     # diagnose command
@@ -1565,7 +1631,9 @@ Examples:
 
     # rotate command
     rotate_parser = subparsers.add_parser("rotate", help="Archive old resolved cases")
-    rotate_parser.add_argument("--days", type=int, default=30, help="Archive cases older than N days (default: 30)")
+    rotate_parser.add_argument(
+        "--days", type=int, default=30, help="Archive cases older than N days (default: 30)"
+    )
 
     # metrics command
     subparsers.add_parser("metrics", help="Show repair shop metrics")
@@ -1662,12 +1730,14 @@ Examples:
             print(f"  Resolved:   {m['completed']['resolved']}")
             print(f"  Escalated:  {m['completed']['escalated']}")
             print(f"\nResolution Rate: {m['resolution_rate']:.0%}")
-            if m['avg_time_to_resolve']:
+            if m["avg_time_to_resolve"]:
                 print(f"Avg Time to Resolve: {m['avg_time_to_resolve']}")
-            if m['patterns']:
+            if m["patterns"]:
                 print("\nPattern Effectiveness:")
-                for pattern, stats in sorted(m['patterns'].items(), key=lambda x: -x[1]['total']):
-                    print(f"  {pattern}: {stats['effectiveness']} ({stats['resolved']}/{stats['total']})")
+                for pattern, stats in sorted(m["patterns"].items(), key=lambda x: -x[1]["total"]):
+                    print(
+                        f"  {pattern}: {stats['effectiveness']} ({stats['resolved']}/{stats['total']})"
+                    )
 
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

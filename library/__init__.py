@@ -28,12 +28,12 @@ Usage:
 """
 
 from library.research import (
+    CacheEntry,
+    Citation,
     Library,
     ResearchBackend,
     ResearchQuery,
     ResearchResult,
-    Citation,
-    CacheEntry,
 )
 
 __all__ = [

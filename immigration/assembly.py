@@ -41,6 +41,7 @@ try:
     from customs.quality import check_quality, should_escalate
     from customs.routing import get_routing_result, route_task
     from customs.tier_escalation import get_escalator
+
     TIER_ROUTING_AVAILABLE = True
 except ImportError:
     TIER_ROUTING_AVAILABLE = False
@@ -481,9 +482,7 @@ class AgentBuilder:
             building_charter=building_charter,
         )
 
-    def build_swarm(
-        self, swarm_profile: str, task_context: dict
-    ) -> list[AgentConfig]:
+    def build_swarm(self, swarm_profile: str, task_context: dict) -> list[AgentConfig]:
         """Build multiple agents for a swarm profile."""
         profile = SWARM_PROFILES.get(swarm_profile.upper())
         if profile is None:
@@ -590,14 +589,16 @@ class AgentBuilder:
         ]
 
         if config.context:
-            prompt_parts.extend([
-                "",
-                "## Additional Context",
-                "",
-                "```json",
-                json.dumps(config.context, indent=2),
-                "```",
-            ])
+            prompt_parts.extend(
+                [
+                    "",
+                    "## Additional Context",
+                    "",
+                    "```json",
+                    json.dumps(config.context, indent=2),
+                    "```",
+                ]
+            )
 
         return "\n".join(prompt_parts)
 
@@ -676,6 +677,7 @@ class AgentBuilder:
                 errors.append(f"Attempt {attempt + 1}: {str(e)}")
                 # Brief delay before retry
                 import time
+
                 time.sleep(0.5 * (attempt + 1))
 
         # Attempt 2: Generic building persona (no specific mode)
@@ -738,7 +740,9 @@ class AgentBuilder:
         from datetime import datetime, timezone
         from pathlib import Path
 
-        decisions_dir = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
+        decisions_dir = (
+            Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
+        )
         decisions_dir.mkdir(parents=True, exist_ok=True)
 
         alert_id = f"spawn_fail_{building}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
@@ -778,67 +782,56 @@ Examples:
     # build command
     build_parser = subparsers.add_parser("build", help="Build an agent configuration")
     build_parser.add_argument(
-        "--type", "-t", required=True,
+        "--type",
+        "-t",
+        required=True,
         choices=["researcher", "implementer", "reviewer", "debugger"],
-        help="Agent type"
+        help="Agent type",
     )
     build_parser.add_argument(
-        "--building", "-b", required=True,
-        help="Building assignment (factory, library, testtrack, repairshop, etc.)"
+        "--building",
+        "-b",
+        required=True,
+        help="Building assignment (factory, library, testtrack, repairshop, etc.)",
     )
     build_parser.add_argument(
-        "--mode", "-m", type=int,
-        help="Reasoning mode ID (1-80). If not specified, best mode is suggested."
+        "--mode",
+        "-m",
+        type=int,
+        help="Reasoning mode ID (1-80). If not specified, best mode is suggested.",
     )
     build_parser.add_argument(
         "--model",
         choices=["haiku", "sonnet", "opus"],
-        help="Model to use. If not specified, selected based on task complexity."
+        help="Model to use. If not specified, selected based on task complexity.",
     )
-    build_parser.add_argument(
-        "--context", "-c",
-        help="Task context as JSON string"
-    )
-    build_parser.add_argument(
-        "--json", action="store_true",
-        help="Output as JSON"
-    )
+    build_parser.add_argument("--context", "-c", help="Task context as JSON string")
+    build_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # swarm command
     swarm_parser = subparsers.add_parser("swarm", help="Build a swarm of agents")
     swarm_parser.add_argument(
-        "--profile", "-p", required=True,
+        "--profile",
+        "-p",
+        required=True,
         choices=list(SWARM_PROFILES.keys()),
-        help="Swarm profile (AUDIT, IDEATION, DECISION, POSTMORTEM, STRATEGY, RISK)"
+        help="Swarm profile (AUDIT, IDEATION, DECISION, POSTMORTEM, STRATEGY, RISK)",
     )
-    swarm_parser.add_argument(
-        "--context", "-c",
-        help="Task context as JSON string"
-    )
-    swarm_parser.add_argument(
-        "--json", action="store_true",
-        help="Output as JSON"
-    )
+    swarm_parser.add_argument("--context", "-c", help="Task context as JSON string")
+    swarm_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # prompt command
     prompt_parser = subparsers.add_parser("prompt", help="Show generated prompt")
     prompt_parser.add_argument(
-        "--type", "-t", required=True,
+        "--type",
+        "-t",
+        required=True,
         choices=["researcher", "implementer", "reviewer", "debugger"],
-        help="Agent type"
+        help="Agent type",
     )
-    prompt_parser.add_argument(
-        "--building", "-b", required=True,
-        help="Building assignment"
-    )
-    prompt_parser.add_argument(
-        "--mode", "-m", type=int,
-        help="Reasoning mode ID"
-    )
-    prompt_parser.add_argument(
-        "--context", "-c",
-        help="Task context as JSON string"
-    )
+    prompt_parser.add_argument("--building", "-b", required=True, help="Building assignment")
+    prompt_parser.add_argument("--mode", "-m", type=int, help="Reasoning mode ID")
+    prompt_parser.add_argument("--context", "-c", help="Task context as JSON string")
 
     # modes command
     subparsers.add_parser("modes", help="List available reasoning modes")
@@ -954,6 +947,7 @@ Examples:
 # =============================================================================
 # Convenience Functions
 # =============================================================================
+
 
 def assemble_agent(
     task: str,

@@ -49,11 +49,12 @@ try:
     from .orchestrator import PLATES_DIR, TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from .passes import PassManager, PassStatus
 except ImportError:
-    from dashboard import get_full_status
     from heartbeat import HeartbeatManager
     from heat import HeatManager
     from orchestrator import TICKETS_DIR, Orchestrator, Ticket, TicketStatus
     from passes import PassManager
+
+    from dashboard import get_full_status
 
 # Escalation and Trust from Control Tower (canonical location)
 try:
@@ -77,6 +78,7 @@ def get_ct_trust_manager():
     if _ct_trust_manager is None:
         try:
             from controltower.trust import get_trust_manager
+
             _ct_trust_manager = get_trust_manager()
         except ImportError:
             _ct_trust_manager = None
@@ -89,10 +91,12 @@ def get_work_registry():
     if _work_registry is None:
         try:
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
     return _work_registry
+
 
 def get_memory():
     """Get Memory v2 for FSRS-6 review."""
@@ -100,6 +104,7 @@ def get_memory():
     if _memory_instance is None:
         try:
             from memory.v2 import Memory
+
             _memory_instance = Memory()
         except ImportError:
             _memory_instance = None
@@ -112,6 +117,7 @@ def get_reflection_agent():
     if _reflection_agent is None:
         try:
             from controltower.reflection import ReflectionAgent
+
             _reflection_agent = ReflectionAgent()
         except ImportError:
             _reflection_agent = None
@@ -132,6 +138,7 @@ def get_grid():
     if _grid is None:
         try:
             from controltower.grid import get_grid as _get_grid
+
             _grid = _get_grid(persist=True)
         except ImportError:
             _grid = None
@@ -148,6 +155,7 @@ def get_spawn_manager():
     if _spawn_manager is None:
         try:
             from immigration.spawn_interface import get_spawn_manager as _get_spawn_manager
+
             _spawn_manager = _get_spawn_manager()
         except ImportError as e:
             logging.getLogger(__name__).warning(f"Immigration spawn interface unavailable: {e}")
@@ -191,7 +199,7 @@ def setup_logging() -> logging.Logger:
     fh = RotatingFileHandler(
         DAEMON_LOG_FILE,
         maxBytes=5 * 1024 * 1024,  # 5MB
-        backupCount=3
+        backupCount=3,
     )
     fh.setLevel(logging.INFO)
 
@@ -201,8 +209,7 @@ def setup_logging() -> logging.Logger:
 
     # Formatter
     formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
+        "%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
     )
     fh.setFormatter(formatter)
     ch.setFormatter(formatter)
@@ -267,6 +274,7 @@ class FactoryDaemon:
         # Subscribe Trust to Grid completion events
         try:
             from controltower.trust import subscribe_to_grid
+
             subscribe_to_grid()
             self.logger.info("Trust subscribed to Grid events")
         except Exception as e:
@@ -362,7 +370,10 @@ class FactoryDaemon:
                 message_type = payload.get("type")
 
                 # Handle directive from Control Tower
-                if context.get("source") == "controltower" and context.get("reason") == "directive_issued":
+                if (
+                    context.get("source") == "controltower"
+                    and context.get("reason") == "directive_issued"
+                ):
                     directive_id = payload.get("directive_id")
                     directive_type = payload.get("type")
                     description = payload.get("description")
@@ -418,16 +429,26 @@ class FactoryDaemon:
                                 f"Trust check: P0 directive {directive_id} from {agent_id} requires review"
                             )
                             # Create human review request
-                            review_path = FACTORY_ROOT / "escalations" / "trust_review" / f"{directive_id}.json"
+                            review_path = (
+                                FACTORY_ROOT
+                                / "escalations"
+                                / "trust_review"
+                                / f"{directive_id}.json"
+                            )
                             review_path.parent.mkdir(parents=True, exist_ok=True)
-                            review_path.write_text(json.dumps({
-                                "directive_id": directive_id,
-                                "agent_id": agent_id,
-                                "priority": priority,
-                                "description": description,
-                                "reason": "Trust level requires P0 review",
-                                "created_at": datetime.now().isoformat(),
-                            }, indent=2))
+                            review_path.write_text(
+                                json.dumps(
+                                    {
+                                        "directive_id": directive_id,
+                                        "agent_id": agent_id,
+                                        "priority": priority,
+                                        "description": description,
+                                        "reason": "Trust level requires P0 review",
+                                        "created_at": datetime.now().isoformat(),
+                                    },
+                                    indent=2,
+                                )
+                            )
                             # Still proceed but flagged for review
 
                     # Create a ticket from the directive
@@ -453,12 +474,15 @@ class FactoryDaemon:
                         )
 
                     # Publish Grid event
-                    publish_event("factory.ticket.created", {
-                        "ticket_id": ticket.id,
-                        "directive_id": directive_id,
-                        "station": station,
-                        "priority": priority,
-                    })
+                    publish_event(
+                        "factory.ticket.created",
+                        {
+                            "ticket_id": ticket.id,
+                            "directive_id": directive_id,
+                            "station": station,
+                            "priority": priority,
+                        },
+                    )
 
                     # Notify Control Tower that directive was accepted
                     self._accept_directive(directive_id, ticket.id)
@@ -498,13 +522,16 @@ class FactoryDaemon:
                     )
 
                     # Publish Grid event
-                    publish_event("factory.ticket.created", {
-                        "ticket_id": ticket.id,
-                        "plan_id": plan_id,
-                        "directive_id": directive_id,
-                        "station": station,
-                        "priority": priority,
-                    })
+                    publish_event(
+                        "factory.ticket.created",
+                        {
+                            "ticket_id": ticket.id,
+                            "plan_id": plan_id,
+                            "directive_id": directive_id,
+                            "station": station,
+                            "priority": priority,
+                        },
+                    )
 
                     # Send acceptance back to Control Tower
                     self._accept_execution_plan(plan_id, ticket.id)
@@ -520,7 +547,10 @@ class FactoryDaemon:
                     count += 1
 
                 # Handle fix_verified from Repair Shop - CLOSED LOOP INTEGRATION
-                elif context.get("source") == "repairshop" and context.get("reason") == "fix_verified":
+                elif (
+                    context.get("source") == "repairshop"
+                    and context.get("reason") == "fix_verified"
+                ):
                     case_id = payload.get("case_id")
                     ticket_id = payload.get("ticket_id")
                     status = context.get("status")
@@ -539,11 +569,14 @@ class FactoryDaemon:
                         )
 
                     # Publish Grid event
-                    publish_event("factory.ticket.fix_verified", {
-                        "ticket_id": ticket_id,
-                        "case_id": case_id,
-                        "status": status,
-                    })
+                    publish_event(
+                        "factory.ticket.fix_verified",
+                        {
+                            "ticket_id": ticket_id,
+                            "case_id": case_id,
+                            "status": status,
+                        },
+                    )
 
                     # Mark the handoff as delivered and remove file
                     self._deliver_handoff(data.get("handoff_id"))
@@ -596,13 +629,10 @@ class FactoryDaemon:
                     "type": "plan_accepted",
                     "plan_id": plan_id,
                     "ticket_id": ticket_id,
-                    "status": "accepted"
+                    "status": "accepted",
                 },
-                context={
-                    "source": "factory",
-                    "reason": "execution_plan_accepted"
-                },
-                priority="normal"
+                context={"source": "factory", "reason": "execution_plan_accepted"},
+                priority="normal",
             )
             self.logger.info(f"Accepted execution plan {plan_id} with ticket {ticket_id}")
 
@@ -673,7 +703,9 @@ class FactoryDaemon:
             if ticket_file.exists():
                 ticket_file.unlink()
 
-            self.logger.info(f"Ticket {ticket_id} completed after fix verification (case={case_id})")
+            self.logger.info(
+                f"Ticket {ticket_id} completed after fix verification (case={case_id})"
+            )
 
             # Complete work in WorkRegistry (removes from active tracking)
             registry = get_work_registry()
@@ -689,11 +721,14 @@ class FactoryDaemon:
                     self.logger.debug(f"Recorded success for agent {agent_id}")
 
             # Publish completion event
-            publish_event("factory.ticket.completed", {
-                "ticket_id": ticket_id,
-                "case_id": case_id,
-                "via": "repair_shop_fix",
-            })
+            publish_event(
+                "factory.ticket.completed",
+                {
+                    "ticket_id": ticket_id,
+                    "case_id": case_id,
+                    "via": "repair_shop_fix",
+                },
+            )
 
         except Exception as e:
             self.logger.error(f"Failed to complete ticket {ticket_id} from fix: {e}")
@@ -717,9 +752,13 @@ class FactoryDaemon:
                         # Spawn agent to execute the ticket
                         spawn_result = self._spawn_agent_for_ticket(ticket, station)
                         if spawn_result:
-                            self.logger.info(f"Spawned worker {spawn_result} for ticket {ticket.id[:8]}")
+                            self.logger.info(
+                                f"Spawned worker {spawn_result} for ticket {ticket.id[:8]}"
+                            )
                         else:
-                            self.logger.warning(f"Failed to spawn worker for ticket {ticket.id[:8]}")
+                            self.logger.warning(
+                                f"Failed to spawn worker for ticket {ticket.id[:8]}"
+                            )
 
                         count += 1
 
@@ -772,7 +811,9 @@ class FactoryDaemon:
                 ticket_id=ticket.id,
                 description=ticket.description,
                 building=station,
-                priority=ticket.priority.value if hasattr(ticket.priority, 'value') else str(ticket.priority),
+                priority=ticket.priority.value
+                if hasattr(ticket.priority, "value")
+                else str(ticket.priority),
                 model="sonnet",  # Default model, could be configurable
                 context=ticket.metadata or {},
                 requestor="factory",
@@ -796,11 +837,14 @@ class FactoryDaemon:
                     active_path.write_text(json.dumps(ticket.to_dict(), indent=2))
 
                 # Publish spawn event
-                publish_event("factory.ticket.spawned", {
-                    "ticket_id": ticket.id,
-                    "worker_id": result.worker_id,
-                    "building": station,
-                })
+                publish_event(
+                    "factory.ticket.spawned",
+                    {
+                        "ticket_id": ticket.id,
+                        "worker_id": result.worker_id,
+                        "building": station,
+                    },
+                )
 
                 return result.worker_id
             else:
@@ -823,7 +867,11 @@ class FactoryDaemon:
 
             shadow_mgr = get_shadow_manager()
             # Pass ticket as dict for should_shadow (expects dict with 'priority' key)
-            ticket_dict = ticket.to_dict() if hasattr(ticket, 'to_dict') else {"priority": str(ticket.priority)}
+            ticket_dict = (
+                ticket.to_dict()
+                if hasattr(ticket, "to_dict")
+                else {"priority": str(ticket.priority)}
+            )
             if not shadow_mgr.should_shadow(ticket_dict):
                 return  # Not selected for shadowing
 
@@ -858,9 +906,7 @@ class FactoryDaemon:
             pass_obj = self.pass_manager._load_pass(pass_id)
             if pass_obj:
                 self.escalation_engine.check_pass_timeout(
-                    pass_id,
-                    pass_obj.requesting_station,
-                    pass_obj.what
+                    pass_id, pass_obj.requesting_station, pass_obj.what
                 )
 
                 # Create escalation pass for dispatcher
@@ -882,9 +928,7 @@ class FactoryDaemon:
             ticket_id = worker.get("ticket_id")
             stale_seconds = worker.get("stale_seconds", 0)
 
-            self.logger.warning(
-                f"Worker {worker_id} stale for {stale_seconds:.0f}s"
-            )
+            self.logger.warning(f"Worker {worker_id} stale for {stale_seconds:.0f}s")
 
             # Create escalation
             self.escalation_engine.check_stale_worker(worker_id, ticket_id, stale_seconds)
@@ -973,7 +1017,9 @@ class FactoryDaemon:
                 trust_mgr = get_ct_trust_manager()
                 if trust_mgr:
                     new_level = trust_mgr.record_outcome(agent_id, "failure")
-                    self.logger.info(f"Recorded failure for agent {agent_id}, now at L{new_level.value}")
+                    self.logger.info(
+                        f"Recorded failure for agent {agent_id}, now at L{new_level.value}"
+                    )
 
         elif action in (EscalationAction.ESCALATE_HUMAN, EscalationAction.HUMAN):
             # Create a human review request
@@ -1043,7 +1089,9 @@ class FactoryDaemon:
         for record in records:
             # Check for potential promotion based on success rate
             if record.total_tasks >= self.trust_manager.MIN_TASKS_FOR_UPGRADE:
-                success_rate = record.successes / record.total_tasks if record.total_tasks > 0 else 0
+                success_rate = (
+                    record.successes / record.total_tasks if record.total_tasks > 0 else 0
+                )
                 current_level = record.level
 
                 # Check if eligible for upgrade
@@ -1051,6 +1099,7 @@ class FactoryDaemon:
                     next_level = current_level + 1
                     if next_level <= 3:  # Max is L3
                         from controltower.trust import TrustLevel
+
                         self.trust_manager.set_level(
                             record.entity_id,
                             TrustLevel(next_level),
@@ -1079,7 +1128,9 @@ class FactoryDaemon:
                 "pid": os.getpid(),
                 "ticks": self.ticks,
                 "start_time": self.start_time.isoformat() if self.start_time else None,
-                "uptime_seconds": (datetime.now() - self.start_time).total_seconds() if self.start_time else 0,
+                "uptime_seconds": (datetime.now() - self.start_time).total_seconds()
+                if self.start_time
+                else 0,
                 "stats": self.stats,
             }
 
@@ -1148,9 +1199,8 @@ class FactoryDaemon:
 
             # Run reflection asynchronously
             import asyncio
-            self.logger.info(
-                f"Triggering periodic reflection ({due_count} due memories)"
-            )
+
+            self.logger.info(f"Triggering periodic reflection ({due_count} due memories)")
 
             try:
                 loop = asyncio.get_event_loop()
@@ -1192,7 +1242,9 @@ class FactoryDaemon:
         active_workers = self._count_active_workers()
 
         if active_workers > 0:
-            self.logger.info(f"Waiting for {active_workers} active workers (max {SHUTDOWN_WORKER_WAIT_SECONDS}s)...")
+            self.logger.info(
+                f"Waiting for {active_workers} active workers (max {SHUTDOWN_WORKER_WAIT_SECONDS}s)..."
+            )
 
             while time.time() - wait_start < SHUTDOWN_WORKER_WAIT_SECONDS:
                 active_workers = self._count_active_workers()
@@ -1211,12 +1263,16 @@ class FactoryDaemon:
         try:
             grid = get_grid()
             if grid:
-                grid.publish_sync("factory.daemon.shutdown", {
-                    "pid": os.getpid(),
-                    "graceful": True,
-                    "active_workers": active_workers,
-                    "ticks_completed": self.ticks,
-                }, source="factory")
+                grid.publish_sync(
+                    "factory.daemon.shutdown",
+                    {
+                        "pid": os.getpid(),
+                        "graceful": True,
+                        "active_workers": active_workers,
+                        "ticks_completed": self.ticks,
+                    },
+                    source="factory",
+                )
                 self.logger.info("Published shutdown event to Grid")
         except Exception as e:
             self.logger.warning(f"Failed to publish shutdown event: {e}")
@@ -1272,12 +1328,14 @@ class FactoryDaemon:
                 for ticket_file in active_dir.glob("*.json"):
                     try:
                         data = json.loads(ticket_file.read_text())
-                        checkpoint_data["active_tickets"].append({
-                            "id": data.get("id"),
-                            "station": data.get("station"),
-                            "priority": data.get("priority"),
-                            "description": data.get("description", "")[:100],
-                        })
+                        checkpoint_data["active_tickets"].append(
+                            {
+                                "id": data.get("id"),
+                                "station": data.get("station"),
+                                "priority": data.get("priority"),
+                                "description": data.get("description", "")[:100],
+                            }
+                        )
                     except (json.JSONDecodeError, KeyError):
                         pass
 
@@ -1287,11 +1345,13 @@ class FactoryDaemon:
                 for ticket_file in pending_dir.glob("*.json"):
                     try:
                         data = json.loads(ticket_file.read_text())
-                        checkpoint_data["pending_tickets"].append({
-                            "id": data.get("id"),
-                            "priority": data.get("priority"),
-                            "description": data.get("description", "")[:100],
-                        })
+                        checkpoint_data["pending_tickets"].append(
+                            {
+                                "id": data.get("id"),
+                                "priority": data.get("priority"),
+                                "description": data.get("description", "")[:100],
+                            }
+                        )
                     except (json.JSONDecodeError, KeyError):
                         pass
 
@@ -1405,11 +1465,11 @@ class FactoryDaemon:
                     if ticket.status in (TicketStatus.ACTIVE, TicketStatus.ROUTED):
                         # Mark as suspended with reason
                         ticket.status = TicketStatus.SUSPENDED
-                        if not hasattr(ticket, 'metadata') or ticket.metadata is None:
+                        if not hasattr(ticket, "metadata") or ticket.metadata is None:
                             ticket.metadata = {}
-                        ticket.metadata['suspended_at'] = datetime.now().isoformat()
-                        ticket.metadata['suspended_reason'] = 'daemon_shutdown'
-                        ticket.metadata['resume_station'] = ticket.station
+                        ticket.metadata["suspended_at"] = datetime.now().isoformat()
+                        ticket.metadata["suspended_reason"] = "daemon_shutdown"
+                        ticket.metadata["resume_station"] = ticket.station
                         ticket.save()
                         count += 1
                         self.logger.debug(f"Suspended ticket {ticket.id}")
@@ -1431,29 +1491,39 @@ class FactoryDaemon:
                     data = json.loads(hb_file.read_text())
                     agent_id = hb_file.stem
                     states[agent_id] = {
-                        'last_heartbeat': data.get('timestamp'),
-                        'ticket_id': data.get('ticket_id'),
-                        'station': data.get('station'),
-                        'turns': data.get('turns', 0),
+                        "last_heartbeat": data.get("timestamp"),
+                        "ticket_id": data.get("ticket_id"),
+                        "station": data.get("station"),
+                        "turns": data.get("turns", 0),
                     }
                 except Exception as e:
                     self.logger.warning(f"Failed to read agent state {hb_file}: {e}")
 
-        agent_states_file.write_text(json.dumps({
-            'shutdown_at': datetime.now().isoformat(),
-            'agents': states,
-        }, indent=2))
+        agent_states_file.write_text(
+            json.dumps(
+                {
+                    "shutdown_at": datetime.now().isoformat(),
+                    "agents": states,
+                },
+                indent=2,
+            )
+        )
         self.logger.info(f"Saved {len(states)} agent states")
 
     def _write_shutdown_state(self):
         """Write shutdown state for resume detection."""
         shutdown_file = FACTORY_ROOT / "last_shutdown.json"
-        shutdown_file.write_text(json.dumps({
-            'timestamp': datetime.now().isoformat(),
-            'graceful': True,
-            'ticks_completed': self.ticks,
-            'stats': self.stats,
-        }, indent=2))
+        shutdown_file.write_text(
+            json.dumps(
+                {
+                    "timestamp": datetime.now().isoformat(),
+                    "graceful": True,
+                    "ticks_completed": self.ticks,
+                    "stats": self.stats,
+                },
+                indent=2,
+            )
+        )
 
     def _resume_suspended_tickets(self) -> int:
         """Resume any tickets suspended from previous shutdown."""
@@ -1470,16 +1540,18 @@ class FactoryDaemon:
                         ticket = Ticket.from_file(ticket_file)
                         if ticket.status == TicketStatus.SUSPENDED:
                             # Resume the ticket
-                            resume_station = ticket.metadata.get('resume_station', ticket.station)
+                            resume_station = ticket.metadata.get("resume_station", ticket.station)
                             ticket.status = TicketStatus.ROUTED
                             ticket.station = resume_station
-                            if 'suspended_at' in ticket.metadata:
-                                del ticket.metadata['suspended_at']
-                            if 'suspended_reason' in ticket.metadata:
-                                del ticket.metadata['suspended_reason']
+                            if "suspended_at" in ticket.metadata:
+                                del ticket.metadata["suspended_at"]
+                            if "suspended_reason" in ticket.metadata:
+                                del ticket.metadata["suspended_reason"]
                             ticket.save()
                             count += 1
-                            self.logger.info(f"Resumed ticket {ticket.id} to station {resume_station}")
+                            self.logger.info(
+                                f"Resumed ticket {ticket.id} to station {resume_station}"
+                            )
                     except Exception as e:
                         self.logger.warning(f"Failed to resume ticket {ticket_file}: {e}")
 
@@ -1582,8 +1654,7 @@ def main():
 
     # start command
     start_parser = subparsers.add_parser("start", help="Start the daemon")
-    start_parser.add_argument("--background", "-b", action="store_true",
-                             help="Run in background")
+    start_parser.add_argument("--background", "-b", action="store_true", help="Run in background")
 
     # stop command
     subparsers.add_parser("stop", help="Stop the daemon")
@@ -1592,8 +1663,7 @@ def main():
     subparsers.add_parser("status", help="Check daemon status")
 
     # test-mode flag (can be used without subcommand)
-    parser.add_argument("--test-mode", action="store_true",
-                       help="Run for 60 seconds then exit")
+    parser.add_argument("--test-mode", action="store_true", help="Run for 60 seconds then exit")
 
     args = parser.parse_args()
 
@@ -1607,12 +1677,12 @@ def main():
             print(f"Daemon already running (PID {pid})")
             sys.exit(1)
 
-        if args.background if hasattr(args, 'background') else False:
+        if args.background if hasattr(args, "background") else False:
             print("Starting daemon in background...")
             daemonize()
 
         daemon = FactoryDaemon()
-        test_mode = args.test_mode if hasattr(args, 'test_mode') else False
+        test_mode = args.test_mode if hasattr(args, "test_mode") else False
         daemon.start(test_mode=test_mode)
 
     elif args.command == "stop":

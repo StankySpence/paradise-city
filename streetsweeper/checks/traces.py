@@ -7,7 +7,6 @@ Monitors trace file accumulation and health:
 - Cleans up stale trace files (older than 7 days)
 """
 
-import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -74,16 +73,18 @@ def get_remediation_plan() -> RemediationPlan:
             total_size = sum(f.stat().st_size for f in stale_files)
             size_mb = total_size / 1024 / 1024
 
-            plan.actions.append(RemediationAction(
-                action_type="delete_stale_traces",
-                target=str(TRACES_DIR),
-                description=(
-                    f"Delete {len(stale_files)} stale trace file(s) "
-                    f"older than {STALE_DAYS} days ({size_mb:.1f} MB)"
-                ),
-                reversible=False,
-                destructive=True,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="delete_stale_traces",
+                    target=str(TRACES_DIR),
+                    description=(
+                        f"Delete {len(stale_files)} stale trace file(s) "
+                        f"older than {STALE_DAYS} days ({size_mb:.1f} MB)"
+                    ),
+                    reversible=False,
+                    destructive=True,
+                )
+            )
 
         # Check for excessive file count
         if len(trace_files) >= MAX_FILES_WARN:
@@ -92,26 +93,30 @@ def get_remediation_plan() -> RemediationPlan:
             if remaining >= MAX_FILES_WARN:
                 # Need to archive old files beyond just stale
                 archive_count = remaining - MAX_FILES_WARN // 2
-                plan.actions.append(RemediationAction(
-                    action_type="archive_old_traces",
-                    target=str(TRACES_DIR),
-                    description=(
-                        f"Archive {archive_count} older trace file(s) "
-                        f"to reduce file count from {remaining} to ~{MAX_FILES_WARN // 2}"
-                    ),
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="archive_old_traces",
+                        target=str(TRACES_DIR),
+                        description=(
+                            f"Archive {archive_count} older trace file(s) "
+                            f"to reduce file count from {remaining} to ~{MAX_FILES_WARN // 2}"
+                        ),
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
                 plan.estimated_impact = "medium"
 
     except Exception as e:
-        plan.actions.append(RemediationAction(
-            action_type="error",
-            target="traces",
-            description=f"Failed to analyze traces: {e}",
-            reversible=False,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="error",
+                target="traces",
+                description=f"Failed to analyze traces: {e}",
+                reversible=False,
+                destructive=False,
+            )
+        )
 
     return plan
 
@@ -191,7 +196,7 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     remaining_files.sort(key=lambda f: f.stat().st_mtime)
 
                     # Archive beyond the warning threshold
-                    to_archive = remaining_files[:len(remaining_files) - MAX_FILES_WARN // 2]
+                    to_archive = remaining_files[: len(remaining_files) - MAX_FILES_WARN // 2]
 
                     archived_count = 0
                     for f in to_archive:
@@ -283,7 +288,10 @@ def check_traces() -> list[CheckResult]:
                 name="traces.count",
                 status=status,
                 message=message,
-                details={"file_count": file_count, "total_size_mb": round(total_size / 1024 / 1024, 2)},
+                details={
+                    "file_count": file_count,
+                    "total_size_mb": round(total_size / 1024 / 1024, 2),
+                },
             )
         )
 
@@ -338,7 +346,9 @@ def check_traces() -> list[CheckResult]:
 
         # Check for recent traces (activity indicator)
         recent_cutoff = datetime.now() - timedelta(hours=24)
-        recent_files = [f for f in trace_files if datetime.fromtimestamp(f.stat().st_mtime) > recent_cutoff]
+        recent_files = [
+            f for f in trace_files if datetime.fromtimestamp(f.stat().st_mtime) > recent_cutoff
+        ]
 
         if recent_files:
             results.append(

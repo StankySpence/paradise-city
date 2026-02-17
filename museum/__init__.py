@@ -20,10 +20,10 @@ Usage:
     charters = charter_mgr.list_charters()
 """
 
-from .guide import Guide
-from .curator import Curator, Artifact
 from .archivist import Archivist
-from .charter_manager import CharterManager, Charter
+from .charter_manager import Charter, CharterManager
+from .curator import Artifact, Curator
+from .guide import Guide
 
 __version__ = "0.1.0"
 __all__ = [

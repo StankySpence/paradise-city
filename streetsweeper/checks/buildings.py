@@ -10,18 +10,16 @@ Remediation:
 - Cannot auto-fix code issues (just provides diagnostics)
 """
 
-import importlib
 import sys
 import time
-from typing import Optional
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # All buildings in Paradise City (v3 Annexes architecture)
 # Command Annex: controltower
@@ -77,39 +75,44 @@ def get_remediation_plan() -> RemediationPlan:
         except ImportError as e:
             # Check if module was partially loaded (cached failure)
             if module_name in sys.modules:
-                plan.actions.append(RemediationAction(
-                    action_type="reload_module",
-                    target=module_name,
-                    description=(
-                        f"Reload cached failed import for '{name}' "
-                        f"(error: {str(e)[:40]})"
-                    ),
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="reload_module",
+                        target=module_name,
+                        description=(
+                            f"Reload cached failed import for '{name}' (error: {str(e)[:40]})"
+                        ),
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
             else:
                 # Module truly failed to import - diagnostic only
-                plan.actions.append(RemediationAction(
-                    action_type="diagnose_import",
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="diagnose_import",
+                        target=module_name,
+                        description=(
+                            f"Cannot auto-fix '{name}': {str(e)[:50]} "
+                            "(requires manual intervention)"
+                        ),
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
+        except Exception as e:
+            plan.actions.append(
+                RemediationAction(
+                    action_type="diagnose_error",
                     target=module_name,
                     description=(
-                        f"Cannot auto-fix '{name}': {str(e)[:50]} "
+                        f"Cannot auto-fix '{name}': {type(e).__name__}: {str(e)[:30]} "
                         "(requires manual intervention)"
                     ),
                     reversible=True,
                     destructive=False,
-                ))
-        except Exception as e:
-            plan.actions.append(RemediationAction(
-                action_type="diagnose_error",
-                target=module_name,
-                description=(
-                    f"Cannot auto-fix '{name}': {type(e).__name__}: {str(e)[:30]} "
-                    "(requires manual intervention)"
-                ),
-                reversible=True,
-                destructive=False,
-            ))
+                )
+            )
 
     if plan.actions:
         plan.estimated_impact = "medium"
@@ -163,27 +166,33 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     del sys.modules[module_name]
 
                 __import__(module_name)
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "reloaded",
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "reloaded",
+                    }
+                )
                 succeeded += 1
 
             except Exception as e:
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "failed",
-                    "error": str(e),
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "failed",
+                        "error": str(e),
+                    }
+                )
                 failed += 1
 
         elif action.action_type in ("diagnose_import", "diagnose_error"):
             # These are diagnostic-only - cannot auto-fix
-            diagnostics.append({
-                "module": action.target,
-                "issue": action.description,
-                "recommendation": "Check module for syntax errors or missing dependencies",
-            })
+            diagnostics.append(
+                {
+                    "module": action.target,
+                    "issue": action.description,
+                    "recommendation": "Check module for syntax errors or missing dependencies",
+                }
+            )
             failed += 1
 
     # Determine overall status
@@ -192,10 +201,7 @@ def remediate(dry_run: bool = False) -> RemediationResult:
 
     if diagnostic_only:
         status = RemediationStatus.PARTIAL
-        message = (
-            f"Cannot auto-fix {len(diagnostics)} building(s). "
-            "Manual intervention required."
-        )
+        message = f"Cannot auto-fix {len(diagnostics)} building(s). Manual intervention required."
     elif failed == 0:
         status = RemediationStatus.SUCCESS
         message = f"Reloaded {succeeded} building(s) successfully"

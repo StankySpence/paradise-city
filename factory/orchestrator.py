@@ -17,7 +17,6 @@ Usage:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sqlite3
 import time
@@ -43,6 +42,7 @@ def _get_slack_alerter():
     if _slack_alerter is None:
         try:
             from controltower.slack_alerter import SlackAlerter
+
             _slack_alerter = SlackAlerter()
         except ImportError:
             _slack_alerter = False  # Mark as unavailable
@@ -55,6 +55,7 @@ def _notify_slack(severity: str, title: str, message: str, context: dict = None)
     if alerter and alerter.enabled:
         try:
             from postal.slack_channel import AlertSeverity
+
             severity_map = {
                 "info": AlertSeverity.INFO,
                 "warning": AlertSeverity.WARNING,
@@ -79,6 +80,7 @@ def get_governor():
     if _governor is None:
         try:
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -91,10 +93,12 @@ def get_work_registry():
     if _work_registry is None:
         try:
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
     return _work_registry
+
 
 def get_feedback():
     """Lazily load the Feedback tracker."""
@@ -102,6 +106,7 @@ def get_feedback():
     if _feedback is None:
         try:
             from controltower.feedback import Feedback
+
             _feedback = Feedback()
         except ImportError:
             _feedback = None
@@ -114,6 +119,7 @@ def get_memory_integration():
     if _memory_integration is None:
         try:
             from factory import memory_integration
+
             _memory_integration = memory_integration
         except ImportError:
             _memory_integration = None
@@ -126,6 +132,7 @@ def get_memory_v2():
     if _memory_v2 is None:
         try:
             from memory.v2 import MemoryV2
+
             _memory_v2 = MemoryV2()
         except ImportError:
             _memory_v2 = None
@@ -137,6 +144,7 @@ def get_escalation_engine():
     global _escalation_engine
     if _escalation_engine is None:
         from escalation import EscalationEngine
+
         _escalation_engine = EscalationEngine()
     return _escalation_engine
 
@@ -175,6 +183,7 @@ class TicketStatus(Enum):
 @dataclass
 class Thresholds:
     """Loaded from config/thresholds.json"""
+
     ticket_max_minutes: int = 10
     ticket_alert_minutes: int = 5
     blocked_max_minutes: int = 5
@@ -249,10 +258,18 @@ class Ticket:
             priority=Priority[data.get("priority", "P2")],
             status=TicketStatus(data.get("status", "pending")),
             station=data.get("station"),
-            created_at=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else datetime.now(),
-            started_at=datetime.fromisoformat(data["started_at"]) if data.get("started_at") else None,
-            blocked_at=datetime.fromisoformat(data["blocked_at"]) if data.get("blocked_at") else None,
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            created_at=datetime.fromisoformat(data["created_at"])
+            if data.get("created_at")
+            else datetime.now(),
+            started_at=datetime.fromisoformat(data["started_at"])
+            if data.get("started_at")
+            else None,
+            blocked_at=datetime.fromisoformat(data["blocked_at"])
+            if data.get("blocked_at")
+            else None,
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             turns=data.get("turns", 0),
             cost=data.get("cost", 0.0),
             retries=data.get("retries", 0),
@@ -268,6 +285,7 @@ class Ticket:
     def from_file(cls, path: Path) -> "Ticket":
         """Load a ticket from a JSON file."""
         import json
+
         data = json.loads(path.read_text())
         return cls.from_dict(data)
 
@@ -294,6 +312,7 @@ class Ticket:
 # ─────────────────────────────────────────────────────────────────────────────
 # ORCHESTRATOR
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class Orchestrator:
     def __init__(self):
@@ -385,11 +404,11 @@ class Orchestrator:
         path.write_text(json.dumps(ticket_data, indent=2))
 
         # Report acceptance to Control Tower
-        self._report_to_tower(ticket.id, "plan_accepted", {
-            "plan_id": plan_id,
-            "ticket_id": ticket.id,
-            "station": primary_station
-        })
+        self._report_to_tower(
+            ticket.id,
+            "plan_accepted",
+            {"plan_id": plan_id, "ticket_id": ticket.id, "station": primary_station},
+        )
 
         return ticket
 
@@ -424,7 +443,7 @@ class Orchestrator:
                 "type": report_type,
                 "ticket_id": ticket_id,
                 "timestamp": datetime.now().isoformat(),
-                **data
+                **data,
             }
 
             # Send to Control Tower
@@ -433,7 +452,7 @@ class Orchestrator:
                 destination="controltower",
                 work_item_id=ticket_id,
                 payload=payload,
-                priority="normal"
+                priority="normal",
             )
 
         except ImportError:
@@ -441,13 +460,21 @@ class Orchestrator:
             report_dir = FACTORY_ROOT / "reports"
             report_dir.mkdir(parents=True, exist_ok=True)
 
-            report_file = report_dir / f"{ticket_id}_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-            report_file.write_text(json.dumps({
-                "ticket_id": ticket_id,
-                "report_type": report_type,
-                "timestamp": datetime.now().isoformat(),
-                "data": data
-            }, indent=2))
+            report_file = (
+                report_dir
+                / f"{ticket_id}_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+            )
+            report_file.write_text(
+                json.dumps(
+                    {
+                        "ticket_id": ticket_id,
+                        "report_type": report_type,
+                        "timestamp": datetime.now().isoformat(),
+                        "data": data,
+                    },
+                    indent=2,
+                )
+            )
 
         except Exception as e:
             # Log error but don't fail the operation
@@ -494,8 +521,9 @@ class Orchestrator:
             conflicts = registry.check_conflicts(topics)
             if conflicts:
                 print(f"WARN: Potential conflict with {conflicts[0].work_id}")
-            registry.register_work("factory", ticket_id, topics,
-                                   estimated_cost=self.thresholds.ticket_max_dollars)
+            registry.register_work(
+                "factory", ticket_id, topics, estimated_cost=self.thresholds.ticket_max_dollars
+            )
 
         ticket = Ticket(
             id=ticket_id,
@@ -508,8 +536,19 @@ class Orchestrator:
     def _extract_topics(self, description: str) -> list[str]:
         """Extract topic tags from description for conflict detection."""
         # Simple keyword extraction
-        keywords = ["auth", "login", "api", "database", "config", "test",
-                    "build", "deploy", "security", "performance", "ui"]
+        keywords = [
+            "auth",
+            "login",
+            "api",
+            "database",
+            "config",
+            "test",
+            "build",
+            "deploy",
+            "security",
+            "performance",
+            "ui",
+        ]
         desc_lower = description.lower()
         return [k for k in keywords if k in desc_lower]
 
@@ -537,10 +576,14 @@ class Orchestrator:
         active_path = active_dir / f"{ticket.id}.json"
         active_path.write_text(json.dumps(ticket.to_dict(), indent=2))
 
-        self._report_to_tower(ticket.id, "status_update", {
-            "status": "routed",
-            "station": station,
-        })
+        self._report_to_tower(
+            ticket.id,
+            "status_update",
+            {
+                "status": "routed",
+                "station": station,
+            },
+        )
 
         return station
 
@@ -566,6 +609,7 @@ class Orchestrator:
         """Report ticket event to Control Tower via Postal."""
         try:
             from postal import PostalService
+
             postal = PostalService()
             postal.send(
                 source="factory",
@@ -591,7 +635,9 @@ class Orchestrator:
         if ticket.started_at:
             elapsed = (now - ticket.started_at).total_seconds() / 60
             if elapsed > self.thresholds.ticket_max_minutes:
-                violations.append(f"TIME_EXCEEDED: {elapsed:.1f} min > {self.thresholds.ticket_max_minutes} min")
+                violations.append(
+                    f"TIME_EXCEEDED: {elapsed:.1f} min > {self.thresholds.ticket_max_minutes} min"
+                )
             elif elapsed > self.thresholds.ticket_alert_minutes:
                 violations.append(f"TIME_WARNING: {elapsed:.1f} min approaching limit")
 
@@ -603,15 +649,21 @@ class Orchestrator:
 
         # Turns threshold
         if ticket.turns > self.thresholds.worker_max_turns:
-            violations.append(f"TURNS_EXCEEDED: {ticket.turns} > {self.thresholds.worker_max_turns}")
+            violations.append(
+                f"TURNS_EXCEEDED: {ticket.turns} > {self.thresholds.worker_max_turns}"
+            )
 
         # Cost threshold
         if ticket.cost > self.thresholds.ticket_max_dollars:
-            violations.append(f"COST_EXCEEDED: ${ticket.cost:.2f} > ${self.thresholds.ticket_max_dollars:.2f}")
+            violations.append(
+                f"COST_EXCEEDED: ${ticket.cost:.2f} > ${self.thresholds.ticket_max_dollars:.2f}"
+            )
 
         # Retries threshold
         if ticket.retries > self.thresholds.worker_max_retries:
-            violations.append(f"RETRIES_EXCEEDED: {ticket.retries} > {self.thresholds.worker_max_retries}")
+            violations.append(
+                f"RETRIES_EXCEEDED: {ticket.retries} > {self.thresholds.worker_max_retries}"
+            )
 
         return violations
 
@@ -627,10 +679,9 @@ class Orchestrator:
 
         if violations:
             # Report violations to Control Tower
-            self._report_to_tower(ticket.id, "escalation", {
-                "violations": violations,
-                "ticket_data": ticket.to_dict()
-            })
+            self._report_to_tower(
+                ticket.id, "escalation", {"violations": violations, "ticket_data": ticket.to_dict()}
+            )
 
             # Also try local escalation engine for immediate action if available
             try:
@@ -640,7 +691,9 @@ class Orchestrator:
 
                 # Process each escalation
                 for esc in escalations:
-                    print(f"ESCALATION [{esc.escalation_type.value}] {ticket.id}: {esc.violation_details}")
+                    print(
+                        f"ESCALATION [{esc.escalation_type.value}] {ticket.id}: {esc.violation_details}"
+                    )
                     print(f"  -> Action: {esc.action.value}")
 
                     # Execute the action through the escalation engine
@@ -868,6 +921,7 @@ class Orchestrator:
         """Send completed ticket to TestTrack for verification."""
         try:
             from postal import PostalService
+
             postal = PostalService()
             postal.send(
                 source="factory",
@@ -878,7 +932,9 @@ class Orchestrator:
                     "ticket_id": ticket.id,
                     "description": ticket.description,
                     "station": ticket.station,
-                    "completed_at": ticket.completed_at.isoformat() if ticket.completed_at else None,
+                    "completed_at": ticket.completed_at.isoformat()
+                    if ticket.completed_at
+                    else None,
                 },
                 priority="normal",
             )
@@ -1056,6 +1112,7 @@ class Orchestrator:
 # FILE LOCKING
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class FileLock:
     """SQLite-based file locking with TTL."""
 
@@ -1081,16 +1138,13 @@ class FileLock:
 
         with sqlite3.connect(self.db_path) as conn:
             # Clean expired locks
-            conn.execute(
-                "DELETE FROM locks WHERE expires_at < ?",
-                (now.isoformat(),)
-            )
+            conn.execute("DELETE FROM locks WHERE expires_at < ?", (now.isoformat(),))
 
             # Try to insert
             try:
                 conn.execute(
                     "INSERT INTO locks (path, holder, acquired_at, expires_at) VALUES (?, ?, ?, ?)",
-                    (path, holder, now.isoformat(), expires.isoformat())
+                    (path, holder, now.isoformat(), expires.isoformat()),
                 )
                 return True
             except sqlite3.IntegrityError:
@@ -1099,10 +1153,7 @@ class FileLock:
     def release(self, path: str, holder: str) -> bool:
         """Release a lock. Returns True if released."""
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute(
-                "DELETE FROM locks WHERE path = ? AND holder = ?",
-                (path, holder)
-            )
+            cursor = conn.execute("DELETE FROM locks WHERE path = ? AND holder = ?", (path, holder))
             return cursor.rowcount > 0
 
     def is_locked(self, path: str) -> Optional[str]:
@@ -1111,7 +1162,7 @@ class FileLock:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute(
                 "SELECT holder FROM locks WHERE path = ? AND expires_at > ?",
-                (path, now.isoformat())
+                (path, now.isoformat()),
             )
             row = cursor.fetchone()
             return row[0] if row else None

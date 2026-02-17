@@ -1,8 +1,6 @@
 """Tests for Infrastructure Learning Loop."""
 
-import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 
@@ -28,7 +26,7 @@ def test_record_outcome(learning_loop):
         timestamp=datetime.now(timezone.utc),
     )
     learning_loop.record_outcome(outcome)
-    
+
     outcomes = learning_loop.get_outcomes(building="factory")
     assert len(outcomes) == 1
     assert outcomes[0].id == "OUT-001"
@@ -49,7 +47,7 @@ def test_identify_patterns(learning_loop):
             timestamp=datetime.now(timezone.utc),
         )
         learning_loop.record_outcome(outcome)
-    
+
     patterns = learning_loop.identify_patterns(building="factory")
     assert len(patterns) == 1
     assert patterns[0]["building"] == "factory"
@@ -71,7 +69,7 @@ def test_generate_recommendations(learning_loop):
             timestamp=datetime.now(timezone.utc),
         )
         learning_loop.record_outcome(outcome)
-    
+
     recs = learning_loop.generate_recommendations()
     assert len(recs) > 0
     assert any("test" in r.lower() and "low" in r.lower() for r in recs)
@@ -91,10 +89,10 @@ def test_get_outcomes_filtering(learning_loop):
             timestamp=datetime.now(timezone.utc),
         )
         learning_loop.record_outcome(outcome)
-    
+
     successes = learning_loop.get_outcomes(building="factory", success=True)
     assert len(successes) == 3  # 0, 2, 4
-    
+
     failures = learning_loop.get_outcomes(building="factory", success=False)
     assert len(failures) == 2  # 1, 3
 
@@ -111,11 +109,11 @@ def test_outcome_serialization(learning_loop):
         timestamp=datetime.now(timezone.utc),
         root_cause="test",
     )
-    
+
     d = outcome.to_dict()
     assert d["id"] == "OUT-001"
     assert isinstance(d["timestamp"], str)
-    
+
     restored = Outcome.from_dict(d)
     assert restored.id == outcome.id
     assert restored.timestamp == outcome.timestamp

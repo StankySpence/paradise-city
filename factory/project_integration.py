@@ -8,7 +8,7 @@ are working on which projects.
 
 Usage:
     from factory.project_integration import ProjectTicketIntegration
-    
+
     # Create a ticket for a specific project
     integration = ProjectTicketIntegration()
     ticket = integration.create_project_ticket(
@@ -16,17 +16,17 @@ Usage:
         description="Implement new strain tracking",
         priority="P1"
     )
-    
+
     # Get all tickets for a project
     tickets = integration.get_project_tickets("straincellar")
-    
+
     # Route work to appropriate building
     integration.route_to_building(ticket.id, "factory")
 """
+
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,11 +34,12 @@ from typing import Optional
 
 # Import ProjectRegistry
 try:
-    from controltower.projects import ProjectRegistry, Project, BUILDINGS
+    from controltower.projects import BUILDINGS, Project, ProjectRegistry
 except ImportError:
     import sys
+
     sys.path.insert(0, str(Path(__file__).parent.parent))
-    from controltower.projects import ProjectRegistry, Project, BUILDINGS
+    from controltower.projects import BUILDINGS, Project, ProjectRegistry
 
 
 # Factory paths
@@ -50,6 +51,7 @@ ORCHESTRATOR_DB = FACTORY_ROOT / "orchestrator.db"
 @dataclass
 class ProjectTicket:
     """A ticket with project context."""
+
     id: str
     description: str
     project: str  # Project name
@@ -75,7 +77,7 @@ class ProjectTicket:
 class ProjectTicketIntegration:
     """
     Integrates Project Registry with Factory tickets.
-    
+
     Provides:
     - Creating tickets linked to projects
     - Tracking which buildings work on which projects
@@ -158,8 +160,7 @@ class ProjectTicketIntegration:
         # Update project registry
         self.project_registry.add_ticket_to_project(project_name, ticket_id)
         self.project_registry.update_project_buildings(
-            project_name, 
-            list(set(project.active_buildings + [building]))
+            project_name, list(set(project.active_buildings + [building]))
         )
 
         return ticket
@@ -175,47 +176,49 @@ class ProjectTicketIntegration:
         """Save ticket to Factory filesystem."""
         pending_dir = TICKETS_DIR / "pending"
         pending_dir.mkdir(parents=True, exist_ok=True)
-        
+
         ticket_path = pending_dir / f"{ticket.id}.json"
         ticket_path.write_text(json.dumps(ticket.to_dict(), indent=2))
 
     def get_project_tickets(self, project_name: str) -> list[ProjectTicket]:
         """Get all tickets for a project."""
         tickets = []
-        
+
         # Check all ticket directories
         for subdir in ["pending", "active", "blocked", "suspended"]:
             dir_path = TICKETS_DIR / subdir
             if not dir_path.exists():
                 continue
-            
+
             for ticket_file in dir_path.glob("*.json"):
                 try:
                     data = json.loads(ticket_file.read_text())
                     if data.get("metadata", {}).get("project") == project_name:
-                        tickets.append(ProjectTicket(
-                            id=data["id"],
-                            description=data["description"],
-                            project=data["metadata"].get("project", "unknown"),
-                            building=data.get("building") or data["metadata"].get("building"),
-                            priority=data.get("priority", "P2"),
-                            status=data.get("status", "pending"),
-                            created_at=data.get("created_at", ""),
-                            metadata=data.get("metadata", {}),
-                        ))
+                        tickets.append(
+                            ProjectTicket(
+                                id=data["id"],
+                                description=data["description"],
+                                project=data["metadata"].get("project", "unknown"),
+                                building=data.get("building") or data["metadata"].get("building"),
+                                priority=data.get("priority", "P2"),
+                                status=data.get("status", "pending"),
+                                created_at=data.get("created_at", ""),
+                                metadata=data.get("metadata", {}),
+                            )
+                        )
                 except (json.JSONDecodeError, KeyError):
                     continue
-        
+
         return sorted(tickets, key=lambda t: t.created_at, reverse=True)
 
     def route_to_building(self, ticket_id: str, building: str) -> bool:
         """
         Route a ticket to a specific building.
-        
+
         Args:
             ticket_id: The ticket ID
             building: Target building
-            
+
         Returns:
             True if successful
         """
@@ -232,29 +235,28 @@ class ProjectTicketIntegration:
                     data["metadata"] = data.get("metadata", {})
                     data["metadata"]["building"] = building
                     data["metadata"]["routed_at"] = datetime.now(timezone.utc).isoformat()
-                    
+
                     ticket_path.write_text(json.dumps(data, indent=2))
-                    
+
                     # Update project if linked
                     project_name = data.get("metadata", {}).get("project")
                     if project_name:
                         project = self.project_registry.get_project(project_name)
                         if project:
                             self.project_registry.update_project_buildings(
-                                project_name,
-                                list(set(project.active_buildings + [building]))
+                                project_name, list(set(project.active_buildings + [building]))
                             )
-                    
+
                     return True
                 except (json.JSONDecodeError, KeyError):
                     continue
-        
+
         return False
 
     def get_building_workload(self, building: str) -> dict:
         """
         Get workload information for a building.
-        
+
         Returns:
             Dict with project breakdown and ticket counts
         """
@@ -263,24 +265,26 @@ class ProjectTicketIntegration:
 
         project_counts = {}
         total_tickets = 0
-        
+
         for subdir in ["pending", "active", "blocked"]:
             dir_path = TICKETS_DIR / subdir
             if not dir_path.exists():
                 continue
-            
+
             for ticket_file in dir_path.glob("*.json"):
                 try:
                     data = json.loads(ticket_file.read_text())
-                    ticket_building = data.get("building") or data.get("metadata", {}).get("building")
-                    
+                    ticket_building = data.get("building") or data.get("metadata", {}).get(
+                        "building"
+                    )
+
                     if ticket_building == building:
                         project = data.get("metadata", {}).get("project", "unknown")
                         project_counts[project] = project_counts.get(project, 0) + 1
                         total_tickets += 1
                 except (json.JSONDecodeError, KeyError):
                     continue
-        
+
         return {
             "building": building,
             "total_tickets": total_tickets,
@@ -290,19 +294,19 @@ class ProjectTicketIntegration:
     def get_work_summary(self) -> dict:
         """
         Get summary of all work across all projects and buildings.
-        
+
         Returns:
             Dict with projects, buildings, and ticket statistics
         """
         projects = self.project_registry.list_active_projects()
-        
+
         summary = {
             "total_projects": len(projects),
             "total_tickets": 0,
             "projects": {},
             "buildings": {b: {"tickets": 0, "projects": []} for b in BUILDINGS.keys()},
         }
-        
+
         for project in projects:
             tickets = self.get_project_tickets(project.name)
             summary["total_tickets"] += len(tickets)
@@ -311,21 +315,21 @@ class ProjectTicketIntegration:
                 "ticket_count": len(tickets),
                 "buildings": project.active_buildings or project.primary_buildings,
             }
-            
+
             # Update building stats
-            for building in (project.active_buildings or project.primary_buildings):
+            for building in project.active_buildings or project.primary_buildings:
                 if building in summary["buildings"]:
                     summary["buildings"][building]["tickets"] += len(tickets)
                     if project.name not in summary["buildings"][building]["projects"]:
                         summary["buildings"][building]["projects"].append(project.name)
-        
+
         return summary
 
 
 def main():
     """CLI for Project-Factory integration."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Factory Project Integration")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -385,7 +389,7 @@ def main():
         if "error" in workload:
             print(f"✗ {workload['error']}")
             return 1
-        
+
         print(f"\n  Workload for {args.building}:")
         print(f"  {'-' * 50}")
         print(f"  Total tickets: {workload['total_tickets']}")
@@ -398,17 +402,19 @@ def main():
     elif args.command == "summary":
         summary = integration.get_work_summary()
         print(f"\n{'=' * 60}")
-        print(f" FACTORY WORK SUMMARY")
+        print(" FACTORY WORK SUMMARY")
         print(f"{'=' * 60}")
         print(f"\n  Active Projects: {summary['total_projects']}")
         print(f"  Total Tickets: {summary['total_tickets']}")
-        
-        print(f"\n  📊 PROJECT BREAKDOWN")
+
+        print("\n  📊 PROJECT BREAKDOWN")
         print(f"  {'-' * 50}")
         for name, info in sorted(summary["projects"].items()):
-            print(f"    {name:<20} {info['ticket_count']:>3} tickets  [{', '.join(info['buildings'])}]")
-        
-        print(f"\n  🏢 BUILDING WORKLOAD")
+            print(
+                f"    {name:<20} {info['ticket_count']:>3} tickets  [{', '.join(info['buildings'])}]"
+            )
+
+        print("\n  🏢 BUILDING WORKLOAD")
         print(f"  {'-' * 50}")
         for name, info in sorted(summary["buildings"].items(), key=lambda x: -x[1]["tickets"]):
             if info["tickets"] > 0:

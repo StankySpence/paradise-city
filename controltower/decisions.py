@@ -93,9 +93,7 @@ class Decision:
             status=DecisionStatus(data["status"]),
             created_at=datetime.fromisoformat(data["created_at"]),
             decided_at=(
-                datetime.fromisoformat(data["decided_at"])
-                if data.get("decided_at")
-                else None
+                datetime.fromisoformat(data["decided_at"]) if data.get("decided_at") else None
             ),
             decided_by=data.get("decided_by"),
         )
@@ -113,9 +111,7 @@ class Decision:
             swarm_id=row["swarm_id"],
             status=DecisionStatus(row["status"]),
             created_at=datetime.fromisoformat(row["created_at"]),
-            decided_at=(
-                datetime.fromisoformat(row["decided_at"]) if row["decided_at"] else None
-            ),
+            decided_at=(datetime.fromisoformat(row["decided_at"]) if row["decided_at"] else None),
             decided_by=row["decided_by"],
         )
 
@@ -173,9 +169,7 @@ class DecisionEngine:
                           ~/.autonomous/paradise-city/controltower/decisions/
         """
         self.db_path = Path(db_path) if db_path else self.DEFAULT_DB_PATH
-        self.decisions_dir = (
-            Path(decisions_dir) if decisions_dir else self.DEFAULT_DECISIONS_DIR
-        )
+        self.decisions_dir = Path(decisions_dir) if decisions_dir else self.DEFAULT_DECISIONS_DIR
         self._ensure_directories()
         self._init_db()
 
@@ -425,9 +419,7 @@ python decisions.py reject --decision {0} --reason "Your reasoning"
             )
 
         now = datetime.now()
-        status = (
-            DecisionStatus.AUTO_APPROVED if by == "auto" else DecisionStatus.APPROVED
-        )
+        status = DecisionStatus.AUTO_APPROVED if by == "auto" else DecisionStatus.APPROVED
 
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
@@ -766,33 +758,23 @@ Examples:
         required=True,
         help='JSON array of options: [{"label": "A", "description": "..."}]',
     )
-    create_parser.add_argument(
-        "--context", "-c", default="{}", help="JSON context object"
-    )
+    create_parser.add_argument("--context", "-c", default="{}", help="JSON context object")
     create_parser.add_argument("--swarm", help="Swarm ID if from swarm")
 
     # from-swarm command
-    swarm_parser = subparsers.add_parser(
-        "from-swarm", help="Create decision from swarm synthesis"
-    )
+    swarm_parser = subparsers.add_parser("from-swarm", help="Create decision from swarm synthesis")
     swarm_parser.add_argument("--swarm", "-s", required=True, help="Swarm ID")
 
     # approve command
     approve_parser = subparsers.add_parser("approve", help="Approve a decision")
     approve_parser.add_argument("--decision", "-d", required=True, help="Decision ID")
-    approve_parser.add_argument(
-        "--choice", "-c", required=True, help="Chosen option label"
-    )
-    approve_parser.add_argument(
-        "--reason", "-r", required=True, help="Reasoning for choice"
-    )
+    approve_parser.add_argument("--choice", "-c", required=True, help="Chosen option label")
+    approve_parser.add_argument("--reason", "-r", required=True, help="Reasoning for choice")
 
     # reject command
     reject_parser = subparsers.add_parser("reject", help="Reject a decision")
     reject_parser.add_argument("--decision", "-d", required=True, help="Decision ID")
-    reject_parser.add_argument(
-        "--reason", "-r", required=True, help="Reason for rejection"
-    )
+    reject_parser.add_argument("--reason", "-r", required=True, help="Reason for rejection")
 
     # pending command
     subparsers.add_parser("pending", help="List pending decisions")
@@ -865,9 +847,7 @@ Examples:
             for d in decisions:
                 swarm_marker = f" [Swarm: {d.swarm_id}]" if d.swarm_id else ""
                 print(f"  {d.decision_id}: {d.title}{swarm_marker}")
-                print(
-                    f"    Options: {', '.join(o.get('label', '?') for o in d.options)}"
-                )
+                print(f"    Options: {', '.join(o.get('label', '?') for o in d.options)}")
                 print(f"    Created: {d.created_at.strftime('%Y-%m-%d %H:%M')}")
                 print()
         else:

@@ -11,12 +11,10 @@ The Coordinator oversees execution plan review and building coordination:
 """
 
 import asyncio
-import json
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from pathlib import Path
-from typing import Any, Callable, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 # Import performance profiling
 try:
@@ -26,7 +24,9 @@ except ImportError:
     def profile_function(name=None):
         def decorator(func):
             return func
+
         return decorator
+
 
 if TYPE_CHECKING:
     from controltower.planner import ExecutionPlan
@@ -63,56 +63,56 @@ class Coordinator:
         self.quality_checks = []
         self._status_update_queue: asyncio.Queue = None
         self._status_update_task: Optional[asyncio.Task] = None
-    
+
     async def _process_status_updates(self):
         """Background task to process status updates asynchronously."""
         while True:
             try:
                 update = await self._status_update_queue.get()
-                
+
                 # Process the status update
                 plan_id = update.get("plan_id")
                 status = update.get("status")
                 details = update.get("details", {})
-                
+
                 if plan_id in self.active_plans:
                     plan = self.active_plans[plan_id]
                     # Update plan status
                     if hasattr(plan, "status"):
                         plan.status = status
-                    
+
                     # Log the update
                     print(f"[Coordinator] Status update for {plan_id}: {status}")
-                
+
                 self._status_update_queue.task_done()
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 print(f"[Coordinator] Error processing status update: {e}")
-    
+
     def start_async_updates(self):
         """Start the async status update processor."""
         if self._status_update_queue is None:
             self._status_update_queue = asyncio.Queue()
-        
+
         if self._status_update_task is None or self._status_update_task.done():
             try:
                 loop = asyncio.get_event_loop()
             except RuntimeError:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-            
+
             self._status_update_task = loop.create_task(self._process_status_updates())
-    
+
     def stop_async_updates(self):
         """Stop the async status update processor."""
         if self._status_update_task and not self._status_update_task.done():
             self._status_update_task.cancel()
-    
+
     def queue_status_update(self, plan_id: str, status: str, details: Optional[dict] = None):
         """
         Queue a status update for async processing.
-        
+
         Args:
             plan_id: ID of the plan to update
             status: New status value
@@ -120,14 +120,14 @@ class Coordinator:
         """
         if self._status_update_queue is None:
             self.start_async_updates()
-        
+
         update = {
             "plan_id": plan_id,
             "status": status,
             "details": details or {},
             "timestamp": datetime.now().isoformat(),
         }
-        
+
         try:
             # Try to put in queue without blocking
             self._status_update_queue.put_nowait(update)
@@ -142,7 +142,7 @@ class Coordinator:
         suggestions = []
         stations = []
         current_iter = plan.current_iteration
-        
+
         if current_iter < MIN_ITERATIONS:
             remaining = MIN_ITERATIONS - current_iter
             return CoordinatorReview(
@@ -198,7 +198,7 @@ class Coordinator:
         if output.get("errors"):
             return CoordinatorReview(
                 decision=ReviewDecision.REFIRE,
-                reason=f"Output has errors",
+                reason="Output has errors",
                 suggestions=["Fix errors"],
                 stations_to_involve=[station],
                 estimated_iterations_remaining=1,
@@ -215,19 +215,21 @@ class Coordinator:
         """Coordinate station assignments for an ExecutionPlan."""
         assignments = []
         for i, phase in enumerate(plan.phases):
-            assignments.append({
-                "phase": i + 1,
-                "name": phase.get("name", f"Phase {i+1}"),
-                "station": self._phase_to_station(phase),
-                "heat": heat,
-            })
+            assignments.append(
+                {
+                    "phase": i + 1,
+                    "name": phase.get("name", f"Phase {i + 1}"),
+                    "station": self._phase_to_station(phase),
+                    "heat": heat,
+                }
+            )
         return assignments
 
     @profile_function("coordinator.coordinate_buildings")
     def coordinate_buildings(self, plan: "ExecutionPlan") -> dict:
         """
         Coordinate which buildings are needed for an ExecutionPlan.
-        
+
         Returns dict with:
         - primary_building: Main building for execution (usually Factory)
         - supporting_buildings: Other buildings that may be needed
@@ -236,29 +238,29 @@ class Coordinator:
         primary = "factory"
         supporting = []
         notes = []
-        
+
         # Analyze phases to determine building needs
         for phase in plan.phases:
             phase_text = f"{phase.get('name', '')} {phase.get('description', '')}".lower()
-            
+
             # Check for test track needs
             if any(word in phase_text for word in ["test", "verify", "validate", "check"]):
                 if "testtrack" not in supporting:
                     supporting.append("testtrack")
                     notes.append("Test Track needed for verification phases")
-            
+
             # Check for repair shop needs
             if any(word in phase_text for word in ["fix", "debug", "repair", "diagnose"]):
                 if "repairshop" not in supporting:
                     supporting.append("repairshop")
                     notes.append("Repair Shop may be needed for debugging")
-            
+
             # Check for library needs
             if any(word in phase_text for word in ["research", "document", "learn", "study"]):
                 if "library" not in supporting:
                     supporting.append("library")
                     notes.append("Library needed for research phases")
-        
+
         return {
             "primary_building": primary,
             "supporting_buildings": supporting,
@@ -270,7 +272,7 @@ class Coordinator:
     def allocate_resources(self, plan: "ExecutionPlan") -> dict:
         """
         Allocate resources (time, cost, tokens) for an ExecutionPlan.
-        
+
         Returns dict with:
         - estimated_time_minutes: Total estimated time
         - estimated_cost_dollars: Total estimated cost
@@ -281,39 +283,41 @@ class Coordinator:
         BASE_TIME_PER_PHASE = 5  # minutes
         BASE_COST_PER_MINUTE = 0.03  # dollars
         BASE_TOKENS_PER_PHASE = 2000
-        
+
         total_time = 0
         total_cost = 0.0
         total_tokens = 0
         breakdown = []
-        
+
         for i, phase in enumerate(plan.phases):
             # Estimate based on phase complexity
             phase_text = f"{phase.get('name', '')} {phase.get('description', '')}".lower()
-            
+
             # Complexity multiplier
             multiplier = 1.0
             if any(word in phase_text for word in ["complex", "advanced", "integrate"]):
                 multiplier = 2.0
             elif any(word in phase_text for word in ["simple", "basic", "quick"]):
                 multiplier = 0.5
-            
+
             phase_time = int(BASE_TIME_PER_PHASE * multiplier)
             phase_cost = round(phase_time * BASE_COST_PER_MINUTE, 2)
             phase_tokens = int(BASE_TOKENS_PER_PHASE * multiplier)
-            
+
             total_time += phase_time
             total_cost += phase_cost
             total_tokens += phase_tokens
-            
-            breakdown.append({
-                "phase": i + 1,
-                "name": phase.get("name", f"Phase {i+1}"),
-                "estimated_time_minutes": phase_time,
-                "estimated_cost_dollars": phase_cost,
-                "estimated_tokens": phase_tokens,
-            })
-        
+
+            breakdown.append(
+                {
+                    "phase": i + 1,
+                    "name": phase.get("name", f"Phase {i + 1}"),
+                    "estimated_time_minutes": phase_time,
+                    "estimated_cost_dollars": phase_cost,
+                    "estimated_tokens": phase_tokens,
+                }
+            )
+
         return {
             "estimated_time_minutes": total_time,
             "estimated_cost_dollars": round(total_cost, 2),
@@ -337,6 +341,7 @@ class Coordinator:
 
 
 _coordinator = None
+
 
 def get_coordinator() -> Coordinator:
     global _coordinator

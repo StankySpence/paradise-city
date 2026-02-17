@@ -39,7 +39,7 @@ import logging
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -55,9 +55,9 @@ DEFAULT_PROFILE = "reflection"
 
 # Scope → mode mapping (from reflection.json swarm profile)
 SCOPE_MODES = {
-    "arch": [51],       # arch-reviewer
-    "health": [52],     # health-reviewer
-    "code": [53],       # code-reviewer
+    "arch": [51],  # arch-reviewer
+    "health": [52],  # health-reviewer
+    "code": [53],  # code-reviewer
     "full": [51, 52, 53],
 }
 
@@ -73,9 +73,11 @@ SCOPE_ROLES = {
 # Result dataclass
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ReflectionResult:
     """Result of a reflection run."""
+
     reflection_id: str = ""
     timestamp: str = ""
     scope: str = "full"
@@ -114,6 +116,7 @@ class ReflectionResult:
 # Policy loader
 # ---------------------------------------------------------------------------
 
+
 def _load_policy() -> dict:
     """Load reflection policy from config."""
     try:
@@ -148,6 +151,7 @@ def _save_state(state: dict) -> None:
 # ReflectionRunner
 # ---------------------------------------------------------------------------
 
+
 class ReflectionRunner:
     """
     Orchestrates reflection analysis and submits proposals to Control Tower.
@@ -165,6 +169,7 @@ class ReflectionRunner:
     ):
         if proposals_mgr is None:
             from controltower.proposals import ProposalManager
+
             proposals_mgr = ProposalManager()
 
         self.proposals = proposals_mgr
@@ -215,10 +220,13 @@ class ReflectionRunner:
                 except (ValueError, TypeError):
                     pass
 
-        self._publish("reflection.started", {
-            "reflection_id": result.reflection_id,
-            "scope": scope,
-        })
+        self._publish(
+            "reflection.started",
+            {
+                "reflection_id": result.reflection_id,
+                "scope": scope,
+            },
+        )
 
         # 2. Run swarm
         try:
@@ -227,10 +235,13 @@ class ReflectionRunner:
             msg = f"Swarm failed: {exc}"
             logger.error(msg)
             result.errors.append(msg)
-            self._publish("reflection.failed", {
-                "reflection_id": result.reflection_id,
-                "error": str(exc),
-            })
+            self._publish(
+                "reflection.failed",
+                {
+                    "reflection_id": result.reflection_id,
+                    "error": str(exc),
+                },
+            )
             return result
 
         # 3. Collect agent outputs
@@ -241,10 +252,13 @@ class ReflectionRunner:
 
         if not result.agent_outputs:
             result.errors.append("No agent outputs received")
-            self._publish("reflection.failed", {
-                "reflection_id": result.reflection_id,
-                "error": "no_agent_outputs",
-            })
+            self._publish(
+                "reflection.failed",
+                {
+                    "reflection_id": result.reflection_id,
+                    "error": "no_agent_outputs",
+                },
+            )
             return result
 
         # 4. Parse proposals from agent outputs
@@ -269,7 +283,8 @@ class ReflectionRunner:
         if dry_run:
             logger.info(
                 "[DRY RUN] Would submit %d proposals (%d dupes skipped)",
-                len(unique), result.duplicates_skipped,
+                len(unique),
+                result.duplicates_skipped,
             )
             return result
 
@@ -288,36 +303,46 @@ class ReflectionRunner:
                 result.proposal_ids.append(proposal_id)
 
                 # Publish Grid event
-                self._publish("proposal.submitted", {
-                    "proposal_id": proposal_id,
-                    "agent_id": f"reflection-{prop.get('role', 'unknown')}",
-                    "source_building": "controltower",
-                    "type": prop.get("type", "improvement"),
-                    "title": prop.get("title", "Untitled proposal"),
-                    "priority": prop.get("priority", "P2"),
-                })
+                self._publish(
+                    "proposal.submitted",
+                    {
+                        "proposal_id": proposal_id,
+                        "agent_id": f"reflection-{prop.get('role', 'unknown')}",
+                        "source_building": "controltower",
+                        "type": prop.get("type", "improvement"),
+                        "title": prop.get("title", "Untitled proposal"),
+                        "priority": prop.get("priority", "P2"),
+                    },
+                )
 
             except Exception as exc:
                 logger.error("Failed to submit proposal '%s': %s", prop.get("title"), exc)
                 result.errors.append(f"Submit failed: {prop.get('title')}: {exc}")
 
         # 7. Update state
-        _save_state({
-            "last_run_at": result.timestamp,
-            "last_reflection_id": result.reflection_id,
-            "last_scope": scope,
-            "proposals_submitted": len(result.proposal_ids),
-        })
+        _save_state(
+            {
+                "last_run_at": result.timestamp,
+                "last_reflection_id": result.reflection_id,
+                "last_scope": scope,
+                "proposals_submitted": len(result.proposal_ids),
+            }
+        )
 
-        self._publish("reflection.completed", {
-            "reflection_id": result.reflection_id,
-            "proposals_submitted": len(result.proposal_ids),
-            "duplicates_skipped": result.duplicates_skipped,
-        })
+        self._publish(
+            "reflection.completed",
+            {
+                "reflection_id": result.reflection_id,
+                "proposals_submitted": len(result.proposal_ids),
+                "duplicates_skipped": result.duplicates_skipped,
+            },
+        )
 
         logger.info(
             "Reflection %s complete: %d proposals submitted, %d dupes skipped",
-            result.reflection_id, len(result.proposal_ids), result.duplicates_skipped,
+            result.reflection_id,
+            len(result.proposal_ids),
+            result.duplicates_skipped,
         )
 
         return result
@@ -415,9 +440,9 @@ class ReflectionRunner:
         """Extract JSON array of proposals from output text."""
         # Find JSON array in output
         patterns = [
-            r'```json\s*(\[.*?\])\s*```',    # fenced code block
-            r'```\s*(\[.*?\])\s*```',          # generic code block
-            r'(\[\s*\{.*?\}\s*\])',             # bare JSON array
+            r"```json\s*(\[.*?\])\s*```",  # fenced code block
+            r"```\s*(\[.*?\])\s*```",  # generic code block
+            r"(\[\s*\{.*?\}\s*\])",  # bare JSON array
         ]
 
         for pattern in patterns:
@@ -559,15 +584,22 @@ class ReflectionRunner:
             "topic": topic,
         }
         # Try to get due memories if memory is available
-        if hasattr(self, '_memory') and self._memory:
+        if hasattr(self, "_memory") and self._memory:
             try:
-                ctx["due_memories"] = self._memory.get_due() if hasattr(self._memory, 'get_due') else []
-                ctx["memories"] = self._memory.search(topic or "reflection") if hasattr(self._memory, 'search') else []
+                ctx["due_memories"] = (
+                    self._memory.get_due() if hasattr(self._memory, "get_due") else []
+                )
+                ctx["memories"] = (
+                    self._memory.search(topic or "reflection")
+                    if hasattr(self._memory, "search")
+                    else []
+                )
             except Exception:
                 pass
         # Try to get patterns from factory protocol
         try:
             from factory.protocol import get_top_recipes
+
             ctx["patterns"] = get_top_recipes(limit=5)
         except Exception:
             pass
@@ -618,8 +650,8 @@ class ReflectionRunner:
         for line in synthesis.split("\n"):
             line = line.strip()
             # Match numbered lists
-            if re.match(r'^\d+\.', line):
-                lesson = re.sub(r'^\d+\.\s*', '', line)
+            if re.match(r"^\d+\.", line):
+                lesson = re.sub(r"^\d+\.\s*", "", line)
                 if len(lesson) > 10:  # Skip short lines
                     lessons.append(lesson)
             # Match bullet points
@@ -632,14 +664,14 @@ class ReflectionRunner:
 
     def _review_memories(self, due: list[dict]) -> int:
         """Review due memories (backward compatibility)."""
-        if not hasattr(self, '_memory') or not self._memory:
+        if not hasattr(self, "_memory") or not self._memory:
             return 0
 
         reinforced = 0
         for mem in due:
             try:
                 mem_id = mem.get("id") if isinstance(mem, dict) else mem
-                if mem_id and hasattr(self._memory, 'review'):
+                if mem_id and hasattr(self._memory, "review"):
                     self._memory.review(mem_id)
                     reinforced += 1
             except Exception:
@@ -648,7 +680,7 @@ class ReflectionRunner:
 
     def _store_special(self, result) -> Optional[str]:
         """Store special reflection result (backward compatibility)."""
-        if not result or not hasattr(result, 'synthesis'):
+        if not result or not hasattr(result, "synthesis"):
             return None
 
         synthesis = result.synthesis
@@ -657,21 +689,22 @@ class ReflectionRunner:
 
         try:
             from factory.protocol import create_special
+
             return create_special(synthesis)
         except Exception:
             return None
 
     def _store_lessons(self, lessons: list[str], reflection_id: str) -> None:
         """Store lessons (backward compatibility)."""
-        if not hasattr(self, '_memory') or not self._memory:
+        if not hasattr(self, "_memory") or not self._memory:
             return
 
         for lesson in lessons[:5]:  # Cap at 5
             try:
-                if hasattr(self._memory, 'add'):
+                if hasattr(self._memory, "add"):
                     self._memory.add(
                         content=lesson,
-                        metadata={"source": "reflection", "reflection_id": reflection_id}
+                        metadata={"source": "reflection", "reflection_id": reflection_id},
                     )
             except Exception:
                 pass
@@ -702,7 +735,9 @@ class ReflectionRunner:
 
         return "\n\n".join(parts) if parts else "Reflection completed with no valid outputs."
 
-    async def reflect(self, dry_run: bool = False, topic: str = None, depth: int = 1) -> "ReflectionResult":
+    async def reflect(
+        self, dry_run: bool = False, topic: str = None, depth: int = 1
+    ) -> "ReflectionResult":
         """Run reflection cycle (backward compatibility)."""
         result = ReflectionResult(
             reflection_id=f"REFLECT-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
@@ -727,15 +762,15 @@ class ReflectionRunner:
 
             # Collect agent outputs
             agent_outputs = {}
-            if hasattr(swarm_result, 'agents'):
+            if hasattr(swarm_result, "agents"):
                 for agent in swarm_result.agents:
-                    if hasattr(agent, 'result') and hasattr(agent, 'role'):
+                    if hasattr(agent, "result") and hasattr(agent, "role"):
                         agent_outputs[agent.role] = agent.result
 
             result.agent_outputs = agent_outputs
 
             # Get synthesis
-            if hasattr(swarm_result, 'synthesis'):
+            if hasattr(swarm_result, "synthesis"):
                 result.synthesis = swarm_result.synthesis
             else:
                 result.synthesis = self._fallback_synthesis(agent_outputs)
@@ -751,17 +786,23 @@ class ReflectionRunner:
             result.memories_reinforced = self._review_memories(ctx.get("due_memories", []))
 
             # Publish completed event
-            self._publish("reflection.completed", {
-                "reflection_id": result.reflection_id,
-                "special_id": result.special_id,
-            })
+            self._publish(
+                "reflection.completed",
+                {
+                    "reflection_id": result.reflection_id,
+                    "special_id": result.special_id,
+                },
+            )
 
         except Exception as e:
             result.synthesis = f"[Reflection failed: {e}]"
-            self._publish("reflection.failed", {
-                "reflection_id": result.reflection_id,
-                "error": str(e),
-            })
+            self._publish(
+                "reflection.failed",
+                {
+                    "reflection_id": result.reflection_id,
+                    "error": str(e),
+                },
+            )
 
         return result
 
@@ -772,7 +813,7 @@ class ReflectionRunner:
     def _publish(self, topic: str, data: dict) -> None:
         """Publish a Grid event (best-effort)."""
         # Use instance _grid if available (for testing)
-        if hasattr(self, '_grid') and self._grid:
+        if hasattr(self, "_grid") and self._grid:
             try:
                 self._grid.publish_sync(topic, data)
                 return
@@ -782,6 +823,7 @@ class ReflectionRunner:
         # Fall back to global grid
         try:
             from controltower.grid import get_grid
+
             grid = get_grid()
             if grid:
                 grid.publish_sync(topic, data)
@@ -818,6 +860,7 @@ ReflectionAgent = ReflectionRunner
 # CLI
 # ---------------------------------------------------------------------------
 
+
 def _cli():
     """CLI for reflection runner operations."""
     import argparse
@@ -831,7 +874,8 @@ def _cli():
     # run
     run_cmd = sub.add_parser("run", help="Run reflection analysis")
     run_cmd.add_argument(
-        "--scope", "-s",
+        "--scope",
+        "-s",
         choices=["full", "arch", "health", "code"],
         default="full",
         help="Reflection scope (default: full)",
@@ -872,15 +916,17 @@ def _cli():
         print(f"\n  Pending proposals: {info['pending_proposals']}")
 
     elif args.command == "run":
-        result = asyncio.run(runner.run(
-            scope=args.scope,
-            force=args.force,
-            dry_run=args.dry_run,
-        ))
+        result = asyncio.run(
+            runner.run(
+                scope=args.scope,
+                force=args.force,
+                dry_run=args.dry_run,
+            )
+        )
 
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(result.summary())
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
 
         if result.proposal_ids:
             print("\nSubmitted proposals:")

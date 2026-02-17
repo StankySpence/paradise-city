@@ -20,15 +20,15 @@ Usage:
     tools = registry.find_by_capability("code_search")
 """
 
+from .briefing import Briefing, BriefingAssembler, BriefingPacket
 from .dispatch import DispatchBoard, WorkItem
-from .briefing import BriefingAssembler, Briefing, BriefingPacket
-from .tool_contention import ToolLock, ToolQueue, ContentionMonitor, ContentionPolicy
+from .tool_contention import ContentionMonitor, ContentionPolicy, ToolLock, ToolQueue
 from .tool_discovery import (
-    ToolRegistry,
-    ToolWatcher,
     ToolCapability,
-    ToolStatus,
     ToolCategory,
+    ToolRegistry,
+    ToolStatus,
+    ToolWatcher,
     get_tool_registry,
     get_tool_watcher,
 )

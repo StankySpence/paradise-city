@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from museum.cartographer_base import (
-    CartographerBase,
     BuildingStructure,
+    CartographerBase,
     simple_box,
     simple_subway_map,
     subway_connection_map,
@@ -22,10 +22,10 @@ class LabCartographer(CartographerBase):
     def scan(self) -> BuildingStructure:
         files = self.scan_python_files()
         modules = self.scan_modules()
-        
+
         # Lab-specific workflows
         workflows = ["discover", "scan", "experiment", "analyze"]
-        
+
         # Check for specific components
         if (self.building_path / "experiments").exists():
             workflows.append("experiment_management")
@@ -37,7 +37,7 @@ class LabCartographer(CartographerBase):
             workflows.append("data_analysis")
         if (self.building_path / "notebooks").exists():
             workflows.append("notebook_integration")
-        
+
         # Scan connections between modules
         connections = {}
         for f in files:
@@ -47,7 +47,7 @@ class LabCartographer(CartographerBase):
                 local = [i for i in imps if any(i in x for x in files)]
                 if local:
                     connections[Path(f).stem] = local
-        
+
         # Collect metadata
         metadata = {
             "building": "lab",
@@ -67,22 +67,22 @@ class LabCartographer(CartographerBase):
 
     def map(self) -> str:
         s = self.structure
-        
+
         # Build map content
         content_lines = [
             f"files: {len(s.files)} total",
         ]
-        
+
         if s.files:
             content_lines.append("  " + ", ".join(s.files[:6]))
             if len(s.files) > 6:
                 content_lines.append(f"  ...and {len(s.files) - 6} more")
-        
+
         content_lines.append("")
         content_lines.append(f"workflows: {', '.join(s.workflows[:5])}")
         if len(s.workflows) > 5:
             content_lines.append(f"  ...and {len(s.workflows) - 5} more")
-        
+
         lines = simple_box("Lab", content_lines, 55)
         return "\n".join(lines)
 

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_flow
+from museum.cartographer_base import BuildingStructure, CartographerBase, simple_box, simple_flow
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -22,12 +22,12 @@ class CustomsCartographer(CartographerBase):
 
         # Core modules in Customs
         core_modules = [
-            "routing",      # Task-to-model routing
-            "models",       # Model registry
-            "availability", # Model availability checks
+            "routing",  # Task-to-model routing
+            "models",  # Model registry
+            "availability",  # Model availability checks
             "tier_escalation",  # Tier escalation logic
-            "quality",      # Quality gates
-            "human_review", # Human-in-the-loop
+            "quality",  # Quality gates
+            "human_review",  # Human-in-the-loop
             "integration",  # Integration with Factory
         ]
 

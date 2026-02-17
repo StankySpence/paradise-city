@@ -27,7 +27,6 @@ USAGE:
     python -m postal.socket_listener start --verbose
 """
 
-import asyncio
 import json
 import logging
 import os
@@ -42,6 +41,7 @@ from typing import Callable, Optional
 try:
     from slack_bolt import App
     from slack_bolt.adapter.socket_mode import SocketModeHandler
+
     BOLT_AVAILABLE = True
 except ImportError:
     BOLT_AVAILABLE = False
@@ -52,6 +52,7 @@ except ImportError:
 @dataclass
 class InteractionEvent:
     """A Slack interaction event."""
+
     event_type: str  # button_click, message, mention, command
     action_id: Optional[str] = None
     user_id: Optional[str] = None
@@ -91,7 +92,11 @@ class SocketListener:
 
         # Load tokens
         self.app_token = app_token or self._load_token("SLACK_APP_TOKEN")
-        self.bot_token = bot_token or self._load_token("SLACK_BOT_POSTAL") or self._load_token("SLACK_MCP_XOXP_TOKEN")
+        self.bot_token = (
+            bot_token
+            or self._load_token("SLACK_BOT_POSTAL")
+            or self._load_token("SLACK_MCP_XOXP_TOKEN")
+        )
 
         self.enabled = bool(self.app_token and self.bot_token)
 
@@ -224,13 +229,17 @@ class SocketListener:
             # Replace the actions block with a context showing the decision
             if block.get("type") == "actions":
                 emoji = ":white_check_mark:" if action == "approve" else ":x:"
-                updated.append({
-                    "type": "context",
-                    "elements": [{
-                        "type": "mrkdwn",
-                        "text": f"{emoji} *{action.upper()}* by <@{user_id}> at {datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}",
-                    }],
-                })
+                updated.append(
+                    {
+                        "type": "context",
+                        "elements": [
+                            {
+                                "type": "mrkdwn",
+                                "text": f"{emoji} *{action.upper()}* by <@{user_id}> at {datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}",
+                            }
+                        ],
+                    }
+                )
             else:
                 updated.append(block)
         return updated
@@ -409,9 +418,9 @@ def main():
         print(f"App token configured: {status['app_token_configured']}")
         print(f"Bot token configured: {status['bot_token_configured']}")
 
-        if not status['bolt_available']:
+        if not status["bolt_available"]:
             print("\nInstall slack-bolt: uv add slack-bolt")
-        if not status['app_token_configured']:
+        if not status["app_token_configured"]:
             print("\nAdd SLACK_APP_TOKEN to ~/.secrets/MASTER_KEYS.env")
             print("Get it from: Slack App Settings > Socket Mode > App-Level Tokens")
 
@@ -430,7 +439,9 @@ def main():
         # Register default approval handler that logs to file
         @listener.on_approval
         def log_approval(event, action, escalation_id):
-            log_path = Path.home() / ".autonomous" / "paradise-city" / "postal" / "approval_log.jsonl"
+            log_path = (
+                Path.home() / ".autonomous" / "paradise-city" / "postal" / "approval_log.jsonl"
+            )
             log_path.parent.mkdir(parents=True, exist_ok=True)
 
             entry = {

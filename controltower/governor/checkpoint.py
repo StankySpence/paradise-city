@@ -7,16 +7,17 @@ Ensures we never leave code in a broken state:
 - Track what can be shipped at each point
 """
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
 
 
 @dataclass
 class Checkpoint:
     """A stable checkpoint in execution."""
+
     id: str
     phase: str
     description: str
@@ -50,9 +51,7 @@ class CheckpointManager:
         if checkpoint_file.exists():
             try:
                 data = json.loads(checkpoint_file.read_text())
-                self.checkpoints = [
-                    Checkpoint(**cp) for cp in data.get("checkpoints", [])
-                ]
+                self.checkpoints = [Checkpoint(**cp) for cp in data.get("checkpoints", [])]
             except (json.JSONDecodeError, TypeError):
                 self.checkpoints = []
 

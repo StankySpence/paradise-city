@@ -8,13 +8,14 @@ Catches deprecated terms: chef, kitchen, grill, saucier, etc.
 import re
 import time
 from pathlib import Path
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
+from ..sweeper import CheckResult, CheckStatus
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -69,21 +70,21 @@ def check_terminology() -> CheckResult:
 
             for old_term, new_term in DEPRECATED_TERMS.items():
                 # Look for the term in strings or identifiers (case insensitive)
-                pattern = rf'\b{old_term}\b'
+                pattern = rf"\b{old_term}\b"
                 matches = list(re.finditer(pattern, content, re.IGNORECASE))
 
                 for match in matches:
                     # Skip if it's in a comment explaining the deprecation
-                    line_start = content.rfind('\n', 0, match.start()) + 1
-                    line_end = content.find('\n', match.end())
-                    line = content[line_start:line_end if line_end != -1 else len(content)]
+                    line_start = content.rfind("\n", 0, match.start()) + 1
+                    line_end = content.find("\n", match.end())
+                    line = content[line_start : line_end if line_end != -1 else len(content)]
 
                     # Skip if it's documenting the change
                     if "deprecated" in line.lower() or "was:" in line.lower() or "->" in line:
                         continue
 
                     # Find line number
-                    line_num = content[:match.start()].count('\n') + 1
+                    line_num = content[: match.start()].count("\n") + 1
                     violations.append(
                         f"{py_file.name}:{line_num} - '{old_term}' should be '{new_term}'"
                     )
@@ -141,38 +142,42 @@ def get_remediation_plan() -> RemediationPlan:
             content = py_file.read_text()
 
             for old_term, new_term in DEPRECATED_TERMS.items():
-                pattern = rf'\b{old_term}\b'
+                pattern = rf"\b{old_term}\b"
                 matches = list(re.finditer(pattern, content, re.IGNORECASE))
 
                 for match in matches:
                     # Skip if it's in a comment explaining the deprecation
-                    line_start = content.rfind('\n', 0, match.start()) + 1
-                    line_end = content.find('\n', match.end())
-                    line = content[line_start:line_end if line_end != -1 else len(content)]
+                    line_start = content.rfind("\n", 0, match.start()) + 1
+                    line_end = content.find("\n", match.end())
+                    line = content[line_start : line_end if line_end != -1 else len(content)]
 
                     if "deprecated" in line.lower() or "was:" in line.lower() or "->" in line:
                         continue
 
-                    line_num = content[:match.start()].count('\n') + 1
-                    violations.append({
-                        "file": str(py_file),
-                        "line": line_num,
-                        "old_term": old_term,
-                        "new_term": new_term,
-                    })
+                    line_num = content[: match.start()].count("\n") + 1
+                    violations.append(
+                        {
+                            "file": str(py_file),
+                            "line": line_num,
+                            "old_term": old_term,
+                            "new_term": new_term,
+                        }
+                    )
 
         except Exception:
             continue
 
     # Create actions for each violation (for manual review)
     for v in violations:
-        plan.actions.append(RemediationAction(
-            action_type="manual_terminology_fix",
-            target=f"{Path(v['file']).name}:{v['line']}",
-            description=f"Review '{v['old_term']}' -> '{v['new_term']}' at {Path(v['file']).name}:{v['line']}",
-            reversible=True,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="manual_terminology_fix",
+                target=f"{Path(v['file']).name}:{v['line']}",
+                description=f"Review '{v['old_term']}' -> '{v['new_term']}' at {Path(v['file']).name}:{v['line']}",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     return plan
 

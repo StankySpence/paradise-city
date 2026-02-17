@@ -20,7 +20,6 @@ import json
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 # Paths
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
@@ -64,11 +63,13 @@ def get_plates_summary() -> dict:
             for f in files[:3]:
                 try:
                     data = json.loads(f.read_text())
-                    summary[f"recent_{outcome}"].append({
-                        "id": data.get("id", "?")[:8],
-                        "desc": data.get("description", "?")[:30],
-                        "time": data.get("completed_at", "?")
-                    })
+                    summary[f"recent_{outcome}"].append(
+                        {
+                            "id": data.get("id", "?")[:8],
+                            "desc": data.get("description", "?")[:30],
+                            "time": data.get("completed_at", "?"),
+                        }
+                    )
                 except:
                     pass
 
@@ -149,7 +150,9 @@ def get_threshold_violations() -> list:
                         if elapsed_min > time_max:
                             violations.append(f"⏰ {ticket_id}: {elapsed_min:.0f}m > {time_max}m")
                         elif elapsed_min > time_max * 0.8:
-                            violations.append(f"⚠️ {ticket_id}: {elapsed_min:.0f}m approaching limit")
+                            violations.append(
+                                f"⚠️ {ticket_id}: {elapsed_min:.0f}m approaching limit"
+                            )
 
                     # Cost check
                     cost = data.get("cost", 0)
@@ -235,12 +238,14 @@ def draw_dashboard(stdscr, status: dict):
     # Header
     header = "═══════════════════════════════════════════════════════════"
     title = " 🍳 FACTORY STATUS DASHBOARD "
-    stdscr.addstr(row, 0, header[:max_x-1], CYAN)
+    stdscr.addstr(row, 0, header[: max_x - 1], CYAN)
     row += 1
-    stdscr.addstr(row, 0, title[:max_x-1], CYAN | curses.A_BOLD)
-    stdscr.addstr(row, len(title), f" {datetime.now().strftime('%H:%M:%S')}"[:max_x-len(title)-1])
+    stdscr.addstr(row, 0, title[: max_x - 1], CYAN | curses.A_BOLD)
+    stdscr.addstr(
+        row, len(title), f" {datetime.now().strftime('%H:%M:%S')}"[: max_x - len(title) - 1]
+    )
     row += 1
-    stdscr.addstr(row, 0, header[:max_x-1], CYAN)
+    stdscr.addstr(row, 0, header[: max_x - 1], CYAN)
     row += 2
 
     # Tickets Section
@@ -277,7 +282,7 @@ def draw_dashboard(stdscr, status: dict):
             total_load = loads["active"] + loads["pending"]
             indicator = "🟢" if loads["blocked"] == 0 else "🔴"
             line = f"  {indicator} {station[:12]:<12} A:{loads['active']} P:{loads['pending']} B:{loads['blocked']}"
-            stdscr.addstr(row, 0, line[:max_x-1])
+            stdscr.addstr(row, 0, line[: max_x - 1])
             row += 1
         row += 1
 
@@ -297,7 +302,7 @@ def draw_dashboard(stdscr, status: dict):
     stdscr.addstr(row, 0, f"⚡ THRESHOLDS: {len(violations)} violations", curses.A_BOLD | color)
     row += 1
     for v in violations[:5]:
-        stdscr.addstr(row, 2, v[:max_x-3], RED)
+        stdscr.addstr(row, 2, v[: max_x - 3], RED)
         row += 1
     if not violations:
         stdscr.addstr(row, 2, "All clear ✓", GREEN)
@@ -309,7 +314,9 @@ def draw_dashboard(stdscr, status: dict):
     stdscr.addstr(row, 0, "🍽️  PLATES", curses.A_BOLD)
     row += 1
     stdscr.addstr(row, 2, f"✅ Success: {plates['success']}", GREEN)
-    stdscr.addstr(row, 20, f"❌ Failed: {plates['failed']}", RED if plates['failed'] > 0 else curses.A_NORMAL)
+    stdscr.addstr(
+        row, 20, f"❌ Failed: {plates['failed']}", RED if plates["failed"] > 0 else curses.A_NORMAL
+    )
     row += 2
 
     # Recent completions
@@ -317,7 +324,7 @@ def draw_dashboard(stdscr, status: dict):
         stdscr.addstr(row, 2, "Recent success:", curses.A_DIM)
         row += 1
         for p in plates["recent_success"][:2]:
-            stdscr.addstr(row, 4, f"{p['id']}: {p['desc']}"[:max_x-5], GREEN)
+            stdscr.addstr(row, 4, f"{p['id']}: {p['desc']}"[: max_x - 5], GREEN)
             row += 1
 
     row += 1
@@ -325,7 +332,12 @@ def draw_dashboard(stdscr, status: dict):
     # Worker Health
     workers = status["workers"]
     color = GREEN if not workers["stale"] else YELLOW
-    stdscr.addstr(row, 0, f"💓 WORKERS: {workers['healthy']}/{workers['total']} healthy", curses.A_BOLD | color)
+    stdscr.addstr(
+        row,
+        0,
+        f"💓 WORKERS: {workers['healthy']}/{workers['total']} healthy",
+        curses.A_BOLD | color,
+    )
     row += 1
     if workers["stale"]:
         stdscr.addstr(row, 2, f"Stale: {', '.join(workers['stale'][:3])}", YELLOW)
@@ -333,7 +345,7 @@ def draw_dashboard(stdscr, status: dict):
 
     # Footer
     row = max_y - 2
-    stdscr.addstr(row, 0, "─" * min(60, max_x-1), CYAN)
+    stdscr.addstr(row, 0, "─" * min(60, max_x - 1), CYAN)
     row += 1
     stdscr.addstr(row, 0, "Press 'q' to quit, 'r' to refresh", curses.A_DIM)
 
@@ -342,6 +354,7 @@ def draw_dashboard(stdscr, status: dict):
 
 def run_interactive():
     """Run the interactive dashboard."""
+
     def main(stdscr):
         stdscr.nodelay(True)
         curses.curs_set(0)
@@ -353,9 +366,9 @@ def run_interactive():
             # Check for input
             try:
                 key = stdscr.getch()
-                if key == ord('q'):
+                if key == ord("q"):
                     break
-                elif key == ord('r'):
+                elif key == ord("r"):
                     continue  # Immediate refresh
             except:
                 pass
@@ -375,7 +388,9 @@ def print_snapshot():
 
     print("\n🍳 FACTORY STATUS")
     print("=" * 50)
-    print(f"📋 Tickets: {tickets['pending']} pending | {tickets['active']} active | {tickets['blocked']} blocked")
+    print(
+        f"📋 Tickets: {tickets['pending']} pending | {tickets['active']} active | {tickets['blocked']} blocked"
+    )
     print(f"🍽️  Plates: {plates['success']} success | {plates['failed']} failed")
     print(f"📤 Passes: {status['passes']['count']} pending")
     print(f"💓 Workers: {status['workers']['healthy']}/{status['workers']['total']} healthy")

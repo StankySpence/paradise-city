@@ -21,8 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Callable
-
+from typing import Callable, Optional
 
 # Configuration
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
@@ -44,6 +43,7 @@ class PassType(Enum):
 @dataclass
 class Pass:
     """A pass representing a need or have between stations."""
+
     pass_id: str
     pass_type: PassType
     requesting_station: str
@@ -77,8 +77,12 @@ class Pass:
             requesting_station=data["requesting_station"],
             what=data["what"],
             context=data.get("context", {}),
-            created_at=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else datetime.now(),
-            timeout_at=datetime.fromisoformat(data["timeout_at"]) if data.get("timeout_at") else None,
+            created_at=datetime.fromisoformat(data["created_at"])
+            if data.get("created_at")
+            else datetime.now(),
+            timeout_at=datetime.fromisoformat(data["timeout_at"])
+            if data.get("timeout_at")
+            else None,
             status=PassStatus(data.get("status", "pending")),
             providing_station=data.get("providing_station"),
             payload=data.get("payload"),
@@ -163,7 +167,7 @@ class PassManager:
         requesting_station: str,
         what: str,
         context: Optional[dict] = None,
-        timeout_minutes: int = DEFAULT_TIMEOUT_MINUTES
+        timeout_minutes: int = DEFAULT_TIMEOUT_MINUTES,
     ) -> str:
         """
         Create a need pass - station requesting something from another.
@@ -194,12 +198,7 @@ class PassManager:
         self._save_pass(pass_obj)
         return pass_id
 
-    def have(
-        self,
-        pass_id: str,
-        providing_station: str,
-        payload: dict
-    ) -> bool:
+    def have(self, pass_id: str, providing_station: str, payload: dict) -> bool:
         """
         Fulfill a need with a have response.
 
@@ -447,7 +446,10 @@ class PassManager:
                                     on_new_need(pass_obj)
                             else:
                                 print(f"NEW NEED: {pass_id}")
-                    elif known_passes[pass_id] == PassStatus.PENDING and status == PassStatus.FULFILLED:
+                    elif (
+                        known_passes[pass_id] == PassStatus.PENDING
+                        and status == PassStatus.FULFILLED
+                    ):
                         if on_fulfilled:
                             pass_obj = self._load_pass(pass_id)
                             if pass_obj:
@@ -549,11 +551,13 @@ if __name__ == "__main__":
                     timeout = datetime.fromisoformat(p["timeout_at"])
                     remaining = (timeout - datetime.now()).total_seconds()
                     if remaining > 0:
-                        timeout_str = f" (expires in {remaining/60:.1f}min)"
+                        timeout_str = f" (expires in {remaining / 60:.1f}min)"
                     else:
                         timeout_str = " (EXPIRED)"
 
-                print(f"  {p['pass_id']}: [{p['status']}] {p['requesting_station']} needs {p['what']}{timeout_str}")
+                print(
+                    f"  {p['pass_id']}: [{p['status']}] {p['requesting_station']} needs {p['what']}{timeout_str}"
+                )
                 if p.get("providing_station"):
                     print(f"    Fulfilled by: {p['providing_station']}")
 

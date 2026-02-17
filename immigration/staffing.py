@@ -74,21 +74,25 @@ class StaffingRoster:
         agents = []
         for agent_data in data.get("agents", []):
             # Create a minimal AgentConfig from saved data
-            agents.append(AgentConfig(
-                agent_id=agent_data.get("agent_id", "unknown"),
-                agent_type=agent_data.get("agent_type", "researcher"),
-                building=agent_data.get("building", data["building"]),
-                mode_id=agent_data.get("mode_id", 41),
-                mode_preamble=agent_data.get("mode_preamble", ""),
-                model=agent_data.get("model", "sonnet"),
-                context=agent_data.get("context", {}),
-                briefing=agent_data.get("briefing", ""),
-                building_charter=agent_data.get("building_charter", ""),
-            ))
+            agents.append(
+                AgentConfig(
+                    agent_id=agent_data.get("agent_id", "unknown"),
+                    agent_type=agent_data.get("agent_type", "researcher"),
+                    building=agent_data.get("building", data["building"]),
+                    mode_id=agent_data.get("mode_id", 41),
+                    mode_preamble=agent_data.get("mode_preamble", ""),
+                    model=agent_data.get("model", "sonnet"),
+                    context=agent_data.get("context", {}),
+                    briefing=agent_data.get("briefing", ""),
+                    building_charter=agent_data.get("building_charter", ""),
+                )
+            )
         return cls(
             building=data["building"],
             agents=agents,
-            last_updated=datetime.fromisoformat(data.get("last_updated", datetime.now().isoformat())),
+            last_updated=datetime.fromisoformat(
+                data.get("last_updated", datetime.now().isoformat())
+            ),
         )
 
 
@@ -189,7 +193,12 @@ class StaffingManager:
             tier = position_config.get("tier_override", position_template.base_tier)
 
             # Map tier to model
-            tier_to_model = {"fast": "haiku", "balanced": "sonnet", "powerful": "opus", "embedding": "haiku"}
+            tier_to_model = {
+                "fast": "haiku",
+                "balanced": "sonnet",
+                "powerful": "opus",
+                "embedding": "haiku",
+            }
             model = tier_to_model.get(tier, "sonnet")
 
             # Build agents for this position
@@ -302,9 +311,11 @@ class StaffingManager:
             roster = self.get_roster(building)
             requirements = self.get_building_requirements(building)
 
-            required = sum(
-                pos_config.get("count", 1) for pos_config in requirements.positions.values()
-            ) if requirements else 0
+            required = (
+                sum(pos_config.get("count", 1) for pos_config in requirements.positions.values())
+                if requirements
+                else 0
+            )
 
             actual = len(roster.agents) if roster else 0
 

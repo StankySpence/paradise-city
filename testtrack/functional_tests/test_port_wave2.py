@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 """
 Wave 2 Port Annex Enhancement Tests - Verify new functionality.
 
@@ -20,7 +21,6 @@ All tests are self-contained with mocked dependencies.
 import json
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -94,7 +94,7 @@ class TestPortRetryCircuitBreaker:
 
     def test_retry_with_backoff_succeeds_first_try(self):
         """retry_with_backoff succeeds on first try when no errors."""
-        from port.retry import retry_with_backoff, RetryPolicy
+        from port.retry import RetryPolicy, retry_with_backoff
 
         policy = RetryPolicy(max_retries=3)
         call_count = 0
@@ -169,7 +169,7 @@ class TestCustomsQualityTracking:
 
     def test_record_quality_score(self):
         """Can record and retrieve quality scores."""
-        from customs.quality import record_quality_score, _quality_log
+        from customs.quality import _quality_log, record_quality_score
 
         # Clear log before test
         _quality_log.clear()
@@ -189,7 +189,7 @@ class TestCustomsQualityTracking:
 
     def test_should_escalate_tier_low_quality(self):
         """should_escalate_tier returns True when avg quality < 0.6."""
-        from customs.quality import record_quality_score, should_escalate_tier, _quality_log
+        from customs.quality import _quality_log, record_quality_score, should_escalate_tier
 
         # Clear log before test
         _quality_log.clear()
@@ -344,7 +344,7 @@ class TestEmbassyHealthDashboard:
         """Can create ProviderHealthDashboard (if implemented)."""
         # Test would verify provider health tracking structure
         # For now, verify base Embassy types exist
-        from embassy.base import ProviderType, Capability
+        from embassy.base import Capability, ProviderType
 
         # Verify enums load
         assert ProviderType.LOCAL == ProviderType.LOCAL

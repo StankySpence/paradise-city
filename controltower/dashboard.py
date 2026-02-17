@@ -148,9 +148,7 @@ class CityDashboard:
         """Return full dashboard state as formatted JSON."""
         data = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "buildings": [
-                self.get_building_health(b) for b in self._buildings
-            ],
+            "buildings": [self.get_building_health(b) for b in self._buildings],
             "governor": self.get_governor_status(),
             "trust": self.get_trust_distribution(),
             "memory": self.get_memory_stats(),
@@ -212,11 +210,7 @@ class CityDashboard:
         lines.append("")
         lines.append("Postal")
         lines.append("-" * 40)
-        lines.append(
-            "  Pending escalations: %d" % postal["pending_escalations"]
-        )
-        lines.append(
-            "  Pending approvals:   %d" % postal["pending_approvals"]
-        )
+        lines.append("  Pending escalations: %d" % postal["pending_escalations"])
+        lines.append("  Pending approvals:   %d" % postal["pending_approvals"])
 
         return "\n".join(lines)

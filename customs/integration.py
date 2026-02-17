@@ -49,6 +49,7 @@ def get_memory():
     if _memory is None:
         try:
             from memory import Memory
+
             _memory = Memory()
         except ImportError:
             _memory = False  # Mark as unavailable
@@ -59,6 +60,7 @@ def get_memory():
 
 class ComplexityLevel(Enum):
     """Task complexity levels (matches routing)."""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -66,6 +68,7 @@ class ComplexityLevel(Enum):
 
 class SensitivityLevel(Enum):
     """Data sensitivity levels (matches routing)."""
+
     PUBLIC = "public"
     INTERNAL = "internal"
     CONFIDENTIAL = "confidential"
@@ -75,6 +78,7 @@ class SensitivityLevel(Enum):
 @dataclass
 class ModeSelection:
     """Result of mode selection."""
+
     mode_id: int
     mode_name: str
     cluster: str
@@ -97,20 +101,20 @@ CLUSTER_TASK_MAPPING = {
 
 # Default modes by cluster (fallbacks when no specific match)
 DEFAULT_MODES = {
-    "DIAGNOSTIC": 1,      # Basic Diagnostic
-    "ANALYTICAL": 11,     # Basic Analytical
-    "CREATIVE": 21,       # Basic Creative
-    "SYNTHESIS": 31,      # Basic Synthesis
-    "STRATEGIC": 41,      # Basic Strategic
-    "EXPLORATORY": 51,    # Basic Exploratory
-    "OPTIMIZATION": 61,   # Basic Optimization
+    "DIAGNOSTIC": 1,  # Basic Diagnostic
+    "ANALYTICAL": 11,  # Basic Analytical
+    "CREATIVE": 21,  # Basic Creative
+    "SYNTHESIS": 31,  # Basic Synthesis
+    "STRATEGIC": 41,  # Basic Strategic
+    "EXPLORATORY": 51,  # Basic Exploratory
+    "OPTIMIZATION": 61,  # Basic Optimization
     "DOCUMENTATION": 71,  # Basic Documentation
 }
 
 # Tier restrictions by sensitivity
 TIER_BY_SENSITIVITY = {
-    SensitivityLevel.PUBLIC: ModeTier.EXPERT,      # All tiers allowed
-    SensitivityLevel.INTERNAL: ModeTier.EXPERT,    # All tiers allowed
+    SensitivityLevel.PUBLIC: ModeTier.EXPERT,  # All tiers allowed
+    SensitivityLevel.INTERNAL: ModeTier.EXPERT,  # All tiers allowed
     SensitivityLevel.CONFIDENTIAL: ModeTier.ADVANCED,  # Up to Advanced
     SensitivityLevel.RESTRICTED: ModeTier.INTERMEDIATE,  # Up to Intermediate
 }
@@ -275,6 +279,7 @@ select_for_port = select_for_routing
 @dataclass
 class RoutingOutcome:
     """Represents a routing outcome for learning."""
+
     task_type: str
     tier_used: str
     model_used: str
@@ -425,16 +430,18 @@ def query_routing_history(
                 continue
             if success_only and not meta.get("success"):
                 continue
-            filtered.append({
-                "id": r.get("id"),
-                "content": r.get("content"),
-                "task_type": meta.get("task_type"),
-                "tier": meta.get("tier"),
-                "model": meta.get("model"),
-                "success": meta.get("success"),
-                "timestamp": meta.get("timestamp"),
-                "score": r.get("score", 0),
-            })
+            filtered.append(
+                {
+                    "id": r.get("id"),
+                    "content": r.get("content"),
+                    "task_type": meta.get("task_type"),
+                    "tier": meta.get("tier"),
+                    "model": meta.get("model"),
+                    "success": meta.get("success"),
+                    "timestamp": meta.get("timestamp"),
+                    "score": r.get("score", 0),
+                }
+            )
 
         return filtered[:limit]
     except Exception:
@@ -531,14 +538,17 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Customs Mode Integration")
     parser.add_argument("--task", "-t", required=True, help="Task description")
-    parser.add_argument("--complexity", "-c", default="medium",
-                        choices=["low", "medium", "high"])
-    parser.add_argument("--sensitivity", "-s", default="internal",
-                        choices=["public", "internal", "confidential", "restricted"])
+    parser.add_argument("--complexity", "-c", default="medium", choices=["low", "medium", "high"])
+    parser.add_argument(
+        "--sensitivity",
+        "-s",
+        default="internal",
+        choices=["public", "internal", "confidential", "restricted"],
+    )
     args = parser.parse_args()
 
     result = select_for_routing(args.task, args.complexity, args.sensitivity)
     print(f"Mode: {result['mode_name']} (ID: {result['mode_id']})")
     print(f"Confidence: {result['confidence']:.0%}")
-    if result['preamble']:
+    if result["preamble"]:
         print(f"Preamble: {result['preamble'][:100]}...")

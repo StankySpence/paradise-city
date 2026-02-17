@@ -6,7 +6,7 @@ Feeds results back to Academy for routing improvements.
 """
 
 import json
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -17,6 +17,7 @@ FEEDBACK_DIR = Path.home() / ".autonomous" / "paradise-city" / "testtrack" / "fe
 @dataclass
 class TestFeedback:
     """Feedback from a test run."""
+
     test_name: str
     building: str
     passed: bool

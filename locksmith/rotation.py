@@ -25,17 +25,19 @@ Storage:
     JSON files stored at: ~/.autonomous/paradise-city/locksmith/rotations/
     Event logs at: ~/.autonomous/paradise-city/locksmith/rotations/events/
 """
+
 from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 
 class RotationError(Exception):
     """Raised when rotation operations fail."""
+
     pass
 
 
@@ -64,7 +66,7 @@ def _load_rotation_data(key_name: str) -> dict:
         }
 
     try:
-        with open(rotation_file, 'r') as f:
+        with open(rotation_file, "r") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError) as e:
         raise RotationError(f"Failed to load rotation data for {key_name}: {e}")
@@ -74,7 +76,7 @@ def _save_rotation_data(key_name: str, data: dict) -> None:
     """Save rotation data for a key."""
     rotation_file = _get_rotation_file(key_name)
     try:
-        with open(rotation_file, 'w') as f:
+        with open(rotation_file, "w") as f:
             json.dump(data, f, indent=2)
         # Set secure permissions (owner read/write only)
         os.chmod(rotation_file, 0o600)
@@ -107,9 +109,7 @@ def rotate_key(key_name: str, new_value: str) -> dict:
     previous_age_days: Optional[int] = None
     if data["current"]:
         try:
-            last_rotation = datetime.fromisoformat(
-                data["current"]["rotated_at"].rstrip("Z")
-            )
+            last_rotation = datetime.fromisoformat(data["current"]["rotated_at"].rstrip("Z"))
             previous_age_days = (now - last_rotation).days
         except (KeyError, ValueError):
             pass  # Ignore if timestamp malformed
@@ -160,9 +160,7 @@ def check_key_age(key_name: str) -> int:
         return -1
 
     try:
-        rotated_at = datetime.fromisoformat(
-            data["current"]["rotated_at"].rstrip("Z")
-        )
+        rotated_at = datetime.fromisoformat(data["current"]["rotated_at"].rstrip("Z"))
         now = datetime.utcnow()
         age_days = (now - rotated_at).days
         return age_days
@@ -187,7 +185,7 @@ def get_expiring_keys(max_age_days: int = 90) -> list:
 
     for rotation_file in rotation_dir.glob("*.json"):
         try:
-            with open(rotation_file, 'r') as f:
+            with open(rotation_file, "r") as f:
                 data = json.load(f)
 
             if not data.get("current"):
@@ -197,11 +195,13 @@ def get_expiring_keys(max_age_days: int = 90) -> list:
             age_days = check_key_age(key_name)
 
             if age_days >= max_age_days:
-                expiring_keys.append({
-                    "key_name": key_name,
-                    "age_days": age_days,
-                    "rotated_at": data["current"]["rotated_at"],
-                })
+                expiring_keys.append(
+                    {
+                        "key_name": key_name,
+                        "age_days": age_days,
+                        "rotated_at": data["current"]["rotated_at"],
+                    }
+                )
         except (json.JSONDecodeError, IOError, KeyError):
             continue  # Skip malformed files
 
@@ -228,7 +228,7 @@ def _log_rotation_event(key_name: str, timestamp: str, archived: bool) -> None:
     }
 
     try:
-        with open(log_file, 'a') as f:
+        with open(log_file, "a") as f:
             f.write(json.dumps(event) + "\n")
         os.chmod(log_file, 0o600)
     except IOError:

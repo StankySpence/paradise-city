@@ -13,17 +13,17 @@ USAGE:
     python projects.py work                    # Show what needs work across all
     python projects.py buildings <project>     # Show buildings working on project
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONSTANTS
@@ -64,7 +64,7 @@ KNOWN_PROJECTS = {
         "primary_buildings": ["factory", "testtrack"],
     },
     "abledumb": {
-        "repo": "local", 
+        "repo": "local",
         "description": "Accessibility tools",
         "primary_buildings": ["factory", "rnd"],
     },
@@ -74,7 +74,7 @@ KNOWN_PROJECTS = {
         "primary_buildings": ["factory", "testtrack", "rnd"],
     },
     "borussia": {
-        "repo": "local", 
+        "repo": "local",
         "description": "Borussia minerals project",
         "primary_buildings": ["factory", "academy"],
     },
@@ -100,8 +100,10 @@ KNOWN_PROJECTS = {
 # ENUMS
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class ProjectStatus(Enum):
     """Status of a project."""
+
     ACTIVE = "active"  # Being actively worked on
     PAUSED = "paused"  # On hold
     PLANNING = "planning"  # In planning phase
@@ -111,6 +113,7 @@ class ProjectStatus(Enum):
 
 class ProjectType(Enum):
     """Type of project."""
+
     APP = "app"  # User-facing application
     PACKAGE = "package"  # Shared library/package
     TOOL = "tool"  # Developer tool
@@ -122,9 +125,11 @@ class ProjectType(Enum):
 # DATA CLASSES
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class Project:
     """A project in the Paradise City registry."""
+
     name: str  # Unique identifier (slug)
     display_name: str  # Human-readable name
     repo: str  # Repository URL or "local"
@@ -185,10 +190,11 @@ class Project:
 # PROJECT REGISTRY
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class ProjectRegistry:
     """
     Registry of all projects Paradise City manages.
-    
+
     Data Structure (projects.json):
     {
         "version": "2.0",
@@ -212,9 +218,9 @@ class ProjectRegistry:
     def _load_data(self) -> dict:
         """Load data from JSON file or create default structure."""
         if self.json_path.exists():
-            with open(self.json_path, 'r') as f:
+            with open(self.json_path, "r") as f:
                 return json.load(f)
-        
+
         return {
             "version": "2.0",
             "last_updated": datetime.now(timezone.utc).isoformat(),
@@ -225,13 +231,13 @@ class ProjectRegistry:
     def _save_data(self) -> None:
         """Save data to JSON file."""
         self._data["last_updated"] = datetime.now(timezone.utc).isoformat()
-        with open(self.json_path, 'w') as f:
+        with open(self.json_path, "w") as f:
             json.dump(self._data, f, indent=2)
 
     def _update_building_assignments(self) -> None:
         """Rebuild building assignments from project data."""
         self._data["building_assignments"] = {building: [] for building in BUILDINGS.keys()}
-        
+
         for project_name, project_data in self._data["projects"].items():
             for building in project_data.get("active_buildings", []):
                 if building in self._data["building_assignments"]:
@@ -272,10 +278,10 @@ class ProjectRegistry:
             The registered Project
         """
         now = datetime.now(timezone.utc).isoformat()
-        
+
         # Use known project data if available
         known = KNOWN_PROJECTS.get(name.lower(), {})
-        
+
         project = Project(
             name=name.lower().replace(" ", "-").replace("_", "-"),
             display_name=display_name or name,
@@ -295,7 +301,7 @@ class ProjectRegistry:
         self._data["projects"][project.name] = project.to_dict()
         self._update_building_assignments()
         self._save_data()
-        
+
         return project
 
     def get_project(self, name: str) -> Optional[Project]:
@@ -311,7 +317,10 @@ class ProjectRegistry:
         for project_data in self._data["projects"].values():
             if project_data.get("status") == ProjectStatus.ACTIVE.value:
                 active.append(Project.from_dict(project_data))
-        return sorted(active, key=lambda p: (p.priority != "P0", p.priority != "P1", p.priority != "P2", p.name))
+        return sorted(
+            active,
+            key=lambda p: (p.priority != "P0", p.priority != "P1", p.priority != "P2", p.name),
+        )
 
     def list_all_projects(self) -> list[Project]:
         """List all projects regardless of status."""
@@ -323,7 +332,7 @@ class ProjectRegistry:
         name = name.lower().replace(" ", "-").replace("_", "-")
         if name not in self._data["projects"]:
             return False
-        
+
         self._data["projects"][name]["status"] = status.value
         self._data["projects"][name]["last_activity"] = datetime.now(timezone.utc).isoformat()
         self._save_data()
@@ -334,10 +343,10 @@ class ProjectRegistry:
         name = name.lower().replace(" ", "-").replace("_", "-")
         if name not in self._data["projects"]:
             return False
-        
+
         # Validate building names
         valid_buildings = [b for b in buildings if b in BUILDINGS]
-        
+
         self._data["projects"][name]["active_buildings"] = valid_buildings
         self._data["projects"][name]["last_activity"] = datetime.now(timezone.utc).isoformat()
         self._update_building_assignments()
@@ -347,7 +356,7 @@ class ProjectRegistry:
     def get_project_buildings(self, name: str) -> dict:
         """
         Get information about which buildings are working on a project.
-        
+
         Returns:
             Dict with:
                 - primary: List of primary responsible buildings
@@ -357,14 +366,14 @@ class ProjectRegistry:
         name = name.lower().replace(" ", "-").replace("_", "-")
         if name not in self._data["projects"]:
             return {"primary": [], "active": [], "available": []}
-        
+
         project_data = self._data["projects"][name]
         primary = project_data.get("primary_buildings", [])
         active = project_data.get("active_buildings", [])
-        
+
         # Available = all buildings not currently active on this project
         available = [b for b in BUILDINGS.keys() if b not in active]
-        
+
         return {
             "primary": primary,
             "active": active,
@@ -376,7 +385,7 @@ class ProjectRegistry:
         name = project_name.lower().replace(" ", "-").replace("_", "-")
         if name not in self._data["projects"]:
             return False
-        
+
         tickets = self._data["projects"][name].get("tickets", [])
         if ticket_id not in tickets:
             tickets.append(ticket_id)
@@ -396,7 +405,7 @@ class ProjectRegistry:
         """Get all projects assigned to a specific building."""
         if building not in BUILDINGS:
             return []
-        
+
         project_names = self._data["building_assignments"].get(building, [])
         projects = []
         for name in project_names:
@@ -411,17 +420,17 @@ class ProjectRegistry:
     def sync_with_factory_tickets(self) -> dict:
         """
         Sync project tickets with Factory ticket database.
-        
+
         Returns:
             Summary of sync operation
         """
         factory_db = Path.home() / ".autonomous" / "factory" / "orchestrator.db"
         if not factory_db.exists():
             return {"error": "Factory database not found"}
-        
+
         synced = 0
         errors = []
-        
+
         try:
             with sqlite3.connect(factory_db) as conn:
                 conn.row_factory = sqlite3.Row
@@ -429,7 +438,7 @@ class ProjectRegistry:
                 rows = conn.execute(
                     "SELECT id, metadata FROM tickets WHERE metadata LIKE '%project%'"
                 ).fetchall()
-                
+
                 for row in rows:
                     try:
                         metadata = json.loads(row["metadata"] or "{}")
@@ -441,7 +450,7 @@ class ProjectRegistry:
                         errors.append(f"{row['id']}: {e}")
         except Exception as e:
             return {"error": str(e)}
-        
+
         return {"synced": synced, "errors": errors}
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -451,13 +460,13 @@ class ProjectRegistry:
     def initialize_known_projects(self) -> list[Project]:
         """Register all known projects if not already present."""
         registered = []
-        
+
         for name, info in KNOWN_PROJECTS.items():
             if name not in self._data["projects"]:
                 local_path = str(Path.home() / "DEV" / name)
                 if not Path(local_path).exists():
                     local_path = None
-                
+
                 project = self.register_project(
                     name=name,
                     repo=info.get("repo", "local"),
@@ -467,13 +476,14 @@ class ProjectRegistry:
                     primary_buildings=info.get("primary_buildings", ["factory"]),
                 )
                 registered.append(project)
-        
+
         return registered
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI OUTPUT HELPERS
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def print_projects(projects: list[Project], verbose: bool = False):
     """Print project list."""
@@ -498,13 +508,13 @@ def print_projects(projects: list[Project], verbose: bool = False):
         print(f"     ID: {p.name}")
         print(f"     Status: {p.status.value}")
         print(f"     Primary Buildings: {', '.join(p.primary_buildings)}")
-        
+
         if p.active_buildings:
             print(f"     Active Buildings: {', '.join(p.active_buildings)}")
-        
+
         if p.tech_stack:
             print(f"     Tech: {', '.join(p.tech_stack)}")
-        
+
         if p.tickets:
             print(f"     Tickets: {len(p.tickets)}")
 
@@ -522,7 +532,7 @@ def print_building_info(registry: ProjectRegistry, project_name: str):
     """Print building information for a project."""
     buildings = registry.get_project_buildings(project_name)
     project = registry.get_project(project_name)
-    
+
     if not project:
         print(f"Project not found: {project_name}")
         return
@@ -536,8 +546,8 @@ def print_building_info(registry: ProjectRegistry, project_name: str):
     for building in buildings["primary"]:
         desc = BUILDINGS.get(building, "Unknown")
         print(f"    • {building:<20} - {desc}")
-    
-    print(f"\n  🔨 ACTIVE BUILDINGS (Currently Working)")
+
+    print("\n  🔨 ACTIVE BUILDINGS (Currently Working)")
     print("  " + "-" * 50)
     if buildings["active"]:
         for building in buildings["active"]:
@@ -545,13 +555,13 @@ def print_building_info(registry: ProjectRegistry, project_name: str):
             print(f"    • {building:<20} - {desc}")
     else:
         print("    (No buildings currently active)")
-    
-    print(f"\n  📋 AVAILABLE BUILDINGS (Can Be Assigned)")
+
+    print("\n  📋 AVAILABLE BUILDINGS (Can Be Assigned)")
     print("  " + "-" * 50)
     for building in buildings["available"][:10]:  # Limit to first 10
         desc = BUILDINGS.get(building, "Unknown")
         print(f"    • {building:<20} - {desc}")
-    
+
     if len(buildings["available"]) > 10:
         print(f"    ... and {len(buildings['available']) - 10} more")
 
@@ -561,6 +571,7 @@ def print_building_info(registry: ProjectRegistry, project_name: str):
 # ─────────────────────────────────────────────────────────────────────────────
 # MAIN CLI
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     parser = argparse.ArgumentParser(description="Paradise City Project Registry v2")
@@ -676,7 +687,7 @@ def main():
             print(f"✗ Error: {result['error']}")
             return 1
         print(f"✓ Synced {result['synced']} tickets")
-        if result['errors']:
+        if result["errors"]:
             print(f"  ({len(result['errors'])} errors)")
 
     elif args.command == "tickets":
@@ -684,7 +695,7 @@ def main():
         if not project:
             print(f"Project not found: {args.project}")
             return 1
-        
+
         tickets = registry.get_project_tickets(args.project)
         print(f"\n  Tickets for {project.display_name}:")
         if tickets:

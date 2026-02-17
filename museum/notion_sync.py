@@ -6,10 +6,8 @@ Uses existing Notion MCP tools.
 """
 
 import json
-from pathlib import Path
 from datetime import datetime
-from typing import Any
-
+from pathlib import Path
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Config
@@ -25,6 +23,7 @@ SYNC_MANIFEST_PATH = ARCHIVE_PATH / "sync_manifest.json"
 # ─────────────────────────────────────────────────────────────────────────────
 # Sync Manifest
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def load_manifest() -> dict:
     """Load sync manifest tracking what's been synced"""
@@ -44,6 +43,7 @@ def save_manifest(manifest: dict):
 # Notion API Helpers (would use MCP tools in practice)
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def format_ascii_for_notion(content: str) -> list[dict]:
     """
     Format ASCII art for Notion.
@@ -55,8 +55,8 @@ def format_ascii_for_notion(content: str) -> list[dict]:
             "type": "code",
             "code": {
                 "rich_text": [{"type": "text", "text": {"content": content}}],
-                "language": "plain text"
-            }
+                "language": "plain text",
+            },
         }
     ]
 
@@ -65,32 +65,35 @@ def create_notion_page_payload(title: str, content: str, building: str) -> dict:
     """Create payload for Notion page creation"""
     return {
         "parent": {"page_id": NOTION_PARENT_PAGE_ID},
-        "properties": {
-            "title": {"title": [{"text": {"content": title}}]}
-        },
+        "properties": {"title": {"title": [{"text": {"content": title}}]}},
         "children": [
             {
                 "object": "block",
                 "type": "heading_2",
-                "heading_2": {
-                    "rich_text": [{"text": {"content": f"{building} Map"}}]
-                }
+                "heading_2": {"rich_text": [{"text": {"content": f"{building} Map"}}]},
             },
             {
                 "object": "block",
                 "type": "paragraph",
                 "paragraph": {
-                    "rich_text": [{"text": {"content": f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}"}}]
-                }
+                    "rich_text": [
+                        {
+                            "text": {
+                                "content": f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+                            }
+                        }
+                    ]
+                },
             },
-            *format_ascii_for_notion(content)
-        ]
+            *format_ascii_for_notion(content),
+        ],
     }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Sync Operations
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def collect_artifacts() -> list[dict]:
     """Collect all map artifacts from archives"""
@@ -113,12 +116,14 @@ def collect_artifacts() -> list[dict]:
             for building_dir in type_path.iterdir():
                 if building_dir.is_dir():
                     for f in building_dir.glob("*.txt"):
-                        artifacts.append({
-                            "building": building_dir.name,
-                            "type": artifact_type,
-                            "name": f.stem,
-                            "content": f.read_text(),
-                        })
+                        artifacts.append(
+                            {
+                                "building": building_dir.name,
+                                "type": artifact_type,
+                                "name": f.stem,
+                                "content": f.read_text(),
+                            }
+                        )
 
     return artifacts
 
@@ -154,7 +159,7 @@ def sync_to_notion(artifacts: list[dict], dry_run: bool = True) -> dict:
             payload = create_notion_page_payload(
                 title=f"{artifact['building'].title()} - {artifact['name']}",
                 content=artifact.get("content", ""),
-                building=artifact["building"]
+                building=artifact["building"],
             )
             print(f"Syncing: {key}")
             print(f"Payload: {json.dumps(payload, indent=2)[:500]}...")
@@ -175,7 +180,7 @@ def sync_to_notion(artifacts: list[dict], dry_run: bool = True) -> dict:
 
 def sync_city_map(dry_run: bool = True) -> dict:
     """Sync the main city map to Notion"""
-    from .guide import city_map, building_status
+    from .guide import building_status, city_map
 
     artifacts = [
         {
@@ -189,7 +194,7 @@ def sync_city_map(dry_run: bool = True) -> dict:
             "type": "maps",
             "name": "building-status",
             "content": building_status(),
-        }
+        },
     ]
 
     return sync_to_notion(artifacts, dry_run=dry_run)
@@ -199,6 +204,7 @@ def sync_city_map(dry_run: bool = True) -> dict:
 # CLI
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def main():
     import argparse
 
@@ -206,7 +212,9 @@ def main():
     parser.add_argument("command", choices=["push", "status", "collect"])
     parser.add_argument("--all", action="store_true", help="Sync all artifacts")
     parser.add_argument("--building", help="Sync specific building only")
-    parser.add_argument("--dry-run", action="store_true", default=True, help="Show what would be synced")
+    parser.add_argument(
+        "--dry-run", action="store_true", default=True, help="Show what would be synced"
+    )
     parser.add_argument("--execute", action="store_true", help="Actually sync (not dry-run)")
 
     args = parser.parse_args()

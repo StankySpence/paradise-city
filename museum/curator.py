@@ -7,14 +7,12 @@ Receives, catalogs, and manages map/diagram artifacts from all buildings.
 from __future__ import annotations
 
 import ast
-import json
 import hashlib
-import inspect
-from pathlib import Path
+import json
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from dataclasses import dataclass, field, asdict
+from pathlib import Path
 from typing import Optional
-
 
 # Storage paths
 MUSEUM_BASE = Path.home() / ".autonomous" / "paradise-city" / "museum"
@@ -564,9 +562,7 @@ def main():
             if not artifacts:
                 print("No artifacts cataloged.")
             else:
-                print(
-                    f"{'ID':<14} {'Building':<12} {'Type':<10} {'Name':<20} {'Received':<20}"
-                )
+                print(f"{'ID':<14} {'Building':<12} {'Type':<10} {'Name':<20} {'Received':<20}")
                 print("-" * 78)
                 for a in artifacts:
                     print(

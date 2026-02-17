@@ -33,12 +33,12 @@ import json
 import os
 import sys
 import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Optional, List, Dict, Tuple
-import uuid
+from typing import Dict, List, Optional, Tuple
 
 # =============================================================================
 # Lazy Governor and WorkRegistry integration (graceful degradation if unavailable)
@@ -54,6 +54,7 @@ def get_governor():
         try:
             sys.path.insert(0, str(Path(__file__).parent.parent))
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -67,6 +68,7 @@ def get_work_registry():
         try:
             sys.path.insert(0, str(Path(__file__).parent.parent))
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
@@ -75,6 +77,7 @@ def get_work_registry():
 
 class ResearchStatus(Enum):
     """Status of a research project."""
+
     QUESTION = "question"
     RESEARCHING = "researching"
     NOTES = "notes"
@@ -85,6 +88,7 @@ class ResearchStatus(Enum):
 @dataclass
 class ResearchProject:
     """A research project tracking questions through synthesis."""
+
     id: str
     question: str
     status: ResearchStatus
@@ -120,9 +124,7 @@ class ResearchProject:
             synthesis=data.get("synthesis"),
             created_at=datetime.fromisoformat(data["created_at"]),
             completed_at=(
-                datetime.fromisoformat(data["completed_at"])
-                if data.get("completed_at")
-                else None
+                datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None
             ),
             context=data.get("context", {}),
             sources_requested=data.get("sources_requested", []),
@@ -315,6 +317,7 @@ class Library:
         try:
             # Optional: try importing MCP research integration if present
             import importlib.util
+
             for name in ("perplexity", "nia", "firecrawl"):
                 if importlib.util.find_spec(name) is not None:
                     return True
@@ -340,6 +343,7 @@ class Library:
         # Fallback: use Port client for AI-assisted research
         try:
             import asyncio
+
             sys.path.insert(0, str(Path(__file__).parent.parent))
             from port.client import complete
 
@@ -352,9 +356,7 @@ class Library:
 
             loop = asyncio.new_event_loop()
             try:
-                response = loop.run_until_complete(
-                    complete(prompt, tier="fast", max_tokens=1024)
-                )
+                response = loop.run_until_complete(complete(prompt, tier="fast", max_tokens=1024))
                 note = {
                     "source": f"port-ai ({response.model})",
                     "content": response.content,
@@ -374,6 +376,7 @@ class Library:
         """Check if LLM access (Customs router) is available for synthesis."""
         try:
             from customs.router import ModelRouter
+
             r = ModelRouter(prefer_local=True)
             providers = r.get_available_providers()
             return len(providers) > 0
@@ -387,6 +390,7 @@ class Library:
             raise ValueError(f"Project {project_id} not found or has no notes")
         try:
             from customs.router import ModelRouter
+
             r = ModelRouter(prefer_local=True)
             prompt = (
                 f"Synthesize these research notes into a concise summary.\n\n"
@@ -547,16 +551,18 @@ class Library:
         for i, note in enumerate(project.notes, 1):
             lines.append(f"### Source {i}: {note['source']}")
             lines.append("")
-            lines.append(note['content'])
+            lines.append(note["content"])
             lines.append("")
 
-        lines.extend([
-            "## Summary",
-            "",
-            f"Research gathered {len(project.notes)} source(s) addressing: {project.question}",
-            "",
-            "Review the findings above for actionable insights.",
-        ])
+        lines.extend(
+            [
+                "## Summary",
+                "",
+                f"Research gathered {len(project.notes)} source(s) addressing: {project.question}",
+                "",
+                "Review the findings above for actionable insights.",
+            ]
+        )
 
         return "\n".join(lines)
 
@@ -574,6 +580,7 @@ class Library:
         try:
             # Lazy import to avoid circular dependencies
             import asyncio
+
             sys.path.insert(0, str(Path(__file__).parent.parent))
             from port.client import PortClient
 
@@ -827,36 +834,46 @@ Please analyze the codebase and answer the research question with specific refer
 
                     # Search in question
                     if query_lower in project.question.lower():
-                        results.append({
-                            "project_id": project.id,
-                            "question": project.question,
-                            "match_type": "question",
-                            "content": project.question,
-                            "status": project.status.value,
-                        })
+                        results.append(
+                            {
+                                "project_id": project.id,
+                                "question": project.question,
+                                "match_type": "question",
+                                "content": project.question,
+                                "status": project.status.value,
+                            }
+                        )
 
                     # Search in notes
                     for note in project.notes:
-                        if (query_lower in note["content"].lower() or
-                            query_lower in note["source"].lower()):
-                            results.append({
-                                "project_id": project.id,
-                                "question": project.question,
-                                "match_type": "note",
-                                "source": note["source"],
-                                "content": note["content"][:200] + ("..." if len(note["content"]) > 200 else ""),
-                                "status": project.status.value,
-                            })
+                        if (
+                            query_lower in note["content"].lower()
+                            or query_lower in note["source"].lower()
+                        ):
+                            results.append(
+                                {
+                                    "project_id": project.id,
+                                    "question": project.question,
+                                    "match_type": "note",
+                                    "source": note["source"],
+                                    "content": note["content"][:200]
+                                    + ("..." if len(note["content"]) > 200 else ""),
+                                    "status": project.status.value,
+                                }
+                            )
 
                     # Search in synthesis
                     if project.synthesis and query_lower in project.synthesis.lower():
-                        results.append({
-                            "project_id": project.id,
-                            "question": project.question,
-                            "match_type": "synthesis",
-                            "content": project.synthesis[:200] + ("..." if len(project.synthesis) > 200 else ""),
-                            "status": project.status.value,
-                        })
+                        results.append(
+                            {
+                                "project_id": project.id,
+                                "question": project.question,
+                                "match_type": "synthesis",
+                                "content": project.synthesis[:200]
+                                + ("..." if len(project.synthesis) > 200 else ""),
+                                "status": project.status.value,
+                            }
+                        )
 
                 except (json.JSONDecodeError, KeyError) as e:
                     print(f"Warning: Could not load project {path}: {e}", file=sys.stderr)
@@ -1043,7 +1060,7 @@ Examples:
                 for r in results:
                     print(f"  [{r['status']}] {r['project_id']}: {r['question'][:50]}...")
                     print(f"    Match in: {r['match_type']}")
-                    if r['match_type'] == 'note':
+                    if r["match_type"] == "note":
                         print(f"    Source: {r['source']}")
                     print(f"    Content: {r['content'][:80]}...")
                     print()
@@ -1059,7 +1076,9 @@ Examples:
                     notes_count = len(p.notes)
                     print(f"  {p.id} [{p.status.value}]")
                     print(f"    Question: {p.question[:50]}{'...' if len(p.question) > 50 else ''}")
-                    print(f"    Notes: {notes_count}, Created: {p.created_at.strftime('%Y-%m-%d %H:%M')}")
+                    print(
+                        f"    Notes: {notes_count}, Created: {p.created_at.strftime('%Y-%m-%d %H:%M')}"
+                    )
                     print()
             else:
                 print("No active projects")

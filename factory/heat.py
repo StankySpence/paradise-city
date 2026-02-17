@@ -20,7 +20,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
-
 # Configuration
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
 CONFIG_DIR = Path(__file__).parent / "config"
@@ -28,40 +27,29 @@ ACTIVITY_LOG = FACTORY_ROOT / "heat" / "activity.jsonl"
 
 
 class HeatLevel(Enum):
-    LOW = "low"          # < 30% capacity
-    MEDIUM = "medium"    # 30-70% capacity
-    HIGH = "high"        # > 70% capacity
+    LOW = "low"  # < 30% capacity
+    MEDIUM = "medium"  # 30-70% capacity
+    HIGH = "high"  # > 70% capacity
     CRITICAL = "critical"  # > 90% or backlog
 
 
 # Model mapping by heat level and task type
 MODEL_MAP = {
-    HeatLevel.LOW: {
-        "general": "haiku",
-        "code": "haiku",
-        "research": "haiku"
-    },
-    HeatLevel.MEDIUM: {
-        "general": "sonnet",
-        "code": "sonnet",
-        "research": "sonnet"
-    },
+    HeatLevel.LOW: {"general": "haiku", "code": "haiku", "research": "haiku"},
+    HeatLevel.MEDIUM: {"general": "sonnet", "code": "sonnet", "research": "sonnet"},
     HeatLevel.HIGH: {
         "general": "opus",
         "code": "sonnet",  # Code still uses sonnet (cost)
-        "research": "opus"
+        "research": "opus",
     },
-    HeatLevel.CRITICAL: {
-        "general": "opus",
-        "code": "opus",
-        "research": "opus"
-    }
+    HeatLevel.CRITICAL: {"general": "opus", "code": "opus", "research": "opus"},
 }
 
 
 @dataclass
 class HeatConfig:
     """Heat configuration loaded from config/heat.json."""
+
     low_max: float = 0.3
     medium_max: float = 0.7
     high_max: float = 0.9
@@ -73,11 +61,7 @@ class HeatConfig:
     weight_queue_time: float = 0.2
 
     # Model costs for reporting
-    model_costs: dict = field(default_factory=lambda: {
-        "haiku": 0.01,
-        "sonnet": 0.10,
-        "opus": 0.50
-    })
+    model_costs: dict = field(default_factory=lambda: {"haiku": 0.01, "sonnet": 0.10, "opus": 0.50})
 
     @classmethod
     def load(cls, config_path: Optional[Path] = None) -> "HeatConfig":
@@ -94,11 +78,7 @@ class HeatConfig:
                 weight_pending_passes=weights.get("pending_passes", 0.2),
                 weight_failure_rate=weights.get("failure_rate", 0.2),
                 weight_queue_time=weights.get("queue_time", 0.2),
-                model_costs=data.get("model_costs", {
-                    "haiku": 0.01,
-                    "sonnet": 0.10,
-                    "opus": 0.50
-                })
+                model_costs=data.get("model_costs", {"haiku": 0.01, "sonnet": 0.10, "opus": 0.50}),
             )
         return cls()
 
@@ -106,6 +86,7 @@ class HeatConfig:
 @dataclass
 class StationMetrics:
     """Metrics for a single station."""
+
     station: str
     active_tickets: int = 0
     pending_passes: int = 0
@@ -283,10 +264,10 @@ class HeatManager:
 
         # Weighted combination
         score = (
-            c.weight_active_tickets * utilization +
-            c.weight_pending_passes * pass_factor +
-            c.weight_failure_rate * failure_factor +
-            c.weight_queue_time * queue_factor
+            c.weight_active_tickets * utilization
+            + c.weight_pending_passes * pass_factor
+            + c.weight_failure_rate * failure_factor
+            + c.weight_queue_time * queue_factor
         )
 
         return min(1.0, score)
@@ -357,7 +338,7 @@ class HeatManager:
                     "avg_queue_time_seconds": round(metrics.avg_queue_time_seconds, 1),
                     "capacity": metrics.capacity,
                     "utilization": round(metrics.utilization, 3),
-                }
+                },
             }
         return result
 
@@ -411,15 +392,16 @@ if __name__ == "__main__":
     # model command
     model_parser = subparsers.add_parser("model", help="Get recommended model")
     model_parser.add_argument("--station", "-s", required=True, help="Station name")
-    model_parser.add_argument("--task", "-t", default="general",
-                             choices=["general", "code", "research"],
-                             help="Task type")
+    model_parser.add_argument(
+        "--task", "-t", default="general", choices=["general", "code", "research"], help="Task type"
+    )
 
     # simulate command
     sim_parser = subparsers.add_parser("simulate", help="Simulate heat level")
     sim_parser.add_argument("--station", "-s", required=True, help="Station name")
-    sim_parser.add_argument("--load", "-l", type=float, required=True,
-                           help="Load factor (0.0 to 1.0)")
+    sim_parser.add_argument(
+        "--load", "-l", type=float, required=True, help="Load factor (0.0 to 1.0)"
+    )
 
     # record command
     record_parser = subparsers.add_parser("record", help="Record activity")
@@ -461,9 +443,11 @@ if __name__ == "__main__":
 
                 print(f"{station}: {heat_display} (score: {score:.1%}) -> model: {model}")
                 if metrics["active_tickets"] > 0 or metrics["pending_passes"] > 0:
-                    print(f"  tickets: {metrics['active_tickets']}, "
-                          f"passes: {metrics['pending_passes']}, "
-                          f"util: {metrics['utilization']:.0%}")
+                    print(
+                        f"  tickets: {metrics['active_tickets']}, "
+                        f"passes: {metrics['pending_passes']}, "
+                        f"util: {metrics['utilization']:.0%}"
+                    )
 
     elif args.command == "model":
         model = hm.get_model_for_station(args.station, args.task)

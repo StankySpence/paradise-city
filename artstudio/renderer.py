@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Literal
 
 from artstudio.diagrams import (
+    building_connections_mermaid,
     city_map_ascii,
     city_map_mermaid,
+    port_routing_mermaid,
     self_improvement_ascii,
     self_improvement_mermaid,
-    port_routing_mermaid,
-    building_connections_mermaid,
 )
 
 
@@ -63,7 +63,8 @@ Examples:
         help="Diagram to render",
     )
     parser.add_argument(
-        "--format", "-f",
+        "--format",
+        "-f",
         choices=["mermaid", "ascii"],
         default="mermaid",
         help="Output format",
@@ -74,7 +75,8 @@ Examples:
         help="Wrap Mermaid in ```mermaid ... ```",
     )
     parser.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         type=Path,
         help="Write to file instead of stdout",
     )

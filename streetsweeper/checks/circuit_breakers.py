@@ -59,40 +59,46 @@ def get_remediation_plan() -> RemediationPlan:
             failure_count = status.get("failure_count", 0)
 
             if state == "open":
-                plan.actions.append(RemediationAction(
-                    action_type="reset_circuit",
-                    target=provider,
-                    description=(
-                        f"Reset OPEN circuit for {provider} "
-                        f"({failure_count} failures) - will attempt recovery"
-                    ),
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="reset_circuit",
+                        target=provider,
+                        description=(
+                            f"Reset OPEN circuit for {provider} "
+                            f"({failure_count} failures) - will attempt recovery"
+                        ),
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
 
             elif state == "half_open":
                 # Half-open is already recovering, but we can force a reset
-                plan.actions.append(RemediationAction(
-                    action_type="reset_circuit",
-                    target=provider,
-                    description=(
-                        f"Reset HALF-OPEN circuit for {provider} "
-                        f"to force immediate recovery attempt"
-                    ),
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="reset_circuit",
+                        target=provider,
+                        description=(
+                            f"Reset HALF-OPEN circuit for {provider} "
+                            f"to force immediate recovery attempt"
+                        ),
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
 
     except ImportError:
         pass  # Port client not available
     except Exception as e:
-        plan.actions.append(RemediationAction(
-            action_type="error",
-            target="circuit_breakers",
-            description=f"Failed to check circuit breakers: {e}",
-            reversible=False,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="error",
+                target="circuit_breakers",
+                description=f"Failed to check circuit breakers: {e}",
+                reversible=False,
+                destructive=False,
+            )
+        )
 
     return plan
 

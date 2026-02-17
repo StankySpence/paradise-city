@@ -5,6 +5,7 @@ Provides:
 - retry_with_backoff: Decorator/wrapper for automatic retries
 - CircuitBreaker: Prevent cascading failures with circuit breaker pattern
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -27,6 +28,7 @@ class RetryPolicy:
         retry_on_status: HTTP status codes that should trigger retries
         max_delay: Maximum delay between retries in seconds
     """
+
     max_retries: int = 3
     backoff_factor: float = 0.5
     retry_on_status: list[int] = field(default_factory=lambda: [429, 500, 502, 503])
@@ -41,13 +43,12 @@ class RetryPolicy:
         Returns:
             Delay in seconds, capped at max_delay
         """
-        delay = self.backoff_factor * (2 ** attempt)
+        delay = self.backoff_factor * (2**attempt)
         return min(delay, self.max_delay)
 
 
 def retry_with_backoff(
-    fn: Callable[..., T] | None = None,
-    policy: RetryPolicy | None = None
+    fn: Callable[..., T] | None = None, policy: RetryPolicy | None = None
 ) -> Callable[..., T]:
     """Decorator/wrapper that retries a function with exponential backoff.
 
@@ -74,6 +75,7 @@ def retry_with_backoff(
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         if asyncio.iscoroutinefunction(func):
+
             @functools.wraps(func)
             async def async_wrapper(*args: Any, **kwargs: Any) -> T:
                 last_exception = None
@@ -102,6 +104,7 @@ def retry_with_backoff(
 
             return cast(Callable[..., T], async_wrapper)
         else:
+
             @functools.wraps(func)
             def sync_wrapper(*args: Any, **kwargs: Any) -> T:
                 last_exception = None
@@ -141,8 +144,9 @@ def retry_with_backoff(
 
 class CircuitState(Enum):
     """Circuit breaker states."""
-    CLOSED = "closed"      # Normal operation
-    OPEN = "open"          # Failing, reject calls
+
+    CLOSED = "closed"  # Normal operation
+    OPEN = "open"  # Failing, reject calls
     HALF_OPEN = "half_open"  # Testing if service recovered
 
 
@@ -159,11 +163,7 @@ class CircuitBreaker:
         recovery_timeout: Seconds to wait before transitioning from OPEN to HALF_OPEN
     """
 
-    def __init__(
-        self,
-        failure_threshold: int = 5,
-        recovery_timeout: float = 60.0
-    ):
+    def __init__(self, failure_threshold: int = 5, recovery_timeout: float = 60.0):
         """Initialize circuit breaker.
 
         Args:

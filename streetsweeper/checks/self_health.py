@@ -19,7 +19,7 @@ USAGE:
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -35,7 +35,6 @@ from ..remediation import (
     RemediationResult,
     RemediationStatus,
 )
-
 
 # Configuration
 SWEEPER_DIR = Path.home() / ".autonomous" / "paradise-city" / "streetsweeper"
@@ -143,6 +142,7 @@ def _check_corrupted_reports() -> list[str]:
     for f in reports_dir.glob("sweep-*.json"):
         try:
             import json
+
             data = json.loads(f.read_text())
             # Check for required fields
             if not data.get("started_at") or not data.get("level"):
@@ -160,8 +160,9 @@ def _check_corrupted_reports() -> list[str]:
 def _get_memory_usage() -> float:
     """Get current process memory usage in MB."""
     try:
-        import resource
         import platform
+        import resource
+
         usage = resource.getrusage(resource.RUSAGE_SELF)
         # macOS returns bytes, Linux returns KB
         if platform.system() == "Darwin":
@@ -179,6 +180,7 @@ def _check_heartbeat_age() -> Optional[float]:
 
     try:
         import json
+
         data = json.loads(HEARTBEAT_FILE.read_text())
         last_beat = datetime.fromisoformat(data.get("timestamp", ""))
         now = datetime.now(timezone.utc)
@@ -214,6 +216,7 @@ def get_heartbeat() -> Optional[dict]:
 
     try:
         import json
+
         return json.loads(HEARTBEAT_FILE.read_text())
     except Exception:
         return None
@@ -236,24 +239,28 @@ def get_remediation_plan() -> RemediationPlan:
     corrupted = _check_corrupted_reports()
     if corrupted:
         for report in corrupted:
-            plan.actions.append(RemediationAction(
-                action_type="delete_corrupted_report",
-                target=report,
-                description=f"Delete corrupted/incomplete report: {report}",
-                reversible=False,
-                destructive=True,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="delete_corrupted_report",
+                    target=report,
+                    description=f"Delete corrupted/incomplete report: {report}",
+                    reversible=False,
+                    destructive=True,
+                )
+            )
 
     # Check for stale heartbeat (restart would be needed but we can clear it)
     heartbeat_age = _check_heartbeat_age()
     if heartbeat_age is not None and heartbeat_age > HEARTBEAT_MAX_AGE_SECONDS:
-        plan.actions.append(RemediationAction(
-            action_type="clear_stale_heartbeat",
-            target=str(HEARTBEAT_FILE),
-            description=f"Clear stale heartbeat ({heartbeat_age:.0f}s old) and regenerate",
-            reversible=False,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="clear_stale_heartbeat",
+                target=str(HEARTBEAT_FILE),
+                description=f"Clear stale heartbeat ({heartbeat_age:.0f}s old) and regenerate",
+                reversible=False,
+                destructive=False,
+            )
+        )
 
     return plan
 
@@ -298,34 +305,42 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                 report_path = reports_dir / action.target
                 if report_path.exists():
                     report_path.unlink()
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "deleted",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "deleted",
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "skipped",
-                        "reason": "file not found",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "skipped",
+                            "reason": "file not found",
+                        }
+                    )
                     succeeded += 1
 
             elif action.action_type == "clear_stale_heartbeat":
                 # Update the heartbeat to prove we're running
                 _update_heartbeat()
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "regenerated",
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "regenerated",
+                    }
+                )
                 succeeded += 1
 
         except Exception as e:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": str(e),
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": str(e),
+                }
+            )
             failed += 1
 
     if failed == 0:

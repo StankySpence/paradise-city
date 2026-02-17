@@ -23,22 +23,23 @@ Usage:
 """
 
 import asyncio
+import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
 
 # Import the existing spawner - we delegate to it, not replace it
-from factory.spawner import Spawner, SpawnedWorker
+from factory.spawner import SpawnedWorker, Spawner
 
 # Import charter loading
 from immigration.charter import load_charter
 
 # Import Grid for event publishing
 try:
-    from controltower.grid import get_grid, GridEvent
+    from controltower.grid import GridEvent, get_grid
+
     GRID_AVAILABLE = True
 except ImportError:
     GRID_AVAILABLE = False
@@ -47,6 +48,7 @@ except ImportError:
 # Import Governor for token budget checks
 try:
     from controltower.governor.governor import Governor
+
     _governor: Optional["Governor"] = None
 
     def _get_governor() -> "Governor":
@@ -54,6 +56,7 @@ try:
         if _governor is None:
             _governor = Governor()
         return _governor
+
     GOVERNOR_AVAILABLE = True
 except ImportError:
     GOVERNOR_AVAILABLE = False
@@ -68,6 +71,7 @@ SPAWN_STATE_DIR = Path.home() / ".autonomous" / "paradise-city" / "immigration" 
 @dataclass
 class SpawnRequest:
     """Request to spawn an agent for ticket execution."""
+
     ticket_id: str
     description: str
     building: str
@@ -82,15 +86,19 @@ class SpawnRequest:
 
 # Workflow phase detection keywords
 _PLANNING_KEYWORDS = [
-    "plan", "architect", "design", "decide", "synthesize", "research",
-    "strategy", "analyze requirements", "define", "scope"
+    "plan",
+    "architect",
+    "design",
+    "decide",
+    "synthesize",
+    "research",
+    "strategy",
+    "analyze requirements",
+    "define",
+    "scope",
 ]
-_VALIDATION_KEYWORDS = [
-    "validate", "verify", "lint", "format", "check", "test", "review"
-]
-_EXECUTION_KEYWORDS = [
-    "implement", "execute", "code", "refactor", "fix", "build", "create"
-]
+_VALIDATION_KEYWORDS = ["validate", "verify", "lint", "format", "check", "test", "review"]
+_EXECUTION_KEYWORDS = ["implement", "execute", "code", "refactor", "fix", "build", "create"]
 
 
 def _detect_workflow_phase(description: str) -> str:
@@ -127,6 +135,7 @@ def _detect_workflow_phase(description: str) -> str:
 @dataclass
 class SpawnResult:
     """Result of a spawn request."""
+
     success: bool
     worker_id: Optional[str] = None
     process_id: Optional[int] = None
@@ -363,6 +372,7 @@ def request_spawn_sync(request: SpawnRequest) -> SpawnResult:
         if loop.is_running():
             # We're in an async context, create a new task
             import concurrent.futures
+
             with concurrent.futures.ThreadPoolExecutor() as executor:
                 future = executor.submit(asyncio.run, request_spawn(request))
                 return future.result()

@@ -15,14 +15,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
-from ..sweeper import CheckResult, CheckStatus
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # Key buildings to generate diagrams for
 KEY_BUILDINGS = [
@@ -84,22 +83,26 @@ def get_remediation_plan() -> RemediationPlan:
     stale = _get_stale_diagrams()
     for building, last_modified in stale:
         if last_modified is None:
-            plan.actions.append(RemediationAction(
-                action_type="generate_diagram",
-                target=building,
-                description=f"Generate missing diagram for '{building}'",
-                reversible=True,
-                destructive=False,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="generate_diagram",
+                    target=building,
+                    description=f"Generate missing diagram for '{building}'",
+                    reversible=True,
+                    destructive=False,
+                )
+            )
         else:
             age_days = (datetime.now() - last_modified).days
-            plan.actions.append(RemediationAction(
-                action_type="update_diagram",
-                target=building,
-                description=f"Update stale diagram for '{building}' ({age_days}d old)",
-                reversible=True,
-                destructive=False,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="update_diagram",
+                    target=building,
+                    description=f"Update stale diagram for '{building}' ({age_days}d old)",
+                    reversible=True,
+                    destructive=False,
+                )
+            )
 
     return plan
 
@@ -151,18 +154,22 @@ def remediate(dry_run: bool = False) -> RemediationResult:
     for action in plan.actions:
         result = auto.generate(action.target)
         if result["success"]:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "generated",
-                "artifact_id": result["artifact_id"],
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "generated",
+                    "artifact_id": result["artifact_id"],
+                }
+            )
             succeeded += 1
         else:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": result["error"],
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": result["error"],
+                }
+            )
             failed += 1
 
     # Determine status

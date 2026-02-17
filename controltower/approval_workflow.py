@@ -40,60 +40,63 @@ USAGE:
 import json
 import logging
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
-
+from typing import Callable, Optional
 
 # Configuration
 APPROVAL_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "approvals"
 DEBT_LEDGER_FILE = APPROVAL_DIR / "debt_ledger.json"
 DEFAULT_APPROVAL_TIMEOUT_SECONDS = 600  # 10 minutes
-URGENT_APPROVAL_TIMEOUT_SECONDS = 120   # 2 minutes
+URGENT_APPROVAL_TIMEOUT_SECONDS = 120  # 2 minutes
 
 
 class ApprovalStatus(Enum):
     """Status of an approval request."""
-    PENDING = "pending"           # Waiting for human response
-    APPROVED = "approved"         # Human approved
-    DENIED = "denied"             # Human denied
+
+    PENDING = "pending"  # Waiting for human response
+    APPROVED = "approved"  # Human approved
+    DENIED = "denied"  # Human denied
     AUTO_APPROVED = "auto_approved"  # Auto-approved due to timeout
-    AUTO_DENIED = "auto_denied"   # Auto-denied due to timeout
-    EXPIRED = "expired"           # Timed out, no auto-policy
-    CANCELLED = "cancelled"       # Request cancelled by agent
+    AUTO_DENIED = "auto_denied"  # Auto-denied due to timeout
+    EXPIRED = "expired"  # Timed out, no auto-policy
+    CANCELLED = "cancelled"  # Request cancelled by agent
 
 
 class RiskLevel(Enum):
     """Risk level of an action requiring approval."""
-    TRIVIAL = "trivial"     # No real risk (informational only)
-    LOW = "low"             # Recoverable if wrong
-    MEDIUM = "medium"       # Some impact, needs review
-    HIGH = "high"           # Significant impact
-    CRITICAL = "critical"   # Cannot be undone, must be human-approved
+
+    TRIVIAL = "trivial"  # No real risk (informational only)
+    LOW = "low"  # Recoverable if wrong
+    MEDIUM = "medium"  # Some impact, needs review
+    HIGH = "high"  # Significant impact
+    CRITICAL = "critical"  # Cannot be undone, must be human-approved
 
 
 class AutoApprovalPolicy(Enum):
     """Policy for auto-approval on timeout."""
-    NEVER = "never"                       # Always wait for human
-    APPROVE_TRIVIAL = "approve_trivial"   # Auto-approve trivial risk only
-    APPROVE_LOW_RISK = "approve_low_risk" # Auto-approve low risk and below
-    APPROVE_MEDIUM = "approve_medium"     # Auto-approve medium risk and below
-    DENY_ON_TIMEOUT = "deny_on_timeout"   # Auto-deny if human doesn't respond
-    DELEGATE_TO_TRUSTED = "delegate"      # Let trusted agent decide
+
+    NEVER = "never"  # Always wait for human
+    APPROVE_TRIVIAL = "approve_trivial"  # Auto-approve trivial risk only
+    APPROVE_LOW_RISK = "approve_low_risk"  # Auto-approve low risk and below
+    APPROVE_MEDIUM = "approve_medium"  # Auto-approve medium risk and below
+    DENY_ON_TIMEOUT = "deny_on_timeout"  # Auto-deny if human doesn't respond
+    DELEGATE_TO_TRUSTED = "delegate"  # Let trusted agent decide
 
 
 @dataclass
 class ApprovalRequest:
     """A request for human approval."""
+
     request_id: str
-    action: str                    # What action needs approval
-    description: str               # Human-readable description
-    context: dict                  # Relevant context for decision
+    action: str  # What action needs approval
+    description: str  # Human-readable description
+    context: dict  # Relevant context for decision
     risk_level: RiskLevel
-    agent_id: str                  # Who is requesting
-    building: str                  # Which building
+    agent_id: str  # Who is requesting
+    building: str  # Which building
 
     # Timing
     created_at: datetime
@@ -135,7 +138,9 @@ class ApprovalRequest:
             "response_notes": self.response_notes,
             "escalation_id": self.escalation_id,
             "reminder_count": self.reminder_count,
-            "last_reminder_at": self.last_reminder_at.isoformat() if self.last_reminder_at else None,
+            "last_reminder_at": self.last_reminder_at.isoformat()
+            if self.last_reminder_at
+            else None,
         }
 
     @classmethod
@@ -153,18 +158,23 @@ class ApprovalRequest:
             timeout_seconds=data.get("timeout_seconds", DEFAULT_APPROVAL_TIMEOUT_SECONDS),
             auto_policy=AutoApprovalPolicy(data.get("auto_policy", "never")),
             status=ApprovalStatus(data.get("status", "pending")),
-            responded_at=datetime.fromisoformat(data["responded_at"]) if data.get("responded_at") else None,
+            responded_at=datetime.fromisoformat(data["responded_at"])
+            if data.get("responded_at")
+            else None,
             responder=data.get("responder"),
             response_notes=data.get("response_notes"),
             escalation_id=data.get("escalation_id"),
             reminder_count=data.get("reminder_count", 0),
-            last_reminder_at=datetime.fromisoformat(data["last_reminder_at"]) if data.get("last_reminder_at") else None,
+            last_reminder_at=datetime.fromisoformat(data["last_reminder_at"])
+            if data.get("last_reminder_at")
+            else None,
         )
 
 
 @dataclass
 class ApprovalDebtEntry:
     """An auto-approved item that needs later human review."""
+
     request_id: str
     action: str
     context: dict
@@ -202,7 +212,9 @@ class ApprovalDebtEntry:
             original_risk_level=RiskLevel(data.get("original_risk_level", "medium")),
             agent_id=data["agent_id"],
             reviewed=data.get("reviewed", False),
-            reviewed_at=datetime.fromisoformat(data["reviewed_at"]) if data.get("reviewed_at") else None,
+            reviewed_at=datetime.fromisoformat(data["reviewed_at"])
+            if data.get("reviewed_at")
+            else None,
             reviewer=data.get("reviewer"),
             review_outcome=data.get("review_outcome"),
         )
@@ -243,8 +255,7 @@ class ApprovalWorkflow:
             try:
                 data = json.loads(DEBT_LEDGER_FILE.read_text())
                 self._debt_ledger = [
-                    ApprovalDebtEntry.from_dict(entry)
-                    for entry in data.get("entries", [])
+                    ApprovalDebtEntry.from_dict(entry) for entry in data.get("entries", [])
                 ]
             except Exception as e:
                 self.logger.warning(f"Failed to load debt ledger: {e}")
@@ -263,6 +274,7 @@ class ApprovalWorkflow:
     def _generate_id(self) -> str:
         """Generate unique approval request ID."""
         import secrets
+
         now = datetime.now(timezone.utc)
         return f"APR-{now.strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(4)}"
 
@@ -290,11 +302,11 @@ class ApprovalWorkflow:
     def _get_timeout(self, risk_level: RiskLevel) -> int:
         """Get timeout based on risk level."""
         timeouts = {
-            RiskLevel.TRIVIAL: 60,    # 1 minute
-            RiskLevel.LOW: 300,       # 5 minutes
-            RiskLevel.MEDIUM: 600,    # 10 minutes
-            RiskLevel.HIGH: 1800,     # 30 minutes
-            RiskLevel.CRITICAL: 3600, # 1 hour (must wait)
+            RiskLevel.TRIVIAL: 60,  # 1 minute
+            RiskLevel.LOW: 300,  # 5 minutes
+            RiskLevel.MEDIUM: 600,  # 10 minutes
+            RiskLevel.HIGH: 1800,  # 30 minutes
+            RiskLevel.CRITICAL: 3600,  # 1 hour (must wait)
         }
         return timeouts.get(risk_level, DEFAULT_APPROVAL_TIMEOUT_SECONDS)
 
@@ -547,7 +559,9 @@ class ApprovalWorkflow:
                 if decision:
                     self.add_to_debt_ledger(request)
 
-                self.logger.info(f"Delegated to trusted agent: {request.request_id} -> {'approved' if decision else 'denied'}")
+                self.logger.info(
+                    f"Delegated to trusted agent: {request.request_id} -> {'approved' if decision else 'denied'}"
+                )
                 return
 
             except Exception as e:
@@ -685,11 +699,22 @@ def main():
     req_parser = subparsers.add_parser("request", help="Create approval request")
     req_parser.add_argument("action", help="Action needing approval")
     req_parser.add_argument("--description", "-d", default="", help="Description")
-    req_parser.add_argument("--risk", "-r", default="medium",
-                           choices=["trivial", "low", "medium", "high", "critical"])
-    req_parser.add_argument("--policy", "-p", default="never",
-                           choices=["never", "approve_trivial", "approve_low_risk",
-                                   "approve_medium", "deny_on_timeout", "delegate"])
+    req_parser.add_argument(
+        "--risk", "-r", default="medium", choices=["trivial", "low", "medium", "high", "critical"]
+    )
+    req_parser.add_argument(
+        "--policy",
+        "-p",
+        default="never",
+        choices=[
+            "never",
+            "approve_trivial",
+            "approve_low_risk",
+            "approve_medium",
+            "deny_on_timeout",
+            "delegate",
+        ],
+    )
     req_parser.add_argument("--agent", "-a", default="cli", help="Agent ID")
 
     # approve command

@@ -5,16 +5,17 @@ Model Availability Checker - Verifies models are accessible.
 Checks provider endpoints and triggers fallback when primary unavailable.
 """
 
+import os
+import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
-import subprocess
-import os
 
 
 @dataclass
 class AvailabilityResult:
     """Result of availability check."""
+
     provider: str
     model: str
     available: bool

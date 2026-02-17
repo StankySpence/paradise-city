@@ -17,30 +17,32 @@ USAGE:
     python -m rnd.patterns gaps              # Scan memory/skill gaps
 """
 
+import re
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
-from collections import Counter, defaultdict
-import re
 
 
 class PatternType(Enum):
     """Types of patterns we can detect."""
-    FAILURE_CLUSTER = "failure_cluster"      # Repeated same failures
-    SUCCESS_PATTERN = "success_pattern"      # Repeatable success sequences
-    MEMORY_GAP = "memory_gap"                # Searched but not found
-    SKILL_GAP = "skill_gap"                  # Tasks needing unmastered modes
+
+    FAILURE_CLUSTER = "failure_cluster"  # Repeated same failures
+    SUCCESS_PATTERN = "success_pattern"  # Repeatable success sequences
+    MEMORY_GAP = "memory_gap"  # Searched but not found
+    SKILL_GAP = "skill_gap"  # Tasks needing unmastered modes
 
 
 @dataclass
 class DetectedPattern:
     """A pattern detected across sessions."""
+
     pattern_type: PatternType
     description: str
     occurrences: int
-    confidence: float              # 0.0-1.0, based on sample size and consistency
-    source_ids: list[str]          # Feedback task_ids or memory_ids
+    confidence: float  # 0.0-1.0, based on sample size and consistency
+    source_ids: list[str]  # Feedback task_ids or memory_ids
     suggested_skill: Optional[str] = None  # For skill generation
     error_signature: Optional[str] = None  # For failure clusters
     task_sequence: Optional[list[str]] = None  # For success patterns
@@ -71,9 +73,9 @@ class PatternRecognizer:
     """
 
     # Thresholds
-    MIN_OCCURRENCES = 3          # Minimum times to consider a pattern
-    MIN_CONFIDENCE = 0.6         # Minimum confidence to report
-    LOOKBACK_DAYS = 30           # How far back to scan
+    MIN_OCCURRENCES = 3  # Minimum times to consider a pattern
+    MIN_CONFIDENCE = 0.6  # Minimum confidence to report
+    LOOKBACK_DAYS = 30  # How far back to scan
 
     def __init__(self, feedback=None, memory=None):
         """
@@ -92,6 +94,7 @@ class PatternRecognizer:
         if self._feedback is None:
             try:
                 from controltower.feedback import get_feedback
+
                 self._feedback = get_feedback()
             except ImportError:
                 self._feedback = None
@@ -103,6 +106,7 @@ class PatternRecognizer:
         if self._memory is None:
             try:
                 from memory import Memory
+
                 self._memory = Memory()
             except ImportError:
                 self._memory = None
@@ -152,15 +156,17 @@ class PatternRecognizer:
                 # Calculate confidence based on cluster size and recency
                 confidence = min(1.0, len(cluster_failures) / 10)
 
-                patterns.append(DetectedPattern(
-                    pattern_type=PatternType.FAILURE_CLUSTER,
-                    description=f"Repeated {error_type} failures: {normalized[:50]}...",
-                    occurrences=len(cluster_failures),
-                    confidence=confidence,
-                    source_ids=[f.task_id for f in cluster_failures],
-                    error_signature=key,
-                    suggested_skill=f"fix_{error_type.lower()}_errors",
-                ))
+                patterns.append(
+                    DetectedPattern(
+                        pattern_type=PatternType.FAILURE_CLUSTER,
+                        description=f"Repeated {error_type} failures: {normalized[:50]}...",
+                        occurrences=len(cluster_failures),
+                        confidence=confidence,
+                        source_ids=[f.task_id for f in cluster_failures],
+                        error_signature=key,
+                        suggested_skill=f"fix_{error_type.lower()}_errors",
+                    )
+                )
 
         return sorted(patterns, key=lambda p: -p.occurrences)
 
@@ -186,15 +192,17 @@ class PatternRecognizer:
                 confidence = min(1.0, rate.total / 20) * rate.rate
 
                 if confidence >= self.MIN_CONFIDENCE:
-                    patterns.append(DetectedPattern(
-                        pattern_type=PatternType.SUCCESS_PATTERN,
-                        description=f"High success rate for {rate.task_type} tasks with {rate.model}",
-                        occurrences=rate.total,
-                        confidence=confidence,
-                        source_ids=[],  # Aggregated data, no specific IDs
-                        suggested_skill=f"auto_{rate.task_type}",
-                        task_sequence=[rate.task_type],
-                    ))
+                    patterns.append(
+                        DetectedPattern(
+                            pattern_type=PatternType.SUCCESS_PATTERN,
+                            description=f"High success rate for {rate.task_type} tasks with {rate.model}",
+                            occurrences=rate.total,
+                            confidence=confidence,
+                            source_ids=[],  # Aggregated data, no specific IDs
+                            suggested_skill=f"auto_{rate.task_type}",
+                            task_sequence=[rate.task_type],
+                        )
+                    )
 
         return sorted(patterns, key=lambda p: -p.confidence)
 
@@ -225,14 +233,16 @@ class PatternRecognizer:
 
             for key, intents in snoozed_groups.items():
                 if len(intents) >= 2:  # Snoozed multiple times
-                    patterns.append(DetectedPattern(
-                        pattern_type=PatternType.MEMORY_GAP,
-                        description=f"Repeatedly snoozed intention: {key}...",
-                        occurrences=len(intents),
-                        confidence=min(1.0, len(intents) / 5),
-                        source_ids=[i["id"] for i in intents],
-                        suggested_skill=f"automate_{key.replace(' ', '_')[:20]}",
-                    ))
+                    patterns.append(
+                        DetectedPattern(
+                            pattern_type=PatternType.MEMORY_GAP,
+                            description=f"Repeatedly snoozed intention: {key}...",
+                            occurrences=len(intents),
+                            confidence=min(1.0, len(intents) / 5),
+                            source_ids=[i["id"] for i in intents],
+                            suggested_skill=f"automate_{key.replace(' ', '_')[:20]}",
+                        )
+                    )
         except Exception:
             pass  # Memory might not have intentions yet
 
@@ -259,27 +269,31 @@ class PatternRecognizer:
                     confidence = min(1.0, rate.total / 15) * (1 - rate.rate)
 
                     if confidence >= 0.3:
-                        patterns.append(DetectedPattern(
-                            pattern_type=PatternType.SKILL_GAP,
-                            description=f"Low success rate ({rate.rate:.0%}) for {rate.task_type}",
-                            occurrences=rate.failures,
-                            confidence=confidence,
-                            source_ids=[],
-                            suggested_skill=f"improve_{rate.task_type}",
-                        ))
+                        patterns.append(
+                            DetectedPattern(
+                                pattern_type=PatternType.SKILL_GAP,
+                                description=f"Low success rate ({rate.rate:.0%}) for {rate.task_type}",
+                                occurrences=rate.failures,
+                                confidence=confidence,
+                                source_ids=[],
+                                suggested_skill=f"improve_{rate.task_type}",
+                            )
+                        )
 
         # Check for routing adjustments (indicates current approach isn't working)
         if self.feedback:
             adjustments = self.feedback.get_recommended_adjustments()
             for adj in adjustments:
-                patterns.append(DetectedPattern(
-                    pattern_type=PatternType.SKILL_GAP,
-                    description=f"Routing adjustment needed: {adj.task_type} ({adj.reason})",
-                    occurrences=1,
-                    confidence=adj.confidence,
-                    source_ids=[],
-                    suggested_skill=f"optimize_{adj.task_type}_routing",
-                ))
+                patterns.append(
+                    DetectedPattern(
+                        pattern_type=PatternType.SKILL_GAP,
+                        description=f"Routing adjustment needed: {adj.task_type} ({adj.reason})",
+                        occurrences=1,
+                        confidence=adj.confidence,
+                        source_ids=[],
+                        suggested_skill=f"optimize_{adj.task_type}_routing",
+                    )
+                )
 
         return patterns
 
@@ -305,11 +319,11 @@ class PatternRecognizer:
     def _normalize_error(self, error: str) -> str:
         """Normalize error message for clustering."""
         # Remove line numbers
-        normalized = re.sub(r'line \d+', 'line N', error)
+        normalized = re.sub(r"line \d+", "line N", error)
         # Remove file paths
-        normalized = re.sub(r'/[^\s:]+/', '.../', normalized)
+        normalized = re.sub(r"/[^\s:]+/", ".../", normalized)
         # Remove hex addresses
-        normalized = re.sub(r'0x[0-9a-fA-F]+', '0xADDR', normalized)
+        normalized = re.sub(r"0x[0-9a-fA-F]+", "0xADDR", normalized)
         # Remove specific variable names in quotes
         normalized = re.sub(r"'[^']{20,}'", "'...'", normalized)
         return normalized.strip()
@@ -323,8 +337,12 @@ class PatternRecognizer:
         return {
             "total_patterns": len(patterns),
             "by_type": dict(by_type),
-            "avg_confidence": sum(p.confidence for p in patterns) / len(patterns) if patterns else 0,
-            "avg_occurrences": sum(p.occurrences for p in patterns) / len(patterns) if patterns else 0,
+            "avg_confidence": sum(p.confidence for p in patterns) / len(patterns)
+            if patterns
+            else 0,
+            "avg_occurrences": sum(p.occurrences for p in patterns) / len(patterns)
+            if patterns
+            else 0,
             "feedback_available": self.feedback is not None,
             "memory_available": self.memory is not None,
         }

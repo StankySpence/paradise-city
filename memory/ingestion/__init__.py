@@ -20,10 +20,10 @@ Thresholds:
 """
 
 from memory.ingestion.embeddings import (
+    EmbeddingCache,
+    cosine_similarity,
     embed,
     embed_batch,
-    cosine_similarity,
-    EmbeddingCache,
 )
 from memory.ingestion.smart_ingest import (
     IngestAction,

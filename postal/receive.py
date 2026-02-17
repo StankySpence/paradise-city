@@ -16,17 +16,18 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 # Security imports
 try:
     from core.security import validate_json
 except ImportError:
+
     def validate_json(raw: str, max_size: int = 1048576) -> dict:
         """Fallback JSON validation."""
         if len(raw) > max_size:
             raise ValueError(f"Payload too large: {len(raw)} > {max_size}")
         return json.loads(raw)
+
 
 INBOX_PATH = Path.home() / ".autonomous" / "paradise-city" / "postal" / "inbox"
 TRACKING_PATH = Path.home() / ".autonomous" / "paradise-city" / "postal" / "tracking"
@@ -129,13 +130,15 @@ def list_pending() -> list[dict]:
         try:
             data = json.loads(f.read_text())
             if data.get("status") == "received":
-                pending.append({
-                    "handoff_id": data.get("handoff_id"),
-                    "source": data.get("source"),
-                    "destination": data.get("destination"),
-                    "priority": data.get("priority"),
-                    "received_at": data.get("received_at"),
-                })
+                pending.append(
+                    {
+                        "handoff_id": data.get("handoff_id"),
+                        "source": data.get("source"),
+                        "destination": data.get("destination"),
+                        "priority": data.get("priority"),
+                        "received_at": data.get("received_at"),
+                    }
+                )
         except (json.JSONDecodeError, OSError):
             continue
 

@@ -7,7 +7,7 @@ Exports spans to JSONL files for analysis and debugging.
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 
 from .tracer import Span
 
@@ -99,6 +99,7 @@ class TraceExporter:
             Number of files removed
         """
         import time
+
         cutoff = time.time() - (days * 86400)
         removed = 0
 

@@ -302,9 +302,7 @@ class ShadowManager:
             return {"error": "Shadow output not yet recorded", "shadow_id": shadow_id}
 
         # Calculate divergence score
-        divergence_score = self._calculate_divergence(
-            task.original_output, task.shadow_output
-        )
+        divergence_score = self._calculate_divergence(task.original_output, task.shadow_output)
 
         # Detailed comparison
         details = self._detailed_comparison(task.original_output, task.shadow_output)
@@ -394,9 +392,7 @@ class ShadowManager:
         # Character-level stats
         original_length = len(original) if original else 0
         shadow_length = len(shadow) if shadow else 0
-        length_ratio = min(original_length, shadow_length) / max(
-            original_length, shadow_length, 1
-        )
+        length_ratio = min(original_length, shadow_length) / max(original_length, shadow_length, 1)
 
         return {
             "original_line_count": len(original_lines),
@@ -569,8 +565,7 @@ Examples:
 
                 divergence_str = (
                     f" [{task.divergence_score:.1%}]"
-                    if task.status
-                    in (ShadowStatus.DIVERGED, ShadowStatus.MATCHED)
+                    if task.status in (ShadowStatus.DIVERGED, ShadowStatus.MATCHED)
                     else ""
                 )
 

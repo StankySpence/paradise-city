@@ -22,9 +22,10 @@ Usage:
     shadow_id = manager.assign_shadow("TKT-001", "original output")
 """
 
-from .core import TestRunner, TestCase, TestCase as TestResult, TestStatus
+from .core import TestCase, TestRunner, TestStatus
+from .core import TestCase as TestResult
 from .feedback import FeedbackRecorder, TestFeedback
-from .shadow import ShadowManager, ShadowTask, ShadowStatus, get_shadow_manager
+from .shadow import ShadowManager, ShadowStatus, ShadowTask, get_shadow_manager
 
 __version__ = "0.2.0"
 __all__ = [

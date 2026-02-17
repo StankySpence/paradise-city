@@ -26,6 +26,7 @@ from typing import Optional
 @dataclass
 class PhaseTemplate:
     """Template for generating a phase."""
+
     name: str
     description_template: str
     station: str
@@ -44,7 +45,16 @@ PHASE_TEMPLATES = {
         base_time_minutes=5,
         base_cost_dollars=0.05,
         success_criteria_template=["Dependencies installed", "Configuration validated"],
-        keywords=["install", "setup", "configure", "add dependency", "npm", "pip", "pnpm", "uv add"],
+        keywords=[
+            "install",
+            "setup",
+            "configure",
+            "add dependency",
+            "npm",
+            "pip",
+            "pnpm",
+            "uv add",
+        ],
     ),
     "research": PhaseTemplate(
         name="Research Patterns",
@@ -371,19 +381,21 @@ def generate_phases(
         last_phase_name = phase["name"]
 
     # Always end with verification
-    phases.append({
-        "name": "Verify Implementation",
-        "description": "Test and verify the implementation",
-        "station": "verifier",
-        "estimated_time_minutes": 10,
-        "estimated_cost_dollars": 0.10,
-        "success_criteria": ["Tests pass", "Manual verification complete"],
-        "dependencies": [last_phase_name] if last_phase_name else [],
-    })
+    phases.append(
+        {
+            "name": "Verify Implementation",
+            "description": "Test and verify the implementation",
+            "station": "verifier",
+            "estimated_time_minutes": 10,
+            "estimated_cost_dollars": 0.10,
+            "success_criteria": ["Tests pass", "Manual verification complete"],
+            "dependencies": [last_phase_name] if last_phase_name else [],
+        }
+    )
 
     # Trim to max phases (keep first and last)
     if len(phases) > max_phases:
-        phases = phases[:max_phases-1] + [phases[-1]]
+        phases = phases[: max_phases - 1] + [phases[-1]]
 
     # Pad to min phases
     while len(phases) < min_phases:

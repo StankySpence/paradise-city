@@ -42,12 +42,15 @@ Usage:
 
 __version__ = "0.3.0"
 
+
 # Lazy imports to allow individual building usage
 def __getattr__(name):
     if name == "ParadiseCity":
         from .core import ParadiseCity
+
         return ParadiseCity
     raise AttributeError(f"module 'paradise_city' has no attribute '{name}'")
+
 
 __all__ = [
     "ParadiseCity",

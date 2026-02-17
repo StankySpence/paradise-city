@@ -4,13 +4,12 @@ Museum Archivist
 Handles versioned storage of artifacts with history tracking.
 """
 
-import json
 import hashlib
-from pathlib import Path
+import json
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from dataclasses import dataclass, field, asdict
+from pathlib import Path
 from typing import Optional
-
 
 # Storage paths
 MUSEUM_BASE = Path.home() / ".autonomous" / "paradise-city" / "museum"
@@ -336,9 +335,7 @@ class Archivist:
         for v in record.versions:
             if v.version == version1:
                 v1 = v
-            if v.version == version2 or (
-                version2 == "latest" and v == record.versions[-1]
-            ):
+            if v.version == version2 or (version2 == "latest" and v == record.versions[-1]):
                 v2 = v
 
         if v1 is None or v2 is None:
@@ -375,21 +372,15 @@ def main():
     store_p.add_argument("--building", required=True, help="Building key")
     store_p.add_argument("--name", help="Artifact name (defaults to filename)")
     store_p.add_argument("--type", default="unknown", help="Artifact type")
-    store_p.add_argument(
-        "--version", action="store_true", default=True, help="Enable versioning"
-    )
-    store_p.add_argument(
-        "--no-version", action="store_true", help="Overwrite instead of version"
-    )
+    store_p.add_argument("--version", action="store_true", default=True, help="Enable versioning")
+    store_p.add_argument("--no-version", action="store_true", help="Overwrite instead of version")
     store_p.add_argument("--major", action="store_true", help="Bump major version")
 
     # retrieve command
     retrieve_p = subparsers.add_parser("retrieve", help="Retrieve an artifact")
     retrieve_p.add_argument("--building", required=True, help="Building key")
     retrieve_p.add_argument("--name", help="Artifact name")
-    retrieve_p.add_argument(
-        "--version", default="latest", help="Version (default: latest)"
-    )
+    retrieve_p.add_argument("--version", default="latest", help="Version (default: latest)")
 
     # history command
     history_p = subparsers.add_parser("history", help="Get version history")
@@ -404,9 +395,7 @@ def main():
     diff_p.add_argument("--building", required=True)
     diff_p.add_argument("--name", required=True)
     diff_p.add_argument("--v1", required=True, help="First version")
-    diff_p.add_argument(
-        "--v2", default="latest", help="Second version (default: latest)"
-    )
+    diff_p.add_argument("--v2", default="latest", help="Second version (default: latest)")
 
     # Common options
     parser.add_argument("--json", action="store_true", help="Output as JSON")
@@ -437,11 +426,7 @@ def main():
         )
 
         if args.json:
-            print(
-                json.dumps(
-                    {"version": version_str, "building": args.building, "name": name}
-                )
-            )
+            print(json.dumps({"version": version_str, "building": args.building, "name": name}))
         else:
             print(f"Stored: {args.building}/{name} @ v{version_str}")
 
@@ -466,9 +451,7 @@ def main():
                         f"  - {a['name']} (v{a['current_version']}, {a['version_count']} versions)"
                     )
         else:
-            print(
-                f"Not found: {args.building}" + (f"/{args.name}" if args.name else "")
-            )
+            print(f"Not found: {args.building}" + (f"/{args.name}" if args.name else ""))
 
     elif args.command == "history":
         history = archivist.history(args.building, args.name)

@@ -57,7 +57,6 @@ from embassy.base import (
     ModelInfo,
     ProviderCapabilities,
     ProviderType,
-    StreamChunk,
 )
 
 # Add parent paths for imports
@@ -351,14 +350,16 @@ class AntigravAdapter(EmbassyAdapter):
         """
         models = []
         for name, config in MODEL_CATALOG.items():
-            models.append(ModelInfo(
-                name=name,
-                display_name=name,
-                cost_per_1k_tokens=0.0,
-                max_context=config.context_length,
-                capabilities=[Capability.TEXT, Capability.CODE],
-                description=config.description,
-            ))
+            models.append(
+                ModelInfo(
+                    name=name,
+                    display_name=name,
+                    cost_per_1k_tokens=0.0,
+                    max_context=config.context_length,
+                    capabilities=[Capability.TEXT, Capability.CODE],
+                    description=config.description,
+                )
+            )
         return models
 
     def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:

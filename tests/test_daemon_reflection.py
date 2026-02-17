@@ -33,6 +33,7 @@ def _run(coro):
 # which all use Python 3.10+ syntax. Mock the entire chain.
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def _mock_daemon_imports():
     """Prevent import cascades from packages using Python 3.10+ syntax."""
@@ -100,6 +101,7 @@ def daemon(daemon_module):
 # Memory Review Tests
 # ===========================
 
+
 class TestMemoryReview:
     def test_review_processes_due_memories(self, daemon, daemon_module):
         mock_memory = MagicMock()
@@ -162,6 +164,7 @@ class TestMemoryReview:
 # ===========================
 # Reflection Trigger Tests
 # ===========================
+
 
 class TestReflectionTrigger:
     def test_reflection_skipped_on_non_interval_tick(self, daemon, daemon_module):
@@ -230,6 +233,7 @@ class TestReflectionTrigger:
 # Tick Integration Tests
 # ===========================
 
+
 class TestTickIntegration:
     def test_tick_calls_memory_review(self, daemon):
         daemon.review_memories = MagicMock(return_value=3)
@@ -254,22 +258,44 @@ class TestTickIntegration:
         """Memory review (8) and reflection (9) run after trust (7), before dashboard (10)."""
         call_order = []
 
-        daemon.process_directives = MagicMock(return_value=0, side_effect=lambda: call_order.append("directives") or 0)
-        daemon.process_tickets = MagicMock(return_value=0, side_effect=lambda: call_order.append("tickets") or 0)
-        daemon.check_passes = MagicMock(return_value=0, side_effect=lambda: call_order.append("passes") or 0)
-        daemon.check_heartbeats = MagicMock(return_value=0, side_effect=lambda: call_order.append("heartbeats") or 0)
-        daemon.run_escalations = MagicMock(return_value=0, side_effect=lambda: call_order.append("escalations") or 0)
+        daemon.process_directives = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("directives") or 0
+        )
+        daemon.process_tickets = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("tickets") or 0
+        )
+        daemon.check_passes = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("passes") or 0
+        )
+        daemon.check_heartbeats = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("heartbeats") or 0
+        )
+        daemon.run_escalations = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("escalations") or 0
+        )
         daemon.update_heat = MagicMock(side_effect=lambda: call_order.append("heat"))
-        daemon.check_trust = MagicMock(return_value=0, side_effect=lambda: call_order.append("trust") or 0)
-        daemon.review_memories = MagicMock(return_value=0, side_effect=lambda: call_order.append("memories") or 0)
-        daemon.check_reflection = MagicMock(return_value=0, side_effect=lambda: call_order.append("reflection") or 0)
+        daemon.check_trust = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("trust") or 0
+        )
+        daemon.review_memories = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("memories") or 0
+        )
+        daemon.check_reflection = MagicMock(
+            return_value=0, side_effect=lambda: call_order.append("reflection") or 0
+        )
         daemon.update_dashboard = MagicMock(side_effect=lambda: call_order.append("dashboard"))
 
         daemon.tick()
 
         assert call_order == [
-            "directives", "tickets", "passes", "heartbeats",
-            "escalations", "heat", "trust",
-            "memories", "reflection",
+            "directives",
+            "tickets",
+            "passes",
+            "heartbeats",
+            "escalations",
+            "heat",
+            "trust",
+            "memories",
+            "reflection",
             "dashboard",
         ]

@@ -1,4 +1,5 @@
 """Swarm coordinator for multi-wave parallel execution."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -49,7 +50,7 @@ class SwarmCoordinator:
         conflicts: dict[str, set[str]] = defaultdict(set)
         task_names = [t["name"] for t in tasks]
         for i, name_a in enumerate(task_names):
-            for name_b in task_names[i + 1:]:
+            for name_b in task_names[i + 1 :]:
                 shared = lock_map[name_a] & lock_map[name_b]
                 if shared:
                     conflicts[name_a].add(name_b)
@@ -129,14 +130,16 @@ class SwarmCoordinator:
         conflicts: List[dict] = []
         for i, task_a in enumerate(tasks):
             locks_a = set(task_a.get("file_locks", []))
-            for task_b in tasks[i + 1:]:
+            for task_b in tasks[i + 1 :]:
                 locks_b = set(task_b.get("file_locks", []))
                 shared = locks_a & locks_b
                 if shared:
-                    conflicts.append({
-                        "task_a": task_a["name"],
-                        "task_b": task_b["name"],
-                        "shared_files": sorted(shared),
-                    })
+                    conflicts.append(
+                        {
+                            "task_a": task_a["name"],
+                            "task_b": task_b["name"],
+                            "shared_files": sorted(shared),
+                        }
+                    )
 
         return conflicts

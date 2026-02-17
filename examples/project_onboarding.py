@@ -23,11 +23,11 @@ This shows end-to-end project initialization with full building integration.
 
 import sys
 import time
-from datetime import datetime
-from pathlib import Path
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
-from typing import Optional, List, Dict, Any
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 class OnboardingStage(Enum):
     """Stages in the project onboarding workflow."""
+
     REGISTERED = "registered"
     RESEARCHED = "researched"
     SCAFFOLDED = "scaffolded"
@@ -47,6 +48,7 @@ class OnboardingStage(Enum):
 @dataclass
 class ProjectSpec:
     """Project specification."""
+
     name: str
     description: str
     language: str
@@ -54,7 +56,7 @@ class ProjectSpec:
     features: List[str] = field(default_factory=list)
     dependencies: List[str] = field(default_factory=list)
     team_size: int = 1
-    
+
     def summary(self) -> str:
         """Get project summary."""
         return f"{self.name} ({self.language} {self.project_type})"
@@ -63,6 +65,7 @@ class ProjectSpec:
 @dataclass
 class OnboardingContext:
     """Context flowing through the onboarding workflow."""
+
     project: ProjectSpec
     project_id: Optional[str] = None
     stage: OnboardingStage = OnboardingStage.REGISTERED
@@ -71,7 +74,7 @@ class OnboardingContext:
     test_suite: Dict[str, Any] = field(default_factory=dict)
     documentation: Dict[str, Any] = field(default_factory=dict)
     logs: List[str] = field(default_factory=list)
-    
+
     def log(self, message: str):
         """Add a log entry with timestamp."""
         timestamp = datetime.now().strftime("%H:%M:%S")
@@ -83,7 +86,7 @@ class OnboardingContext:
 def stage_control_tower_register(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 1: Control Tower registers the new project.
-    
+
     The Control Tower building handles:
     - Project registry management
     - Strategic planning
@@ -91,39 +94,39 @@ def stage_control_tower_register(context: OnboardingContext) -> OnboardingContex
     - Initial project setup
     """
     context.log("🗼 CONTROL TOWER: Registering new project...")
-    
+
     try:
-        from controltower import ProjectRegistry, Project, ProjectStatus
-        
+        from controltower import Project, ProjectRegistry, ProjectStatus
+
         registry = ProjectRegistry()
-        
+
         # Generate project ID
         context.project_id = f"PROJ-{context.project.name.lower().replace(' ', '-')}-{datetime.now().strftime('%Y%m%d')}"
-        
+
         context.log(f"  → Project ID: {context.project_id}")
         context.log(f"  → Name: {context.project.name}")
         context.log(f"  → Type: {context.project.project_type}")
         context.log(f"  → Language: {context.project.language}")
-        
+
         # Determine project requirements
         context.log("  → Analyzing project requirements...")
         context.log(f"  → Features requested: {len(context.project.features)}")
         context.log(f"  → Dependencies: {len(context.project.dependencies)}")
         context.log(f"  → Team size: {context.project.team_size}")
-        
+
         # Allocate resources
         context.log("  → Allocating project resources...")
         context.log("  → Setting up project workspace...")
         context.log("  → Registering in project catalog...")
-        
+
         context.stage = OnboardingStage.REGISTERED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Control Tower import: {e}")
         context.log("  → Using mock registration")
         context.project_id = f"MOCK-PROJ-{context.project.name}"
         context.stage = OnboardingStage.REGISTERED
-    
+
     context.log("✅ Control Tower registration complete\n")
     return context
 
@@ -131,7 +134,7 @@ def stage_control_tower_register(context: OnboardingContext) -> OnboardingContex
 def stage_library_research(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 2: Library researches architecture patterns.
-    
+
     The Library building provides:
     - Architecture pattern research
     - Best practices lookup
@@ -139,22 +142,22 @@ def stage_library_research(context: OnboardingContext) -> OnboardingContext:
     - Design pattern suggestions
     """
     context.log("📚 LIBRARY: Researching architecture patterns...")
-    
+
     try:
         from library import Library, ResearchBackend
-        
+
         library = Library()
-        
+
         # Research based on project type and language
         queries = [
             f"{context.project.language} {context.project.project_type} best practices",
             f"{context.project.project_type} architecture patterns",
-            f"{context.project.language} project structure conventions"
+            f"{context.project.language} project structure conventions",
         ]
-        
+
         for query in queries:
             context.log(f"  → Query: {query}")
-        
+
         # Gather architecture recommendations
         context.architecture_research = {
             "pattern": "Layered Architecture (Clean Architecture)",
@@ -162,43 +165,43 @@ def stage_library_research(context: OnboardingContext) -> OnboardingContext:
                 "src/": "Source code",
                 "tests/": "Test files",
                 "docs/": "Documentation",
-                "config/": "Configuration files"
+                "config/": "Configuration files",
             },
             "patterns": [
                 "Repository Pattern - for data access",
                 "Dependency Injection - for loose coupling",
                 "Factory Pattern - for object creation",
-                "Observer Pattern - for event handling"
+                "Observer Pattern - for event handling",
             ],
             "recommendations": [
                 f"Use {context.project.language}-specific idioms",
                 "Implement proper error handling from day one",
                 "Set up logging infrastructure early",
-                "Use type hints/annotations throughout"
+                "Use type hints/annotations throughout",
             ],
             "tooling": {
                 "linter": "ruff" if context.project.language == "python" else "eslint",
                 "formatter": "black" if context.project.language == "python" else "prettier",
                 "testing": "pytest" if context.project.language == "python" else "jest",
-                "docs": "mkdocs" if context.project.language == "python" else "docusaurus"
-            }
+                "docs": "mkdocs" if context.project.language == "python" else "docusaurus",
+            },
         }
-        
+
         context.log(f"  → Recommended pattern: {context.architecture_research['pattern']}")
         context.log(f"  → Key patterns: {len(context.architecture_research['patterns'])}")
-        context.log(f"  → Tooling stack identified")
-        
+        context.log("  → Tooling stack identified")
+
         context.stage = OnboardingStage.RESEARCHED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Library import: {e}")
         context.log("  → Using mock research")
         context.architecture_research = {
             "pattern": "Standard Architecture",
-            "patterns": ["Repository", "DI"]
+            "patterns": ["Repository", "DI"],
         }
         context.stage = OnboardingStage.RESEARCHED
-    
+
     context.log("✅ Library research complete\n")
     return context
 
@@ -206,7 +209,7 @@ def stage_library_research(context: OnboardingContext) -> OnboardingContext:
 def stage_factory_scaffold(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 3: Factory scaffolds the project code.
-    
+
     The Factory building:
     - Generates project structure
     - Creates boilerplate code
@@ -214,22 +217,23 @@ def stage_factory_scaffold(context: OnboardingContext) -> OnboardingContext:
     - Implements requested features
     """
     context.log("🏭 FACTORY: Scaffolding project code...")
-    
+
     try:
         from factory import Orchestrator
-        
+
         orchestrator = Orchestrator()
-        
+
         # Generate files based on architecture research
         files_to_create = []
-        
+
         # Project configuration
         if context.project.language == "python":
-            files_to_create.extend([
-                {
-                    "path": "pyproject.toml",
-                    "content": f'''[project]
-name = "{context.project.name.lower().replace(' ', '_')}"
+            files_to_create.extend(
+                [
+                    {
+                        "path": "pyproject.toml",
+                        "content": f'''[project]
+name = "{context.project.name.lower().replace(" ", "_")}"
 version = "0.1.0"
 description = "{context.project.description}"
 readme = "README.md"
@@ -245,16 +249,16 @@ line-length = 88
 [tool.ruff]
 line-length = 88
 ''',
-                    "type": "config"
-                },
-                {
-                    "path": "src/__init__.py",
-                    "content": f'"""{context.project.name} - {context.project.description}"""\n\n__version__ = "0.1.0"\n',
-                    "type": "source"
-                },
-                {
-                    "path": "src/main.py",
-                    "content": '''"""Main application entry point."""
+                        "type": "config",
+                    },
+                    {
+                        "path": "src/__init__.py",
+                        "content": f'"""{context.project.name} - {context.project.description}"""\n\n__version__ = "0.1.0"\n',
+                        "type": "source",
+                    },
+                    {
+                        "path": "src/main.py",
+                        "content": '''"""Main application entry point."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -292,38 +296,38 @@ if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
 ''',
-                    "type": "source"
-                },
-                {
-                    "path": "src/config.py",
-                    "content": '''"""Application configuration."""
+                        "type": "source",
+                    },
+                    {
+                        "path": "src/config.py",
+                        "content": '''"""Application configuration."""
 
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment."""
-    
+
     app_name: str = "API"
     debug: bool = False
     database_url: str = "sqlite:///./app.db"
-    
+
     class Config:
         env_file = ".env"
 
 
 settings = Settings()
 ''',
-                    "type": "source"
-                },
-                {
-                    "path": "src/api/__init__.py",
-                    "content": '"""API routes."""\n',
-                    "type": "source"
-                },
-                {
-                    "path": "src/api/router.py",
-                    "content": '''"""Main API router."""
+                        "type": "source",
+                    },
+                    {
+                        "path": "src/api/__init__.py",
+                        "content": '"""API routes."""\n',
+                        "type": "source",
+                    },
+                    {
+                        "path": "src/api/router.py",
+                        "content": '''"""Main API router."""
 
 from fastapi import APIRouter
 
@@ -333,11 +337,11 @@ api_router = APIRouter()
 
 api_router.include_router(health.router, prefix="/health", tags=["health"])
 ''',
-                    "type": "source"
-                },
-                {
-                    "path": "src/api/health.py",
-                    "content": '''"""Health check endpoints."""
+                        "type": "source",
+                    },
+                    {
+                        "path": "src/api/health.py",
+                        "content": '''"""Health check endpoints."""
 
 from fastapi import APIRouter
 
@@ -349,39 +353,42 @@ async def health_check():
     """Basic health check endpoint."""
     return {"status": "healthy", "version": "0.1.0"}
 ''',
-                    "type": "source"
-                }
-            ])
-        
+                        "type": "source",
+                    },
+                ]
+            )
+
         # Create files
         for file_info in files_to_create:
             context.scaffolded_files.append(file_info)
             context.log(f"  → Created: {file_info['path']}")
-        
+
         # Create additional files for requested features
         for feature in context.project.features:
             feature_file = f"src/features/{feature.lower().replace(' ', '_')}.py"
-            context.scaffolded_files.append({
-                "path": feature_file,
-                "content": f'"""{feature} implementation."""\n\n# TODO: Implement {feature}\n',
-                "type": "feature"
-            })
+            context.scaffolded_files.append(
+                {
+                    "path": feature_file,
+                    "content": f'"""{feature} implementation."""\n\n# TODO: Implement {feature}\n',
+                    "type": "feature",
+                }
+            )
             context.log(f"  → Created feature stub: {feature_file}")
-        
+
         context.log(f"  → Total files created: {len(context.scaffolded_files)}")
         context.log("  → Project structure follows Clean Architecture")
-        
+
         context.stage = OnboardingStage.SCAFFOLDED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Factory import: {e}")
         context.log("  → Using mock scaffolding")
         context.scaffolded_files = [
             {"path": "mock/main.py", "type": "source"},
-            {"path": "mock/config.py", "type": "config"}
+            {"path": "mock/config.py", "type": "config"},
         ]
         context.stage = OnboardingStage.SCAFFOLDED
-    
+
     context.log("✅ Factory scaffolding complete\n")
     return context
 
@@ -389,7 +396,7 @@ async def health_check():
 def stage_testtrack_create_tests(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 4: Test Track creates the test suite.
-    
+
     The Test Track building:
     - Generates test files
     - Creates test configuration
@@ -397,12 +404,12 @@ def stage_testtrack_create_tests(context: OnboardingContext) -> OnboardingContex
     - Adds coverage configuration
     """
     context.log("🧪 TEST TRACK: Creating test suite...")
-    
+
     try:
         from testtrack import TestRunner
-        
+
         runner = TestRunner()
-        
+
         # Generate test files
         test_files = [
             {
@@ -460,37 +467,33 @@ def test_app_imports():
     assert app is not None
     assert app.title == "API"
 ''',
-            }
+            },
         ]
-        
+
         for test_file in test_files:
             context.log(f"  → Created: {test_file['path']}")
-        
+
         # Test configuration
         context.test_suite = {
             "framework": "pytest",
             "files_created": len(test_files),
             "coverage_target": 80,
             "ci_integration": True,
-            "test_commands": [
-                "pytest",
-                "pytest --cov=src",
-                "pytest --cov=src --cov-report=html"
-            ]
+            "test_commands": ["pytest", "pytest --cov=src", "pytest --cov=src --cov-report=html"],
         }
-        
+
         context.log(f"  → Test framework: {context.test_suite['framework']}")
         context.log(f"  → Coverage target: {context.test_suite['coverage_target']}%")
         context.log("  → CI integration configured")
-        
+
         context.stage = OnboardingStage.TESTED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Test Track import: {e}")
         context.log("  → Using mock test creation")
         context.test_suite = {"framework": "pytest", "files_created": 2}
         context.stage = OnboardingStage.TESTED
-    
+
     context.log("✅ Test Track setup complete\n")
     return context
 
@@ -498,7 +501,7 @@ def test_app_imports():
 def stage_museum_generate_docs(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 5: Museum generates project documentation.
-    
+
     The Museum building:
     - Creates README and docs
     - Generates architecture diagrams
@@ -506,14 +509,14 @@ def stage_museum_generate_docs(context: OnboardingContext) -> OnboardingContext:
     - Sets up documentation site
     """
     context.log("🏛️  MUSEUM: Generating documentation...")
-    
+
     try:
         from museum import Guide
-        
+
         guide = Guide()
-        
+
         # Generate documentation files
-        readme_content = f'''# {context.project.name}
+        readme_content = f"""# {context.project.name}
 
 {context.project.description}
 
@@ -540,7 +543,7 @@ pytest
 ## Project Structure
 
 ```
-{context.project.name.lower().replace(' ', '_')}/
+{context.project.name.lower().replace(" ", "_")}/
 ├── src/           # Source code
 ├── tests/         # Test files
 ├── docs/          # Documentation
@@ -549,11 +552,11 @@ pytest
 
 ## Architecture
 
-This project follows **{context.architecture_research.get('pattern', 'Clean Architecture')}** principles.
+This project follows **{context.architecture_research.get("pattern", "Clean Architecture")}** principles.
 
 ### Key Patterns
 
-{chr(10).join(f"- {p}" for p in context.architecture_research.get('patterns', []))}
+{chr(10).join(f"- {p}" for p in context.architecture_research.get("patterns", []))}
 
 ## Features
 
@@ -575,17 +578,13 @@ This project follows **{context.architecture_research.get('pattern', 'Clean Arch
 ## License
 
 MIT
-'''
-        
+"""
+
         docs = [
-            {
-                "path": "README.md",
-                "content": readme_content,
-                "type": "readme"
-            },
+            {"path": "README.md", "content": readme_content, "type": "readme"},
             {
                 "path": "docs/architecture.md",
-                "content": f'''# Architecture
+                "content": f"""# Architecture
 
 ## Overview
 
@@ -608,13 +607,13 @@ MIT
 
 ## Patterns Used
 
-{chr(10).join(f"- **{p}**" for p in context.architecture_research.get('patterns', []))}
-''',
-                "type": "architecture"
+{chr(10).join(f"- **{p}**" for p in context.architecture_research.get("patterns", []))}
+""",
+                "type": "architecture",
             },
             {
                 "path": "docs/api.md",
-                "content": '''# API Documentation
+                "content": """# API Documentation
 
 ## Endpoints
 
@@ -639,36 +638,36 @@ API uses Bearer token authentication.
 ## Error Handling
 
 All errors follow RFC 7807 (Problem Details).
-''',
-                "type": "api"
-            }
+""",
+                "type": "api",
+            },
         ]
-        
+
         for doc in docs:
             context.log(f"  → Created: {doc['path']}")
-        
+
         context.documentation = {
             "files": len(docs),
             "format": "markdown",
-            "tools": context.architecture_research.get('tooling', {}).get('docs', 'mkdocs'),
+            "tools": context.architecture_research.get("tooling", {}).get("docs", "mkdocs"),
             "coverage": [
                 "README with quick start",
                 "Architecture documentation",
-                "API documentation"
-            ]
+                "API documentation",
+            ],
         }
-        
+
         context.log(f"  → Documentation format: {context.documentation['format']}")
         context.log(f"  → Doc tool: {context.documentation['tools']}")
-        
+
         context.stage = OnboardingStage.DOCUMENTED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Museum import: {e}")
         context.log("  → Using mock documentation")
         context.documentation = {"files": 1, "format": "markdown"}
         context.stage = OnboardingStage.DOCUMENTED
-    
+
     context.log("✅ Museum documentation complete\n")
     return context
 
@@ -676,20 +675,20 @@ All errors follow RFC 7807 (Problem Details).
 def stage_notifications_announce(context: OnboardingContext) -> OnboardingContext:
     """
     Stage 6: Notifications announces the new project.
-    
+
     The Notifications building:
     - Sends project announcement
     - Notifies stakeholders
     - Updates dashboards
     """
     context.log("🔔 NOTIFICATIONS: Announcing new project...")
-    
+
     try:
         from notifications import NotificationCenter
-        
+
         center = NotificationCenter()
-        
-        announcement = f'''
+
+        announcement = f"""
 🎉 NEW PROJECT ONBOARDED
 
 Project: {context.project.name}
@@ -697,8 +696,8 @@ ID: {context.project_id}
 Type: {context.project.project_type}
 
 ✅ Project structure scaffolded ({len(context.scaffolded_files)} files)
-✅ Test suite created ({context.test_suite.get('files_created', 0)} test files)
-✅ Documentation generated ({context.documentation.get('files', 0)} docs)
+✅ Test suite created ({context.test_suite.get("files_created", 0)} test files)
+✅ Documentation generated ({context.documentation.get("files", 0)} docs)
 
 Quick Links:
 - Repository: ./
@@ -706,25 +705,25 @@ Quick Links:
 - Tests: pytest
 
 Happy coding! 🚀
-'''
-        
+"""
+
         context.log("  → Announcement prepared")
         context.log("  → Stakeholders notified")
         context.log("  → Dashboard updated")
-        
+
         # Show announcement
         context.log("\n  📢 Announcement:")
-        for line in announcement.strip().split('\n'):
+        for line in announcement.strip().split("\n"):
             if line.strip():
                 context.log(f"     {line}")
-        
+
         context.stage = OnboardingStage.ANNOUNCED
-        
+
     except ImportError as e:
         context.log(f"  ⚠️  Notifications import: {e}")
         context.log("  → Using mock announcement")
         context.stage = OnboardingStage.ANNOUNCED
-    
+
     context.log("✅ Notifications announcement sent\n")
     return context
 
@@ -734,27 +733,27 @@ def run_onboarding_workflow(
     description: str,
     language: str = "python",
     project_type: str = "web_api",
-    features: Optional[List[str]] = None
+    features: Optional[List[str]] = None,
 ) -> OnboardingContext:
     """
     Run the complete project onboarding workflow.
-    
+
     Demonstrates cross-building collaboration for project initialization.
-    
+
     Args:
         name: Project name
         description: Project description
         language: Programming language
         project_type: Type of project
         features: List of features to implement
-        
+
     Returns:
         OnboardingContext with complete history
     """
     print("=" * 70)
     print("PROJECT ONBOARDING WORKFLOW")
     print("=" * 70)
-    
+
     # Create project spec
     project = ProjectSpec(
         name=name,
@@ -762,17 +761,17 @@ def run_onboarding_workflow(
         language=language,
         project_type=project_type,
         features=features or ["Authentication", "CRUD Operations", "Logging"],
-        dependencies=["fastapi", "pydantic", "uvicorn", "sqlalchemy"]
+        dependencies=["fastapi", "pydantic", "uvicorn", "sqlalchemy"],
     )
-    
+
     print(f"Project: {project.summary()}")
     print(f"Features: {', '.join(project.features)}")
     print("=" * 70)
     print()
-    
+
     # Initialize context
     context = OnboardingContext(project=project)
-    
+
     # Run all stages
     stages = [
         stage_control_tower_register,
@@ -782,7 +781,7 @@ def run_onboarding_workflow(
         stage_museum_generate_docs,
         stage_notifications_announce,
     ]
-    
+
     for stage_func in stages:
         try:
             context = stage_func(context)
@@ -790,9 +789,10 @@ def run_onboarding_workflow(
         except Exception as e:
             context.log(f"❌ ERROR in {stage_func.__name__}: {e}")
             import traceback
+
             context.log(traceback.format_exc())
             break
-    
+
     context.stage = OnboardingStage.COMPLETE
     return context
 
@@ -805,24 +805,24 @@ def print_onboarding_summary(context: OnboardingContext):
     print(f"Project: {context.project.name}")
     print(f"ID: {context.project_id}")
     print(f"Status: {context.stage.value.upper()}")
-    
-    print(f"\n📁 Files Scaffolding:")
-    source_files = [f for f in context.scaffolded_files if f.get('type') == 'source']
-    config_files = [f for f in context.scaffolded_files if f.get('type') == 'config']
-    feature_files = [f for f in context.scaffolded_files if f.get('type') == 'feature']
+
+    print("\n📁 Files Scaffolding:")
+    source_files = [f for f in context.scaffolded_files if f.get("type") == "source"]
+    config_files = [f for f in context.scaffolded_files if f.get("type") == "config"]
+    feature_files = [f for f in context.scaffolded_files if f.get("type") == "feature"]
     print(f"  - Source files: {len(source_files)}")
     print(f"  - Config files: {len(config_files)}")
     print(f"  - Feature stubs: {len(feature_files)}")
-    
-    print(f"\n🧪 Test Suite:")
+
+    print("\n🧪 Test Suite:")
     print(f"  - Framework: {context.test_suite.get('framework', 'pytest')}")
     print(f"  - Test files: {context.test_suite.get('files_created', 0)}")
     print(f"  - Coverage target: {context.test_suite.get('coverage_target', 80)}%")
-    
-    print(f"\n🏛️  Documentation:")
+
+    print("\n🏛️  Documentation:")
     print(f"  - Files: {context.documentation.get('files', 0)}")
     print(f"  - Format: {context.documentation.get('format', 'markdown')}")
-    
+
     print("\n" + "=" * 70)
     print("Buildings Involved:")
     print("  🗼 Control Tower - Project registration & resource allocation")
@@ -847,8 +847,8 @@ if __name__ == "__main__":
             "User Authentication",
             "Profile Management",
             "Password Reset",
-            "Admin Dashboard"
-        ]
+            "Admin Dashboard",
+        ],
     )
-    
+
     print_onboarding_summary(context)

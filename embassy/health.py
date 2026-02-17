@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 """
 Embassy Provider Health Dashboard - Monitor and select providers.
 
@@ -62,6 +63,7 @@ class ProviderHealthDashboard:
         # Ollama - local, free
         try:
             from embassy.ollama.adapter import OllamaAdapter
+
             adapters["ollama"] = OllamaAdapter()
         except Exception:
             pass
@@ -69,6 +71,7 @@ class ProviderHealthDashboard:
         # Gemini - cloud, cheap
         try:
             from embassy.gemini.adapter import GeminiAdapter
+
             adapters["gemini"] = GeminiAdapter()
         except Exception:
             pass
@@ -76,6 +79,7 @@ class ProviderHealthDashboard:
         # Grok - cloud, moderate
         try:
             from embassy.grok.adapter import GrokAdapter
+
             adapters["grok"] = GrokAdapter()
         except Exception:
             pass
@@ -83,6 +87,7 @@ class ProviderHealthDashboard:
         # Claude - cloud, expensive
         try:
             from embassy.claude.adapter import ClaudeAdapter
+
             adapters["claude"] = ClaudeAdapter()
         except Exception:
             pass
@@ -90,6 +95,7 @@ class ProviderHealthDashboard:
         # MLX - local, resource-intensive
         try:
             from embassy.mlx.adapter import MLXAdapter
+
             adapters["mlx"] = MLXAdapter()
         except Exception:
             pass
@@ -97,6 +103,7 @@ class ProviderHealthDashboard:
         # Cerebras - cloud
         try:
             from embassy.cerebras.adapter import CerebrasAdapter
+
             adapters["cerebras"] = CerebrasAdapter()
         except Exception:
             pass
@@ -104,6 +111,7 @@ class ProviderHealthDashboard:
         # Antigrav - local
         try:
             from embassy.antigrav.adapter import AntigravAdapter
+
             adapters["antigrav"] = AntigravAdapter()
         except Exception:
             pass
@@ -111,6 +119,7 @@ class ProviderHealthDashboard:
         # Kiro - platform
         try:
             from embassy.kiro.adapter import KiroAdapter
+
             adapters["kiro"] = KiroAdapter()
         except Exception:
             pass
@@ -256,8 +265,8 @@ class ProviderHealthDashboard:
 if __name__ == "__main__":
     import argparse
     import json
-    import sys
     import os
+    import sys
 
     # Ensure embassy package can be imported when running as script
     script_dir = os.path.dirname(os.path.abspath(__file__))

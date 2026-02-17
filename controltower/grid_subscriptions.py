@@ -25,8 +25,7 @@ from controltower.grid import GridEvent, get_grid, subscribe
 
 # Lazy imports for optional dependencies
 if TYPE_CHECKING:
-    from postal.slack_bots import BotRegistry
-    from postal.slack_channel import SlackChannel
+    pass
 
 # Logger for grid events
 logger = logging.getLogger("paradise.grid.subscriptions")
@@ -191,9 +190,7 @@ async def handle_case_resolved(event: GridEvent):
 
     _metrics["cases_resolved"] += 1
 
-    logger.info(
-        f"Repair case resolved: {case_id} - {resolution} (duration: {duration_secs}s)"
-    )
+    logger.info(f"Repair case resolved: {case_id} - {resolution} (duration: {duration_secs}s)")
 
     # Notify Slack for cases that took a long time or had interesting resolutions
     if duration_secs > 300 or resolution in ("escalated_then_fixed", "required_human"):
@@ -263,9 +260,7 @@ async def handle_task_completed(event: GridEvent):
     _metrics["tasks_completed"] += 1
     _metrics["total_task_duration_ms"] += duration_ms
 
-    logger.info(
-        f"Task completed: {task_id} by {agent_id} in {duration_ms}ms (status: {status})"
-    )
+    logger.info(f"Task completed: {task_id} by {agent_id} in {duration_ms}ms (status: {status})")
 
     # Track slow tasks (> 60 seconds)
     if duration_ms > 60_000:
@@ -457,9 +452,7 @@ def get_subscription_metrics() -> dict:
     """Get metrics from subscription handlers."""
     return {
         "events": dict(_metrics),
-        "last_heartbeats": {
-            k: v.isoformat() for k, v in _last_heartbeat.items()
-        },
+        "last_heartbeats": {k: v.isoformat() for k, v in _last_heartbeat.items()},
         "registered": _registered,
     }
 
@@ -476,8 +469,7 @@ def get_daemon_health() -> dict[str, bool]:
     max_age = timedelta(minutes=5)
 
     return {
-        daemon_id: (now - last_beat) < max_age
-        for daemon_id, last_beat in _last_heartbeat.items()
+        daemon_id: (now - last_beat) < max_age for daemon_id, last_beat in _last_heartbeat.items()
     }
 
 
@@ -505,7 +497,7 @@ def main():
         print("Grid Subscription Status")
         print("-" * 40)
         print(f"Registered: {_registered}")
-        print(f"\nHandlers by pattern:")
+        print("\nHandlers by pattern:")
         for pattern, count in grid.handlers().items():
             print(f"  {pattern}: {count} handler(s)")
 
@@ -515,7 +507,7 @@ def main():
         metrics = get_subscription_metrics()
         for key, value in metrics["events"].items():
             print(f"  {key}: {value}")
-        print(f"\nLast Heartbeats:")
+        print("\nLast Heartbeats:")
         for daemon, ts in metrics["last_heartbeats"].items():
             print(f"  {daemon}: {ts}")
 

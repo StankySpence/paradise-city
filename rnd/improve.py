@@ -27,6 +27,7 @@ from typing import Optional
 
 class CyclePhase(Enum):
     """Phases of an improvement cycle."""
+
     DISCOVERY = "discovery"
     PATTERN_RECOGNITION = "pattern_recognition"
     SKILL_GENERATION = "skill_generation"
@@ -38,6 +39,7 @@ class CyclePhase(Enum):
 @dataclass
 class ImprovementReport:
     """Report from a single improvement cycle."""
+
     cycle_id: str
     started_at: datetime
     completed_at: Optional[datetime] = None
@@ -119,6 +121,7 @@ class SelfImprover:
         if self._discovery is None:
             try:
                 from rnd.discovery import DiscoveryEngine
+
                 self._discovery = DiscoveryEngine()
             except ImportError:
                 self._discovery = None
@@ -130,6 +133,7 @@ class SelfImprover:
         if self._patterns is None:
             try:
                 from rnd.patterns import get_recognizer
+
                 self._patterns = get_recognizer()
             except ImportError:
                 self._patterns = None
@@ -141,6 +145,7 @@ class SelfImprover:
         if self._forge is None:
             try:
                 from rnd.forge import get_forge
+
                 self._forge = get_forge()
             except ImportError:
                 self._forge = None
@@ -152,6 +157,7 @@ class SelfImprover:
         if self._feedback is None:
             try:
                 from controltower.feedback import get_feedback
+
                 self._feedback = get_feedback()
             except ImportError:
                 self._feedback = None
@@ -163,6 +169,7 @@ class SelfImprover:
         if self._memory is None:
             try:
                 from memory import Memory
+
                 self._memory = Memory()
             except ImportError:
                 self._memory = None
@@ -197,6 +204,7 @@ class SelfImprover:
         try:
             if self.discovery:
                 from pathlib import Path
+
                 # Scan current project directory
                 project_paths = [Path.cwd()]
                 improvements = self.discovery.discover(project_paths=project_paths)
@@ -222,6 +230,7 @@ class SelfImprover:
                 report.patterns_detected = len(all_patterns)
 
                 from rnd.patterns import PatternType
+
                 for p in all_patterns:
                     if p.pattern_type == PatternType.FAILURE_CLUSTER:
                         report.failure_clusters += 1

@@ -112,7 +112,7 @@ class GrokClient:
 {json.dumps(signals[:10], indent=2)}
 {"... and " + str(len(signals) - 10) + " more signals" if len(signals) > 10 else ""}
 
-{f"## Additional Context\n{context}" if context else ""}
+{"## Additional Context" + chr(10) + context if context else ""}
 
 ## Analysis Required
 Evaluate the correlation between weather patterns and market movements.
@@ -131,7 +131,7 @@ JSON Response:"""
             content = self._call(prompt, max_tokens=1024)
 
             # Extract JSON from response
-            json_match = re.search(r'\{[^{}]*\}', content, re.DOTALL)
+            json_match = re.search(r"\{[^{}]*\}", content, re.DOTALL)
             if json_match:
                 return json.loads(json_match.group())
 

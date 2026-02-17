@@ -93,7 +93,7 @@ class MessageProcessor:
         # Build messages for LLM
         messages = [
             {"role": "system", "content": self.system_prompt},
-            *self.conversation_history[-self.max_history:],
+            *self.conversation_history[-self.max_history :],
         ]
 
         try:
@@ -119,25 +119,31 @@ class MessageProcessor:
                     if tool_name in self.tool_handlers:
                         try:
                             result = self.tool_handlers[tool_name](**tool_args)
-                            tool_results.append({
-                                "tool": tool_name,
-                                "result": result,
-                                "success": True,
-                            })
+                            tool_results.append(
+                                {
+                                    "tool": tool_name,
+                                    "result": result,
+                                    "success": True,
+                                }
+                            )
                         except Exception as e:
                             logger.error(f"Tool {tool_name} failed: {e}")
-                            tool_results.append({
-                                "tool": tool_name,
-                                "error": str(e),
-                                "success": False,
-                            })
+                            tool_results.append(
+                                {
+                                    "tool": tool_name,
+                                    "error": str(e),
+                                    "success": False,
+                                }
+                            )
                     else:
                         logger.warning(f"No handler for tool: {tool_name}")
-                        tool_results.append({
-                            "tool": tool_name,
-                            "error": "Tool handler not registered",
-                            "success": False,
-                        })
+                        tool_results.append(
+                            {
+                                "tool": tool_name,
+                                "error": "Tool handler not registered",
+                                "success": False,
+                            }
+                        )
 
                 # Format tool results into response
                 response_text = self._format_tool_results(
@@ -153,7 +159,7 @@ class MessageProcessor:
 
             # Trim history if too long
             if len(self.conversation_history) > self.max_history * 2:
-                self.conversation_history = self.conversation_history[-self.max_history:]
+                self.conversation_history = self.conversation_history[-self.max_history :]
 
             return response_text
 
@@ -174,9 +180,11 @@ class MessageProcessor:
                 if tool_name == "suggest_directive":
                     suggestion_result = result["result"]
                     if suggestion_result.get("status") == "accepted":
-                        parts.append(f"✅ Suggestion accepted (ID: {suggestion_result.get('suggestion_id', 'N/A')})")
+                        parts.append(
+                            f"✅ Suggestion accepted (ID: {suggestion_result.get('suggestion_id', 'N/A')})"
+                        )
                     elif suggestion_result.get("status") == "queued":
-                        parts.append(f"📋 Suggestion queued for review")
+                        parts.append("📋 Suggestion queued for review")
                     else:
                         parts.append(f"📝 Suggestion submitted: {json.dumps(suggestion_result)}")
 
@@ -186,8 +194,10 @@ class MessageProcessor:
                     label = trust_result.get("trust_label", "Unknown")
                     accepted = trust_result.get("suggestions_accepted", 0)
                     total = trust_result.get("suggestions_total", 0)
-                    parts.append(f"📊 Trust Level: {label} (L{level})\n"
-                                f"   Accepted: {accepted}/{total} suggestions")
+                    parts.append(
+                        f"📊 Trust Level: {label} (L{level})\n"
+                        f"   Accepted: {accepted}/{total} suggestions"
+                    )
                 else:
                     parts.append(f"✅ {tool_name}: {result['result']}")
             else:

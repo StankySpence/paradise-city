@@ -24,12 +24,12 @@ import json
 import logging
 import os
 import signal
-import statistics
 import sqlite3
+import statistics
 import sys
 import time
-from dataclasses import dataclass, field, asdict
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -65,6 +65,7 @@ def reset_timekeeper() -> None:
 @dataclass
 class TaskTiming:
     """Timing record for a completed task."""
+
     task_id: str
     task_type: str
     building: str
@@ -78,6 +79,7 @@ class TaskTiming:
 @dataclass
 class TimeEstimate:
     """Estimated time for a task type."""
+
     task_type: str
     estimated_seconds: float
     confidence: float  # 0-1
@@ -106,6 +108,7 @@ class TimeEstimate:
 @dataclass
 class TimeAnchor:
     """Current time anchor broadcast to all buildings."""
+
     timestamp: datetime
     timezone_name: str
     utc_offset: str
@@ -150,27 +153,31 @@ class TimeKeeperDB:
         """Record a task timing."""
         try:
             with sqlite3.connect(self.db_path) as conn:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT OR REPLACE INTO task_timings
                     (task_id, task_type, building, started_at, completed_at,
                      duration_seconds, success, complexity)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    timing.task_id,
-                    timing.task_type,
-                    timing.building,
-                    timing.started_at.isoformat(),
-                    timing.completed_at.isoformat(),
-                    timing.duration_seconds,
-                    1 if timing.success else 0,
-                    timing.complexity,
-                ))
+                """,
+                    (
+                        timing.task_id,
+                        timing.task_type,
+                        timing.building,
+                        timing.started_at.isoformat(),
+                        timing.completed_at.isoformat(),
+                        timing.duration_seconds,
+                        1 if timing.success else 0,
+                        timing.complexity,
+                    ),
+                )
             return True
         except Exception:
             return False
 
-    def get_timings(self, task_type: str, success_only: bool = True,
-                    limit: int = 100) -> list[TaskTiming]:
+    def get_timings(
+        self, task_type: str, success_only: bool = True, limit: int = 100
+    ) -> list[TaskTiming]:
         """Get historical timings for a task type."""
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -197,9 +204,9 @@ class TimeKeeperDB:
                 for row in rows
             ]
 
-    def get_timings_by_building(self, task_type: str, building: str,
-                                 success_only: bool = True,
-                                 limit: int = 50) -> list[TaskTiming]:
+    def get_timings_by_building(
+        self, task_type: str, building: str, success_only: bool = True, limit: int = 50
+    ) -> list[TaskTiming]:
         """Get historical timings for a task type filtered by building."""
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -229,9 +236,7 @@ class TimeKeeperDB:
     def get_all_task_types(self) -> list[str]:
         """Get all distinct task types."""
         with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute(
-                "SELECT DISTINCT task_type FROM task_timings"
-            ).fetchall()
+            rows = conn.execute("SELECT DISTINCT task_type FROM task_timings").fetchall()
             return [row[0] for row in rows]
 
     def get_stats(self) -> dict:
@@ -267,8 +272,7 @@ class TimeKeeper:
     DEFAULT_TIMEZONE = "America/Phoenix"
     DEFAULT_LOCATION = "Arizona"
 
-    def __init__(self, timezone_name: str = DEFAULT_TIMEZONE,
-                 location: str = DEFAULT_LOCATION):
+    def __init__(self, timezone_name: str = DEFAULT_TIMEZONE, location: str = DEFAULT_LOCATION):
         self.timezone_name = timezone_name
         self.location = location
         self.tz = ZoneInfo(timezone_name)
@@ -286,9 +290,7 @@ class TimeKeeper:
         # File handler
         fh = logging.FileHandler(TIMEKEEPER_LOG)
         fh.setLevel(logging.INFO)
-        fh.setFormatter(logging.Formatter(
-            "%(asctime)s [%(levelname)s] %(message)s"
-        ))
+        fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
         logger.addHandler(fh)
 
         # Console handler
@@ -304,6 +306,7 @@ class TimeKeeper:
         if self._grid is None:
             try:
                 from .grid import get_grid
+
                 self._grid = get_grid(persist=True)
             except ImportError:
                 self._grid = None
@@ -340,20 +343,31 @@ class TimeKeeper:
 
         anchor = self.get_anchor()
         try:
-            grid.publish_sync("timekeeper.anchor", {
-                "timestamp": anchor.timestamp.isoformat(),
-                "timezone": anchor.timezone_name,
-                "utc_offset": anchor.utc_offset,
-                "day_of_week": anchor.day_of_week,
-                "is_business_hours": anchor.is_business_hours,
-                "location": anchor.location,
-            }, "timekeeper")
+            grid.publish_sync(
+                "timekeeper.anchor",
+                {
+                    "timestamp": anchor.timestamp.isoformat(),
+                    "timezone": anchor.timezone_name,
+                    "utc_offset": anchor.utc_offset,
+                    "day_of_week": anchor.day_of_week,
+                    "is_business_hours": anchor.is_business_hours,
+                    "location": anchor.location,
+                },
+                "timekeeper",
+            )
         except Exception as e:
             self.logger.debug(f"Could not broadcast anchor: {e}")
 
-    def record_completion(self, task_id: str, task_type: str, building: str,
-                          started_at: datetime, completed_at: datetime,
-                          success: bool, complexity: str = "medium") -> bool:
+    def record_completion(
+        self,
+        task_id: str,
+        task_type: str,
+        building: str,
+        started_at: datetime,
+        completed_at: datetime,
+        success: bool,
+        complexity: str = "medium",
+    ) -> bool:
         """Record a task completion for estimation."""
         duration = (completed_at - started_at).total_seconds()
 
@@ -378,13 +392,17 @@ class TimeKeeper:
             grid = self._get_grid()
             if grid:
                 try:
-                    grid.publish_sync("timekeeper.task_completed", {
-                        "task_id": task_id,
-                        "task_type": task_type,
-                        "building": building,
-                        "duration_seconds": duration,
-                        "success": success,
-                    }, "timekeeper")
+                    grid.publish_sync(
+                        "timekeeper.task_completed",
+                        {
+                            "task_id": task_id,
+                            "task_type": task_type,
+                            "building": building,
+                            "duration_seconds": duration,
+                            "success": success,
+                        },
+                        "timekeeper",
+                    )
                 except Exception:
                     pass
 
@@ -525,13 +543,15 @@ class TimeKeeper:
                 # Check if overdue
                 if elapsed_seconds > threshold:
                     overdue_factor = elapsed_seconds / estimated_seconds
-                    overdue.append({
-                        "task_id": task_id,
-                        "task_type": task_type,
-                        "elapsed_seconds": elapsed_seconds,
-                        "estimated_seconds": estimated_seconds,
-                        "overdue_factor": overdue_factor,
-                    })
+                    overdue.append(
+                        {
+                            "task_id": task_id,
+                            "task_type": task_type,
+                            "elapsed_seconds": elapsed_seconds,
+                            "estimated_seconds": estimated_seconds,
+                            "overdue_factor": overdue_factor,
+                        }
+                    )
 
             except Exception as e:
                 self.logger.debug(f"Error checking ticket {ticket_file.name}: {e}")
@@ -585,7 +605,7 @@ class TimeKeeper:
                 SELECT AVG(duration_seconds)
                 FROM task_timings
                 {where_clause}
-                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                {"AND success = 1" if where_clause else "WHERE success = 1"}
             """
             avg_duration = conn.execute(query, params).fetchone()[0] or 0.0
 
@@ -593,7 +613,7 @@ class TimeKeeper:
             query = f"""
                 SELECT COUNT(*) FROM task_timings
                 {where_clause}
-                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                {"AND success = 1" if where_clause else "WHERE success = 1"}
             """
             successful_tasks = conn.execute(query, params).fetchone()[0]
             success_rate = successful_tasks / total_tasks if total_tasks > 0 else 0.0
@@ -603,7 +623,7 @@ class TimeKeeper:
                 SELECT task_type, AVG(duration_seconds) as avg_duration
                 FROM task_timings
                 {where_clause}
-                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                {"AND success = 1" if where_clause else "WHERE success = 1"}
                 GROUP BY task_type
                 ORDER BY avg_duration ASC
                 LIMIT 1
@@ -613,7 +633,7 @@ class TimeKeeper:
             if fastest_row:
                 fastest_task = {
                     "task_type": fastest_row["task_type"],
-                    "duration": fastest_row["avg_duration"]
+                    "duration": fastest_row["avg_duration"],
                 }
 
             # Slowest task (by average duration for each task type)
@@ -621,7 +641,7 @@ class TimeKeeper:
                 SELECT task_type, AVG(duration_seconds) as avg_duration
                 FROM task_timings
                 {where_clause}
-                {'AND success = 1' if where_clause else 'WHERE success = 1'}
+                {"AND success = 1" if where_clause else "WHERE success = 1"}
                 GROUP BY task_type
                 ORDER BY avg_duration DESC
                 LIMIT 1
@@ -631,7 +651,7 @@ class TimeKeeper:
             if slowest_row:
                 slowest_task = {
                     "task_type": slowest_row["task_type"],
-                    "duration": slowest_row["avg_duration"]
+                    "duration": slowest_row["avg_duration"],
                 }
 
             # Tasks by complexity
@@ -834,9 +854,9 @@ class TimeKeeperDaemon:
 
         sys.stdout.flush()
         sys.stderr.flush()
-        with open('/dev/null', 'r') as devnull:
+        with open("/dev/null", "r") as devnull:
             os.dup2(devnull.fileno(), sys.stdin.fileno())
-        with open(TIMEKEEPER_LOG, 'a') as log:
+        with open(TIMEKEEPER_LOG, "a") as log:
             os.dup2(log.fileno(), sys.stdout.fileno())
             os.dup2(log.fileno(), sys.stderr.fileno())
 
@@ -905,7 +925,8 @@ def main():
         help="Command to execute",
     )
     parser.add_argument(
-        "--daemon", "-d",
+        "--daemon",
+        "-d",
         action="store_true",
         help="Run in background",
     )

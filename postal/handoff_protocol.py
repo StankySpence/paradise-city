@@ -30,15 +30,14 @@ USAGE:
     protocol.complete_handoff(handoff_id, result)
 """
 
+import json
+import logging
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
-import json
-import logging
-import threading
-
+from typing import Callable, Optional
 
 # Configuration
 HANDOFF_DIR = Path.home() / ".autonomous" / "paradise-city" / "postal" / "handoffs"
@@ -49,28 +48,31 @@ RETRY_DELAY_SECONDS = 30  # Wait before retrying busy receiver
 
 class HandoffPhase(Enum):
     """Phases of a handoff lifecycle."""
-    INITIATED = "initiated"        # Sender has started handoff
-    ROUTED = "routed"              # Dispatcher has accepted and routed
-    QUEUED = "queued"              # Waiting for receiver (receiver busy)
+
+    INITIATED = "initiated"  # Sender has started handoff
+    ROUTED = "routed"  # Dispatcher has accepted and routed
+    QUEUED = "queued"  # Waiting for receiver (receiver busy)
     ACKNOWLEDGED = "acknowledged"  # Receiver has acknowledged receipt
-    PROCESSING = "processing"      # Receiver is working on it
-    COMPLETED = "completed"        # Handoff completed successfully
-    FAILED = "failed"              # Handoff failed
-    TIMEOUT = "timeout"            # No acknowledgment within timeout
-    REJECTED = "rejected"          # Receiver explicitly rejected
+    PROCESSING = "processing"  # Receiver is working on it
+    COMPLETED = "completed"  # Handoff completed successfully
+    FAILED = "failed"  # Handoff failed
+    TIMEOUT = "timeout"  # No acknowledgment within timeout
+    REJECTED = "rejected"  # Receiver explicitly rejected
 
 
 class ReceiverAvailability(Enum):
     """Receiver building availability status."""
-    AVAILABLE = "available"        # Can accept immediately
-    BUSY = "busy"                  # Working, will accept when done
-    OVERLOADED = "overloaded"      # Queue full, cannot accept
-    UNAVAILABLE = "unavailable"    # Building is down/offline
+
+    AVAILABLE = "available"  # Can accept immediately
+    BUSY = "busy"  # Working, will accept when done
+    OVERLOADED = "overloaded"  # Queue full, cannot accept
+    UNAVAILABLE = "unavailable"  # Building is down/offline
 
 
 @dataclass
 class ReceiverStatus:
     """Status of a receiver building."""
+
     building: str
     availability: ReceiverAvailability
     queue_depth: int
@@ -90,7 +92,9 @@ class ReceiverStatus:
             "queue_depth": self.queue_depth,
             "max_queue": self.max_queue,
             "can_accept": self.can_accept,
-            "estimated_available_at": self.estimated_available_at.isoformat() if self.estimated_available_at else None,
+            "estimated_available_at": self.estimated_available_at.isoformat()
+            if self.estimated_available_at
+            else None,
             "current_work": self.current_work,
         }
 
@@ -98,6 +102,7 @@ class ReceiverStatus:
 @dataclass
 class HandoffContext:
     """Context transferred with a handoff."""
+
     # Work context
     work_item_id: str
     work_type: str  # ticket, experiment, test, research, etc.
@@ -149,6 +154,7 @@ class HandoffContext:
 @dataclass
 class HandoffRequest:
     """Request to initiate a handoff."""
+
     destination_building: str
     context: HandoffContext
     payload: dict
@@ -158,6 +164,7 @@ class HandoffRequest:
 @dataclass
 class HandoffRecord:
     """Complete record of a handoff."""
+
     handoff_id: str
     phase: HandoffPhase
     source_building: str
@@ -208,12 +215,18 @@ class HandoffRecord:
             payload=data.get("payload", {}),
             initiated_at=datetime.fromisoformat(data["initiated_at"]),
             routed_at=datetime.fromisoformat(data["routed_at"]) if data.get("routed_at") else None,
-            acknowledged_at=datetime.fromisoformat(data["acknowledged_at"]) if data.get("acknowledged_at") else None,
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            acknowledged_at=datetime.fromisoformat(data["acknowledged_at"])
+            if data.get("acknowledged_at")
+            else None,
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             result=data.get("result"),
             error=data.get("error"),
             retry_count=data.get("retry_count", 0),
-            last_retry_at=datetime.fromisoformat(data["last_retry_at"]) if data.get("last_retry_at") else None,
+            last_retry_at=datetime.fromisoformat(data["last_retry_at"])
+            if data.get("last_retry_at")
+            else None,
         )
 
 
@@ -263,6 +276,7 @@ class HandoffProtocol:
     def _generate_handoff_id(self) -> str:
         """Generate unique handoff ID."""
         import secrets
+
         now = datetime.now(timezone.utc)
         return f"HO-{now.strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(4)}"
 
@@ -349,7 +363,10 @@ class HandoffProtocol:
                 availability=availability,
                 queue_depth=queue_depth,
                 max_queue=self.max_queue_size,
-                estimated_available_at=datetime.now(timezone.utc) + timedelta(seconds=queue_depth * 30) if queue_depth > 0 else None,
+                estimated_available_at=datetime.now(timezone.utc)
+                + timedelta(seconds=queue_depth * 30)
+                if queue_depth > 0
+                else None,
             )
 
             self._receiver_status[building] = status
@@ -390,7 +407,9 @@ class HandoffProtocol:
         )
 
         self._save_handoff(record)
-        self.logger.info(f"Handoff initiated: {handoff_id} ({record.source_building} -> {record.destination_building})")
+        self.logger.info(
+            f"Handoff initiated: {handoff_id} ({record.source_building} -> {record.destination_building})"
+        )
 
         return handoff_id
 
@@ -456,7 +475,9 @@ class HandoffProtocol:
             return False
 
         if record.phase not in (HandoffPhase.ROUTED, HandoffPhase.QUEUED):
-            self.logger.warning(f"Handoff {handoff_id} cannot be acknowledged in phase: {record.phase}")
+            self.logger.warning(
+                f"Handoff {handoff_id} cannot be acknowledged in phase: {record.phase}"
+            )
             return False
 
         record.phase = HandoffPhase.ACKNOWLEDGED
@@ -513,8 +534,14 @@ class HandoffProtocol:
         if record is None:
             return False
 
-        if record.phase not in (HandoffPhase.ACKNOWLEDGED, HandoffPhase.PROCESSING, HandoffPhase.ROUTED):
-            self.logger.warning(f"Handoff {handoff_id} cannot be completed in phase: {record.phase}")
+        if record.phase not in (
+            HandoffPhase.ACKNOWLEDGED,
+            HandoffPhase.PROCESSING,
+            HandoffPhase.ROUTED,
+        ):
+            self.logger.warning(
+                f"Handoff {handoff_id} cannot be completed in phase: {record.phase}"
+            )
             return False
 
         record.phase = HandoffPhase.COMPLETED if success else HandoffPhase.FAILED
@@ -668,7 +695,11 @@ class HandoffProtocol:
                         data = json.loads(f.read_text())
                         dest = data.get("destination_building", "unknown")
                         if dest not in stats["by_destination"]:
-                            stats["by_destination"][dest] = {"pending": 0, "completed": 0, "failed": 0}
+                            stats["by_destination"][dest] = {
+                                "pending": 0,
+                                "completed": 0,
+                                "failed": 0,
+                            }
                         if subdir in ("initiated", "routed", "queued"):
                             stats["by_destination"][dest]["pending"] += 1
                         elif subdir == "completed":
@@ -686,8 +717,9 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Handoff Protocol Manager")
-    parser.add_argument("command", choices=["stats", "pending", "timeouts", "retry"],
-                        help="Command to run")
+    parser.add_argument(
+        "command", choices=["stats", "pending", "timeouts", "retry"], help="Command to run"
+    )
     parser.add_argument("--building", "-b", help="Filter by building")
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
 
@@ -720,9 +752,11 @@ def main():
 
         if pending:
             for record in pending:
-                print(f"[{record.context.priority}] {record.handoff_id}: "
-                      f"{record.source_building} -> {record.destination_building} "
-                      f"({record.phase.value})")
+                print(
+                    f"[{record.context.priority}] {record.handoff_id}: "
+                    f"{record.source_building} -> {record.destination_building} "
+                    f"({record.phase.value})"
+                )
         else:
             print("No pending handoffs")
 
@@ -731,7 +765,9 @@ def main():
         if timeouts:
             print(f"Found {len(timeouts)} timed-out handoffs:")
             for record in timeouts:
-                print(f"  - {record.handoff_id}: {record.source_building} -> {record.destination_building}")
+                print(
+                    f"  - {record.handoff_id}: {record.source_building} -> {record.destination_building}"
+                )
         else:
             print("No timed-out handoffs")
 

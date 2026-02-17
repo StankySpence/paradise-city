@@ -21,6 +21,7 @@ from typing import Optional
 @dataclass
 class Restaurant:
     """A project (restaurant) profile."""
+
     path: str
     name: str
     cuisine: str  # Tech stack type
@@ -73,10 +74,10 @@ PACKAGE_MANAGERS = {
 def detect_restaurant(project_path: str) -> Restaurant:
     """
     Detect project type and return Restaurant profile.
-    
+
     Args:
         project_path: Path to the project directory
-        
+
     Returns:
         Restaurant profile with cuisine and available stations
     """
@@ -91,24 +92,24 @@ def detect_restaurant(project_path: str) -> Restaurant:
 
     # Check for Docker
     has_docker = (
-        (path / "Dockerfile").exists() or
-        (path / "docker-compose.yml").exists() or
-        (path / "docker-compose.yaml").exists()
+        (path / "Dockerfile").exists()
+        or (path / "docker-compose.yml").exists()
+        or (path / "docker-compose.yaml").exists()
     )
 
     # Check for CI
     has_ci = (
-        (path / ".github" / "workflows").exists() or
-        (path / ".gitlab-ci.yml").exists() or
-        (path / ".circleci").exists()
+        (path / ".github" / "workflows").exists()
+        or (path / ".gitlab-ci.yml").exists()
+        or (path / ".circleci").exists()
     )
 
     # Check for tests
     has_tests = (
-        (path / "tests").exists() or
-        (path / "test").exists() or
-        (path / "__tests__").exists() or
-        (path / "spec").exists()
+        (path / "tests").exists()
+        or (path / "test").exists()
+        or (path / "__tests__").exists()
+        or (path / "spec").exists()
     )
 
     # Detect package manager
@@ -137,17 +138,17 @@ def detect_restaurant(project_path: str) -> Restaurant:
     if (path / "pyproject.toml").exists() or (path / "requirements.txt").exists():
         cuisine = "Italian"
         package_manager = package_manager or "uv"
-        
+
         # Detect framework
         pyproject = path / "pyproject.toml"
         requirements = path / "requirements.txt"
-        
+
         content = ""
         if pyproject.exists():
             content = pyproject.read_text()
         elif requirements.exists():
             content = requirements.read_text()
-            
+
         if "fastapi" in content:
             framework = "fastapi"
         elif "django" in content:
@@ -156,7 +157,7 @@ def detect_restaurant(project_path: str) -> Restaurant:
             framework = "flask"
         else:
             framework = "python"
-            
+
         return Restaurant(
             path=str(path),
             name=name,
@@ -173,15 +174,15 @@ def detect_restaurant(project_path: str) -> Restaurant:
         try:
             pkg = json.loads((path / "package.json").read_text())
             deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
-            
+
             # Check for monorepo
             is_monorepo = (
-                (path / "pnpm-workspace.yaml").exists() or
-                (path / "lerna.json").exists() or
-                (path / "nx.json").exists() or
-                pkg.get("workspaces") is not None
+                (path / "pnpm-workspace.yaml").exists()
+                or (path / "lerna.json").exists()
+                or (path / "nx.json").exists()
+                or pkg.get("workspaces") is not None
             )
-            
+
             if is_monorepo:
                 cuisine = "Fusion"
                 framework = "monorepo"
@@ -204,17 +205,17 @@ def detect_restaurant(project_path: str) -> Restaurant:
             else:
                 cuisine = "American"
                 framework = "node"
-                
+
             package_manager = package_manager or "pnpm"
-            
+
             # Check for test script
             if pkg.get("scripts", {}).get("test"):
                 has_tests = True
-                
+
         except (json.JSONDecodeError, IOError):
             cuisine = "American"
             framework = "node"
-            
+
         return Restaurant(
             path=str(path),
             name=name,
@@ -261,10 +262,10 @@ def get_lint_command(restaurant: Restaurant) -> str:
 
 if __name__ == "__main__":
     import sys
-    
+
     path = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
     restaurant = detect_restaurant(path)
-    
+
     print(f"Restaurant: {restaurant.name}")
     print(f"Cuisine: {restaurant.cuisine}")
     print(f"Framework: {restaurant.framework}")

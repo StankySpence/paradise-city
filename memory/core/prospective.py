@@ -22,7 +22,6 @@ Usage:
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional, Union
@@ -145,9 +144,7 @@ class ProspectiveMemory:
         """Get an intention by ID."""
         return self.intentions.get(intention_id)
 
-    def list_intentions(
-        self, status: Union[str, IntentionStatus] = "pending"
-    ) -> List[Intention]:
+    def list_intentions(self, status: Union[str, IntentionStatus] = "pending") -> List[Intention]:
         """
         List intentions by status.
 

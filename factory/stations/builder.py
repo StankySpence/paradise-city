@@ -2,6 +2,7 @@
 """Builder Station - Handles implementation work."""
 
 from pathlib import Path
+
 from .base import StationWorker, WorkResult
 
 
@@ -50,15 +51,15 @@ class BuilderWorker(StationWorker):
             content += f"\n### Phases ({len(phases)} total)\n"
             for i, phase in enumerate(phases, 1):
                 content += f"""
-#### Phase {i}: {phase.get('name', 'Unnamed')}
-- **Station:** {phase.get('station', 'builder')}
-- **Description:** {phase.get('description', '')}
-- **Time Estimate:** {phase.get('estimated_time_minutes', 0)} minutes
-- **Cost Estimate:** ${phase.get('estimated_cost_dollars', 0):.2f}
-- **Dependencies:** {', '.join(phase.get('dependencies', [])) or 'None'}
+#### Phase {i}: {phase.get("name", "Unnamed")}
+- **Station:** {phase.get("station", "builder")}
+- **Description:** {phase.get("description", "")}
+- **Time Estimate:** {phase.get("estimated_time_minutes", 0)} minutes
+- **Cost Estimate:** ${phase.get("estimated_cost_dollars", 0):.2f}
+- **Dependencies:** {", ".join(phase.get("dependencies", [])) or "None"}
 - **Success Criteria:**
 """
-                for criterion in phase.get('success_criteria', []):
+                for criterion in phase.get("success_criteria", []):
                     content += f"  - {criterion}\n"
         else:
             content += "\nNo structured phases - implement based on goal description.\n"
@@ -73,7 +74,7 @@ class BuilderWorker(StationWorker):
 
 ## Tracking
 - **Ticket ID:** {ticket_id}
-- **Priority:** {ticket_data.get('priority', 'P2')}
+- **Priority:** {ticket_data.get("priority", "P2")}
 - **Station:** builder
 
 ## Status Checklist

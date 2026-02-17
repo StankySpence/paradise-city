@@ -5,12 +5,11 @@ Unit tests for Postal building: escalation, approval watcher, channel notifier.
 Tests run offline - no Slack token, no SMTP, no external services needed.
 """
 
-import json
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 # Ensure project root on path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -101,9 +100,7 @@ class TestChannelNotifier:
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             log_path = Path(tmpdir) / "test.log"
-            result = notifier.notify(
-                EscalationChannel.LOG_FILE, req, {"log_path": str(log_path)}
-            )
+            result = notifier.notify(EscalationChannel.LOG_FILE, req, {"log_path": str(log_path)})
             assert result is True
             content = log_path.read_text()
             assert "ESC-LOG-001" in content
@@ -219,6 +216,7 @@ class TestApprovalWatcher:
 
     def _make_watcher(self, tmpdir):
         from postal.approval_watcher import ApprovalWatcher
+
         watcher = ApprovalWatcher.__new__(ApprovalWatcher)
         watcher.logger = MagicMock()
         watcher.token = None  # enabled is a @property backed by token
@@ -246,9 +244,7 @@ class TestApprovalWatcher:
         with tempfile.TemporaryDirectory() as tmpdir:
             watcher = self._make_watcher(tmpdir)
 
-            watcher.track_approval(
-                message_ts="ts1", channel="C1", escalation_id="ESC-001"
-            )
+            watcher.track_approval(message_ts="ts1", channel="C1", escalation_id="ESC-001")
             assert watcher.cancel_approval("ESC-001") is True
             assert len(watcher._pending) == 0
             assert watcher.cancel_approval("ESC-999") is False

@@ -1,14 +1,18 @@
 """Shift change protocol for agent context handoff."""
+
 from __future__ import annotations
+
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
+
 
 @dataclass
 class ShiftState:
     """State captured during shift change."""
+
     agent_id: str
     building: str
     current_task: Optional[str]
@@ -18,6 +22,7 @@ class ShiftState:
     context_notes: str
     files_modified: list[str]
     timestamp: datetime
+
 
 class ShiftChange:
     """
@@ -79,37 +84,46 @@ class ShiftChange:
 
         # Also save as JSON for machine reading
         json_path = handoff_path.with_suffix(".json")
-        json_path.write_text(json.dumps({
-            "agent_id": state.agent_id,
-            "building": state.building,
-            "current_task": state.current_task,
-            "progress_summary": state.progress_summary,
-            "blockers": state.blockers,
-            "next_steps": state.next_steps,
-            "context_notes": state.context_notes,
-            "files_modified": state.files_modified,
-            "timestamp": state.timestamp.isoformat(),
-        }, indent=2))
+        json_path.write_text(
+            json.dumps(
+                {
+                    "agent_id": state.agent_id,
+                    "building": state.building,
+                    "current_task": state.current_task,
+                    "progress_summary": state.progress_summary,
+                    "blockers": state.blockers,
+                    "next_steps": state.next_steps,
+                    "context_notes": state.context_notes,
+                    "files_modified": state.files_modified,
+                    "timestamp": state.timestamp.isoformat(),
+                },
+                indent=2,
+            )
+        )
 
         return handoff_path
 
     def _format_handoff(self, state: ShiftState) -> str:
         """Format handoff as markdown."""
         blockers = "\n".join(f"- {b}" for b in state.blockers) if state.blockers else "None"
-        next_steps = "\n".join(f"- [ ] {s}" for s in state.next_steps) if state.next_steps else "None"
-        files = "\n".join(f"- {f}" for f in state.files_modified) if state.files_modified else "None"
+        next_steps = (
+            "\n".join(f"- [ ] {s}" for s in state.next_steps) if state.next_steps else "None"
+        )
+        files = (
+            "\n".join(f"- {f}" for f in state.files_modified) if state.files_modified else "None"
+        )
 
         return f"""# Shift Change Handoff
 
 **Agent:** {state.agent_id}
 **Building:** {state.building}
-**Time:** {state.timestamp.strftime('%Y-%m-%d %H:%M:%S')}
+**Time:** {state.timestamp.strftime("%Y-%m-%d %H:%M:%S")}
 
 ## Current Task
-{state.current_task or 'None in progress'}
+{state.current_task or "None in progress"}
 
 ## Progress Summary
-{state.progress_summary or 'No progress recorded'}
+{state.progress_summary or "No progress recorded"}
 
 ## Blockers
 {blockers}
@@ -118,7 +132,7 @@ class ShiftChange:
 {next_steps}
 
 ## Context Notes
-{state.context_notes or 'No additional context'}
+{state.context_notes or "No additional context"}
 
 ## Files Modified
 {files}
@@ -137,10 +151,7 @@ class ShiftChange:
         Returns:
             ShiftState if handoff exists, None otherwise
         """
-        handoffs = sorted(
-            self.handoff_dir.glob(f"HANDOFF-{building}-*.json"),
-            reverse=True
-        )
+        handoffs = sorted(self.handoff_dir.glob(f"HANDOFF-{building}-*.json"), reverse=True)
 
         if not handoffs:
             return None
@@ -185,10 +196,14 @@ class ShiftChange:
             context_parts.append(f"**Previous Progress:** {state.progress_summary}")
 
         if state.blockers:
-            context_parts.append("**Known Blockers:**\n" + "\n".join(f"- {b}" for b in state.blockers))
+            context_parts.append(
+                "**Known Blockers:**\n" + "\n".join(f"- {b}" for b in state.blockers)
+            )
 
         if state.next_steps:
-            context_parts.append("**Suggested Next Steps:**\n" + "\n".join(f"- {s}" for s in state.next_steps))
+            context_parts.append(
+                "**Suggested Next Steps:**\n" + "\n".join(f"- {s}" for s in state.next_steps)
+            )
 
         if state.context_notes:
             context_parts.append(f"**Context Notes:** {state.context_notes}")
@@ -248,7 +263,9 @@ class ShiftChangeManager:
         }
 
         # Save handoff to disk
-        handoff_path = self.handoff_dir / f"HANDOFF-MGR-{building}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+        handoff_path = (
+            self.handoff_dir / f"HANDOFF-MGR-{building}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+        )
         temp_path = handoff_path.with_suffix(".tmp")
         temp_path.write_text(json.dumps(handoff, indent=2))
         temp_path.rename(handoff_path)
@@ -268,14 +285,23 @@ class ShiftChangeManager:
         """
         try:
             # Validate handoff structure
-            required_keys = ["building", "timestamp", "completed_tickets", "pending_tickets",
-                           "known_issues", "memory_notes"]
+            required_keys = [
+                "building",
+                "timestamp",
+                "completed_tickets",
+                "pending_tickets",
+                "known_issues",
+                "memory_notes",
+            ]
             if not all(k in handoff for k in required_keys):
                 return False
 
             # Store receipt record
             now = datetime.now()
-            receipt_path = self.handoff_dir / f"RECEIPT-{handoff['building']}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+            receipt_path = (
+                self.handoff_dir
+                / f"RECEIPT-{handoff['building']}-{now.strftime('%Y%m%d-%H%M%S')}.json"
+            )
             receipt = {
                 "incoming_agent_id": incoming_agent_id,
                 "building": handoff["building"],
@@ -287,7 +313,7 @@ class ShiftChangeManager:
                     "pending_tickets": len(handoff.get("pending_tickets", [])),
                     "known_issues": len(handoff.get("known_issues", [])),
                     "memory_notes": len(handoff.get("memory_notes", [])),
-                }
+                },
             }
             receipt_path.write_text(json.dumps(receipt, indent=2))
 
@@ -307,8 +333,7 @@ class ShiftChangeManager:
             List of handoff dicts, most recent first
         """
         handoff_files = sorted(
-            self.handoff_dir.glob(f"HANDOFF-MGR-{building}-*.json"),
-            reverse=True
+            self.handoff_dir.glob(f"HANDOFF-MGR-{building}-*.json"), reverse=True
         )[:count]
 
         handoffs = []
@@ -332,11 +357,13 @@ class ShiftChangeManager:
             try:
                 data = json.loads(ticket_file.read_text())
                 if data.get("building") == building:
-                    tickets.append({
-                        "id": data.get("id", ticket_file.stem),
-                        "description": data.get("description", ""),
-                        "completed_at": data.get("completed_at", ""),
-                    })
+                    tickets.append(
+                        {
+                            "id": data.get("id", ticket_file.stem),
+                            "description": data.get("description", ""),
+                            "completed_at": data.get("completed_at", ""),
+                        }
+                    )
             except (json.JSONDecodeError, OSError):
                 continue
 
@@ -354,11 +381,13 @@ class ShiftChangeManager:
             try:
                 data = json.loads(ticket_file.read_text())
                 if data.get("building") == building:
-                    tickets.append({
-                        "id": data.get("id", ticket_file.stem),
-                        "description": data.get("description", ""),
-                        "priority": data.get("priority", "P3"),
-                    })
+                    tickets.append(
+                        {
+                            "id": data.get("id", ticket_file.stem),
+                            "description": data.get("description", ""),
+                            "priority": data.get("priority", "P3"),
+                        }
+                    )
             except (json.JSONDecodeError, OSError):
                 continue
 
@@ -371,6 +400,7 @@ class ShiftChangeManager:
         # Query feedback.db for recent failures/issues
         try:
             from controltower.feedback import get_feedback
+
             fb = get_feedback()
 
             # Get recent outcomes for this building (failures only)
@@ -378,12 +408,14 @@ class ShiftChangeManager:
 
             # Convert to shift-friendly format
             for outcome in recent_outcomes:
-                issues.append({
-                    "task_id": outcome.task_id,
-                    "error": outcome.error or "Unknown error",
-                    "timestamp": outcome.timestamp.isoformat(),
-                    "model": outcome.model,
-                })
+                issues.append(
+                    {
+                        "task_id": outcome.task_id,
+                        "error": outcome.error or "Unknown error",
+                        "timestamp": outcome.timestamp.isoformat(),
+                        "model": outcome.model,
+                    }
+                )
         except Exception:
             # Feedback query is best-effort, don't fail on error
             pass
@@ -403,12 +435,19 @@ class ShiftChangeManager:
                 try:
                     data = json.loads(memory_file.read_text())
                     # Include if building matches or is general
-                    if building.lower() in data.get("content", "").lower() or data.get("building") == building:
-                        notes.append({
-                            "id": memory_file.stem,
-                            "content": data.get("content", ""),
-                            "type": "pattern" if memory_file.parent.name == "patterns" else "pitfall",
-                        })
+                    if (
+                        building.lower() in data.get("content", "").lower()
+                        or data.get("building") == building
+                    ):
+                        notes.append(
+                            {
+                                "id": memory_file.stem,
+                                "content": data.get("content", ""),
+                                "type": "pattern"
+                                if memory_file.parent.name == "patterns"
+                                else "pitfall",
+                            }
+                        )
                 except (json.JSONDecodeError, OSError):
                     continue
 

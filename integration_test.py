@@ -21,15 +21,15 @@ for subdir in ["postal", "testtrack", "repairshop"]:
         sys.path.insert(0, str(path))
 
 from postal import PostalService
+from repairshop import CaseStatus, DiagnosticEngine
 from testtrack import TestRunner, TestStatus
-from repairshop import DiagnosticEngine, CaseStatus
 
 
 def print_step(step: int, message: str) -> None:
     """Print a step in the integration test."""
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  Step {step}: {message}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
 
 def print_status(label: str, value: str) -> None:
@@ -39,10 +39,10 @@ def print_status(label: str, value: str) -> None:
 
 def main():
     """Run the integration test."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("  Paradise City Quality Integration Test")
     print("  Factory -> Test Track -> Repair Shop -> Factory")
-    print("="*60)
+    print("=" * 60)
 
     # Initialize services
     postal = PostalService()
@@ -139,7 +139,7 @@ def main():
         recommendation = engine.recommend_fix(case_id)
         print_status("Fix Status", "Ready")
         print("    Recommendation:")
-        for line in recommendation.split('\n')[:3]:
+        for line in recommendation.split("\n")[:3]:
             print(f"      {line}")
 
         # Step 6: Verify fix (simulate success - this will trigger handoff to factory)
@@ -181,15 +181,16 @@ def main():
         print("      [7] Repair Shop -> verified fix (SUCCESS)")
         print("      [8] Repair Shop -> auto-sent back to Factory")
         print()
-        print("    " + "-"*40)
+        print("    " + "-" * 40)
         print("    INTEGRATION TEST PASSED")
-        print("    " + "-"*40)
+        print("    " + "-" * 40)
 
         return 0
 
     except Exception as e:
         print(f"\n    ERROR: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
 

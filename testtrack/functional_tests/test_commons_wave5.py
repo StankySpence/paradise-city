@@ -1,13 +1,11 @@
 """
 Wave 5: Commons Part 2 - Postal, Infrastructure, Street Sweeper Tests
 """
+
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-
-import pytest
-
 
 # === Postal Per-Building Slack Channels ===
 
@@ -203,8 +201,12 @@ def test_deep_checks_individual():
         check_deprecated_apis,
     )
 
-    for check_fn in [check_circular_imports, check_credential_leaks,
-                     check_dead_code, check_deprecated_apis]:
+    for check_fn in [
+        check_circular_imports,
+        check_credential_leaks,
+        check_dead_code,
+        check_deprecated_apis,
+    ]:
         result = check_fn()
         assert result is not None
         assert hasattr(result, "status")

@@ -6,24 +6,26 @@ The Sweeper orchestrates health checks across the city.
 Now with remediation capabilities for detected issues.
 """
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Callable
-import json
+from typing import Callable, Optional
 
 
 class SweepLevel(Enum):
     """Level of sweep to perform."""
-    QUICK = "quick"       # Fast checks only
-    STANDARD = "standard" # Quick + budget + orphans
-    DEEP = "deep"         # Standard + detailed analysis (future)
-    FORENSIC = "forensic" # Full audit with Opus (future)
+
+    QUICK = "quick"  # Fast checks only
+    STANDARD = "standard"  # Quick + budget + orphans
+    DEEP = "deep"  # Standard + detailed analysis (future)
+    FORENSIC = "forensic"  # Full audit with Opus (future)
 
 
 class CheckStatus(Enum):
     """Status of a health check."""
+
     PASSED = "passed"
     WARNING = "warning"
     FAILED = "failed"
@@ -33,6 +35,7 @@ class CheckStatus(Enum):
 @dataclass
 class CheckResult:
     """Result of a single health check."""
+
     name: str
     status: CheckStatus
     message: str
@@ -52,6 +55,7 @@ class CheckResult:
 @dataclass
 class SweepReport:
     """Complete sweep report."""
+
     level: SweepLevel
     started_at: datetime
     completed_at: Optional[datetime] = None
@@ -71,7 +75,7 @@ class SweepReport:
                 "warning": sum(1 for c in self.checks if c.status == CheckStatus.WARNING),
                 "failed": sum(1 for c in self.checks if c.status == CheckStatus.FAILED),
                 "skipped": sum(1 for c in self.checks if c.status == CheckStatus.SKIPPED),
-            }
+            },
         }
 
 
@@ -103,7 +107,21 @@ class Sweeper:
         if self._checks_loaded:
             return
 
-        from .checks import buildings, state, budget, orphans, self_health, agent_validation, import_validation, terminology, cartography, execution_pipeline, data_flow, deep
+        from .checks import (
+            agent_validation,
+            budget,
+            buildings,
+            cartography,
+            data_flow,
+            deep,
+            execution_pipeline,
+            import_validation,
+            orphans,
+            self_health,
+            state,
+            terminology,
+        )
+
         self._buildings_check = buildings.check_all_buildings
         self._state_check = state.check_state_files
         self._budget_check = budget.check_budget
@@ -114,9 +132,15 @@ class Sweeper:
         self._import_validation_check = import_validation.check_import_validation
         self._terminology_check = terminology.check_terminology
         self._cartography_check = cartography.check_cartography  # Building diagrams
-        self._execution_pipeline_check = execution_pipeline.run_check  # Phase 6: Factory → Immigration
-        self._data_flow_check = data_flow.run_check  # Phase 6: Completion → Feedback → Trust → Memory
-        self._deep_analysis = deep.run_deep_analysis  # Deep analysis: circular imports, dead code, credential leaks, deprecated APIs
+        self._execution_pipeline_check = (
+            execution_pipeline.run_check
+        )  # Phase 6: Factory → Immigration
+        self._data_flow_check = (
+            data_flow.run_check
+        )  # Phase 6: Completion → Feedback → Trust → Memory
+        self._deep_analysis = (
+            deep.run_deep_analysis
+        )  # Deep analysis: circular imports, dead code, credential leaks, deprecated APIs
         self._checks_loaded = True
 
     def sweep(self, level: str = "standard") -> SweepReport:
@@ -213,7 +237,9 @@ class Sweeper:
         return SweepReport(
             level=SweepLevel(data["level"]),
             started_at=datetime.fromisoformat(data["started_at"]),
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             checks=[
                 CheckResult(
                     name=c["name"],
@@ -249,8 +275,8 @@ class Sweeper:
         Returns:
             RemediationReport with plans for all fixable issues
         """
-        from .remediation import RemediationReport, RemediationPlan
-        from .checks import buildings, state, budget, orphans, cartography
+        from .checks import budget, buildings, cartography, orphans, state
+        from .remediation import RemediationReport
 
         report = RemediationReport(
             started_at=datetime.now(),
@@ -276,12 +302,15 @@ class Sweeper:
                     if plan.actions:
                         # Convert plan to a result for the report
                         from .remediation import RemediationResult, RemediationStatus
-                        report.results.append(RemediationResult(
-                            check_name=name,
-                            status=RemediationStatus.SKIPPED,
-                            message=f"Plan: {len(plan.actions)} action(s) available",
-                            details={"plan": plan.to_dict()},
-                        ))
+
+                        report.results.append(
+                            RemediationResult(
+                                check_name=name,
+                                status=RemediationStatus.SKIPPED,
+                                message=f"Plan: {len(plan.actions)} action(s) available",
+                                details={"plan": plan.to_dict()},
+                            )
+                        )
 
         report.completed_at = datetime.now()
         return report
@@ -304,8 +333,8 @@ class Sweeper:
         Returns:
             RemediationReport with results of all remediation attempts
         """
+        from .checks import budget, buildings, cartography, orphans, state
         from .remediation import RemediationReport, RemediationResult, RemediationStatus
-        from .checks import buildings, state, budget, orphans, cartography
 
         report = RemediationReport(
             started_at=datetime.now(),
@@ -343,21 +372,25 @@ class Sweeper:
                     if confirm_callback:
                         description = plan.describe()
                         if not confirm_callback(description):
-                            report.results.append(RemediationResult(
-                                check_name=name,
-                                status=RemediationStatus.SKIPPED,
-                                message="Skipped: User declined confirmation",
-                                details={"plan": plan.to_dict()},
-                            ))
+                            report.results.append(
+                                RemediationResult(
+                                    check_name=name,
+                                    status=RemediationStatus.SKIPPED,
+                                    message="Skipped: User declined confirmation",
+                                    details={"plan": plan.to_dict()},
+                                )
+                            )
                             continue
                     elif not dry_run:
                         # No callback provided and destructive - skip in non-dry-run
-                        report.results.append(RemediationResult(
-                            check_name=name,
-                            status=RemediationStatus.SKIPPED,
-                            message="Skipped: Destructive actions require confirmation",
-                            details={"plan": plan.to_dict()},
-                        ))
+                        report.results.append(
+                            RemediationResult(
+                                check_name=name,
+                                status=RemediationStatus.SKIPPED,
+                                message="Skipped: Destructive actions require confirmation",
+                                details={"plan": plan.to_dict()},
+                            )
+                        )
                         continue
 
             # Execute remediation
@@ -365,11 +398,13 @@ class Sweeper:
                 result = module.remediate(dry_run=dry_run)
                 report.results.append(result)
             except Exception as e:
-                report.results.append(RemediationResult(
-                    check_name=name,
-                    status=RemediationStatus.FAILED,
-                    message=f"Remediation error: {type(e).__name__}: {str(e)[:50]}",
-                ))
+                report.results.append(
+                    RemediationResult(
+                        check_name=name,
+                        status=RemediationStatus.FAILED,
+                        message=f"Remediation error: {type(e).__name__}: {str(e)[:50]}",
+                    )
+                )
 
         report.completed_at = datetime.now()
 

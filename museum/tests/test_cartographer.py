@@ -1,35 +1,38 @@
 """Tests for Museum cartographers."""
 
-import pytest
 from pathlib import Path
 
+import pytest
+
+from museum.cartographer_base import BuildingStructure, MapArtifact
 from museum.cartographers import (
-    PostalCartographer,
-    TestTrackCartographer,
-    RepairShopCartographer,
-    LibraryCartographer,
-    LabCartographer,
     AcademyCartographer,
+    LabCartographer,
+    LibraryCartographer,
     PortCartographer,
+    PostalCartographer,
+    RepairShopCartographer,
+    TestTrackCartographer,
     get_cartographer,
     list_cartographers,
 )
-from museum.cartographer_base import BuildingStructure, MapArtifact
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Fixtures
 # ─────────────────────────────────────────────────────────────────────────────
 
-@pytest.fixture(params=[
-    PostalCartographer,
-    TestTrackCartographer,
-    RepairShopCartographer,
-    LibraryCartographer,
-    LabCartographer,
-    AcademyCartographer,
-    PortCartographer,
-])
+
+@pytest.fixture(
+    params=[
+        PostalCartographer,
+        TestTrackCartographer,
+        RepairShopCartographer,
+        LibraryCartographer,
+        LabCartographer,
+        AcademyCartographer,
+        PortCartographer,
+    ]
+)
 def cartographer_cls(request):
     """Parametrized fixture for all cartographer classes."""
     return request.param
@@ -73,6 +76,7 @@ def port_cartographer():
 # ─────────────────────────────────────────────────────────────────────────────
 # Generic Cartographer Tests
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class TestCartographerBase:
     """Tests that apply to all cartographers."""
@@ -131,6 +135,7 @@ class TestCartographerBase:
 # Registry Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class TestCartographerRegistry:
     """Tests for the cartographer registry."""
 
@@ -172,6 +177,7 @@ class TestCartographerRegistry:
 # ─────────────────────────────────────────────────────────────────────────────
 # Building-Specific Tests
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class TestPostalCartographer:
     """Tests specific to the Postal cartographer."""
@@ -405,12 +411,14 @@ class TestPortCartographer:
 # Subway Map Utility Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class TestSubwayMapUtilities:
     """Tests for subway map utility functions."""
 
     def test_simple_subway_map_output(self):
         """simple_subway_map should generate valid subway map."""
         from museum.cartographer_base import simple_subway_map
+
         lines = [
             ("●", "Blue Line", ["Station A", "Station B", "Station C"]),
             ("▲", "Red Line", ["Station B", "Station D"]),
@@ -428,6 +436,7 @@ class TestSubwayMapUtilities:
     def test_simple_subway_map_stations(self):
         """Subway map should include station names."""
         from museum.cartographer_base import simple_subway_map
+
         lines = [
             ("●", "Test Line", ["Alpha", "Beta", "Gamma"]),
         ]
@@ -438,6 +447,7 @@ class TestSubwayMapUtilities:
     def test_subway_connection_map_output(self):
         """subway_connection_map should generate hub map."""
         from museum.cartographer_base import subway_connection_map
+
         routes = {
             "Route A": ["Building1", "Building2"],
             "Route B": ["Building3", "Building4"],
@@ -455,6 +465,7 @@ class TestSubwayMapUtilities:
     def test_subway_connection_map_routes(self):
         """Hub map should show connected routes."""
         from museum.cartographer_base import subway_connection_map
+
         routes = {
             "Main Line": ["Station A", "Station B"],
         }
@@ -468,11 +479,13 @@ class TestSubwayMapUtilities:
 # Legacy Utility Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class TestUtilityFunctions:
     """Tests for utility functions in cartographer_base."""
 
     def test_simple_box_output(self):
         from museum.cartographer_base import simple_box
+
         lines = simple_box("Test", ["item1", "item2"], 40)
         assert isinstance(lines, list)
         assert len(lines) > 0
@@ -482,6 +495,7 @@ class TestUtilityFunctions:
 
     def test_simple_tree_output(self):
         from museum.cartographer_base import simple_tree
+
         children = {"child1": ["grandchild1"], "child2": []}
         lines = simple_tree("Root", children)
         assert isinstance(lines, list)
@@ -490,6 +504,7 @@ class TestUtilityFunctions:
 
     def test_simple_flow_output(self):
         from museum.cartographer_base import simple_flow
+
         steps = [("step1", "status1"), ("step2", "status2")]
         lines = simple_flow(steps)
         assert isinstance(lines, list)
@@ -504,22 +519,19 @@ class TestUtilityFunctions:
 # Send to Museum Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class TestSendToMuseum:
     """Tests for the send_to_museum functionality."""
 
     def test_send_to_museum_creates_file(self, postal_cartographer, tmp_path):
         """Sending an artifact should create a file."""
-        import json
-        
+
         # Create a mock artifact
-        artifact = postal_cartographer.create_artifact(
-            "test_map", "test_artifact", "Test content"
-        )
-        
+        artifact = postal_cartographer.create_artifact("test_map", "test_artifact", "Test content")
+
         # Temporarily override the museum inbox path
-        import museum.cartographer_base as base
         original_path = Path.home() / ".autonomous" / "paradise-city" / "museum" / "inbox"
-        
+
         # The method writes to a specific path, just verify it returns True
         # (actual file writing would require mocking or temp directory setup)
         result = postal_cartographer.send_to_museum(artifact)

@@ -1,15 +1,17 @@
 """Charter evolution system for Paradise City."""
+
+import re
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
-import sqlite3
-import re
+
 
 @dataclass
 class CharterChange:
     """Proposed charter change."""
+
     building: str
     section: str
     change_type: str  # "add", "remove", "modify"
@@ -20,6 +22,7 @@ class CharterChange:
     approved: Optional[bool] = None
     approved_at: Optional[datetime] = None
 
+
 class CharterEvolution:
     """
     Analyze feedback patterns and evolve charters.
@@ -28,7 +31,14 @@ class CharterEvolution:
     """
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or Path.home() / ".autonomous" / "paradise-city" / "controltower" / "charter_evolution.db"
+        self.db_path = (
+            db_path
+            or Path.home()
+            / ".autonomous"
+            / "paradise-city"
+            / "controltower"
+            / "charter_evolution.db"
+        )
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
@@ -64,9 +74,11 @@ class CharterEvolution:
         # Set secure permissions
         try:
             from core.security import secure_db_permissions
+
             secure_db_permissions(self.db_path)
         except ImportError:
             import os
+
             os.chmod(self.db_path, 0o600)
 
     def analyze_feedback(self, building: str, feedback_text: str) -> Optional[CharterChange]:
@@ -95,7 +107,7 @@ class CharterEvolution:
                     section=section,
                     change_type=change_type,
                     content=feedback_text[:500],
-                    reason=f"Pattern detected in feedback: {pattern}"
+                    reason=f"Pattern detected in feedback: {pattern}",
                 )
 
         return None
@@ -107,30 +119,31 @@ class CharterEvolution:
         change_type: str,
         content: str,
         reason: str,
-        threshold: int = 3
+        threshold: int = 3,
     ) -> Optional[CharterChange]:
         """Record pattern and check if threshold reached."""
         now = datetime.now().isoformat()
 
         with sqlite3.connect(self.db_path) as conn:
             # Check for existing similar proposal
-            existing = conn.execute("""
+            existing = conn.execute(
+                """
                 SELECT id, occurrences FROM proposals
                 WHERE building = ? AND section = ? AND approved IS NULL
                 ORDER BY created_at DESC LIMIT 1
-            """, (building, section)).fetchone()
+            """,
+                (building, section),
+            ).fetchone()
 
             if existing:
                 new_count = existing[1] + 1
                 conn.execute(
-                    "UPDATE proposals SET occurrences = ? WHERE id = ?",
-                    (new_count, existing[0])
+                    "UPDATE proposals SET occurrences = ? WHERE id = ?", (new_count, existing[0])
                 )
 
                 if new_count >= threshold:
                     row = conn.execute(
-                        "SELECT * FROM proposals WHERE id = ?",
-                        (existing[0],)
+                        "SELECT * FROM proposals WHERE id = ?", (existing[0],)
                     ).fetchone()
                     return CharterChange(
                         building=row[1],
@@ -142,10 +155,13 @@ class CharterEvolution:
                         created_at=datetime.fromisoformat(row[7]),
                     )
             else:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO proposals (building, section, change_type, content, reason, created_at)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, (building, section, change_type, content, reason, now))
+                """,
+                    (building, section, change_type, content, reason, now),
+                )
 
         return None
 
@@ -153,11 +169,14 @@ class CharterEvolution:
         """Get all pending (unapproved) proposals."""
         with sqlite3.connect(self.db_path) as conn:
             if building:
-                rows = conn.execute("""
+                rows = conn.execute(
+                    """
                     SELECT * FROM proposals
                     WHERE building = ? AND approved IS NULL
                     ORDER BY occurrences DESC
-                """, (building,)).fetchall()
+                """,
+                    (building,),
+                ).fetchall()
             else:
                 rows = conn.execute("""
                     SELECT * FROM proposals
@@ -184,7 +203,7 @@ class CharterEvolution:
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "UPDATE proposals SET approved = 1, approved_at = ? WHERE id = ?",
-                (now, proposal_id)
+                (now, proposal_id),
             )
 
     def reject_proposal(self, proposal_id: int) -> None:
@@ -193,5 +212,5 @@ class CharterEvolution:
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "UPDATE proposals SET approved = 0, approved_at = ? WHERE id = ?",
-                (now, proposal_id)
+                (now, proposal_id),
             )

@@ -35,12 +35,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
 
 class TaskType(Enum):
     """Types of tasks for model selection."""
+
     REASONING = "reasoning"
     QUICK = "quick"
     CODE = "code"
@@ -50,6 +52,7 @@ class TaskType(Enum):
 
 class Complexity(Enum):
     """Task complexity levels."""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -58,6 +61,7 @@ class Complexity(Enum):
 @dataclass
 class ModelConfig:
     """Configuration for an Ollama model."""
+
     name: str
     task_types: list[TaskType]
     complexity_range: tuple[Complexity, Complexity]
@@ -99,9 +103,26 @@ MODEL_CATALOG = {
 
 # Task type detection keywords
 TASK_KEYWORDS = {
-    TaskType.REASONING: ["why", "how would", "architect", "design", "strategy", "complex", "analyze"],
+    TaskType.REASONING: [
+        "why",
+        "how would",
+        "architect",
+        "design",
+        "strategy",
+        "complex",
+        "analyze",
+    ],
     TaskType.QUICK: ["what is", "define", "simple", "quick", "brief"],
-    TaskType.CODE: ["code", "function", "implement", "refactor", "debug", "python", "javascript", "typescript"],
+    TaskType.CODE: [
+        "code",
+        "function",
+        "implement",
+        "refactor",
+        "debug",
+        "python",
+        "javascript",
+        "typescript",
+    ],
     TaskType.SYNTAX: ["format", "lint", "syntax", "fix typo", "spacing", "indent"],
 }
 
@@ -197,12 +218,15 @@ class OllamaAdapter:
                 result = data.get("response", "")
 
             elapsed = time.time() - start_time
-            audit_log("ollama_query", {
-                "model": model,
-                "prompt_length": len(prompt),
-                "response_length": len(result),
-                "elapsed_ms": int(elapsed * 1000),
-            })
+            audit_log(
+                "ollama_query",
+                {
+                    "model": model,
+                    "prompt_length": len(prompt),
+                    "response_length": len(result),
+                    "elapsed_ms": int(elapsed * 1000),
+                },
+            )
 
             return result
 
@@ -249,10 +273,14 @@ class OllamaAdapter:
         try:
             return json.loads(response)
         except json.JSONDecodeError as e:
-            audit_log("ollama_json_parse_failed", {
-                "error": str(e),
-                "response_preview": response[:200],
-            }, level="ERROR")
+            audit_log(
+                "ollama_json_parse_failed",
+                {
+                    "error": str(e),
+                    "response_preview": response[:200],
+                },
+                level="ERROR",
+            )
             raise
 
     def query_with_retry(self, prompt: str, max_retries: int = 3) -> str:
@@ -281,19 +309,27 @@ class OllamaAdapter:
                 last_error = e
                 if attempt < max_retries - 1:
                     delay = delays[min(attempt, len(delays) - 1)]
-                    audit_log("ollama_retry", {
-                        "attempt": attempt + 1,
-                        "max_retries": max_retries,
-                        "delay_s": delay,
-                        "error": str(e),
-                    }, level="WARNING")
+                    audit_log(
+                        "ollama_retry",
+                        {
+                            "attempt": attempt + 1,
+                            "max_retries": max_retries,
+                            "delay_s": delay,
+                            "error": str(e),
+                        },
+                        level="WARNING",
+                    )
                     time.sleep(delay)
                 else:
                     # Final attempt failed
-                    audit_log("ollama_retry_exhausted", {
-                        "attempts": max_retries,
-                        "error": str(e),
-                    }, level="ERROR")
+                    audit_log(
+                        "ollama_retry_exhausted",
+                        {
+                            "attempts": max_retries,
+                            "error": str(e),
+                        },
+                        level="ERROR",
+                    )
 
         raise RuntimeError(f"Ollama query failed after {max_retries} retries: {last_error}")
 
@@ -395,7 +431,9 @@ class OllamaAdapter:
                             metadata={
                                 "eval_count": chunk_data.get("eval_count"),
                                 "eval_duration": chunk_data.get("eval_duration"),
-                            } if done else None,
+                            }
+                            if done
+                            else None,
                         )
 
                         if done:
@@ -531,10 +569,7 @@ class OllamaAdapter:
         return "llama3.2:3b"
 
     def _complexity_in_range(
-        self,
-        level: Complexity,
-        min_level: Complexity,
-        max_level: Complexity
+        self, level: Complexity, min_level: Complexity, max_level: Complexity
     ) -> bool:
         """Check if complexity level is within range."""
         order = [Complexity.LOW, Complexity.MEDIUM, Complexity.HIGH]
@@ -611,10 +646,14 @@ Examples:
         try:
             result = adapter.query(args.prompt, model=model, stream=args.stream)
             if args.json:
-                print(json.dumps({
-                    "response": result,
-                    "model": model or adapter.select_model(args.prompt),
-                }))
+                print(
+                    json.dumps(
+                        {
+                            "response": result,
+                            "model": model or adapter.select_model(args.prompt),
+                        }
+                    )
+                )
             else:
                 print(result)
         except RuntimeError as e:

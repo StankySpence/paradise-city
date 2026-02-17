@@ -12,7 +12,7 @@ Results are stored in TestTrack for learning what works/doesn't.
 import json
 import sys
 import traceback
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -24,6 +24,7 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 @dataclass
 class FunctionalTestResult:
     """Result of a single functional test."""
+
     test_name: str
     building: str
     passed: bool
@@ -35,6 +36,7 @@ class FunctionalTestResult:
 @dataclass
 class BuildingTestReport:
     """Complete test report for a building."""
+
     building: str
     timestamp: str
     tests: list[FunctionalTestResult] = field(default_factory=list)
@@ -67,6 +69,7 @@ class BuildingTestReport:
 def run_test(name: str, building: str, test_fn: Callable) -> FunctionalTestResult:
     """Run a single test and capture result."""
     import time
+
     start = time.monotonic()
     try:
         result = test_fn()
@@ -98,6 +101,7 @@ def run_test(name: str, building: str, test_fn: Callable) -> FunctionalTestResul
 # CONTROL TOWER TESTS
 # =============================================================================
 
+
 def test_controltower() -> BuildingTestReport:
     """Test Control Tower functionality."""
     report = BuildingTestReport(
@@ -108,12 +112,13 @@ def test_controltower() -> BuildingTestReport:
     # 1. DirectiveIssuer (returns directive_id string, not Directive object)
     def test_directive_issuer():
         from controltower.directives import DirectiveIssuer, DirectiveType
+
         di = DirectiveIssuer()
         directive_id = di.issue(
             directive_type=DirectiveType.IMPLEMENT,
-            target='factory',
-            description='Functional test directive',
-            priority='P3',
+            target="factory",
+            description="Functional test directive",
+            priority="P3",
         )
         # Returns string ID, not Directive object
         if isinstance(directive_id, str) and directive_id:
@@ -126,8 +131,9 @@ def test_controltower() -> BuildingTestReport:
     # 2. Planner
     def test_planner():
         from controltower.planner import create_plan
-        plan = create_plan('Test task', 'test-app', 'python')
-        if plan and hasattr(plan, 'id'):
+
+        plan = create_plan("Test task", "test-app", "python")
+        if plan and hasattr(plan, "id"):
             return True, f"Created plan {plan.id} with {len(plan.phases)} phases"
         return False, "Plan creation failed"
 
@@ -136,14 +142,15 @@ def test_controltower() -> BuildingTestReport:
     # 3. Feedback
     def test_feedback():
         from controltower.feedback import Feedback
+
         fb = Feedback()
         fb.record_outcome(
-            task_id='func-test-001',
-            building='controltower',
-            task_type='functional_test',
-            model='test',
-            provider='test',
-            tier='fast',
+            task_id="func-test-001",
+            building="controltower",
+            task_type="functional_test",
+            model="test",
+            provider="test",
+            tier="fast",
             success=True,
             cost=0.0,
             duration_seconds=0.1,
@@ -156,25 +163,28 @@ def test_controltower() -> BuildingTestReport:
     # 4. Trust (uses outcome="success"|"failure", not success=True/False)
     def test_trust():
         from controltower.trust import TrustManager
+
         tm = TrustManager()
-        level = tm.get_level('func-test-agent')
+        level = tm.get_level("func-test-agent")
         # record_outcome uses outcome: str, not success: bool
-        tm.record_outcome('func-test-agent', outcome='success')
+        tm.record_outcome("func-test-agent", outcome="success")
         return True, f"Level L{level}, recorded outcome"
 
     report.add(run_test("TrustManager.get_level()", "controltower", test_trust))
 
     # 5. Registry
     def test_registry():
-        from controltower.registry import get_registry
         import uuid
+
+        from controltower.registry import get_registry
+
         reg = get_registry()
         work_id = str(uuid.uuid4())[:12]
         work = reg.register_work(
-            building='controltower',
+            building="controltower",
             work_id=work_id,
-            topics=['functional-test'],
-            description='test',
+            topics=["functional-test"],
+            description="test",
         )
         reg.complete_work(work_id)
         return True, f"Registered and completed {work_id}"
@@ -184,9 +194,10 @@ def test_controltower() -> BuildingTestReport:
     # 6. Governor
     def test_governor():
         from controltower.governor import Governor
+
         gov = Governor()
         status = gov.status()
-        remaining = status.get('remaining', 0)
+        remaining = status.get("remaining", 0)
         return True, f"Budget: ${remaining:.2f} remaining"
 
     report.add(run_test("Governor.status()", "controltower", test_governor))
@@ -194,15 +205,20 @@ def test_controltower() -> BuildingTestReport:
     # 7. Radar
     def test_radar():
         from controltower.radar import Radar
+
         radar = Radar()
         result = radar.scan()
-        return True, f"Pending: {result.pending_directives} directives, {result.pending_tickets} tickets"
+        return (
+            True,
+            f"Pending: {result.pending_directives} directives, {result.pending_tickets} tickets",
+        )
 
     report.add(run_test("Radar.scan()", "controltower", test_radar))
 
     # 8. TimeKeeper
     def test_timekeeper():
         from controltower.timekeeper import TimeKeeper
+
         tk = TimeKeeper()
         anchor = tk.get_anchor()
         return True, f"Time: {anchor.timestamp.strftime('%H:%M')} {anchor.timezone_name}"
@@ -216,6 +232,7 @@ def test_controltower() -> BuildingTestReport:
 # IMMIGRATION TESTS (Port Annex - replaces Academy)
 # =============================================================================
 
+
 def test_immigration() -> BuildingTestReport:
     """Test Immigration functionality (V3 - replaces Academy)."""
     report = BuildingTestReport(
@@ -226,6 +243,7 @@ def test_immigration() -> BuildingTestReport:
     # 1. SwarmEngine
     def test_swarm():
         from immigration.swarm_engine import SwarmEngine
+
         se = SwarmEngine()
         profiles = se.list_profiles()
         return True, f"Profiles: {profiles}"
@@ -235,9 +253,10 @@ def test_immigration() -> BuildingTestReport:
     # 2. Assembly
     def test_assembly():
         import immigration.assembly as asm
-        exports = [x for x in dir(asm) if not x.startswith('_')]
-        if 'assemble_agent' in exports:
-            return True, f"assemble_agent available"
+
+        exports = [x for x in dir(asm) if not x.startswith("_")]
+        if "assemble_agent" in exports:
+            return True, "assemble_agent available"
         return False, f"No assemble_agent. Exports: {exports[:10]}"
 
     report.add(run_test("assembly module", "immigration", test_assembly))
@@ -249,6 +268,7 @@ def test_immigration() -> BuildingTestReport:
 # CUSTOMS TESTS (Port Annex)
 # =============================================================================
 
+
 def test_customs() -> BuildingTestReport:
     """Test Customs functionality (V3 - tier routing)."""
     report = BuildingTestReport(
@@ -259,10 +279,11 @@ def test_customs() -> BuildingTestReport:
     # 1. Router
     def test_router():
         from customs.router import ModelRouter
+
         router = ModelRouter()
-        methods = [m for m in dir(router) if not m.startswith('_') and callable(getattr(router, m))]
-        if hasattr(router, 'route'):
-            result = router.route('test task')
+        methods = [m for m in dir(router) if not m.startswith("_") and callable(getattr(router, m))]
+        if hasattr(router, "route"):
+            result = router.route("test task")
             return True, f"Routed task, methods: {methods[:5]}"
         return False, f"No route method. Available: {methods}"
 
@@ -271,9 +292,10 @@ def test_customs() -> BuildingTestReport:
     # 2. Tier Routing
     def test_tier_routing():
         import customs.routing as tr
-        exports = [x for x in dir(tr) if not x.startswith('_')]
-        if 'route_to_tier' in exports or 'route_task' in exports:
-            return True, f"route_to_tier/route_task available"
+
+        exports = [x for x in dir(tr) if not x.startswith("_")]
+        if "route_to_tier" in exports or "route_task" in exports:
+            return True, "route_to_tier/route_task available"
         return False, f"No route_to_tier/route_task. Exports: {exports[:10]}"
 
     report.add(run_test("tier_routing module", "customs", test_tier_routing))
@@ -285,6 +307,7 @@ def test_customs() -> BuildingTestReport:
 # FACTORY TESTS
 # =============================================================================
 
+
 def test_factory() -> BuildingTestReport:
     """Test Factory functionality."""
     report = BuildingTestReport(
@@ -295,10 +318,11 @@ def test_factory() -> BuildingTestReport:
     # 1. Orchestrator create_ticket
     def test_create_ticket():
         from factory.orchestrator import Orchestrator
+
         orch = Orchestrator()
         ticket = orch.create_ticket(
-            description='Functional test ticket',
-            priority='P3',
+            description="Functional test ticket",
+            priority="P3",
         )
         return True, f"Created ticket {ticket.id}"
 
@@ -307,8 +331,9 @@ def test_factory() -> BuildingTestReport:
     # 2. Orchestrator route_ticket
     def test_route_ticket():
         from factory.orchestrator import Orchestrator
+
         orch = Orchestrator()
-        ticket = orch.create_ticket(description='Route test', priority='P3')
+        ticket = orch.create_ticket(description="Route test", priority="P3")
         station = orch.route_ticket(ticket)
         return True, f"Routed to {station}"
 
@@ -317,6 +342,7 @@ def test_factory() -> BuildingTestReport:
     # 3. Station Worker
     def test_station_worker():
         from factory.stations import BuilderWorker
+
         worker = BuilderWorker()
         worker.heartbeat()
         return True, f"Heartbeat sent for {worker.worker_id}"
@@ -326,11 +352,12 @@ def test_factory() -> BuildingTestReport:
     # 4. Daemon (uses tick() for single iteration, not poll_once)
     def test_daemon():
         from factory.daemon import FactoryDaemon
+
         daemon = FactoryDaemon()
-        methods = [m for m in dir(daemon) if not m.startswith('_') and callable(getattr(daemon, m))]
-        if 'tick' in methods:
+        methods = [m for m in dir(daemon) if not m.startswith("_") and callable(getattr(daemon, m))]
+        if "tick" in methods:
             # tick() runs one iteration of the daemon loop
-            return True, f"tick() available for single iteration"
+            return True, "tick() available for single iteration"
         return False, f"No tick method. Methods: {methods}"
 
     report.add(run_test("FactoryDaemon.tick()", "factory", test_daemon))
@@ -338,8 +365,11 @@ def test_factory() -> BuildingTestReport:
     # 5. Spawner (via Immigration spawn_interface)
     def test_spawner():
         from immigration.spawn_interface import get_spawn_status
+
         status = get_spawn_status()
-        return status.get("available", False), f"Spawn available: {status.get('available')}, Workers: {status.get('active_workers', 0)}"
+        return status.get(
+            "available", False
+        ), f"Spawn available: {status.get('available')}, Workers: {status.get('active_workers', 0)}"
 
     report.add(run_test("SpawnInterface.status()", "immigration", test_spawner))
 
@@ -349,6 +379,7 @@ def test_factory() -> BuildingTestReport:
 # =============================================================================
 # R&D TESTS
 # =============================================================================
+
 
 def test_rnd() -> BuildingTestReport:
     """Test R&D functionality."""
@@ -360,10 +391,11 @@ def test_rnd() -> BuildingTestReport:
     # 1. Library
     def test_library():
         from rnd import Library
+
         lib = Library()
-        methods = [m for m in dir(lib) if not m.startswith('_') and callable(getattr(lib, m))]
-        if 'search' in methods:
-            results = lib.search('test')
+        methods = [m for m in dir(lib) if not m.startswith("_") and callable(getattr(lib, m))]
+        if "search" in methods:
+            results = lib.search("test")
             return True, f"search() works, {len(results)} results"
         return False, f"No search method. Available: {methods}"
 
@@ -372,8 +404,9 @@ def test_rnd() -> BuildingTestReport:
     # 2. Lab
     def test_lab():
         from rnd import Lab
+
         lab = Lab()
-        methods = [m for m in dir(lab) if not m.startswith('_') and callable(getattr(lab, m))]
+        methods = [m for m in dir(lab) if not m.startswith("_") and callable(getattr(lab, m))]
         return True, f"Lab methods: {methods[:8]}"
 
     report.add(run_test("Lab methods", "rnd", test_lab))
@@ -381,8 +414,9 @@ def test_rnd() -> BuildingTestReport:
     # 3. DiscoveryEngine
     def test_discovery():
         from rnd import DiscoveryEngine
+
         de = DiscoveryEngine()
-        if hasattr(de, 'discover'):
+        if hasattr(de, "discover"):
             return True, "discover() available"
         return False, "No discover method"
 
@@ -395,6 +429,7 @@ def test_rnd() -> BuildingTestReport:
 # TESTTRACK TESTS
 # =============================================================================
 
+
 def test_testtrack() -> BuildingTestReport:
     """Test TestTrack functionality."""
     report = BuildingTestReport(
@@ -405,8 +440,9 @@ def test_testtrack() -> BuildingTestReport:
     # 1. TestRunner
     def test_runner():
         from testtrack import TestRunner
+
         tr = TestRunner()
-        methods = [m for m in dir(tr) if not m.startswith('_') and callable(getattr(tr, m))]
+        methods = [m for m in dir(tr) if not m.startswith("_") and callable(getattr(tr, m))]
         return True, f"Methods: {methods}"
 
     report.add(run_test("TestRunner methods", "testtrack", test_runner))
@@ -414,6 +450,7 @@ def test_testtrack() -> BuildingTestReport:
     # 2. Daemon
     def test_daemon():
         from testtrack.daemon import TestTrackDaemon
+
         daemon = TestTrackDaemon()
         processed = daemon.process_inbox()
         return True, f"Processed {processed} messages"
@@ -427,6 +464,7 @@ def test_testtrack() -> BuildingTestReport:
 # MEMORY TESTS
 # =============================================================================
 
+
 def test_memory() -> BuildingTestReport:
     """Test Memory functionality."""
     report = BuildingTestReport(
@@ -437,8 +475,9 @@ def test_memory() -> BuildingTestReport:
     # 1. Memory v2 search
     def test_memory_search():
         from memory import Memory
+
         mem = Memory()
-        results = mem.search('test query')
+        results = mem.search("test query")
         return True, f"Search returned {len(results)} results"
 
     report.add(run_test("Memory.search()", "memory", test_memory_search))
@@ -446,8 +485,9 @@ def test_memory() -> BuildingTestReport:
     # 2. Add memory
     def test_add():
         from memory import Memory
+
         mem = Memory()
-        mem.add('Functional test memory entry', metadata={'type': 'test'})
+        mem.add("Functional test memory entry", metadata={"type": "test"})
         return True, "Added memory entry"
 
     report.add(run_test("Memory.add()", "memory", test_add))
@@ -459,6 +499,7 @@ def test_memory() -> BuildingTestReport:
 # POSTAL TESTS
 # =============================================================================
 
+
 def test_postal() -> BuildingTestReport:
     """Test Postal functionality."""
     report = BuildingTestReport(
@@ -469,13 +510,14 @@ def test_postal() -> BuildingTestReport:
     # 1. Send
     def test_send():
         from postal.postal import PostalService
+
         ps = PostalService()
         msg_id = ps.send(
-            source='testtrack',
-            destination='factory',
-            work_item_id='func-test',
-            payload={'type': 'test'},
-            priority='low',
+            source="testtrack",
+            destination="factory",
+            work_item_id="func-test",
+            payload={"type": "test"},
+            priority="low",
         )
         return True, f"Sent message {msg_id}"
 
@@ -484,10 +526,11 @@ def test_postal() -> BuildingTestReport:
     # 2. Receive
     def test_receive():
         from postal.postal import PostalService
+
         ps = PostalService()
-        methods = [m for m in dir(ps) if not m.startswith('_') and callable(getattr(ps, m))]
-        if 'receive' in methods:
-            msgs = ps.receive('factory')
+        methods = [m for m in dir(ps) if not m.startswith("_") and callable(getattr(ps, m))]
+        if "receive" in methods:
+            msgs = ps.receive("factory")
             return True, f"Received {len(msgs)} messages"
         return False, f"No receive method. Available: {methods}"
 
@@ -500,6 +543,7 @@ def test_postal() -> BuildingTestReport:
 # INFRASTRUCTURE TESTS
 # =============================================================================
 
+
 def test_infrastructure() -> BuildingTestReport:
     """Test Infrastructure functionality."""
     report = BuildingTestReport(
@@ -510,6 +554,7 @@ def test_infrastructure() -> BuildingTestReport:
     # 1. DispatchBoard
     def test_dispatch():
         from infrastructure.dispatch import DispatchBoard
+
         db = DispatchBoard()
         status = db.status()
         return True, f"Status: {status}"
@@ -519,9 +564,10 @@ def test_infrastructure() -> BuildingTestReport:
     # 2. Briefing
     def test_briefing():
         import infrastructure.briefing as br
-        exports = [x for x in dir(br) if not x.startswith('_')]
-        if 'Briefing' in exports:
-            return True, f"Briefing class available"
+
+        exports = [x for x in dir(br) if not x.startswith("_")]
+        if "Briefing" in exports:
+            return True, "Briefing class available"
         return False, f"No Briefing class. Exports: {exports[:10]}"
 
     report.add(run_test("Briefing module", "infrastructure", test_briefing))
@@ -533,6 +579,7 @@ def test_infrastructure() -> BuildingTestReport:
 # REPAIRSHOP TESTS
 # =============================================================================
 
+
 def test_repairshop() -> BuildingTestReport:
     """Test Repair Shop functionality."""
     report = BuildingTestReport(
@@ -543,8 +590,9 @@ def test_repairshop() -> BuildingTestReport:
     # 1. DiagnosticEngine
     def test_engine():
         from repairshop import DiagnosticEngine
+
         engine = DiagnosticEngine()
-        methods = [m for m in dir(engine) if not m.startswith('_') and callable(getattr(engine, m))]
+        methods = [m for m in dir(engine) if not m.startswith("_") and callable(getattr(engine, m))]
         return True, f"Methods: {methods}"
 
     report.add(run_test("DiagnosticEngine methods", "repairshop", test_engine))
@@ -552,6 +600,7 @@ def test_repairshop() -> BuildingTestReport:
     # 2. Intake a test case
     def test_intake():
         from repairshop import DiagnosticEngine
+
         engine = DiagnosticEngine()
         case_id = engine.intake(
             ticket_id="TEST-FUNC-001",
@@ -565,6 +614,7 @@ def test_repairshop() -> BuildingTestReport:
     # 3. Diagnose
     def test_diagnose():
         from repairshop import DiagnosticEngine
+
         engine = DiagnosticEngine()
         case_id = engine.intake(
             ticket_id="TEST-FUNC-002",
@@ -572,7 +622,10 @@ def test_repairshop() -> BuildingTestReport:
             error_type="TypeError",
         )
         case = engine.diagnose(case_id)
-        return case.diagnosis is not None, f"Diagnosis: {case.diagnosis[:50] if case.diagnosis else 'None'}..."
+        return (
+            case.diagnosis is not None,
+            f"Diagnosis: {case.diagnosis[:50] if case.diagnosis else 'None'}...",
+        )
 
     report.add(run_test("DiagnosticEngine.diagnose()", "repairshop", test_diagnose))
 
@@ -582,6 +635,7 @@ def test_repairshop() -> BuildingTestReport:
 # =============================================================================
 # MUSEUM TESTS
 # =============================================================================
+
 
 def test_museum() -> BuildingTestReport:
     """Test Museum functionality."""
@@ -594,6 +648,7 @@ def test_museum() -> BuildingTestReport:
     def test_guide():
         try:
             from museum.guide import Guide
+
             guide = Guide()
             city_map = guide.city_map()
             return True, f"City map: {len(city_map)} characters"
@@ -606,6 +661,7 @@ def test_museum() -> BuildingTestReport:
     def test_curator():
         try:
             from museum.curator import Curator
+
             curator = Curator()
             return True, "Curator available"
         except ImportError as e:
@@ -620,6 +676,7 @@ def test_museum() -> BuildingTestReport:
 # PORT TESTS
 # =============================================================================
 
+
 def test_port() -> BuildingTestReport:
     """Test Port (LLM routing) functionality."""
     report = BuildingTestReport(
@@ -629,7 +686,8 @@ def test_port() -> BuildingTestReport:
 
     # 1. PortClient
     def test_client():
-        from port.client import PortClient, get_client
+        from port.client import get_client
+
         client = get_client()
         return True, f"Client created, Ollama URL: {client.OLLAMA_URL}"
 
@@ -638,6 +696,7 @@ def test_port() -> BuildingTestReport:
     # 2. Tier resolution
     def test_tier_resolution():
         from port.client import PortClient
+
         client = PortClient()
         provider, model = client._resolve_model("fast")
         return True, f"fast tier -> {provider}/{model}"
@@ -651,6 +710,7 @@ def test_port() -> BuildingTestReport:
 # STREETSWEEPER TESTS
 # =============================================================================
 
+
 def test_streetsweeper() -> BuildingTestReport:
     """Test Street Sweeper functionality."""
     report = BuildingTestReport(
@@ -661,6 +721,7 @@ def test_streetsweeper() -> BuildingTestReport:
     # 1. Sweeper
     def test_sweeper():
         from streetsweeper.sweeper import Sweeper
+
         sweeper = Sweeper()
         return True, "Sweeper instantiated"
 
@@ -669,6 +730,7 @@ def test_streetsweeper() -> BuildingTestReport:
     # 2. Quick sweep
     def test_quick_sweep():
         from streetsweeper.sweeper import Sweeper
+
         sweeper = Sweeper()
         sweep_report = sweeper.sweep(level="quick")
         return sweep_report.overall_health is not None, f"Health: {sweep_report.overall_health}"
@@ -726,7 +788,9 @@ def main():
             print("SUMMARY")
             print("=" * 50)
             for name, report in reports.items():
-                print(f"  {name}: {report.status} ({report.passed}/{report.passed + report.failed})")
+                print(
+                    f"  {name}: {report.status} ({report.passed}/{report.passed + report.failed})"
+                )
         elif arg in BUILDING_TESTS:
             report = BUILDING_TESTS[arg]()
             report.save()

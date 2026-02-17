@@ -52,6 +52,7 @@ def get_governor():
     if _governor is None:
         try:
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -64,6 +65,7 @@ def get_work_registry():
     if _work_registry is None:
         try:
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
@@ -80,6 +82,7 @@ def get_grid():
     if _grid is None:
         try:
             from controltower.grid import get_grid as _get_grid
+
             _grid = _get_grid(persist=True)
         except ImportError:
             _grid = None
@@ -161,9 +164,7 @@ class TestCase:
             duration_seconds=data.get("duration_seconds", 0.0),
             created_at=datetime.fromisoformat(data["created_at"]),
             completed_at=(
-                datetime.fromisoformat(data["completed_at"])
-                if data.get("completed_at")
-                else None
+                datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None
             ),
             working_dir=data.get("working_dir"),
         )
@@ -302,9 +303,9 @@ class TestRunner:
 
     def _execute_command(self, command: str, working_dir: str = None) -> tuple[int, str, float]:
         """Execute a test command (backward compatibility with tests)."""
-        import time
-        import subprocess
         import shlex
+        import subprocess
+        import time
 
         start_time = time.time()
         try:
@@ -342,7 +343,10 @@ class TestRunner:
         reports_dir = self.testtrack_dir / "reports"
         reports_dir.mkdir(parents=True, exist_ok=True)
 
-        report_path = reports_dir / f"report-{test_id}-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.json"
+        report_path = (
+            reports_dir
+            / f"report-{test_id}-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.json"
+        )
         report_path.write_text(json.dumps(report, indent=2))
         return report_path
 
@@ -434,11 +438,14 @@ class TestRunner:
         self._save_test(test, "running")
 
         # Publish Grid event
-        publish_event("testtrack.test.started", {
-            "test_id": test.id,
-            "ticket_id": test.ticket_id,
-            "test_type": test.test_type.value,
-        })
+        publish_event(
+            "testtrack.test.started",
+            {
+                "test_id": test.id,
+                "ticket_id": test.ticket_id,
+                "test_type": test.test_type.value,
+            },
+        )
 
         # Governor: Request spawn before work
         # Estimated cost is minimal for test execution (local subprocess)
@@ -447,9 +454,7 @@ class TestRunner:
         spawn_approved = True
         if gov:
             try:
-                spawn_approved, spawn_msg = gov.request_spawn(
-                    "testtrack", estimated_cost, "tester"
-                )
+                spawn_approved, spawn_msg = gov.request_spawn("testtrack", estimated_cost, "tester")
                 if not spawn_approved:
                     # Log but don't block - tests should run regardless
                     print(f"Governor: {spawn_msg}", file=sys.stderr)
@@ -530,18 +535,24 @@ class TestRunner:
 
         # Publish Grid event for test completion
         if test.status == TestStatus.PASSED:
-            publish_event("testtrack.test.passed", {
-                "test_id": test.id,
-                "ticket_id": test.ticket_id,
-                "duration_seconds": test.duration_seconds,
-            })
+            publish_event(
+                "testtrack.test.passed",
+                {
+                    "test_id": test.id,
+                    "ticket_id": test.ticket_id,
+                    "duration_seconds": test.duration_seconds,
+                },
+            )
         else:
-            publish_event("testtrack.test.failed", {
-                "test_id": test.id,
-                "ticket_id": test.ticket_id,
-                "status": test.status.value,
-                "exit_code": test.exit_code,
-            })
+            publish_event(
+                "testtrack.test.failed",
+                {
+                    "test_id": test.id,
+                    "ticket_id": test.ticket_id,
+                    "status": test.status.value,
+                    "exit_code": test.exit_code,
+                },
+            )
 
         # Auto-send failures to Repair Shop
         if test.status in (TestStatus.FAILED, TestStatus.ERROR):
@@ -594,19 +605,25 @@ class TestRunner:
 
     def _notify_completion(self, test_id: str, ticket_id: str, status: TestStatus) -> None:
         """Notify completion (backward compatibility with tests)."""
-        self._publish_grid_event("testtrack.test.completed", {
-            "test_id": test_id,
-            "ticket_id": ticket_id,
-            "status": status.value,
-        })
+        self._publish_grid_event(
+            "testtrack.test.completed",
+            {
+                "test_id": test_id,
+                "ticket_id": ticket_id,
+                "status": status.value,
+            },
+        )
 
     def _notify_failure(self, test_id: str, ticket_id: str, output: str) -> None:
         """Notify failure (backward compatibility with tests)."""
-        self._publish_grid_event("testtrack.test.failed", {
-            "test_id": test_id,
-            "ticket_id": ticket_id,
-            "output": output[:200],
-        })
+        self._publish_grid_event(
+            "testtrack.test.failed",
+            {
+                "test_id": test_id,
+                "ticket_id": ticket_id,
+                "output": output[:200],
+            },
+        )
 
     def _on_test_failed(self, test: TestCase) -> Optional[str]:
         """
@@ -622,6 +639,7 @@ class TestRunner:
             # Import postal service - add project root to path
             project_root = Path(__file__).parent.parent
             import sys
+
             if str(project_root) not in sys.path:
                 sys.path.insert(0, str(project_root))
             from postal import PostalService
@@ -629,7 +647,7 @@ class TestRunner:
             postal = PostalService()
 
             # Extract error info from output
-            error_lines = test.output.strip().split('\n')
+            error_lines = test.output.strip().split("\n")
             error_summary = error_lines[-1] if error_lines else "Test failed"
 
             # Determine error type from output
@@ -799,7 +817,11 @@ class TestRunner:
         }
 
         # Save report
-        report_path = self.testtrack_dir / "reports" / f"report-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.json"
+        report_path = (
+            self.testtrack_dir
+            / "reports"
+            / f"report-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.json"
+        )
         report_path.write_text(json.dumps(report_data, indent=2))
 
         return report_data
@@ -828,9 +850,21 @@ class TestRunner:
         """
         # Known buildings in Paradise City
         known_buildings = [
-            "controltower", "factory", "port", "customs", "immigration",
-            "embassy", "rnd", "testtrack", "repairshop", "memory",
-            "museum", "locksmith", "postal", "infrastructure", "streetsweeper"
+            "controltower",
+            "factory",
+            "port",
+            "customs",
+            "immigration",
+            "embassy",
+            "rnd",
+            "testtrack",
+            "repairshop",
+            "memory",
+            "museum",
+            "locksmith",
+            "postal",
+            "infrastructure",
+            "streetsweeper",
         ]
 
         # Track tests per building
@@ -860,18 +894,15 @@ class TestRunner:
 
         # Calculate metrics
         test_count_per_building = {
-            building: len(tests)
-            for building, tests in building_tests.items()
+            building: len(tests) for building, tests in building_tests.items()
         }
 
         buildings_tested = [
-            building for building, count in test_count_per_building.items()
-            if count > 0
+            building for building, count in test_count_per_building.items() if count > 0
         ]
 
         buildings_untested = [
-            building for building, count in test_count_per_building.items()
-            if count == 0
+            building for building, count in test_count_per_building.items() if count == 0
         ]
 
         pass_rate_per_building = {}
@@ -991,9 +1022,7 @@ Examples:
     # queue command
     queue_parser = subparsers.add_parser("queue", help="Queue a test for execution")
     queue_parser.add_argument("--ticket", "-t", required=True, help="Ticket/work item ID")
-    queue_parser.add_argument(
-        "--validation", "-v", required=True, help="Validation command to run"
-    )
+    queue_parser.add_argument("--validation", "-v", required=True, help="Validation command to run")
     queue_parser.add_argument(
         "--type",
         default="validation",
@@ -1020,9 +1049,7 @@ Examples:
     # report command
     report_parser = subparsers.add_parser("report", help="Generate test report")
     report_parser.add_argument("--test", help="Report for specific test")
-    report_parser.add_argument(
-        "--latest", action="store_true", help="Show latest saved report"
-    )
+    report_parser.add_argument("--latest", action="store_true", help="Show latest saved report")
 
     args = parser.parse_args()
     runner = TestRunner()
@@ -1051,9 +1078,7 @@ Examples:
             if results:
                 print(f"Ran {len(results)} test(s):")
                 for r in results:
-                    status_icon = (
-                        "PASS" if r.status == TestStatus.PASSED else "FAIL"
-                    )
+                    status_icon = "PASS" if r.status == TestStatus.PASSED else "FAIL"
                     print(f"  [{status_icon}] {r.id}: {r.ticket_id} ({r.duration_seconds:.2f}s)")
             else:
                 print("No tests in queue")

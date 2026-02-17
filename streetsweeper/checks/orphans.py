@@ -11,18 +11,17 @@ Remediation:
 """
 
 import time
-from typing import Optional
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # Thresholds
-WARN_HOURS = 1.0   # Warning after 1 hour
+WARN_HOURS = 1.0  # Warning after 1 hour
 CRITICAL_HOURS = 4.0  # Critical after 4 hours
 
 
@@ -45,6 +44,7 @@ def get_remediation_plan() -> RemediationPlan:
 
     try:
         from controltower.registry import get_registry
+
         registry = get_registry()
 
         # Get orphans that would be cleared (4+ hours old)
@@ -52,16 +52,18 @@ def get_remediation_plan() -> RemediationPlan:
 
         for work in orphaned:
             age_hours = (time.time() - work.started_at.timestamp()) / 3600
-            plan.actions.append(RemediationAction(
-                action_type="clear_orphan",
-                target=work.work_id,
-                description=(
-                    f"Clear orphaned work '{work.work_id}' from {work.building} "
-                    f"(age: {age_hours:.1f}h, desc: {work.description[:30] if work.description else 'N/A'})"
-                ),
-                reversible=False,  # Can't restore orphaned state
-                destructive=False,  # Just clearing tracking, not actual work
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="clear_orphan",
+                    target=work.work_id,
+                    description=(
+                        f"Clear orphaned work '{work.work_id}' from {work.building} "
+                        f"(age: {age_hours:.1f}h, desc: {work.description[:30] if work.description else 'N/A'})"
+                    ),
+                    reversible=False,  # Can't restore orphaned state
+                    destructive=False,  # Just clearing tracking, not actual work
+                )
+            )
 
         if plan.actions:
             plan.estimated_impact = "medium"
@@ -105,6 +107,7 @@ def remediate(dry_run: bool = False) -> RemediationResult:
     # Execute remediation
     try:
         from controltower.registry import get_registry
+
         registry = get_registry()
 
         cleared = registry.clear_orphaned(max_age_hours=CRITICAL_HOURS)
@@ -144,6 +147,7 @@ def check_orphaned_work() -> CheckResult:
 
     try:
         from controltower.registry import get_registry
+
         registry = get_registry()
 
         orphaned_1h = registry.get_orphaned(max_age_hours=WARN_HOURS)

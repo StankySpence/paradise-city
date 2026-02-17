@@ -6,15 +6,13 @@ Unit tests for Street Sweeper health checks.
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
-import pytest
-
-from streetsweeper import Sweeper, SweepLevel, CheckStatus
-from streetsweeper.checks.buildings import check_all_buildings
-from streetsweeper.checks.state import check_state_files, _check_json_file
+from streetsweeper import CheckStatus, Sweeper, SweepLevel
 from streetsweeper.checks.budget import check_budget
+from streetsweeper.checks.buildings import check_all_buildings
 from streetsweeper.checks.orphans import check_orphaned_work
+from streetsweeper.checks.state import _check_json_file, check_state_files
 
 
 class TestBuildingsCheck:
@@ -39,7 +37,7 @@ class TestStateCheck:
 
     def test_check_json_file_valid(self):
         """Valid JSON file passes check."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"test": "data"}, f)
             f.flush()
             path = Path(f.name)
@@ -52,7 +50,7 @@ class TestStateCheck:
 
     def test_check_json_file_invalid(self):
         """Invalid JSON file fails check."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("{invalid json")
             f.flush()
             path = Path(f.name)
@@ -65,7 +63,7 @@ class TestStateCheck:
 
     def test_check_json_file_empty(self):
         """Empty JSON file warns."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("")
             f.flush()
             path = Path(f.name)
@@ -95,10 +93,14 @@ class TestBudgetCheck:
             "gates": {},
         }
 
-        with patch.dict('sys.modules', {'controltower.governor': MagicMock(get_governor=lambda: mock_gov)}):
+        with patch.dict(
+            "sys.modules", {"controltower.governor": MagicMock(get_governor=lambda: mock_gov)}
+        ):
             # Re-import to use the patched module
             import importlib
+
             from streetsweeper.checks import budget
+
             importlib.reload(budget)
             result = budget.check_budget()
 
@@ -115,9 +117,13 @@ class TestBudgetCheck:
             "gates": {},
         }
 
-        with patch.dict('sys.modules', {'controltower.governor': MagicMock(get_governor=lambda: mock_gov)}):
+        with patch.dict(
+            "sys.modules", {"controltower.governor": MagicMock(get_governor=lambda: mock_gov)}
+        ):
             import importlib
+
             from streetsweeper.checks import budget
+
             importlib.reload(budget)
             result = budget.check_budget()
 
@@ -133,9 +139,13 @@ class TestBudgetCheck:
             "gates": {},
         }
 
-        with patch.dict('sys.modules', {'controltower.governor': MagicMock(get_governor=lambda: mock_gov)}):
+        with patch.dict(
+            "sys.modules", {"controltower.governor": MagicMock(get_governor=lambda: mock_gov)}
+        ):
             import importlib
+
             from streetsweeper.checks import budget
+
             importlib.reload(budget)
             result = budget.check_budget()
 
@@ -150,7 +160,12 @@ class TestBudgetCheck:
         result = check_budget()
         assert result.name == "budget"
         # It should pass if governor exists, or skip if import fails
-        assert result.status in (CheckStatus.PASSED, CheckStatus.WARNING, CheckStatus.FAILED, CheckStatus.SKIPPED)
+        assert result.status in (
+            CheckStatus.PASSED,
+            CheckStatus.WARNING,
+            CheckStatus.FAILED,
+            CheckStatus.SKIPPED,
+        )
 
 
 class TestOrphanCheck:
@@ -161,7 +176,12 @@ class TestOrphanCheck:
         result = check_orphaned_work()
         assert result.name == "orphans"
         # Should pass if registry exists with no orphans, or skip if unavailable
-        assert result.status in (CheckStatus.PASSED, CheckStatus.WARNING, CheckStatus.FAILED, CheckStatus.SKIPPED)
+        assert result.status in (
+            CheckStatus.PASSED,
+            CheckStatus.WARNING,
+            CheckStatus.FAILED,
+            CheckStatus.SKIPPED,
+        )
 
     def test_check_orphans_with_no_orphans(self):
         """Orphan check passes with no orphans."""
@@ -169,9 +189,13 @@ class TestOrphanCheck:
         mock_registry.get_orphaned.return_value = []
         mock_registry.get_all_active.return_value = []
 
-        with patch.dict('sys.modules', {'controltower.registry': MagicMock(get_registry=lambda: mock_registry)}):
+        with patch.dict(
+            "sys.modules", {"controltower.registry": MagicMock(get_registry=lambda: mock_registry)}
+        ):
             import importlib
+
             from streetsweeper.checks import orphans
+
             importlib.reload(orphans)
             result = orphans.check_orphaned_work()
 

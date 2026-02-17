@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from museum.cartographer_base import (
-    CartographerBase,
     BuildingStructure,
+    CartographerBase,
     simple_box,
     simple_subway_map,
     subway_connection_map,
@@ -22,10 +22,10 @@ class PostalCartographer(CartographerBase):
     def scan(self) -> BuildingStructure:
         files = self.scan_python_files()
         modules = self.scan_modules()
-        
+
         # Postal-specific workflows
         workflows = ["route", "deliver", "send", "receive"]
-        
+
         # Check for specific components
         if (self.building_path / "routes.py").exists():
             workflows.append("routing_table")
@@ -39,7 +39,7 @@ class PostalCartographer(CartographerBase):
             workflows.append("escalation")
         if (self.building_path / "approval_watcher.py").exists():
             workflows.append("approval_watcher")
-        
+
         # Scan connections between modules
         connections = {}
         for f in files:
@@ -49,7 +49,7 @@ class PostalCartographer(CartographerBase):
                 local = [i for i in imps if any(i in x for x in files)]
                 if local:
                     connections[Path(f).stem] = local
-        
+
         # Collect metadata
         metadata = {
             "building": "postal",
@@ -69,22 +69,22 @@ class PostalCartographer(CartographerBase):
 
     def map(self) -> str:
         s = self.structure
-        
+
         # Build map content
         content_lines = [
             f"files: {len(s.files)} total",
         ]
-        
+
         if s.files:
             content_lines.append("  " + ", ".join(s.files[:6]))
             if len(s.files) > 6:
                 content_lines.append(f"  ...and {len(s.files) - 6} more")
-        
+
         content_lines.append("")
         content_lines.append(f"workflows: {', '.join(s.workflows[:6])}")
         if len(s.workflows) > 6:
             content_lines.append(f"  ...and {len(s.workflows) - 6} more")
-        
+
         lines = simple_box("Postal", content_lines, 55)
         return "\n".join(lines)
 

@@ -20,8 +20,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from immigration.swarm_engine import (
-    CLAUDE_PRICING,
-    MODEL_TO_TIER,
     AgentStatus,
     SwarmAgent,
     SwarmEngine,
@@ -53,6 +51,7 @@ def _mock_port_module():
 # =============================================================================
 # Fixtures
 # =============================================================================
+
 
 @pytest.fixture
 def engine():
@@ -103,6 +102,7 @@ def task_context():
 # Test: Prompt Building
 # =============================================================================
 
+
 class TestPromptBuilding:
     def test_build_agent_prompt_includes_role_and_focus(self, engine, agent, task_context):
         prompt = engine._build_agent_prompt(agent, task_context)
@@ -125,6 +125,7 @@ class TestPromptBuilding:
 # Test: Claude API via Port
 # =============================================================================
 
+
 class TestClaudeApiSpawn:
     def test_spawn_claude_api_calls_port(self, engine, agent, task_context):
         mock_response = MagicMock()
@@ -138,9 +139,11 @@ class TestClaudeApiSpawn:
         mock_port = MagicMock()
         mock_port.get_client.return_value = mock_client
 
-        with patch.object(engine, "_pre_spawn", return_value=(True, 0.01)), \
-             patch.object(engine, "_post_spawn"), \
-             patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}):
+        with (
+            patch.object(engine, "_pre_spawn", return_value=(True, 0.01)),
+            patch.object(engine, "_post_spawn"),
+            patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}),
+        ):
             # Re-import inside the patched context
             result = _run(engine._spawn_claude_agent(agent, task_context, timeout=30))
 
@@ -158,8 +161,10 @@ class TestClaudeApiSpawn:
         mock_port = MagicMock()
         mock_port.get_client.return_value = mock_client
 
-        with patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}), \
-             patch.object(engine, "_post_spawn"):
+        with (
+            patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}),
+            patch.object(engine, "_post_spawn"),
+        ):
             _run(engine._spawn_claude_agent(agent, task_context, timeout=30))
 
         mock_gov.request_spawn.assert_called_once()
@@ -197,6 +202,7 @@ class TestClaudeApiSpawn:
 # Test: Claude Native (CLI subprocess)
 # =============================================================================
 
+
 class TestClaudeNativeSpawn:
     def test_spawn_native_fallback_when_cli_missing(self, engine, native_agent, task_context):
         """When claude CLI is not installed, fall back to API mode."""
@@ -206,10 +212,12 @@ class TestClaudeNativeSpawn:
         mock_port = MagicMock()
         mock_port.get_client.return_value = mock_client
 
-        with patch("immigration.swarm_engine.shutil.which", return_value=None), \
-             patch.object(engine, "_pre_spawn", return_value=(True, 0.01)), \
-             patch.object(engine, "_post_spawn"), \
-             patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}):
+        with (
+            patch("immigration.swarm_engine.shutil.which", return_value=None),
+            patch.object(engine, "_pre_spawn", return_value=(True, 0.01)),
+            patch.object(engine, "_post_spawn"),
+            patch.dict(sys.modules, {"port": mock_port, "port.client": mock_port}),
+        ):
             result = _run(engine._spawn_claude_native_agent(native_agent, task_context, timeout=30))
 
         assert "Fallback API result" in result
@@ -221,10 +229,12 @@ class TestClaudeNativeSpawn:
         mock_proc.stdout = "Native analysis: found 2 issues"
         mock_proc.stderr = ""
 
-        with patch("immigration.swarm_engine.shutil.which", return_value="/usr/local/bin/claude"), \
-             patch.object(engine, "_pre_spawn", return_value=(True, 0.01)), \
-             patch.object(engine, "_post_spawn"), \
-             patch("immigration.swarm_engine.subprocess.run", return_value=mock_proc):
+        with (
+            patch("immigration.swarm_engine.shutil.which", return_value="/usr/local/bin/claude"),
+            patch.object(engine, "_pre_spawn", return_value=(True, 0.01)),
+            patch.object(engine, "_post_spawn"),
+            patch("immigration.swarm_engine.subprocess.run", return_value=mock_proc),
+        ):
             result = _run(engine._spawn_claude_native_agent(native_agent, task_context, timeout=30))
 
         assert "found 2 issues" in result
@@ -233,6 +243,7 @@ class TestClaudeNativeSpawn:
 # =============================================================================
 # Test: Governor Budget Rejection
 # =============================================================================
+
 
 class TestGovernorBudgetRejection:
     def test_governor_rejects_spawn(self, engine, agent, task_context):
@@ -247,6 +258,7 @@ class TestGovernorBudgetRejection:
 # =============================================================================
 # Test: TimeKeeper + Customs (via _post_spawn)
 # =============================================================================
+
 
 class TestPostSpawnIntegrations:
     def test_timekeeper_called(self, engine, agent, task_context):
@@ -267,10 +279,13 @@ class TestPostSpawnIntegrations:
 
         # Mock customs module to avoid import cascade
         mock_customs_integration = MagicMock()
-        with patch.dict(sys.modules, {
-            "customs": MagicMock(),
-            "customs.integration": mock_customs_integration,
-        }):
+        with patch.dict(
+            sys.modules,
+            {
+                "customs": MagicMock(),
+                "customs.integration": mock_customs_integration,
+            },
+        ):
             engine._post_spawn(agent, task_context, 0.01)
         mock_customs_integration.store_routing_outcome.assert_called_once()
 
@@ -278,6 +293,7 @@ class TestPostSpawnIntegrations:
 # =============================================================================
 # Test: Cost Estimation
 # =============================================================================
+
 
 class TestCostEstimation:
     def test_estimate_haiku_cost(self):
@@ -300,6 +316,7 @@ class TestCostEstimation:
 # =============================================================================
 # Test: Charter Injection in run_swarm
 # =============================================================================
+
 
 class TestCharterInjection:
     def test_charter_loaded_into_context(self, engine, task_context):
@@ -324,17 +341,33 @@ class TestCharterInjection:
 
         profile = {
             "name": "TEST",
-            "agents": [{"provider": "ollama", "model": "nemotron-3-nano", "mode": 41, "role": "test", "focus": "test"}],
+            "agents": [
+                {
+                    "provider": "ollama",
+                    "model": "nemotron-3-nano",
+                    "mode": 41,
+                    "role": "test",
+                    "focus": "test",
+                }
+            ],
             "synthesis": {"min_agents": 1},
             "completion_policy": "best_effort",
             "timeout_seconds": 5,
         }
         engine._profiles["test_charter"] = profile
 
-        with patch.dict(sys.modules, {
-            "immigration.charter": mock_charter_mod,
-            "factory.lifecycle": mock_lifecycle_mod,
-        }), patch.object(engine, "_spawn_ollama_agent", new_callable=AsyncMock, return_value="test result"):
+        with (
+            patch.dict(
+                sys.modules,
+                {
+                    "immigration.charter": mock_charter_mod,
+                    "factory.lifecycle": mock_lifecycle_mod,
+                },
+            ),
+            patch.object(
+                engine, "_spawn_ollama_agent", new_callable=AsyncMock, return_value="test result"
+            ),
+        ):
             result = _run(engine.run_swarm("test_charter", task_context, timeout=5))
 
         assert "charter_prompt" in task_context
@@ -344,6 +377,7 @@ class TestCharterInjection:
 # =============================================================================
 # Test: Lifecycle Integration
 # =============================================================================
+
 
 class TestLifecycleIntegration:
     def test_run_swarm_with_lifecycle_calls_record_completion(self):
@@ -372,8 +406,14 @@ class TestLifecycleIntegration:
         mock_result.agents = [mock_agent]
         mock_result.swarm_id = "swarm-test"
 
-        with patch("immigration.swarm_engine.run_swarm_async", new_callable=AsyncMock, return_value=mock_result), \
-             patch.dict(sys.modules, {"factory.lifecycle": mock_lifecycle_mod}):
+        with (
+            patch(
+                "immigration.swarm_engine.run_swarm_async",
+                new_callable=AsyncMock,
+                return_value=mock_result,
+            ),
+            patch.dict(sys.modules, {"factory.lifecycle": mock_lifecycle_mod}),
+        ):
             result = _run(run_swarm_with_lifecycle_async("test", task_context))
 
         mock_lifecycle.prepare_spawn.assert_called_once()
@@ -384,14 +424,24 @@ class TestLifecycleIntegration:
 # Test: Provider Routing
 # =============================================================================
 
+
 class TestProviderRouting:
     def test_claude_native_routes_correctly(self, engine, task_context):
         native_agent = SwarmAgent(
-            agent_id="route-test", provider="claude-native",
-            model="sonnet", mode_id=43, role="test", focus="test",
+            agent_id="route-test",
+            provider="claude-native",
+            model="sonnet",
+            mode_id=43,
+            role="test",
+            focus="test",
         )
 
-        with patch.object(engine, "_spawn_claude_native_agent", new_callable=AsyncMock, return_value="native result"):
+        with patch.object(
+            engine,
+            "_spawn_claude_native_agent",
+            new_callable=AsyncMock,
+            return_value="native result",
+        ):
             result = _run(engine.spawn_agent(native_agent, task_context, timeout=30))
 
         assert result.status == AgentStatus.COMPLETED

@@ -132,14 +132,10 @@ class Directive:
             status=DirectiveStatus(data["status"]),
             issued_at=datetime.fromisoformat(data["issued_at"]),
             accepted_at=(
-                datetime.fromisoformat(data["accepted_at"])
-                if data.get("accepted_at")
-                else None
+                datetime.fromisoformat(data["accepted_at"]) if data.get("accepted_at") else None
             ),
             completed_at=(
-                datetime.fromisoformat(data["completed_at"])
-                if data.get("completed_at")
-                else None
+                datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None
             ),
             ticket_id=data.get("ticket_id"),
             swarm_id=data.get("swarm_id"),
@@ -165,14 +161,10 @@ class Directive:
             status=DirectiveStatus(row["status"]),
             issued_at=datetime.fromisoformat(row["issued_at"]),
             accepted_at=(
-                datetime.fromisoformat(row["accepted_at"])
-                if row["accepted_at"]
-                else None
+                datetime.fromisoformat(row["accepted_at"]) if row["accepted_at"] else None
             ),
             completed_at=(
-                datetime.fromisoformat(row["completed_at"])
-                if row["completed_at"]
-                else None
+                datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None
             ),
             ticket_id=row["ticket_id"],
             swarm_id=row["swarm_id"],
@@ -217,12 +209,15 @@ class DirectiveIssuer:
         try:
             if self._slack_channel is None:
                 from postal import SlackChannel
+
                 self._slack_channel = SlackChannel()
             return self._slack_channel.enabled
         except Exception:
             return False
 
-    def _notify_directive_created(self, directive_id: str, title: str, target: str, priority: str) -> None:
+    def _notify_directive_created(
+        self, directive_id: str, title: str, target: str, priority: str
+    ) -> None:
         """Send notification when a directive is created."""
         if not self.postal_enabled:
             return
@@ -331,7 +326,7 @@ class DirectiveIssuer:
                     ON directives(target_building);
                 CREATE INDEX IF NOT EXISTS idx_directives_issued_at
                     ON directives(issued_at);
-                
+
                 -- Additional indexes for optimization
                 CREATE INDEX IF NOT EXISTS idx_directives_priority
                     ON directives(priority);
@@ -341,7 +336,7 @@ class DirectiveIssuer:
                     ON directives(ticket_id) WHERE ticket_id IS NOT NULL;
                 CREATE INDEX IF NOT EXISTS idx_directives_plan_id
                     ON directives(plan_id) WHERE plan_id IS NOT NULL;
-                
+
                 -- Composite indexes for common query patterns
                 CREATE INDEX IF NOT EXISTS idx_directives_status_priority
                     ON directives(status, priority);
@@ -396,11 +391,13 @@ class DirectiveIssuer:
     def _get_library(self):
         """Get Library instance from R&D building."""
         from rnd import Library
+
         return Library()
 
     def _get_lab(self):
         """Get Lab instance from R&D building."""
         from rnd import Lab
+
         return Lab()
 
     def issue(
@@ -509,7 +506,7 @@ class DirectiveIssuer:
         # Use router to determine routing (if not explicitly specified)
         routing_context = context.copy() if context else {}
         routing_context["priority"] = priority
-        
+
         try:
             try:
                 from .router import WorkRouter
@@ -517,12 +514,15 @@ class DirectiveIssuer:
                 from router import WorkRouter
             router = WorkRouter()
             routing_decision = router.route_work(description, routing_context)
-            
+
             # Override target if router suggests different building
             # (but respect explicit target parameter)
             if target == "factory" and routing_decision.primary_building != "factory":
-                print(f"Note: Router suggests {routing_decision.primary_building}, "
-                      f"but using explicit target: {target}", file=sys.stderr)
+                print(
+                    f"Note: Router suggests {routing_decision.primary_building}, "
+                    f"but using explicit target: {target}",
+                    file=sys.stderr,
+                )
         except Exception as e:
             print(f"Warning: Router failed: {e}", file=sys.stderr)
             routing_decision = None
@@ -532,19 +532,21 @@ class DirectiveIssuer:
         if target.lower() == "factory":
             try:
                 try:
-                    from .planner import create_plan, review_plan
                     from .coordinator import Coordinator
+                    from .planner import create_plan, review_plan
                 except ImportError:
-                    from planner import create_plan, review_plan
                     from coordinator import Coordinator
-                
+                    from planner import create_plan, review_plan
+
                 # Create initial plan
                 plan = create_plan(
                     directive=description,
-                    restaurant=context.get("project", "paradise-city") if context else "paradise-city",
+                    restaurant=context.get("project", "paradise-city")
+                    if context
+                    else "paradise-city",
                     cuisine=context.get("tech_stack", "python") if context else "python",
                 )
-                
+
                 # Set plan goal and initial structure
                 plan.goal = description
                 plan.constraints = context.get("constraints", []) if context else []
@@ -571,49 +573,54 @@ class DirectiveIssuer:
                 )
 
                 # Extract stations needed from generated phases
-                plan.stations_needed = list(set(
-                    phase.get("station", "builder") for phase in plan.phases
-                ))
+                plan.stations_needed = list(
+                    set(phase.get("station", "builder") for phase in plan.phases)
+                )
 
                 # Add phase summary to constraints
                 summary = phases_summary(plan.phases)
                 plan.constraints.append(f"Phases: {summary['count']}")
                 plan.constraints.append(f"Est. time: {summary['total_time_minutes']}min")
-                
+
                 # Planning loop: 3-5 iterations
                 coordinator = Coordinator()
                 iteration_count = 0
                 max_iterations = 5
-                
+
                 while iteration_count < max_iterations:
                     iteration_count += 1
-                    
+
                     # Add iteration
                     changes = [f"Iteration {iteration_count}: Refining plan"]
                     if iteration_count == 1:
                         changes.append("Initial plan structure created")
-                    
+
                     plan.add_iteration(changes)
-                    
+
                     # Review plan
                     review_result = review_plan(plan)
-                    
+
                     # If approved or reached minimum iterations, break
-                    if review_result.get("approved") or (iteration_count >= 3 and not review_result.get("needs_changes")):
+                    if review_result.get("approved") or (
+                        iteration_count >= 3 and not review_result.get("needs_changes")
+                    ):
                         break
-                
+
                 # Save plan
                 plan.save()
                 plan_id = plan.id
-                
+
                 # Store plan ID in directive
                 self._update_directive(directive_id, plan_id=plan_id)
-                
+
                 # Send execution plan to Factory
                 handoff_id = plan.send_to_factory()
                 if handoff_id:
-                    print(f"Execution plan {plan_id} sent to Factory via handoff {handoff_id}", file=sys.stderr)
-                
+                    print(
+                        f"Execution plan {plan_id} sent to Factory via handoff {handoff_id}",
+                        file=sys.stderr,
+                    )
+
             except Exception as e:
                 print(f"Warning: Planning failed: {e}", file=sys.stderr)
                 # Fall back to simple postal send
@@ -863,16 +870,12 @@ class DirectiveIssuer:
 
     def mark_testing(self, directive_id: str, test_id: str) -> Directive:
         """Mark directive as being tested."""
-        self._update_directive(
-            directive_id, status=DirectiveStatus.TESTING, test_id=test_id
-        )
+        self._update_directive(directive_id, status=DirectiveStatus.TESTING, test_id=test_id)
         return self.status(directive_id)
 
     def mark_fixing(self, directive_id: str, case_id: str) -> Directive:
         """Mark directive as being fixed."""
-        self._update_directive(
-            directive_id, status=DirectiveStatus.FIXING, case_id=case_id
-        )
+        self._update_directive(directive_id, status=DirectiveStatus.FIXING, case_id=case_id)
         return self.status(directive_id)
 
     def complete(self, directive_id: str) -> Directive:
@@ -907,9 +910,7 @@ class DirectiveIssuer:
         Returns:
             Updated Directive object
         """
-        self._update_directive(
-            directive_id, status=DirectiveStatus.FAILED, error_message=error
-        )
+        self._update_directive(directive_id, status=DirectiveStatus.FAILED, error_message=error)
         return self.status(directive_id)
 
     def status(self, directive_id: str) -> Optional[Directive]:
@@ -1097,7 +1098,10 @@ class DirectiveIssuer:
 
         self.logger.info(
             "Re-issued %s → %s (priority %s → %s)",
-            directive_id, new_id, original.priority, new_priority,
+            directive_id,
+            new_id,
+            original.priority,
+            new_priority,
         )
         return new_id
 
@@ -1214,15 +1218,9 @@ Examples:
         choices=["implement", "fix", "research", "experiment", "audit"],
         help="Directive type",
     )
-    issue_parser.add_argument(
-        "--target", "-T", required=True, help="Target building"
-    )
-    issue_parser.add_argument(
-        "--desc", "-d", required=True, help="Description of what to do"
-    )
-    issue_parser.add_argument(
-        "--context", "-c", default="{}", help="JSON context object"
-    )
+    issue_parser.add_argument("--target", "-T", required=True, help="Target building")
+    issue_parser.add_argument("--desc", "-d", required=True, help="Description of what to do")
+    issue_parser.add_argument("--context", "-c", default="{}", help="JSON context object")
     issue_parser.add_argument(
         "--priority",
         "-p",
@@ -1232,13 +1230,9 @@ Examples:
     )
 
     # self-improve command
-    improve_parser = subparsers.add_parser(
-        "self-improve", help="Issue self-improvement directive"
-    )
+    improve_parser = subparsers.add_parser("self-improve", help="Issue self-improvement directive")
     improve_parser.add_argument("description", help="What to improve")
-    improve_parser.add_argument(
-        "--prototype", action="store_true", help="Run Lab prototype first"
-    )
+    improve_parser.add_argument("--prototype", action="store_true", help="Run Lab prototype first")
 
     # status command
     status_parser = subparsers.add_parser("status", help="Get directive status")

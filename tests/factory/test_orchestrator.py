@@ -6,11 +6,9 @@ priority handling, and cross-station coordination.
 """
 
 import json
-import sqlite3
-import time
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -18,9 +16,9 @@ import pytest
 from factory.orchestrator import (
     Orchestrator,
     Priority,
+    Thresholds,
     Ticket,
     TicketStatus,
-    Thresholds,
 )
 
 
@@ -71,7 +69,7 @@ class TestThresholds:
         """Test loading thresholds from config file."""
         config_dir = temp_dir / ".autonomous" / "factory" / "config"
         config_dir.mkdir(parents=True, exist_ok=True)
-        
+
         config = {
             "time": {
                 "ticket_max_minutes": 20,
@@ -90,13 +88,13 @@ class TestThresholds:
                 "worker_max": 5,
             },
         }
-        
+
         config_file = config_dir / "thresholds.json"
         config_file.write_text(json.dumps(config))
-        
+
         with patch.object(Path, "home", return_value=temp_dir):
             thresholds = Thresholds.load()
-        
+
         assert thresholds.ticket_max_minutes == 20
         assert thresholds.worker_max_turns == 30
         assert thresholds.ticket_max_dollars == 1.00
@@ -105,7 +103,7 @@ class TestThresholds:
         """Test loading thresholds when config file doesn't exist."""
         with patch("factory.orchestrator.CONFIG_DIR", Path("/nonexistent")):
             thresholds = Thresholds.load()
-        
+
         assert thresholds.ticket_max_minutes == 10  # Default
 
 
@@ -121,7 +119,7 @@ class TestTicket:
             priority=Priority.P2,
             status=TicketStatus.PENDING,
         )
-        
+
         assert ticket.id == "TKT-001"
         assert ticket.title == "Test Ticket"
         assert ticket.priority == Priority.P2
@@ -138,9 +136,9 @@ class TestTicket:
             status=TicketStatus.ACTIVE,
             created_at=created_at,
         )
-        
+
         data = ticket.to_dict()
-        
+
         assert data["id"] == "TKT-001"
         assert data["title"] == "Test"
         assert data["priority"] == "P1"
@@ -156,9 +154,9 @@ class TestTicket:
             "status": "complete",
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        
+
         ticket = Ticket.from_dict(data)
-        
+
         assert ticket.id == "TKT-002"
         assert ticket.priority == Priority.P0
         assert ticket.status == TicketStatus.COMPLETE
@@ -178,16 +176,16 @@ class TestOrchestrator:
 
     def test_route_ticket(self, orchestrator: Orchestrator):
         """Test routing a ticket."""
-        with patch.object(orchestrator, '_save_ticket'):
+        with patch.object(orchestrator, "_save_ticket"):
             result = orchestrator.route("New Feature")
-            
+
             assert result is not None
 
     def test_get_status(self, orchestrator: Orchestrator):
         """Test getting orchestrator status."""
-        with patch.object(orchestrator, '_load_tickets', return_value=[]):
+        with patch.object(orchestrator, "_load_tickets", return_value=[]):
             status = orchestrator.status()
-            
+
             assert status is not None
 
 
@@ -203,18 +201,18 @@ class TestTicketLifecycle:
             priority=Priority.P2,
             status=TicketStatus.PENDING,
         )
-        
+
         # Start as pending
         assert ticket.status == TicketStatus.PENDING
-        
+
         # Move to routed
         ticket.status = TicketStatus.ROUTED
         assert ticket.status == TicketStatus.ROUTED
-        
+
         # Move to active
         ticket.status = TicketStatus.ACTIVE
         assert ticket.status == TicketStatus.ACTIVE
-        
+
         # Complete
         ticket.status = TicketStatus.COMPLETE
         assert ticket.status == TicketStatus.COMPLETE
@@ -228,7 +226,7 @@ class TestTicketLifecycle:
             priority=Priority.P2,
             status=TicketStatus.ACTIVE,
         )
-        
+
         ticket.status = TicketStatus.FAILED
         assert ticket.status == TicketStatus.FAILED
 
@@ -245,20 +243,38 @@ class TestPriorityHandling:
             priority=Priority.P0,
             status=TicketStatus.PENDING,
         )
-        
+
         assert ticket.priority == Priority.P0
 
     def test_priority_ordering_in_queue(self):
         """Test that higher priority tickets are processed first."""
         tickets = [
-            Ticket(id="TKT-003", title="Low", description="", priority=Priority.P3, status=TicketStatus.PENDING),
-            Ticket(id="TKT-001", title="High", description="", priority=Priority.P0, status=TicketStatus.PENDING),
-            Ticket(id="TKT-002", title="Medium", description="", priority=Priority.P1, status=TicketStatus.PENDING),
+            Ticket(
+                id="TKT-003",
+                title="Low",
+                description="",
+                priority=Priority.P3,
+                status=TicketStatus.PENDING,
+            ),
+            Ticket(
+                id="TKT-001",
+                title="High",
+                description="",
+                priority=Priority.P0,
+                status=TicketStatus.PENDING,
+            ),
+            Ticket(
+                id="TKT-002",
+                title="Medium",
+                description="",
+                priority=Priority.P1,
+                status=TicketStatus.PENDING,
+            ),
         ]
-        
+
         # Sort by priority value
         sorted_tickets = sorted(tickets, key=lambda t: t.priority.value)
-        
+
         assert sorted_tickets[0].priority == Priority.P0
         assert sorted_tickets[1].priority == Priority.P1
         assert sorted_tickets[2].priority == Priority.P3
@@ -274,24 +290,24 @@ class TestIntegrationPoints:
 
     def test_notify_test_track(self, orchestrator: Orchestrator):
         """Test notification to Test Track."""
-        with patch.object(orchestrator, '_publish_grid_event') as mock_publish:
+        with patch.object(orchestrator, "_publish_grid_event") as mock_publish:
             orchestrator.notify_test_track("TKT-001", "test_ready")
-            
+
             mock_publish.assert_called_once()
 
     def test_notify_repair_shop(self, orchestrator: Orchestrator):
         """Test notification to Repair Shop."""
-        with patch.object(orchestrator, '_publish_grid_event') as mock_publish:
+        with patch.object(orchestrator, "_publish_grid_event") as mock_publish:
             orchestrator.notify_repair_shop("TKT-001", "repair_needed")
-            
+
             mock_publish.assert_called_once()
 
     def test_escalation_trigger(self, orchestrator: Orchestrator):
         """Test escalation to Control Tower."""
-        with patch.object(orchestrator, '_notify_slack') as mock_slack:
-            with patch.object(orchestrator, '_publish_grid_event') as mock_grid:
+        with patch.object(orchestrator, "_notify_slack") as mock_slack:
+            with patch.object(orchestrator, "_publish_grid_event") as mock_grid:
                 orchestrator.escalate_ticket("TKT-001", "Threshold exceeded")
-                
+
                 # Should notify both Slack and Grid
                 mock_slack.assert_called_once()
                 mock_grid.assert_called_once()

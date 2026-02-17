@@ -14,17 +14,19 @@ Usage:
 
 # Re-export everything from factory modules (standalone, no factory dependency)
 from factory.orchestrator import (
-    Orchestrator,
-    Ticket,
-    Priority,
-    TicketStatus,
-    Thresholds,
-    FileLock,
     FACTORY_ROOT as FACTORY_ROOT,
-    TICKETS_DIR,
+)
+from factory.orchestrator import (
+    HEALTH_DIR,
     PASSES_DIR,
     PLATES_DIR,
-    HEALTH_DIR,
+    TICKETS_DIR,
+    FileLock,
+    Orchestrator,
+    Priority,
+    Thresholds,
+    Ticket,
+    TicketStatus,
 )
 
 # Catch TypeError alongside ImportError — Python 3.9 can't evaluate
@@ -35,7 +37,7 @@ except (ImportError, TypeError):
     FactoryDaemon = None
 
 try:
-    from controltower.escalation import EscalationEngine, EscalationType, EscalationAction
+    from controltower.escalation import EscalationAction, EscalationEngine, EscalationType
 except (ImportError, TypeError):
     EscalationEngine = None
     EscalationType = None
@@ -55,8 +57,8 @@ except (ImportError, TypeError):
 try:
     from factory.supervisor import (
         FactorySupervisor,
-        SupervisorReview,
         ReviewDecision,
+        SupervisorReview,
         get_supervisor,
     )
 except (ImportError, TypeError):
@@ -66,15 +68,15 @@ except (ImportError, TypeError):
     get_supervisor = None
 
 try:
-    from factory.protocol import STATION_MAP, HEAT_LEVEL_MAP
+    from factory.protocol import HEAT_LEVEL_MAP, STATION_MAP
 except (ImportError, TypeError):
     STATION_MAP = None
     HEAT_LEVEL_MAP = None
 
 try:
     from factory.project_integration import (
-        ProjectTicketIntegration,
         ProjectTicket,
+        ProjectTicketIntegration,
     )
 except (ImportError, TypeError):
     ProjectTicketIntegration = None

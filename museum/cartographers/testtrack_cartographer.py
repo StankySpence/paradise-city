@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from museum.cartographer_base import (
-    CartographerBase,
     BuildingStructure,
+    CartographerBase,
     simple_box,
     simple_subway_map,
     subway_connection_map,
@@ -22,10 +22,10 @@ class ValidationTrackCartographer(CartographerBase):
     def scan(self) -> BuildingStructure:
         files = self.scan_python_files()
         modules = self.scan_modules()
-        
+
         # TestTrack-specific workflows
         workflows = ["run_tests", "validate", "test_collection"]
-        
+
         # Check for test organization
         if (self.building_path / "tests").exists():
             workflows.append("test_organization")
@@ -35,7 +35,7 @@ class ValidationTrackCartographer(CartographerBase):
             workflows.append("fixture_management")
         if (self.building_path / "benchmarks").exists():
             workflows.append("performance_benchmarks")
-        
+
         # Scan connections between modules
         connections = {}
         for f in files:
@@ -45,7 +45,7 @@ class ValidationTrackCartographer(CartographerBase):
                 local = [i for i in imps if any(i in x for x in files)]
                 if local:
                     connections[Path(f).stem] = local
-        
+
         # Collect metadata
         test_files = [f for f in files if f.startswith("test_") or f.endswith("_test.py")]
         metadata = {
@@ -66,26 +66,26 @@ class ValidationTrackCartographer(CartographerBase):
 
     def map(self) -> str:
         s = self.structure
-        
+
         # Build map content
         content_lines = [
             f"files: {len(s.files)} total",
         ]
-        
+
         if s.files:
             content_lines.append("  " + ", ".join(s.files[:6]))
             if len(s.files) > 6:
                 content_lines.append(f"  ...and {len(s.files) - 6} more")
-        
+
         content_lines.append("")
         content_lines.append(f"workflows: {', '.join(s.workflows[:5])}")
         if len(s.workflows) > 5:
             content_lines.append(f"  ...and {len(s.workflows) - 5} more")
-        
+
         if s.metadata.get("test_count"):
             content_lines.append("")
             content_lines.append(f"tests: {s.metadata['test_count']} files")
-        
+
         lines = simple_box("Test Track", content_lines, 55)
         return "\n".join(lines)
 

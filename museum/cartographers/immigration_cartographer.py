@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_flow
+from museum.cartographer_base import BuildingStructure, CartographerBase, simple_box, simple_flow
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -22,13 +22,13 @@ class ImmigrationCartographer(CartographerBase):
 
         # Core modules in Immigration
         core_modules = [
-            "assembly",       # Agent assembly
-            "skill_tree",     # Skill management
-            "swarm_engine",   # Swarm coordination
+            "assembly",  # Agent assembly
+            "skill_tree",  # Skill management
+            "swarm_engine",  # Swarm coordination
             "swarm_display",  # Swarm visualization
-            "staffing",       # Agent staffing
-            "watchdog",       # Agent monitoring
-            "synthesis",      # Agent synthesis
+            "staffing",  # Agent staffing
+            "watchdog",  # Agent monitoring
+            "synthesis",  # Agent synthesis
         ]
 
         # Scan connections between modules

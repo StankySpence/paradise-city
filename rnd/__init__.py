@@ -32,10 +32,34 @@ Usage:
     improvements = rd.discover()
 """
 
-from .rnd import (
-    RnD,
-    Pipeline,
-    PipelineStage,
+from .discovery import (
+    DiscoveryEngine,
+    discover,
+)
+from .experiments import (
+    Experiment,
+    ExperimentStatus,
+    Improvement,
+    ImprovementType,
+    Lab,
+)
+from .forge import (
+    Forge,
+    GeneratedSkill,
+    SkillStatus,
+    get_forge,
+)
+from .improve import (
+    CyclePhase,
+    ImprovementReport,
+    SelfImprover,
+    get_improver,
+)
+from .patterns import (
+    DetectedPattern,
+    PatternRecognizer,
+    PatternType,
+    get_recognizer,
 )
 
 # Re-export from local modules (formerly Library and Lab buildings)
@@ -44,39 +68,10 @@ from .research import (
     ResearchProject,
     ResearchStatus,
 )
-
-from .experiments import (
-    Lab,
-    Experiment,
-    ExperimentStatus,
-    Improvement,
-    ImprovementType,
-)
-
-from .discovery import (
-    DiscoveryEngine,
-    discover,
-)
-
-from .patterns import (
-    PatternRecognizer,
-    DetectedPattern,
-    PatternType,
-    get_recognizer,
-)
-
-from .forge import (
-    Forge,
-    GeneratedSkill,
-    SkillStatus,
-    get_forge,
-)
-
-from .improve import (
-    SelfImprover,
-    ImprovementReport,
-    CyclePhase,
-    get_improver,
+from .rnd import (
+    Pipeline,
+    PipelineStage,
+    RnD,
 )
 
 __all__ = [

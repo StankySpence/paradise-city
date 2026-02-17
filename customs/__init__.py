@@ -27,36 +27,68 @@ Usage:
 """
 
 # Tier Routing
-from .routing import (
-    TierRouter,
-    RoutingResult,
-    route_task,
-    get_routing_result,
-    get_router,
-    reset_router,
-    route_to_tier,
-    route_with_style,
+# Availability Checking
+from .availability import (
+    AvailabilityChecker,
+    AvailabilityResult,
+    check_availability,
+    get_checker,
+    is_model_available,
+    reset_checker,
+)
+
+# Human-Facing Review
+from .human_review import (
+    HumanReviewer,
+    ReviewResult,
+    get_reviewer,
+    is_human_facing,
+    reset_reviewer,
+    review_for_human,
+)
+
+# Integration with Memory/Academy
+from .integration import (
+    ComplexityLevel,
+    ModeSelection,
+    ModeSelector,
+    RoutingOutcome,
+    SensitivityLevel,
+    get_routing_stats,
+    query_routing_history,
+    select_for_port,  # Backwards compat alias
+    select_for_routing,
+    store_routing_outcome,
 )
 
 # Model Resolution
 from .models import (
     CommunicationStyle,
-    ModelSpec,
     ModelResolver,
+    ModelSpec,
     get_model,
     get_resolver,
-    reset_resolver,
     list_tiers,
+    reset_resolver,
 )
 
-# Availability Checking
-from .availability import (
-    AvailabilityResult,
-    AvailabilityChecker,
-    is_model_available,
-    check_availability,
-    get_checker,
-    reset_checker,
+# Quality Checking
+from .quality import (
+    QualityChecker,
+    QualityDimension,
+    QualityResult,
+    check_quality,
+    should_escalate,
+)
+from .routing import (
+    RoutingResult,
+    TierRouter,
+    get_router,
+    get_routing_result,
+    reset_router,
+    route_task,
+    route_to_tier,
+    route_with_style,
 )
 
 # Tier Escalation
@@ -65,39 +97,6 @@ from .tier_escalation import (
     Escalator,
     get_escalator,
     reset_escalator,
-)
-
-# Quality Checking
-from .quality import (
-    QualityResult,
-    QualityChecker,
-    QualityDimension,
-    check_quality,
-    should_escalate,
-)
-
-# Human-Facing Review
-from .human_review import (
-    ReviewResult,
-    HumanReviewer,
-    review_for_human,
-    is_human_facing,
-    get_reviewer,
-    reset_reviewer,
-)
-
-# Integration with Memory/Academy
-from .integration import (
-    ModeSelector,
-    ModeSelection,
-    ComplexityLevel,
-    SensitivityLevel,
-    RoutingOutcome,
-    store_routing_outcome,
-    query_routing_history,
-    get_routing_stats,
-    select_for_routing,
-    select_for_port,  # Backwards compat alias
 )
 
 __version__ = "0.1.0"

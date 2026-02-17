@@ -23,15 +23,15 @@ Usage:
 
 from typing import Optional
 
-from .governor import (
-    Governor,
-    BudgetState,
-    ResourceGate,
-    GateState,
-    PressureLevel,
-    FeasibilityResult,
-)
 from .checkpoint import Checkpoint, CheckpointManager
+from .governor import (
+    BudgetState,
+    FeasibilityResult,
+    GateState,
+    Governor,
+    PressureLevel,
+    ResourceGate,
+)
 
 __all__ = [
     "Governor",
