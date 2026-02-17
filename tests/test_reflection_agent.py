@@ -39,16 +39,24 @@ def _mock_imports():
     mock_protocol = MagicMock()
     mock_protocol.get_top_recipes = MagicMock(return_value=[])
     mock_protocol.create_special = MagicMock(return_value="special-test")
+
+    # Mock ProposalManager for reflection module
+    mock_proposals = MagicMock()
+    mock_proposals.ProposalManager = MagicMock(return_value=MagicMock())
+
     with patch.dict(sys.modules, {
         "controltower": MagicMock(),
         "controltower.registry": MagicMock(),
         "controltower.governor": MagicMock(),
         "controltower.governor.governor": MagicMock(),
         "controltower.grid": MagicMock(),
+        "controltower.proposals": mock_proposals,
         "factory": MagicMock(),
         "factory.protocol": mock_protocol,
         "core": MagicMock(),
         "core.security": MagicMock(),
+        "immigration": MagicMock(),
+        "immigration.swarm_engine": MagicMock(),
     }):
         yield mock_protocol
 

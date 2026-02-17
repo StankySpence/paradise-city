@@ -85,6 +85,11 @@ class ReflectionResult:
     agent_outputs: dict = field(default_factory=dict)
     errors: list = field(default_factory=list)
     dry_run: bool = False
+    # Additional fields for backward compatibility with tests
+    synthesis: str = ""
+    special_id: str = None
+    memories_reviewed: int = 0
+    memories_reinforced: int = 0
 
     @property
     def submitted_count(self) -> int:
@@ -542,12 +547,239 @@ class ReflectionRunner:
         }
 
     # ------------------------------------------------------------------
+    # Backward Compatibility Methods (for tests)
+    # ------------------------------------------------------------------
+
+    def _gather_context(self, topic: str = None) -> dict:
+        """Gather context for reflection (backward compatibility)."""
+        ctx = {
+            "memories": [],
+            "due_memories": [],
+            "patterns": [],
+            "topic": topic,
+        }
+        # Try to get due memories if memory is available
+        if hasattr(self, '_memory') and self._memory:
+            try:
+                ctx["due_memories"] = self._memory.get_due() if hasattr(self._memory, 'get_due') else []
+                ctx["memories"] = self._memory.search(topic or "reflection") if hasattr(self._memory, 'search') else []
+            except Exception:
+                pass
+        # Try to get patterns from factory protocol
+        try:
+            from factory.protocol import get_top_recipes
+            ctx["patterns"] = get_top_recipes(limit=5)
+        except Exception:
+            pass
+        return ctx
+
+    def _build_reflection_prompt(self, ctx: dict, depth: int = 1) -> str:
+        """Build reflection prompt (backward compatibility)."""
+        lines = ["# Reflection Analysis\n"]
+
+        if ctx.get("topic"):
+            lines.append(f"Topic: {ctx['topic']}\n")
+
+        if ctx.get("memories"):
+            lines.append("## Memories\n")
+            for mem in ctx["memories"]:
+                content = mem.get("content", str(mem)) if isinstance(mem, dict) else str(mem)
+                lines.append(f"- {content}")
+            lines.append("")
+
+        if ctx.get("due_memories"):
+            lines.append("## Due Memories\n")
+            for mem in ctx["due_memories"]:
+                content = mem.get("content", str(mem)) if isinstance(mem, dict) else str(mem)
+                lines.append(f"- {content}")
+            lines.append("")
+
+        lines.append("## Self Assessment\n")
+        lines.append("Analyze current state and identify improvement opportunities.\n")
+
+        if depth >= 3:
+            lines.append("## Patterns\n")
+            lines.append("Identify recurring patterns from memories.\n")
+            lines.append("## Biases\n")
+            lines.append("Consider potential cognitive biases.\n")
+
+        if depth >= 4:
+            lines.append("## Meta\n")
+            lines.append("Reflect on the reflection process itself.\n")
+
+        return "\n".join(lines)
+
+    def _extract_lessons(self, synthesis: str) -> list[str]:
+        """Extract lessons from synthesis (backward compatibility)."""
+        if not synthesis or synthesis.startswith("["):
+            return []
+
+        lessons = []
+        for line in synthesis.split("\n"):
+            line = line.strip()
+            # Match numbered lists
+            if re.match(r'^\d+\.', line):
+                lesson = re.sub(r'^\d+\.\s*', '', line)
+                if len(lesson) > 10:  # Skip short lines
+                    lessons.append(lesson)
+            # Match bullet points
+            elif line.startswith("- ") or line.startswith("* "):
+                lesson = line[2:].strip()
+                if len(lesson) > 10:
+                    lessons.append(lesson)
+
+        return lessons[:20]  # Cap at 20
+
+    def _review_memories(self, due: list[dict]) -> int:
+        """Review due memories (backward compatibility)."""
+        if not hasattr(self, '_memory') or not self._memory:
+            return 0
+
+        reinforced = 0
+        for mem in due:
+            try:
+                mem_id = mem.get("id") if isinstance(mem, dict) else mem
+                if mem_id and hasattr(self._memory, 'review'):
+                    self._memory.review(mem_id)
+                    reinforced += 1
+            except Exception:
+                pass
+        return reinforced
+
+    def _store_special(self, result) -> Optional[str]:
+        """Store special reflection result (backward compatibility)."""
+        if not result or not hasattr(result, 'synthesis'):
+            return None
+
+        synthesis = result.synthesis
+        if not synthesis or synthesis.startswith("[") or "failed" in synthesis.lower():
+            return None
+
+        try:
+            from factory.protocol import create_special
+            return create_special(synthesis)
+        except Exception:
+            return None
+
+    def _store_lessons(self, lessons: list[str], reflection_id: str) -> None:
+        """Store lessons (backward compatibility)."""
+        if not hasattr(self, '_memory') or not self._memory:
+            return
+
+        for lesson in lessons[:5]:  # Cap at 5
+            try:
+                if hasattr(self._memory, 'add'):
+                    self._memory.add(
+                        content=lesson,
+                        metadata={"source": "reflection", "reflection_id": reflection_id}
+                    )
+            except Exception:
+                pass
+
+    async def _spawn_reflection_swarm(self, ctx: dict, depth: int = 1) -> Any:
+        """Spawn reflection swarm (backward compatibility)."""
+        from immigration.swarm_engine import run_swarm_async
+
+        prompt = self._build_reflection_prompt(ctx, depth)
+        task_context = {
+            "prompt": prompt,
+            "building": "controltower",
+            "ticket_id": f"REFLECT-{datetime.now(timezone.utc).strftime('%Y%m%d')}",
+            "priority": "P3",
+        }
+
+        return await run_swarm_async(DEFAULT_PROFILE, task_context, timeout=180)
+
+    def _fallback_synthesis(self, outputs: dict) -> str:
+        """Create fallback synthesis from agent outputs."""
+        if not outputs:
+            return "No agent outputs available."
+
+        parts = []
+        for role, output in outputs.items():
+            if output and not output.startswith("["):
+                parts.append(f"## {role}\n{output}")
+
+        return "\n\n".join(parts) if parts else "Reflection completed with no valid outputs."
+
+    async def reflect(self, dry_run: bool = False, topic: str = None, depth: int = 1) -> "ReflectionResult":
+        """Run reflection cycle (backward compatibility)."""
+        result = ReflectionResult(
+            reflection_id=f"REFLECT-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            dry_run=dry_run,
+        )
+
+        # Publish started event
+        self._publish("reflection.started", {"reflection_id": result.reflection_id})
+
+        # Gather context
+        ctx = self._gather_context(topic)
+        result.memories_reviewed = len(ctx.get("due_memories", []))
+
+        if dry_run:
+            result.synthesis = f"[DRY RUN] Would reflect on {len(ctx.get('memories', []))} memories"
+            return result
+
+        # Run swarm
+        try:
+            swarm_result = await self._spawn_reflection_swarm(ctx, depth)
+
+            # Collect agent outputs
+            agent_outputs = {}
+            if hasattr(swarm_result, 'agents'):
+                for agent in swarm_result.agents:
+                    if hasattr(agent, 'result') and hasattr(agent, 'role'):
+                        agent_outputs[agent.role] = agent.result
+
+            result.agent_outputs = agent_outputs
+
+            # Get synthesis
+            if hasattr(swarm_result, 'synthesis'):
+                result.synthesis = swarm_result.synthesis
+            else:
+                result.synthesis = self._fallback_synthesis(agent_outputs)
+
+            # Extract and store lessons
+            lessons = self._extract_lessons(result.synthesis)
+            self._store_lessons(lessons, result.reflection_id)
+
+            # Store special
+            result.special_id = self._store_special(result)
+
+            # Review memories
+            result.memories_reinforced = self._review_memories(ctx.get("due_memories", []))
+
+            # Publish completed event
+            self._publish("reflection.completed", {
+                "reflection_id": result.reflection_id,
+                "special_id": result.special_id,
+            })
+
+        except Exception as e:
+            result.synthesis = f"[Reflection failed: {e}]"
+            self._publish("reflection.failed", {
+                "reflection_id": result.reflection_id,
+                "error": str(e),
+            })
+
+        return result
+
+    # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _publish(topic: str, data: dict) -> None:
+    def _publish(self, topic: str, data: dict) -> None:
         """Publish a Grid event (best-effort)."""
+        # Use instance _grid if available (for testing)
+        if hasattr(self, '_grid') and self._grid:
+            try:
+                self._grid.publish_sync(topic, data)
+                return
+            except Exception:
+                pass
+
+        # Fall back to global grid
         try:
             from controltower.grid import get_grid
             grid = get_grid()
@@ -576,6 +808,10 @@ def reset_runner() -> None:
     """Reset singleton (for testing)."""
     global _runner
     _runner = None
+
+
+# Alias for backward compatibility with tests and factory/daemon.py
+ReflectionAgent = ReflectionRunner
 
 
 # ---------------------------------------------------------------------------

@@ -530,6 +530,16 @@ def handle_ping():
     emit('pong', {'timestamp': datetime.now().isoformat()})
 
 # ============================================
+# MONITORING INTEGRATION
+# ============================================
+
+try:
+    from monitoring.dashboard_api import register_monitoring_routes
+    register_monitoring_routes(app)
+except ImportError as e:
+    print(f"Note: Monitoring dashboard not available: {e}")
+
+# ============================================
 # MAIN
 # ============================================
 

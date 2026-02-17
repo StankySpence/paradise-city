@@ -235,6 +235,9 @@ class TestRunner:
         tmp_path.write_text(json.dumps(test.to_dict(), indent=2))
         tmp_path.rename(path)
 
+    # Alias for backward compatibility with tests
+    _save_test_case = _save_test
+
     def _load_test(self, test_id: str, location: str) -> Optional[TestCase]:
         """Load test from a specific location."""
         path = self._get_test_path(test_id, location)
@@ -242,6 +245,52 @@ class TestRunner:
             return None
         data = json.loads(path.read_text())
         return TestCase.from_dict(data)
+
+    def _load_test_case(self, test_id: str) -> Optional[TestCase]:
+        """Load test case by ID (backward compatibility with tests)."""
+        # Check all locations
+        for location in ["queue", "running", "results"]:
+            test = self._load_test(test_id, location)
+            if test:
+                return test
+        return None
+
+    def _load_all_tests(self, status: str = None) -> list[TestCase]:
+        """Load all tests from a location (backward compatibility with tests)."""
+        tests = []
+        if status:
+            locations = [status]
+        else:
+            locations = ["queue", "running"]
+
+        for location in locations:
+            dir_path = self.testtrack_dir / location
+            if dir_path.exists():
+                for path in dir_path.glob("*.json"):
+                    try:
+                        data = json.loads(path.read_text())
+                        tests.append(TestCase.from_dict(data))
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+        return tests
+
+    def _load_all_results(self, ticket_id: str = None) -> list[TestCase]:
+        """Load all test results (backward compatibility with tests)."""
+        results = []
+        results_dir = self.testtrack_dir / "results"
+
+        for subdir in ["passed", "failed"]:
+            subdir_path = results_dir / subdir
+            if subdir_path.exists():
+                for path in subdir_path.glob("*.json"):
+                    try:
+                        data = json.loads(path.read_text())
+                        test = TestCase.from_dict(data)
+                        if ticket_id is None or test.ticket_id == ticket_id:
+                            results.append(test)
+                    except (json.JSONDecodeError, KeyError):
+                        pass
+        return results
 
     def _remove_test(self, test_id: str, location: str) -> bool:
         """Remove test file from a location."""
@@ -251,12 +300,59 @@ class TestRunner:
             return True
         return False
 
+    def _execute_command(self, command: str, working_dir: str = None) -> tuple[int, str, float]:
+        """Execute a test command (backward compatibility with tests)."""
+        import time
+        import subprocess
+        import shlex
+
+        start_time = time.time()
+        try:
+            cmd_parts = shlex.split(command)
+            result = subprocess.run(
+                cmd_parts,
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                cwd=working_dir,
+            )
+            duration = time.time() - start_time
+            output = result.stdout + result.stderr
+            return result.returncode, output, duration
+        except subprocess.TimeoutExpired as e:
+            duration = time.time() - start_time
+            output = f"Timeout: {e}"
+            return -1, output, duration
+        except Exception as e:
+            duration = time.time() - start_time
+            return -1, str(e), duration
+
+    def _move_to_results(self, test: TestCase) -> None:
+        """Move test to results directory (backward compatibility with tests)."""
+        # Test is already saved in results by _save_test when location="results"
+        pass
+
+    def _publish_grid_event(self, topic: str, data: dict) -> None:
+        """Publish event to Grid (backward compatibility with tests)."""
+        publish_event(topic, data)
+
+    def _save_report(self, test_id: str, report: dict) -> Path:
+        """Save a test report (backward compatibility with tests)."""
+        reports_dir = self.testtrack_dir / "reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+
+        report_path = reports_dir / f"report-{test_id}-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.json"
+        report_path.write_text(json.dumps(report, indent=2))
+        return report_path
+
     def queue(
         self,
         ticket_id: str,
-        validation_command: str,
+        validation_command: str = None,
         test_type: str = "validation",
         working_dir: Optional[str] = None,
+        command: str = None,  # Alias for backward compatibility with tests
     ) -> str:
         """
         Queue a test for execution.
@@ -266,6 +362,7 @@ class TestRunner:
             validation_command: The command to run
             test_type: Type of test (unit, integration, e2e, validation)
             working_dir: Directory to run the command in
+            command: Alias for validation_command (backward compatibility)
 
         Returns:
             test_id: Unique ID for tracking
@@ -273,6 +370,11 @@ class TestRunner:
         Raises:
             ValueError: If test_type is invalid
         """
+        # Use command as alias for validation_command
+        cmd = command if command is not None else validation_command
+        if cmd is None:
+            raise ValueError("Either 'validation_command' or 'command' must be provided")
+
         # Validate test type
         try:
             ttype = TestType(test_type)
@@ -286,7 +388,7 @@ class TestRunner:
             id=test_id,
             ticket_id=ticket_id,
             test_type=ttype,
-            command=validation_command,
+            command=cmd,
             status=TestStatus.QUEUED,
             output="",
             exit_code=-1,
@@ -462,6 +564,50 @@ class TestRunner:
             results.append(result)
         return results
 
+    # Backward compatibility aliases for tests
+    run_all_queued = run_all
+
+    def list_queued(self) -> list[TestCase]:
+        """List all queued tests (backward compatibility with tests)."""
+        tests = self._load_all_tests("queue")
+        # Filter to only return tests with QUEUED status
+        return [t for t in tests if t.status == TestStatus.QUEUED]
+
+    def get_results_for_ticket(self, ticket_id: str) -> list[TestCase]:
+        """Get results for a specific ticket (backward compatibility with tests)."""
+        return self._load_all_results(ticket_id)
+
+    def generate_report(self, test_id: str) -> Optional[Path]:
+        """Generate a report for a test (backward compatibility with tests)."""
+        test = self._load_test_case(test_id)
+        if test is None:
+            return None
+
+        report = {
+            "test_id": test.id,
+            "ticket_id": test.ticket_id,
+            "status": test.status.value,
+            "output": test.output,
+            "duration_seconds": test.duration_seconds,
+        }
+        return self._save_report(test_id, report)
+
+    def _notify_completion(self, test_id: str, ticket_id: str, status: TestStatus) -> None:
+        """Notify completion (backward compatibility with tests)."""
+        self._publish_grid_event("testtrack.test.completed", {
+            "test_id": test_id,
+            "ticket_id": ticket_id,
+            "status": status.value,
+        })
+
+    def _notify_failure(self, test_id: str, ticket_id: str, output: str) -> None:
+        """Notify failure (backward compatibility with tests)."""
+        self._publish_grid_event("testtrack.test.failed", {
+            "test_id": test_id,
+            "ticket_id": ticket_id,
+            "output": output[:200],
+        })
+
     def _on_test_failed(self, test: TestCase) -> Optional[str]:
         """
         Handle test failure by creating a Postal handoff to Repair Shop.
@@ -561,18 +707,10 @@ class TestRunner:
         Returns:
             TestCase or None if not found
         """
-        # Check queue first
-        test = self._load_test(test_id, "queue")
-        if test:
-            return test
+        return self._load_test_case(test_id)
 
-        # Check running
-        test = self._load_test(test_id, "running")
-        if test:
-            return test
-
-        # Check results
-        return self._load_test(test_id, "results")
+    # Alias for backward compatibility with tests
+    get_test = status
 
     def results(self, ticket_id: Optional[str] = None) -> list[TestCase]:
         """
