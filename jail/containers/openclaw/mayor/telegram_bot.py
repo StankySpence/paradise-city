@@ -15,8 +15,6 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 logger = logging.getLogger(__name__)
 
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
-
 # Parse allowed chat IDs from env var (comma-separated)
 _ALLOWED_CHAT_IDS_STR = os.environ.get("ALLOWED_CHAT_IDS", "")
 ALLOWED_CHAT_IDS = set()
@@ -46,7 +44,7 @@ class MayorTelegramBot:
             on_message_callback: Function(user_id, channel_id, message) -> response
             bot_token: Telegram bot token from @BotFather, defaults to env var
         """
-        self.bot_token = bot_token or TELEGRAM_BOT_TOKEN
+        self.bot_token = bot_token or os.environ.get("TELEGRAM_BOT_TOKEN")
 
         if not self.bot_token:
             raise ValueError("TELEGRAM_BOT_TOKEN required")
@@ -215,13 +213,13 @@ class MayorTelegramBot:
         """Check if bot can connect to Telegram API."""
         try:
             bot = Bot(token=self.bot_token)
-            loop = asyncio.new_event_loop()
-            try:
-                me = loop.run_until_complete(bot.get_me())
+
+            async def _check():
+                me = await bot.get_me()
                 logger.info(f"Telegram connected as @{me.username} ({me.first_name})")
                 return True
-            finally:
-                loop.close()
+
+            return asyncio.run(_check())
         except Exception as e:
             logger.error(f"Telegram health check failed: {e}")
             return False
