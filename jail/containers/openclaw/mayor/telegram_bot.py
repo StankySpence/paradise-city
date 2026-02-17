@@ -17,6 +17,12 @@ logger = logging.getLogger(__name__)
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
+# Parse allowed chat IDs from env var (comma-separated)
+_ALLOWED_CHAT_IDS_STR = os.environ.get("ALLOWED_CHAT_IDS", "")
+ALLOWED_CHAT_IDS = set()
+if _ALLOWED_CHAT_IDS_STR:
+    ALLOWED_CHAT_IDS = {chat_id.strip() for chat_id in _ALLOWED_CHAT_IDS_STR.split(",") if chat_id.strip()}
+
 
 class MayorTelegramBot:
     """
@@ -99,6 +105,11 @@ class MayorTelegramBot:
         text = update.message.text
 
         if not text:
+            return
+
+        # Access control check
+        if ALLOWED_CHAT_IDS and chat_id not in ALLOWED_CHAT_IDS:
+            logger.warning(f"Rejected message from unauthorized chat_id: {chat_id} (user: {user_id})")
             return
 
         logger.info(f"Message from {user_id} in {chat_id}: {text[:100]}...")
