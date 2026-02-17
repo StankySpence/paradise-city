@@ -626,33 +626,87 @@ class GusRuntime:
             return {"success": False, "building": "control_tower", "error": str(e)}
     
     async def _act_port(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Port (quick LLM query)."""
-        print("   ⚓ Port querying...")
+        """Execute through Port - MAYOR USES CLAUDE OPUS ONLY."""
+        print("   ⚓ Port querying (MAYOR - CLAUDE OPUS)...")
         try:
-            # Port was replaced by Customs in v4
-            from customs import TierRouter
+            # MAYOR IS LOCKED TO CLAUDE OPUS
+            # For high-quality operational decision-making
+            import anthropic
             
-            router = TierRouter()
+            client = anthropic.Anthropic(
+                api_key=os.environ.get("ANTHROPIC_API_KEY")
+            )
             
-            # Quick query for simple questions
             text = event.get("data", {}).get("text", "")
             
-            # Route to appropriate tier (fast/cheap for simple questions)
-            response = await router.route(
-                prompt=text,
-                tier="fast",  # Use fastest/cheapest model
-                max_tokens=500,
+            # Use Claude Opus for all Mayor decisions
+            response = client.messages.create(
+                model="claude-3-opus-20240229",
+                max_tokens=1024,
+                messages=[{"role": "user", "content": text}]
             )
+            
+            content = response.content[0].text if response.content else ""
+            
+            # Track cost in Governor
+            if hasattr(self.city, 'governor'):
+                self.city.governor.record_spend(
+                    amount=response.usage.input_tokens * 0.000015 + 
+                           response.usage.output_tokens * 0.000075,
+                    category="mayor_opus",
+                    description="Mayor operational decision"
+                )
             
             return {
                 "success": True,
                 "building": "port",
-                "model_used": response.model,
-                "response_preview": response.content[:100] + "..." if len(response.content) > 100 else response.content,
+                "model_used": "claude-3-opus-20240229",
+                "cost": f"${(response.usage.input_tokens * 0.000015 + response.usage.output_tokens * 0.000075):.4f}",
+                "response_preview": content[:100] + "..." if len(content) > 100 else content,
             }
         except Exception as e:
             print(f"      Port error: {e}")
-            return {"success": False, "building": "port", "error": str(e)}
+            # Fallback to ollama if Opus fails
+            return await self._act_port_fallback(building, event, situation)
+    
+    async def _act_port_fallback(self, building, event: dict, situation: dict) -> dict:
+        """Fallback to Ollama if Claude Opus unavailable."""
+        print("   ⚓ Port fallback to Ollama...")
+        try:
+            import requests
+            
+            text = event.get("data", {}).get("text", "")
+            
+            response = requests.post(
+                "http://localhost:11434/api/generate",
+                json={
+                    "model": "llama3.2:3b",
+                    "prompt": text,
+                    "stream": False
+                },
+                timeout=60
+            )
+            
+            if response.ok:
+                result = response.json()
+                content = result.get("response", "")
+                
+                return {
+                    "success": True,
+                    "building": "port",
+                    "model_used": "llama3.2:3b (FALLBACK)",
+                    "response_preview": content[:100] + "..." if len(content) > 100 else content,
+                    "note": "Claude Opus failed - using Ollama fallback"
+                }
+            else:
+                raise Exception(f"Ollama error: {response.status_code}")
+                
+        except Exception as e2:
+            return {
+                "success": False,
+                "building": "port",
+                "error": f"Opus failed: {e}, Fallback failed: {e2}"
+            }
     
     async def _act_notifications(self, building, event: dict, situation: dict) -> dict:
         """Execute through Notifications - send alerts."""
