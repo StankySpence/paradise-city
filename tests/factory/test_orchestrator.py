@@ -16,9 +16,9 @@ import pytest
 
 # Import the module under test
 from factory.orchestrator import (
+    Orchestrator,
     Priority,
     Ticket,
-    TicketManager,
     TicketStatus,
     Thresholds,
 )
@@ -164,13 +164,13 @@ class TestTicket:
         assert ticket.status == TicketStatus.COMPLETE
 
 
-class TestTicketManager:
-    """Tests for TicketManager."""
+class TestOrchestrator:
+    """Tests for Orchestrator."""
 
     @pytest.fixture
-    def manager(self, mock_home_dir: Path) -> TicketManager:
-        """Create a TicketManager with temp directory."""
-        return TicketManager()
+    def orchestrator(self, mock_home_dir: Path) -> Orchestrator:
+        """Create an Orchestrator with temp directory."""
+        return Orchestrator()
 
     def test_manager_initialization(self, manager: TicketManager):
         """Test TicketManager initializes correctly."""

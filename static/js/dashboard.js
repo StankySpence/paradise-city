@@ -616,3 +616,221 @@ document.addEventListener('keydown', (e) => {
         closeBuildingModal();
     }
 });
+
+// ============================================
+// SCREENSAVER - AGENT ACTIVITY DISPLAY
+// ============================================
+
+let idleTimer = null;
+let isScreensaverActive = false;
+const IDLE_TIMEOUT = 30000; // 30 seconds of inactivity
+let activeAgents = [];
+let completedTasks = 0;
+
+// Agent colors for visual variety
+const agentColors = ['#00d4ff', '#00ff88', '#ffcc00', '#ff3366', '#a855f7', '#22d3ee', '#f97316'];
+
+function initScreensaver() {
+    // Reset idle timer on any activity
+    const resetIdle = () => {
+        if (isScreensaverActive) {
+            hideScreensaver();
+        }
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(showScreensaver, IDLE_TIMEOUT);
+    };
+    
+    // Track all user activity
+    document.addEventListener('mousemove', resetIdle);
+    document.addEventListener('mousedown', resetIdle);
+    document.addEventListener('keydown', resetIdle);
+    document.addEventListener('touchstart', resetIdle);
+    document.addEventListener('scroll', resetIdle);
+    
+    // Click on screensaver to exit
+    document.getElementById('screensaver').addEventListener('click', hideScreensaver);
+    
+    // Start idle timer
+    idleTimer = setTimeout(showScreensaver, IDLE_TIMEOUT);
+    
+    // Update screensaver clock
+    setInterval(updateScreensaverClock, 1000);
+    
+    // Fetch agents periodically
+    setInterval(fetchActiveAgents, 5000);
+    fetchActiveAgents();
+}
+
+function showScreensaver() {
+    if (isScreensaverActive) return;
+    
+    isScreensaverActive = true;
+    document.getElementById('screensaver').classList.add('active');
+    
+    // Update stats immediately
+    updateScreensaverStats();
+    renderActiveAgents();
+    
+    console.log('Screensaver activated - showing agent activity');
+}
+
+function hideScreensaver() {
+    if (!isScreensaverActive) return;
+    
+    isScreensaverActive = false;
+    document.getElementById('screensaver').classList.remove('active');
+    
+    // Reset idle timer
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(showScreensaver, IDLE_TIMEOUT);
+    
+    console.log('Screensaver deactivated');
+}
+
+function updateScreensaverClock() {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('en-US', { 
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+    });
+    const clockEl = document.getElementById('screensaverClock');
+    if (clockEl) {
+        clockEl.textContent = timeStr;
+    }
+}
+
+async function fetchActiveAgents() {
+    try {
+        // In real implementation, this would fetch from the server
+        // For now, simulate with socket events or mock data
+        const response = await fetch('/api/agents/active');
+        if (response.ok) {
+            const data = await response.json();
+            activeAgents = data.agents || [];
+            completedTasks = data.completed_tasks || completedTasks;
+            
+            if (isScreensaverActive) {
+                renderActiveAgents();
+                updateScreensaverStats();
+            }
+        }
+    } catch (error) {
+        // Fallback to mock data for demo
+        simulateAgentData();
+    }
+}
+
+function simulateAgentData() {
+    // Mock agents for demonstration - in production, this comes from the server
+    const mockAgents = [
+        { id: 'agent-1', name: 'Straincellar Enricher', status: 'working', task: 'Processing strain 1,174 of 2,388', progress: 49, runtime: '2h 15m' },
+        { id: 'agent-2', name: 'Abledumb Synth', status: 'working', task: 'Building audio synthesis engine', progress: 65, runtime: '45m' },
+        { id: 'agent-3', name: 'Math Research', status: 'idle', task: 'Waiting for next arXiv scan', progress: 0, runtime: '5m' },
+        { id: 'agent-4', name: 'Test Runner', status: 'completed', task: 'Paradise City tests complete', progress: 100, runtime: '3m' },
+        { id: 'agent-5', name: 'Backend Builder', status: 'completed', task: 'Vitruvian API schemas done', progress: 100, runtime: '8m' }
+    ];
+    
+    activeAgents = mockAgents;
+    
+    if (isScreensaverActive) {
+        renderActiveAgents();
+        updateScreensaverStats();
+    }
+}
+
+function renderActiveAgents() {
+    const grid = document.getElementById('agentsGrid');
+    if (!grid) return;
+    
+    if (activeAgents.length === 0) {
+        grid.innerHTML = `
+            <div class="no-agents" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                <div style="font-size: 48px; margin-bottom: 16px;">😴</div>
+                <div>No active agents</div>
+                <div style="font-size: 13px; margin-top: 8px;">System is idle</div>
+            </div>
+        `;
+        return;
+    }
+    
+    grid.innerHTML = activeAgents.map((agent, index) => {
+        const color = agentColors[index % agentColors.length];
+        const statusClass = agent.status;
+        const statusIcon = agent.status === 'working' ? '⚡' : agent.status === 'completed' ? '✓' : '⏸️';
+        
+        return `
+            <div class="agent-card" style="--agent-color: ${color}">
+                <div class="agent-header">
+                    <div class="agent-name">${agent.name}</div>
+                    <div class="agent-status ${statusClass}">
+                        <span>${statusIcon}</span>
+                        <span>${agent.status}</span>
+                    </div>
+                </div>
+                <div class="agent-task">${agent.task}</div>
+                <div class="agent-progress">
+                    <div class="agent-progress-bar">
+                        <div class="agent-progress-fill" style="width: ${agent.progress}%"></div>
+                    </div>
+                    <div class="agent-meta">
+                        <span>${agent.progress}% complete</span>
+                        <span>⏱️ ${agent.runtime}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function updateScreensaverStats() {
+    const activeCount = activeAgents.filter(a => a.status === 'working').length;
+    const activeEl = document.getElementById('activeAgentCount');
+    const tasksEl = document.getElementById('tasksCompletedCount');
+    const healthEl = document.getElementById('avgHealthDisplay');
+    
+    if (activeEl) activeEl.textContent = activeCount;
+    if (tasksEl) tasksEl.textContent = completedTasks;
+    
+    // Calculate average building health
+    let avgHealth = 0;
+    const buildingValues = Object.values(buildings);
+    if (buildingValues.length > 0) {
+        avgHealth = buildingValues.reduce((sum, b) => sum + b.health, 0) / buildingValues.length;
+    }
+    if (healthEl) healthEl.textContent = Math.round(avgHealth) + '%';
+}
+
+function updateScreensaverActivity() {
+    const activityEl = document.getElementById('screensaverActivity');
+    if (!activityEl || events.length === 0) return;
+    
+    // Show last 3 events
+    const recentEvents = events.slice(0, 3);
+    activityEl.innerHTML = recentEvents.map(event => {
+        const time = new Date(event.timestamp).toLocaleTimeString('en-US', { 
+            hour12: false, 
+            hour: '2-digit', 
+            minute: '2-digit' 
+        });
+        const icon = event.level === 'error' ? '🔴' : event.level === 'warning' ? '🟡' : '🟢';
+        return `
+            <div class="activity-item">
+                <span class="activity-time">${time}</span>
+                <span>${icon}</span>
+                <span>${event.message}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+// Initialize screensaver on load
+document.addEventListener('DOMContentLoaded', initScreensaver);
+
+// Also update activity feed periodically
+setInterval(() => {
+    if (isScreensaverActive) {
+        updateScreensaverActivity();
+    }
+}, 2000);

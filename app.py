@@ -457,6 +457,55 @@ def repair_building(building_id):
     return jsonify({"error": "Building not found"}), 404
 
 # ============================================
+# AGENTS API - For Screensaver Display
+# ============================================
+
+# Mock active agents data - in production, this would query the actual agent system
+active_agents_data = [
+    {"id": "agent-1", "name": "Straincellar Enricher", "status": "working", "task": "Processing strain 1,174 of 2,388", "progress": 49, "runtime": "2h 15m", "color": "#00d4ff"},
+    {"id": "agent-2", "name": "Abledumb Synth", "status": "working", "task": "Building audio synthesis engine", "progress": 65, "runtime": "45m", "color": "#00ff88"},
+    {"id": "agent-3", "name": "Math Research", "status": "idle", "task": "Waiting for next arXiv scan", "progress": 0, "runtime": "5m", "color": "#ffcc00"},
+    {"id": "agent-4", "name": "Test Runner", "status": "completed", "task": "Paradise City tests complete", "progress": 100, "runtime": "3m", "color": "#a855f7"},
+    {"id": "agent-5", "name": "Backend Builder", "status": "completed", "task": "Vitruvian API schemas done", "progress": 100, "runtime": "8m", "color": "#22d3ee"},
+]
+
+completed_tasks_count = 42
+
+@app.route('/api/agents/active', methods=['GET'])
+def get_active_agents():
+    """Get list of active agents and their status for screensaver display"""
+    return jsonify({
+        "agents": active_agents_data,
+        "completed_tasks": completed_tasks_count,
+        "timestamp": datetime.now().isoformat()
+    })
+
+@app.route('/api/agents/update', methods=['POST'])
+def update_agent_status():
+    """Update agent status (called by agent systems)"""
+    global active_agents_data, completed_tasks_count
+    data = request.json
+    
+    if data.get('type') == 'agent_update':
+        # Update existing agent or add new
+        agent_id = data.get('agent_id')
+        existing = next((a for a in active_agents_data if a['id'] == agent_id), None)
+        
+        if existing:
+            existing.update(data.get('data', {}))
+        else:
+            active_agents_data.append(data.get('data', {}))
+        
+        # Notify screensaver clients
+        socketio.emit('agents_update', active_agents_data)
+        
+    elif data.get('type') == 'task_completed':
+        completed_tasks_count += 1
+        socketio.emit('tasks_update', {'completed': completed_tasks_count})
+    
+    return jsonify({"success": True})
+
+# ============================================
 # SOCKET.IO EVENTS
 # ============================================
 

@@ -303,6 +303,57 @@
         </footer>
     </div>
 
+    <!-- Screensaver Mode - Agent Activity Display -->
+    <div class="screensaver" id="screensaver">
+        <div class="screensaver-content">
+            <div class="screensaver-header">
+                <div class="screensaver-logo">
+                    <span class="logo-icon">🏙️</span>
+                    <span>PARADISE CITY</span>
+                </div>
+                <div class="screensaver-clock" id="screensaverClock">00:00:00</div>
+            </div>
+            
+            <div class="screensaver-main">
+                <div class="active-agents-panel">
+                    <h2 class="panel-title">
+                        <span class="pulse-dot"></span>
+                        ACTIVE AGENTS
+                    </h2>
+                    <div class="agents-grid" id="agentsGrid">
+                        <!-- Active agents rendered here -->
+                    </div>
+                </div>
+                
+                <div class="system-stats-panel">
+                    <div class="stat-card">
+                        <div class="stat-label">ACTIVE AGENTS</div>
+                        <div class="stat-value" id="activeAgentCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TASKS COMPLETED</div>
+                        <div class="stat-value" id="tasksCompletedCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">BUILDING HEALTH</div>
+                        <div class="stat-value" id="avgHealthDisplay">0%</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">SYSTEM STATUS</div>
+                        <div class="stat-value status-operational">ONLINE</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="screensaver-footer">
+                <div class="recent-activity" id="screensaverActivity">
+                    <!-- Recent activity feed -->
+                </div>
+                <div class="touch-hint">Touch screen to return to dashboard</div>
+            </div>
+        </div>
+    </div>
+
     <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 </body>
 </html>
