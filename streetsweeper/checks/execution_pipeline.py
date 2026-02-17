@@ -17,14 +17,13 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from ..sweeper import CheckResult, CheckStatus
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # Remediation properties
 CAN_REMEDIATE = False  # Cannot auto-fix code integration issues
@@ -47,7 +46,8 @@ def run_check() -> CheckResult:
 
     # Check 1: Immigration spawn_interface module exists
     try:
-        from immigration.spawn_interface import request_spawn, SpawnRequest, SpawnResult
+        from immigration.spawn_interface import SpawnRequest, SpawnResult, request_spawn
+
         details["immigration_spawn_interface"] = True
         details["spawn_interface_has_request_spawn"] = True
     except ImportError as e:
@@ -57,15 +57,19 @@ def run_check() -> CheckResult:
     try:
         # Try the same import that factory/daemon.py does
         import factory.daemon
+
         # Check if the spawn interface import is present in factory
-        if hasattr(factory.daemon, 'immigration') or 'immigration' in str(factory.daemon.__dict__):
+        if hasattr(factory.daemon, "immigration") or "immigration" in str(factory.daemon.__dict__):
             details["factory_imports_immigration"] = True
         else:
             # Check if the import exists in the source
             daemon_path = Path(__file__).parent.parent.parent / "factory" / "daemon.py"
             if daemon_path.exists():
                 content = daemon_path.read_text()
-                if "from immigration.spawn_interface import" in content or "immigration.spawn_interface" in content:
+                if (
+                    "from immigration.spawn_interface import" in content
+                    or "immigration.spawn_interface" in content
+                ):
                     details["factory_imports_immigration"] = True
                 else:
                     issues.append("Factory daemon does not import from immigration.spawn_interface")

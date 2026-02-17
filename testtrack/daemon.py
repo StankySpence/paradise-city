@@ -133,6 +133,7 @@ class TestTrackDaemon:
             return
         try:
             from postal.postal import PostalService
+
             postal = PostalService()
             postal.deliver(handoff_id)
         except Exception as e:
@@ -148,6 +149,7 @@ class TestTrackDaemon:
         """
         try:
             from postal.postal import PostalService
+
             postal = PostalService()
             postal.send(
                 source="testtrack",

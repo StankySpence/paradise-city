@@ -4,10 +4,10 @@ Repair Shop - Automated Failure Analysis & Fix Generation.
 
 Agent 5.1 in Self-Improvement Swarm.
 """
+
 import uuid
-import json
 from dataclasses import dataclass
-from typing import Optional, List, Dict
+from typing import Optional
 
 # Control Tower Integration
 try:
@@ -17,6 +17,7 @@ except ImportError:
     Governor = None
     WorkRegistry = None
 
+
 @dataclass
 class FailureAnalysis:
     error_type: str
@@ -24,12 +25,13 @@ class FailureAnalysis:
     confidence: float
     suggested_fix: str
 
+
 class RepairShop:
     """
     The Repair Shop analyzes failures and proposes fixes.
     It burns budget via Governor and tracks work via Registry.
     """
-    
+
     def __init__(self):
         pass
 
@@ -56,7 +58,7 @@ class RepairShop:
             work_id=work_id,
             topics=[action],
             estimated_cost=cost,
-            description=description
+            description=description,
         )
         return work_id
 
@@ -64,7 +66,7 @@ class RepairShop:
         """Mark work as complete."""
         if not WorkRegistry or work_id == "NO_GOVERNOR":
             return
-        
+
         registry = WorkRegistry()
         registry.complete_work(work_id)
 
@@ -74,7 +76,7 @@ class RepairShop:
         Cost: $0.10
         """
         work_id = self._request_resources("diagnose", 0.10, "Analyzing failure log")
-        
+
         try:
             # Placeholder for AI analysis
             # In real implementation, this would call Port/Ollama
@@ -82,7 +84,7 @@ class RepairShop:
                 error_type="Unknown",
                 root_cause="Analysis placeholder",
                 confidence=0.0,
-                suggested_fix="None"
+                suggested_fix="None",
             )
         finally:
             self._release_resources(work_id)
@@ -93,10 +95,10 @@ class RepairShop:
         Cost: $0.20
         """
         work_id = self._request_resources("repair", 0.20, "Generating code fix")
-        
+
         try:
             # Placeholder for AI generation
-            return file_content # No-op for now
+            return file_content  # No-op for now
         finally:
             self._release_resources(work_id)
 
@@ -106,7 +108,7 @@ class RepairShop:
         Cost: $0.05 (mostly compute time, usually low token cost if just running cmd)
         """
         work_id = self._request_resources("verify", 0.05, f"Verifying fix for {file_path}")
-        
+
         try:
             # Placeholder for execution
             # In real implementation, uses subprocess or Factory
@@ -116,6 +118,7 @@ class RepairShop:
 
     def status(self) -> str:
         return "Repair Shop Online"
+
 
 if __name__ == "__main__":
     shop = RepairShop()

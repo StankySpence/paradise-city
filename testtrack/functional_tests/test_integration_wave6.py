@@ -1,12 +1,10 @@
 """
 Wave 6: Integration Tests - Grid Catalog, Dashboard, Budget, Swarm Coordinator, Lifecycle
 """
+
 from __future__ import annotations
 
 import json
-
-import pytest
-
 
 # === Grid Event Catalog ===
 

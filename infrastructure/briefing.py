@@ -10,16 +10,16 @@ Usage:
     python briefing.py assemble --agent implementer --building factory --context '{"task": "add auth"}'
     python briefing.py preview --agent reviewer --building testtrack
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import sqlite3
-import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
 # Paths
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
@@ -148,9 +148,7 @@ class BriefingAssembler:
     def _ensure_dirs(self):
         """Create required directories."""
         self.templates_dir.mkdir(parents=True, exist_ok=True)
-        (PARADISE_CITY_ROOT / "infrastructure" / "briefing").mkdir(
-            parents=True, exist_ok=True
-        )
+        (PARADISE_CITY_ROOT / "infrastructure" / "briefing").mkdir(parents=True, exist_ok=True)
 
     def _estimate_tokens(self, text: str) -> int:
         """Rough token estimation."""
@@ -189,9 +187,7 @@ class BriefingAssembler:
 
         # 1. Get current state from building
         packet.current_state = self._get_building_state(building)
-        packet.current_state = self._apply_token_budget(
-            packet.current_state, state_budget
-        )
+        packet.current_state = self._apply_token_budget(packet.current_state, state_budget)
 
         # 2. Get recent decisions (last 5)
         packet.recent_decisions = self._get_recent_decisions(building, limit=5)
@@ -200,20 +196,14 @@ class BriefingAssembler:
         )
 
         # 3. Get relevant patterns from patterns.py
-        packet.relevant_patterns = self._get_relevant_patterns(
-            task_context or {}, limit=3
-        )
+        packet.relevant_patterns = self._get_relevant_patterns(task_context or {}, limit=3)
         packet.relevant_patterns = self._trim_list_to_budget(
             packet.relevant_patterns, patterns_budget
         )
 
         # 4. Get memory context from Memory building
-        packet.memory_context = self._get_memory_context(
-            agent_type, task_context
-        )
-        packet.memory_context = self._apply_token_budget(
-            packet.memory_context, memory_budget
-        )
+        packet.memory_context = self._get_memory_context(agent_type, task_context)
+        packet.memory_context = self._apply_token_budget(packet.memory_context, memory_budget)
 
         # Calculate total token count
         full_text = json.dumps(packet.to_dict())
@@ -319,9 +309,7 @@ class BriefingAssembler:
         except (sqlite3.Error, KeyError):
             return []
 
-    def _get_relevant_patterns(
-        self, task_context: dict, limit: int = 3
-    ) -> list:
+    def _get_relevant_patterns(self, task_context: dict, limit: int = 3) -> list:
         """Get patterns relevant to the task."""
         # Build query from task context
         query_parts = []
@@ -386,9 +374,7 @@ class BriefingAssembler:
         except (sqlite3.Error, KeyError):
             return []
 
-    def _get_memory_context(
-        self, agent_type: str, task_context: Optional[dict]
-    ) -> dict:
+    def _get_memory_context(self, agent_type: str, task_context: Optional[dict]) -> dict:
         """Get context from Memory building."""
         context = {}
 
@@ -727,12 +713,8 @@ class BriefingAssembler:
         # Substitute variables
         prompt = template.replace("{{agent_type}}", packet.agent_type)
         prompt = prompt.replace("{{building}}", packet.building)
-        prompt = prompt.replace(
-            "{{task_context}}", json.dumps(packet.context, indent=2)
-        )
-        prompt = prompt.replace(
-            "{{current_state}}", json.dumps(packet.current_state, indent=2)
-        )
+        prompt = prompt.replace("{{task_context}}", json.dumps(packet.context, indent=2))
+        prompt = prompt.replace("{{current_state}}", json.dumps(packet.current_state, indent=2))
         prompt = prompt.replace(
             "{{recent_decisions}}", self._format_decisions(packet.recent_decisions)
         )
@@ -744,9 +726,7 @@ class BriefingAssembler:
             json.dumps(packet.memory_context, indent=2),
         )
         prompt = prompt.replace("{{token_count}}", str(packet.token_count))
-        prompt = prompt.replace(
-            "{{created_at}}", packet.created_at.strftime("%Y-%m-%d %H:%M:%S")
-        )
+        prompt = prompt.replace("{{created_at}}", packet.created_at.strftime("%Y-%m-%d %H:%M:%S"))
 
         return prompt
 
@@ -846,18 +826,17 @@ Examples:
     subparsers = parser.add_subparsers(dest="command")
 
     # assemble command
-    assemble_parser = subparsers.add_parser(
-        "assemble", help="Assemble a briefing packet"
-    )
+    assemble_parser = subparsers.add_parser("assemble", help="Assemble a briefing packet")
     assemble_parser.add_argument(
-        "--agent", "-a", required=True, help="Agent type (researcher, implementer, reviewer, debugger)"
+        "--agent",
+        "-a",
+        required=True,
+        help="Agent type (researcher, implementer, reviewer, debugger)",
     )
     assemble_parser.add_argument(
         "--building", "-b", required=True, help="Building to get context from"
     )
-    assemble_parser.add_argument(
-        "--context", "-c", help="Task context as JSON string"
-    )
+    assemble_parser.add_argument("--context", "-c", help="Task context as JSON string")
     assemble_parser.add_argument(
         "--max-tokens", "-t", type=int, default=500, help="Maximum tokens (default: 500)"
     )
@@ -866,18 +845,10 @@ Examples:
     )
 
     # preview command
-    preview_parser = subparsers.add_parser(
-        "preview", help="Preview a briefing (no token limit)"
-    )
-    preview_parser.add_argument(
-        "--agent", "-a", required=True, help="Agent type"
-    )
-    preview_parser.add_argument(
-        "--building", "-b", required=True, help="Building name"
-    )
-    preview_parser.add_argument(
-        "--context", "-c", help="Task context as JSON string"
-    )
+    preview_parser = subparsers.add_parser("preview", help="Preview a briefing (no token limit)")
+    preview_parser.add_argument("--agent", "-a", required=True, help="Agent type")
+    preview_parser.add_argument("--building", "-b", required=True, help="Building name")
+    preview_parser.add_argument("--context", "-c", help="Task context as JSON string")
 
     args = parser.parse_args()
 

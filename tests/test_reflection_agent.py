@@ -14,7 +14,6 @@ Verifies the autonomous reflection cycle:
 
 import asyncio
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -44,20 +43,23 @@ def _mock_imports():
     mock_proposals = MagicMock()
     mock_proposals.ProposalManager = MagicMock(return_value=MagicMock())
 
-    with patch.dict(sys.modules, {
-        "controltower": MagicMock(),
-        "controltower.registry": MagicMock(),
-        "controltower.governor": MagicMock(),
-        "controltower.governor.governor": MagicMock(),
-        "controltower.grid": MagicMock(),
-        "controltower.proposals": mock_proposals,
-        "factory": MagicMock(),
-        "factory.protocol": mock_protocol,
-        "core": MagicMock(),
-        "core.security": MagicMock(),
-        "immigration": MagicMock(),
-        "immigration.swarm_engine": MagicMock(),
-    }):
+    with patch.dict(
+        sys.modules,
+        {
+            "controltower": MagicMock(),
+            "controltower.registry": MagicMock(),
+            "controltower.governor": MagicMock(),
+            "controltower.governor.governor": MagicMock(),
+            "controltower.grid": MagicMock(),
+            "controltower.proposals": mock_proposals,
+            "factory": MagicMock(),
+            "factory.protocol": mock_protocol,
+            "core": MagicMock(),
+            "core.security": MagicMock(),
+            "immigration": MagicMock(),
+            "immigration.swarm_engine": MagicMock(),
+        },
+    ):
         yield mock_protocol
 
 
@@ -65,6 +67,7 @@ def _mock_imports():
 def agent(_mock_imports):
     # Import reflection directly as a file path to bypass controltower.__init__
     import importlib.util
+
     spec = importlib.util.spec_from_file_location(
         "controltower.reflection",
         PROJECT_ROOT / "controltower" / "reflection.py",
@@ -98,6 +101,7 @@ def mock_memory():
 # =============================================================================
 # Test: Context Gathering
 # =============================================================================
+
 
 class TestContextGathering:
     def test_gather_pulls_due_memories(self, agent, mock_memory):
@@ -148,6 +152,7 @@ class TestContextGathering:
 # Test: Prompt Building
 # =============================================================================
 
+
 class TestPromptBuilding:
     def test_basic_prompt_depth_1(self, agent):
         ctx = {"memories": [], "due_memories": [], "patterns": [], "topic": None}
@@ -188,6 +193,7 @@ class TestPromptBuilding:
 # Test: Lesson Extraction
 # =============================================================================
 
+
 class TestLessonExtraction:
     def test_extract_numbered_lessons(self, agent):
         synthesis = """
@@ -226,6 +232,7 @@ class TestLessonExtraction:
 # Test: Memory Review
 # =============================================================================
 
+
 class TestMemoryReview:
     def test_review_due_memories(self, agent, mock_memory):
         agent._memory = mock_memory
@@ -255,9 +262,11 @@ class TestMemoryReview:
 # Test: Special Storage
 # =============================================================================
 
+
 class TestSpecialStorage:
     def test_store_special(self, agent, _mock_imports):
         from controltower.reflection import ReflectionResult
+
         result = ReflectionResult(synthesis="Important insight about testing patterns")
         _mock_imports.create_special = MagicMock(return_value="special-001")
         special_id = agent._store_special(result)
@@ -265,12 +274,14 @@ class TestSpecialStorage:
 
     def test_skip_empty_synthesis(self, agent):
         from controltower.reflection import ReflectionResult
+
         result = ReflectionResult(synthesis="")
         special_id = agent._store_special(result)
         assert special_id is None
 
     def test_skip_error_synthesis(self, agent):
         from controltower.reflection import ReflectionResult
+
         result = ReflectionResult(synthesis="[Reflection failed: timeout]")
         special_id = agent._store_special(result)
         assert special_id is None
@@ -279,6 +290,7 @@ class TestSpecialStorage:
 # =============================================================================
 # Test: Lesson Storage
 # =============================================================================
+
 
 class TestLessonStorage:
     def test_store_lessons(self, agent, mock_memory):
@@ -299,6 +311,7 @@ class TestLessonStorage:
 # =============================================================================
 # Test: Full Reflection Cycle
 # =============================================================================
+
 
 class TestFullReflection:
     def test_dry_run(self, agent, mock_memory):
@@ -324,8 +337,9 @@ class TestFullReflection:
         # Set directly on pre-mocked module (patch() can't override sys.modules mocks)
         _mock_imports.create_special = MagicMock(return_value="special-001")
 
-        with patch.object(agent, "_spawn_reflection_swarm", new_callable=AsyncMock,
-                          return_value=mock_swarm_result):
+        with patch.object(
+            agent, "_spawn_reflection_swarm", new_callable=AsyncMock, return_value=mock_swarm_result
+        ):
             result = _run(agent.reflect())
 
         assert result.reflection_id.startswith("REFLECT-")
@@ -341,10 +355,16 @@ class TestFullReflection:
         mock_swarm_result.agents = []
         mock_swarm_result.synthesis = "Reflection synthesis"
 
-        with patch("factory.protocol.get_top_recipes", return_value=[]), \
-             patch.object(agent, "_spawn_reflection_swarm", new_callable=AsyncMock,
-                          return_value=mock_swarm_result), \
-             patch("factory.protocol.create_special", return_value="s-1"):
+        with (
+            patch("factory.protocol.get_top_recipes", return_value=[]),
+            patch.object(
+                agent,
+                "_spawn_reflection_swarm",
+                new_callable=AsyncMock,
+                return_value=mock_swarm_result,
+            ),
+            patch("factory.protocol.create_special", return_value="s-1"),
+        ):
             _run(agent.reflect())
 
         # Should publish started + completed events
@@ -356,9 +376,15 @@ class TestFullReflection:
     def test_swarm_failure_publishes_failed_event(self, agent, mock_memory):
         agent._memory = mock_memory
 
-        with patch("factory.protocol.get_top_recipes", return_value=[]), \
-             patch.object(agent, "_spawn_reflection_swarm", new_callable=AsyncMock,
-                          side_effect=RuntimeError("Engine down")):
+        with (
+            patch("factory.protocol.get_top_recipes", return_value=[]),
+            patch.object(
+                agent,
+                "_spawn_reflection_swarm",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("Engine down"),
+            ),
+        ):
             result = _run(agent.reflect())
 
         assert "failed" in result.synthesis.lower()
@@ -370,6 +396,7 @@ class TestFullReflection:
 # =============================================================================
 # Test: Fallback Synthesis
 # =============================================================================
+
 
 class TestFallbackSynthesis:
     def test_fallback_combines_outputs(self, agent):

@@ -12,19 +12,18 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "museum"))
 
 try:
     from cartographer_base import (
-        CartographerBase,
         BuildingStructure,
+        CartographerBase,
         simple_box,
-        simple_tree,
         simple_flow,
+        simple_tree,
     )
 except ImportError:
     from museum.cartographer_base import (
-        CartographerBase,
         BuildingStructure,
-        simple_box,
-        simple_tree,
+        CartographerBase,
         simple_flow,
+        simple_tree,
     )
 
 
@@ -40,11 +39,11 @@ class FactoryCartographer(CartographerBase):
 
     # Factory stations
     STATIONS = [
-        "builder",      # Heavy computation
-        "researcher",   # API/integration work
-        "integrator",   # Frontend/polish
-        "verifier",     # Testing/verification
-        "dispatcher",   # Coordination
+        "builder",  # Heavy computation
+        "researcher",  # API/integration work
+        "integrator",  # Frontend/polish
+        "verifier",  # Testing/verification
+        "dispatcher",  # Coordination
     ]
 
     def scan(self) -> BuildingStructure:
@@ -83,7 +82,7 @@ class FactoryCartographer(CartographerBase):
                 "stations": self.STATIONS,
                 "has_daemon": "daemon.py" in files,
                 "has_dashboard": "dashboard.py" in files,
-            }
+            },
         )
 
     def map(self) -> str:
@@ -98,7 +97,7 @@ class FactoryCartographer(CartographerBase):
         # Station row
         station_line = "│  "
         for station in self.STATIONS[:3]:
-            station_line += f"┌─────────┐  "
+            station_line += "┌─────────┐  "
         station_line = station_line.ljust(77) + "│"
         lines.append(station_line)
 
@@ -110,13 +109,13 @@ class FactoryCartographer(CartographerBase):
 
         station_line = "│  "
         for station in self.STATIONS[:3]:
-            station_line += f"│ Station │  "
+            station_line += "│ Station │  "
         station_line = station_line.ljust(77) + "│"
         lines.append(station_line)
 
         close_line = "│  "
         for station in self.STATIONS[:3]:
-            close_line += f"└────┬────┘  "
+            close_line += "└────┬────┘  "
         close_line = close_line.ljust(77) + "│"
         lines.append(close_line)
 
@@ -199,13 +198,19 @@ def main():
         struct = cart.scan()
         if args.json:
             import json
-            print(json.dumps({
-                "name": struct.name,
-                "files": struct.files,
-                "modules": struct.modules,
-                "workflows": struct.workflows,
-                "metadata": struct.metadata,
-            }, indent=2))
+
+            print(
+                json.dumps(
+                    {
+                        "name": struct.name,
+                        "files": struct.files,
+                        "modules": struct.modules,
+                        "workflows": struct.workflows,
+                        "metadata": struct.metadata,
+                    },
+                    indent=2,
+                )
+            )
         else:
             print(f"Building: {struct.name}")
             print(f"Files: {len(struct.files)}")

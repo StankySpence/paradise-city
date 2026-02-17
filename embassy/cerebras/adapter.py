@@ -24,7 +24,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Iterator
 
 # Import base types
 from embassy.base import (
@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "core"))
 try:
     from security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
@@ -52,6 +53,7 @@ except ImportError:
 @dataclass
 class CerebrasModelConfig:
     """Configuration for a Cerebras model."""
+
     name: str
     display_name: str
     context_length: int
@@ -128,9 +130,12 @@ class CerebrasAdapter(EmbassyAdapter):
                 raise RuntimeError("CEREBRAS_API_KEY not set")
             try:
                 from cerebras.cloud.sdk import Cerebras
+
                 self._client = Cerebras(api_key=self.api_key)
             except ImportError:
-                raise RuntimeError("cerebras-cloud-sdk not installed. Run: uv pip install cerebras-cloud-sdk")
+                raise RuntimeError(
+                    "cerebras-cloud-sdk not installed. Run: uv pip install cerebras-cloud-sdk"
+                )
         return self._client
 
     @property
@@ -191,20 +196,22 @@ class CerebrasAdapter(EmbassyAdapter):
             # Calculate cost
             model_config = MODEL_CATALOG.get(model)
             if model_config:
-                cost = (
-                    (input_tokens / 1_000_000) * model_config.cost_per_1m_input +
-                    (output_tokens / 1_000_000) * model_config.cost_per_1m_output
-                )
+                cost = (input_tokens / 1_000_000) * model_config.cost_per_1m_input + (
+                    output_tokens / 1_000_000
+                ) * model_config.cost_per_1m_output
             else:
                 cost = 0.0
 
-            audit_log("cerebras_execute", {
-                "model": model,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "elapsed_ms": elapsed_ms,
-                "cost": cost,
-            })
+            audit_log(
+                "cerebras_execute",
+                {
+                    "model": model,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "elapsed_ms": elapsed_ms,
+                    "cost": cost,
+                },
+            )
 
             return ExecutionResponse(
                 content=content,
@@ -215,7 +222,9 @@ class CerebrasAdapter(EmbassyAdapter):
                 cost=cost,
                 latency_ms=elapsed_ms,
                 metadata={
-                    "finish_reason": completion.choices[0].finish_reason if completion.choices else None,
+                    "finish_reason": completion.choices[0].finish_reason
+                    if completion.choices
+                    else None,
                 },
             )
 
@@ -265,7 +274,9 @@ class CerebrasAdapter(EmbassyAdapter):
                         model=model,
                         metadata={
                             "finish_reason": chunk.choices[0].finish_reason,
-                        } if done else None,
+                        }
+                        if done
+                        else None,
                     )
 
         except Exception as e:
@@ -317,14 +328,17 @@ class CerebrasAdapter(EmbassyAdapter):
         """
         models = []
         for name, config in MODEL_CATALOG.items():
-            models.append(ModelInfo(
-                name=name,
-                display_name=config.display_name,
-                cost_per_1k_tokens=(config.cost_per_1m_input + config.cost_per_1m_output) / 2000,
-                max_context=config.context_length,
-                capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING],
-                description=config.description,
-            ))
+            models.append(
+                ModelInfo(
+                    name=name,
+                    display_name=config.display_name,
+                    cost_per_1k_tokens=(config.cost_per_1m_input + config.cost_per_1m_output)
+                    / 2000,
+                    max_context=config.context_length,
+                    capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING],
+                    description=config.description,
+                )
+            )
         return models
 
     def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
@@ -344,10 +358,9 @@ class CerebrasAdapter(EmbassyAdapter):
         output_tokens = min(request.max_tokens, 1000)  # Estimate ~1000 output tokens
 
         if model_config:
-            estimated_cost = (
-                (input_tokens / 1_000_000) * model_config.cost_per_1m_input +
-                (output_tokens / 1_000_000) * model_config.cost_per_1m_output
-            )
+            estimated_cost = (input_tokens / 1_000_000) * model_config.cost_per_1m_input + (
+                output_tokens / 1_000_000
+            ) * model_config.cost_per_1m_output
         else:
             estimated_cost = 0.0
 
@@ -460,11 +473,15 @@ Examples:
                 result = adapter.query(args.prompt, model=args.model, stream=False)
 
             if args.json:
-                print(json.dumps({
-                    "response": result,
-                    "model": args.model or DEFAULT_MODEL,
-                    "provider": "cerebras",
-                }))
+                print(
+                    json.dumps(
+                        {
+                            "response": result,
+                            "model": args.model or DEFAULT_MODEL,
+                            "provider": "cerebras",
+                        }
+                    )
+                )
             elif not args.stream:
                 print(result)
 
@@ -474,13 +491,18 @@ Examples:
 
     elif args.command == "health":
         health = adapter.health_check()
-        print(json.dumps({
-            "available": health.available,
-            "latency_ms": health.latency_ms,
-            "models": health.models,
-            "version": health.version,
-            "error": health.error,
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "available": health.available,
+                    "latency_ms": health.latency_ms,
+                    "models": health.models,
+                    "version": health.version,
+                    "error": health.error,
+                },
+                indent=2,
+            )
+        )
         sys.exit(0 if health.available else 1)
 
     elif args.command == "models":

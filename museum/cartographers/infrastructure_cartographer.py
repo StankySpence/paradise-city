@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box
+from museum.cartographer_base import BuildingStructure, CartographerBase, simple_box
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 

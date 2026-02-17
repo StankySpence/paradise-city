@@ -16,31 +16,32 @@ Usage:
     escalation.escalate("Need approval for budget increase", urgency="high")
 """
 
-from .postal import PostalService, Handoff, HandoffStatus
-from .routes import VALID_ROUTES
-from .handoff_protocol import HandoffProtocol, HandoffPhase, ReceiverAvailability
 from .escalation import (
+    AutoDelegationPolicy,
+    EscalationChannel,
     EscalationManager,
     EscalationRequest,
-    EscalationChannel,
-    EscalationUrgency,
     EscalationStatus,
-    AutoDelegationPolicy,
+    EscalationUrgency,
 )
+from .handoff_protocol import HandoffPhase, HandoffProtocol, ReceiverAvailability
+from .postal import Handoff, HandoffStatus, PostalService
+from .routes import VALID_ROUTES
 
 # Optional Slack integration (requires slack_sdk)
 try:
-    from .slack_channel import SlackChannel, AlertSeverity, get_slack_channel
     from .slack_bots import (
+        ANNEX_CHANNELS,
+        BUILDING_CONFIGS,
+        CONTROL_CHANNEL,
+        SYSTEM_CHANNEL,
         BotRegistry,
         BuildingBot,
         get_building_bot,
         get_registry,
-        ANNEX_CHANNELS,
-        SYSTEM_CHANNEL,
-        CONTROL_CHANNEL,
-        BUILDING_CONFIGS,
     )
+    from .slack_channel import AlertSeverity, SlackChannel, get_slack_channel
+
     _SLACK_AVAILABLE = True
 except ImportError:
     # Slack SDK not installed - provide None placeholders
@@ -78,16 +79,18 @@ __all__ = [
 
 # Optional Slack exports (when slack_sdk is installed)
 if _SLACK_AVAILABLE:
-    __all__.extend([
-        "SlackChannel",
-        "AlertSeverity",
-        "get_slack_channel",
-        "BotRegistry",
-        "BuildingBot",
-        "get_building_bot",
-        "get_registry",
-        "ANNEX_CHANNELS",
-        "SYSTEM_CHANNEL",
-        "CONTROL_CHANNEL",
-        "BUILDING_CONFIGS",
-    ])
+    __all__.extend(
+        [
+            "SlackChannel",
+            "AlertSeverity",
+            "get_slack_channel",
+            "BotRegistry",
+            "BuildingBot",
+            "get_building_bot",
+            "get_registry",
+            "ANNEX_CHANNELS",
+            "SYSTEM_CHANNEL",
+            "CONTROL_CHANNEL",
+            "BUILDING_CONFIGS",
+        ]
+    )

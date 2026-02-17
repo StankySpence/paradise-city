@@ -22,18 +22,18 @@ USAGE:
 
 import argparse
 import json
+import secrets
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import secrets
 
 try:
-    from .routes import is_valid_route, get_destinations, get_all_buildings, VALID_ROUTES
+    from .routes import VALID_ROUTES, get_all_buildings, get_destinations, is_valid_route
 except ImportError:
-    from routes import is_valid_route, get_destinations, get_all_buildings, VALID_ROUTES
+    from routes import VALID_ROUTES, get_all_buildings, get_destinations, is_valid_route
 
 
 class HandoffStatus(Enum):
@@ -73,9 +73,7 @@ class Handoff:
             "priority": self.priority,
             "status": self.status.value,
             "created_at": self.created_at.isoformat(),
-            "delivered_at": self.delivered_at.isoformat()
-            if self.delivered_at
-            else None,
+            "delivered_at": self.delivered_at.isoformat() if self.delivered_at else None,
             "error": self.error,
         }
 
@@ -93,9 +91,7 @@ class Handoff:
             status=HandoffStatus(data["status"]),
             created_at=datetime.fromisoformat(data["created_at"]),
             delivered_at=(
-                datetime.fromisoformat(data["delivered_at"])
-                if data.get("delivered_at")
-                else None
+                datetime.fromisoformat(data["delivered_at"]) if data.get("delivered_at") else None
             ),
             error=data.get("error"),
         )
@@ -202,9 +198,7 @@ class PostalService:
 
         # Validate priority
         if priority not in ("urgent", "normal", "low"):
-            raise ValueError(
-                f"Invalid priority: {priority}. Must be urgent, normal, or low."
-            )
+            raise ValueError(f"Invalid priority: {priority}. Must be urgent, normal, or low.")
 
         # Create handoff
         handoff_id = self._generate_handoff_id()
@@ -261,12 +255,7 @@ class PostalService:
             outbox_path.unlink()
 
         # Clean up inbox
-        inbox_path = (
-            self.postal_dir
-            / "inbox"
-            / handoff.destination_building
-            / f"{handoff_id}.json"
-        )
+        inbox_path = self.postal_dir / "inbox" / handoff.destination_building / f"{handoff_id}.json"
         if inbox_path.exists():
             inbox_path.unlink()
 
@@ -300,12 +289,7 @@ class PostalService:
             outbox_path.unlink()
 
         # Clean up inbox
-        inbox_path = (
-            self.postal_dir
-            / "inbox"
-            / handoff.destination_building
-            / f"{handoff_id}.json"
-        )
+        inbox_path = self.postal_dir / "inbox" / handoff.destination_building / f"{handoff_id}.json"
         if inbox_path.exists():
             inbox_path.unlink()
 
@@ -409,9 +393,7 @@ Examples:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # send command
-    send_parser = subparsers.add_parser(
-        "send", help="Send a handoff to another building"
-    )
+    send_parser = subparsers.add_parser("send", help="Send a handoff to another building")
     send_parser.add_argument("source", help="Source building")
     send_parser.add_argument("destination", help="Destination building")
     send_parser.add_argument("--item", "-i", required=True, help="Work item ID")
@@ -430,9 +412,7 @@ Examples:
 
     # pending command
     pending_parser = subparsers.add_parser("pending", help="List pending handoffs")
-    pending_parser.add_argument(
-        "--building", "-b", help="Filter by destination building"
-    )
+    pending_parser.add_argument("--building", "-b", help="Filter by destination building")
 
     # deliver command
     deliver_parser = subparsers.add_parser("deliver", help="Mark handoff as delivered")
@@ -445,9 +425,7 @@ Examples:
 
     # routes command
     routes_parser = subparsers.add_parser("routes", help="Show valid routes")
-    routes_parser.add_argument(
-        "--from", dest="from_building", help="Show routes from building"
-    )
+    routes_parser.add_argument("--from", dest="from_building", help="Show routes from building")
 
     args = parser.parse_args()
     postal = PostalService()
@@ -490,9 +468,7 @@ Examples:
             for h in handoffs:
                 priority_marker = {"urgent": "!", "normal": "-", "low": "."}
                 marker = priority_marker.get(h.priority, "-")
-                print(
-                    f"[{marker}] {h.handoff_id}: {h.source_building} -> {h.destination_building}"
-                )
+                print(f"[{marker}] {h.handoff_id}: {h.source_building} -> {h.destination_building}")
                 print(f"    Item: {h.work_item_id}")
                 print(f"    Status: {h.status.value}")
                 print(f"    Created: {h.created_at.isoformat()}")

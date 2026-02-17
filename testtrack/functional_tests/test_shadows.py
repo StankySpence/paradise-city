@@ -25,13 +25,12 @@ from testtrack.shadow import (
     DIVERGENCE_THRESHOLD,
     ShadowManager,
     ShadowStatus,
-    ShadowTask,
 )
-
 
 # =============================================================================
 # Fixtures
 # =============================================================================
+
 
 @pytest.fixture(autouse=True)
 def _mock_grid():
@@ -68,6 +67,7 @@ def p3_ticket():
 # Test: Priority Gating
 # =============================================================================
 
+
 class TestPriorityGating:
     def test_p0_always_shadowed(self, manager):
         assert manager.should_shadow({"priority": "P0"}) is True
@@ -90,10 +90,13 @@ class TestPriorityGating:
 # Test: Full Shadow Lifecycle (P1 Ticket)
 # =============================================================================
 
+
 class TestP1ShadowLifecycle:
     def test_assign_creates_pending_task(self, manager, tmp_path):
         with patch("testtrack.shadow.SHADOW_ROOT", tmp_path):
-            shadow_id = manager.assign_shadow("TKT-P1-001", "Original output: found 3 vulnerabilities")
+            shadow_id = manager.assign_shadow(
+                "TKT-P1-001", "Original output: found 3 vulnerabilities"
+            )
 
         assert shadow_id.startswith("SHADOW-")
         task = manager.get_shadow(shadow_id)
@@ -124,12 +127,10 @@ class TestP1ShadowLifecycle:
         """Similar outputs → MATCHED status, low divergence."""
         with patch("testtrack.shadow.SHADOW_ROOT", tmp_path):
             shadow_id = manager.assign_shadow(
-                "TKT-P1-001",
-                "Found 3 SQL injection vulnerabilities in auth module."
+                "TKT-P1-001", "Found 3 SQL injection vulnerabilities in auth module."
             )
             manager.record_shadow_output(
-                shadow_id,
-                "Found 3 SQL injection vulnerabilities in the auth module."
+                shadow_id, "Found 3 SQL injection vulnerabilities in the auth module."
             )
             result = manager.compare(shadow_id)
 
@@ -140,12 +141,11 @@ class TestP1ShadowLifecycle:
         """Different outputs → DIVERGED status, high divergence."""
         with patch("testtrack.shadow.SHADOW_ROOT", tmp_path):
             shadow_id = manager.assign_shadow(
-                "TKT-P1-001",
-                "No issues found. Code looks clean and secure."
+                "TKT-P1-001", "No issues found. Code looks clean and secure."
             )
             manager.record_shadow_output(
                 shadow_id,
-                "CRITICAL: Found 5 SQL injection points, 2 XSS vectors, and an auth bypass."
+                "CRITICAL: Found 5 SQL injection points, 2 XSS vectors, and an auth bypass.",
             )
             result = manager.compare(shadow_id)
 
@@ -193,11 +193,14 @@ Recommendation: Block deploy until items 1, 2, and 4 are resolved."""
 # Test: Grid Event Publishing
 # =============================================================================
 
+
 class TestGridEvents:
     def test_assign_publishes_event(self, manager, tmp_path):
         mock_grid = MagicMock()
-        with patch("testtrack.shadow.SHADOW_ROOT", tmp_path), \
-             patch("testtrack.shadow.get_grid", return_value=mock_grid):
+        with (
+            patch("testtrack.shadow.SHADOW_ROOT", tmp_path),
+            patch("testtrack.shadow.get_grid", return_value=mock_grid),
+        ):
             manager.assign_shadow("TKT-P1-001", "test output")
 
         mock_grid.publish_sync.assert_called_once()
@@ -206,8 +209,10 @@ class TestGridEvents:
 
     def test_record_publishes_completed_event(self, manager, tmp_path):
         mock_grid = MagicMock()
-        with patch("testtrack.shadow.SHADOW_ROOT", tmp_path), \
-             patch("testtrack.shadow.get_grid", return_value=mock_grid):
+        with (
+            patch("testtrack.shadow.SHADOW_ROOT", tmp_path),
+            patch("testtrack.shadow.get_grid", return_value=mock_grid),
+        ):
             shadow_id = manager.assign_shadow("TKT-P1-001", "test")
             mock_grid.reset_mock()
             manager.record_shadow_output(shadow_id, "shadow result")
@@ -217,8 +222,10 @@ class TestGridEvents:
 
     def test_divergence_publishes_event(self, manager, tmp_path):
         mock_grid = MagicMock()
-        with patch("testtrack.shadow.SHADOW_ROOT", tmp_path), \
-             patch("testtrack.shadow.get_grid", return_value=mock_grid):
+        with (
+            patch("testtrack.shadow.SHADOW_ROOT", tmp_path),
+            patch("testtrack.shadow.get_grid", return_value=mock_grid),
+        ):
             shadow_id = manager.assign_shadow("TKT-P1-001", "completely different original")
             manager.record_shadow_output(shadow_id, "XXXXXXXXX nothing alike XXXXXXXXX")
             mock_grid.reset_mock()
@@ -231,6 +238,7 @@ class TestGridEvents:
 # =============================================================================
 # Test: Persistence
 # =============================================================================
+
 
 class TestPersistence:
     def test_shadow_saved_to_disk(self, manager, tmp_path):
@@ -249,7 +257,9 @@ class TestPersistence:
             manager.record_shadow_output(shadow_id, "shadow")
 
         # Should no longer be in pending
-        pending_files = list((tmp_path / "pending").glob("*.json")) if (tmp_path / "pending").exists() else []
+        pending_files = (
+            list((tmp_path / "pending").glob("*.json")) if (tmp_path / "pending").exists() else []
+        )
         completed_files = list((tmp_path / "completed").glob("*.json"))
         assert len(pending_files) == 0
         assert len(completed_files) == 1
@@ -258,6 +268,7 @@ class TestPersistence:
 # =============================================================================
 # Test: Divergence Math
 # =============================================================================
+
 
 class TestDivergenceMath:
     def test_identical_outputs_zero_divergence(self, manager):
@@ -280,6 +291,7 @@ class TestDivergenceMath:
 # =============================================================================
 # Test: Stats
 # =============================================================================
+
 
 class TestStats:
     def test_stats_empty(self, manager, tmp_path):

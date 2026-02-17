@@ -15,24 +15,25 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional
-import json
 
 
 class RemediationStatus(Enum):
     """Status of a remediation attempt."""
+
     SUCCESS = "success"
-    PARTIAL = "partial"      # Some items fixed, some failed
+    PARTIAL = "partial"  # Some items fixed, some failed
     FAILED = "failed"
-    SKIPPED = "skipped"      # User chose not to remediate
+    SKIPPED = "skipped"  # User chose not to remediate
     NOT_APPLICABLE = "not_applicable"  # Nothing to remediate
 
 
 @dataclass
 class RemediationAction:
     """A single remediation action to be taken."""
-    action_type: str         # e.g., "delete_orphan", "create_directory", "reset_budget"
-    target: str              # What will be affected
-    description: str         # Human-readable description
+
+    action_type: str  # e.g., "delete_orphan", "create_directory", "reset_budget"
+    target: str  # What will be affected
+    description: str  # Human-readable description
     reversible: bool = True  # Can this be undone?
     destructive: bool = False  # Does this delete data?
 
@@ -49,10 +50,11 @@ class RemediationAction:
 @dataclass
 class RemediationPlan:
     """A plan of actions to remediate an issue."""
+
     check_name: str
     actions: list[RemediationAction] = field(default_factory=list)
     requires_confirmation: bool = True  # Needs user approval
-    estimated_impact: str = "low"       # low, medium, high
+    estimated_impact: str = "low"  # low, medium, high
 
     def to_dict(self) -> dict:
         return {
@@ -89,6 +91,7 @@ class RemediationPlan:
 @dataclass
 class RemediationResult:
     """Result of executing a remediation plan."""
+
     check_name: str
     status: RemediationStatus
     message: str
@@ -114,6 +117,7 @@ class RemediationResult:
 @dataclass
 class RemediationReport:
     """Complete remediation report."""
+
     started_at: datetime
     completed_at: Optional[datetime] = None
     results: list[RemediationResult] = field(default_factory=list)
@@ -131,7 +135,7 @@ class RemediationReport:
                 "partial": sum(1 for r in self.results if r.status == RemediationStatus.PARTIAL),
                 "failed": sum(1 for r in self.results if r.status == RemediationStatus.FAILED),
                 "skipped": sum(1 for r in self.results if r.status == RemediationStatus.SKIPPED),
-            }
+            },
         }
 
 
@@ -155,36 +159,49 @@ class AutoRemediator:
             except (OSError, UnicodeDecodeError):
                 continue
             if "from __future__ import annotations" not in content and content.strip():
-                issues.append({
-                    "file": str(py_file),
-                    "issue_type": "missing_future_annotations",
-                    "description": f"Missing future annotations in {py_file.name}",
-                    "fixable": True,
-                })
+                issues.append(
+                    {
+                        "file": str(py_file),
+                        "issue_type": "missing_future_annotations",
+                        "description": f"Missing future annotations in {py_file.name}",
+                        "fixable": True,
+                    }
+                )
             if re.search(r":\s*\w+\s*\|\s*None", content):
-                issues.append({
-                    "file": str(py_file),
-                    "issue_type": "union_type_syntax",
-                    "description": f"Python 3.10+ union syntax in {py_file.name}",
-                    "fixable": True,
-                })
+                issues.append(
+                    {
+                        "file": str(py_file),
+                        "issue_type": "union_type_syntax",
+                        "description": f"Python 3.10+ union syntax in {py_file.name}",
+                        "fixable": True,
+                    }
+                )
         if scan_path.is_dir():
             for dirpath in scan_path.rglob("*"):
                 if dirpath.is_dir() and any(dirpath.glob("*.py")):
                     init_file = dirpath / "__init__.py"
                     if not init_file.exists():
-                        issues.append({
-                            "file": str(init_file),
-                            "issue_type": "missing_init",
-                            "description": f"Missing __init__.py in {dirpath.name}/",
-                            "fixable": True,
-                        })
+                        issues.append(
+                            {
+                                "file": str(init_file),
+                                "issue_type": "missing_init",
+                                "description": f"Missing __init__.py in {dirpath.name}/",
+                                "fixable": True,
+                            }
+                        )
         return issues
 
     def apply_fixes(self, issues: List[dict], dry_run: bool = True) -> dict:
         """Apply fixes. Dry run by default."""
         fix_id = str(uuid.uuid4())[:8]
-        results: dict = {"fix_id": fix_id, "dry_run": dry_run, "applied": 0, "skipped": 0, "errors": 0, "details": []}
+        results: dict = {
+            "fix_id": fix_id,
+            "dry_run": dry_run,
+            "applied": 0,
+            "skipped": 0,
+            "errors": 0,
+            "details": [],
+        }
         backups: Dict[str, str] = {}
         for issue in issues:
             itype = issue.get("issue_type", "")
@@ -194,7 +211,9 @@ class AutoRemediator:
                     p = Path(fpath)
                     content = p.read_text(encoding="utf-8")
                     backups[fpath] = content
-                    p.write_text("from __future__ import annotations\n\n" + content, encoding="utf-8")
+                    p.write_text(
+                        "from __future__ import annotations\n\n" + content, encoding="utf-8"
+                    )
                 if itype == "missing_init" and not dry_run:
                     Path(fpath).write_text("", encoding="utf-8")
                 if itype in ("missing_future_annotations", "missing_init", "union_type_syntax"):

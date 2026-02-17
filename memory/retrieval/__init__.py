@@ -30,14 +30,14 @@ Components:
     - ContextMatcher: Encoding specificity matching for context boost
 """
 
+from memory.retrieval.context import (
+    ContextMatcher,
+)
 from memory.retrieval.hybrid import (
     HybridSearch,
     bm25_search,
-    semantic_search,
     reciprocal_rank_fusion,
-)
-from memory.retrieval.context import (
-    ContextMatcher,
+    semantic_search,
 )
 
 __all__ = [

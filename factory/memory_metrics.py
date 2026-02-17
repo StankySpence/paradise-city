@@ -7,11 +7,11 @@ Tracks query, injection, and reinforcement metrics.
 Part of GitHub Issue #2: Integrate mid-workflow memory injection (PreSpawn hook)
 """
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
 
 
 @dataclass
@@ -33,17 +33,13 @@ class MemoryInjectionMetrics:
 
     # Reinforcement metrics
     memories_reinforced: int = 0
-    reinforcement_ratings: dict[int, int] = field(
-        default_factory=lambda: {1: 0, 2: 0, 3: 0, 4: 0}
-    )
+    reinforcement_ratings: dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0, 3: 0, 4: 0})
 
 
 class MetricsCollector:
     """Collects memory injection metrics."""
 
-    DEFAULT_DATA_DIR = (
-        Path.home() / ".autonomous" / "paradise-city" / "factory" / "metrics"
-    )
+    DEFAULT_DATA_DIR = Path.home() / ".autonomous" / "paradise-city" / "factory" / "metrics"
 
     def __init__(self, data_dir: Optional[Path] = None):
         self.data_dir = Path(data_dir) if data_dir else self.DEFAULT_DATA_DIR
@@ -172,20 +168,20 @@ Memory Injection Metrics
 ========================
 
 Queries:
-  Attempted: {data['queries']['attempted']}
-  Successful: {data['queries']['successful']}
-  Failed: {data['queries']['failed']}
-  Success Rate: {data['queries']['success_rate'] * 100:.1f}%
-  Latency (ms): {data['queries']['latency_avg_ms']:.1f} avg
+  Attempted: {data["queries"]["attempted"]}
+  Successful: {data["queries"]["successful"]}
+  Failed: {data["queries"]["failed"]}
+  Success Rate: {data["queries"]["success_rate"] * 100:.1f}%
+  Latency (ms): {data["queries"]["latency_avg_ms"]:.1f} avg
 
 Injection:
-  Tickets Injected: {data['injection']['tickets_injected']}
-  Avg Memories/Ticket: {data['injection']['avg_memories_per_ticket']:.1f}
-  Critical Memories: {data['injection']['critical_total']}
+  Tickets Injected: {data["injection"]["tickets_injected"]}
+  Avg Memories/Ticket: {data["injection"]["avg_memories_per_ticket"]:.1f}
+  Critical Memories: {data["injection"]["critical_total"]}
 
 Reinforcement:
-  Total Reinforced: {data['reinforcement']['total_reinforced']}
-  By Rating: {data['reinforcement']['by_rating']}
+  Total Reinforced: {data["reinforcement"]["total_reinforced"]}
+  By Rating: {data["reinforcement"]["by_rating"]}
 """)
 
 

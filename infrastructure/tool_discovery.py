@@ -37,19 +37,19 @@ USAGE:
 import hashlib
 import json
 import logging
-import os
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
 # Optional watchdog for file system monitoring
 try:
-    from watchdog.observers import Observer
     from watchdog.events import FileSystemEventHandler
+    from watchdog.observers import Observer
+
     WATCHDOG_AVAILABLE = True
 except ImportError:
     WATCHDOG_AVAILABLE = False
@@ -69,37 +69,40 @@ DISCOVERY_INTERVAL_SECONDS = 30
 
 class ToolStatus(Enum):
     """Status of a tool."""
-    AVAILABLE = "available"     # Tool is ready to use
-    DEGRADED = "degraded"       # Tool works but with issues
-    UNAVAILABLE = "unavailable" # Tool is down
-    UNKNOWN = "unknown"         # Haven't checked yet
+
+    AVAILABLE = "available"  # Tool is ready to use
+    DEGRADED = "degraded"  # Tool works but with issues
+    UNAVAILABLE = "unavailable"  # Tool is down
+    UNKNOWN = "unknown"  # Haven't checked yet
 
 
 class ToolCategory(Enum):
     """Categories of tools."""
-    SEARCH = "search"           # Code/file search
-    EDIT = "edit"               # File editing
-    EXECUTE = "execute"         # Command execution
-    RESEARCH = "research"       # Web/doc research
-    MEMORY = "memory"           # Knowledge storage
+
+    SEARCH = "search"  # Code/file search
+    EDIT = "edit"  # File editing
+    EXECUTE = "execute"  # Command execution
+    RESEARCH = "research"  # Web/doc research
+    MEMORY = "memory"  # Knowledge storage
     COMMUNICATION = "communication"  # Human interaction
-    ANALYSIS = "analysis"       # Code analysis
-    BUILD = "build"             # Build/compile
-    TEST = "test"               # Testing
-    DEPLOY = "deploy"           # Deployment
+    ANALYSIS = "analysis"  # Code analysis
+    BUILD = "build"  # Build/compile
+    TEST = "test"  # Testing
+    DEPLOY = "deploy"  # Deployment
     OTHER = "other"
 
 
 @dataclass
 class ToolCapability:
     """Describes a tool's capabilities."""
+
     name: str
     description: str
     category: ToolCategory
     capabilities: list[str]  # Fine-grained capability tags
 
     # Source information
-    source: str = "manual"     # "mcp", "plugin", "builtin", "manual"
+    source: str = "manual"  # "mcp", "plugin", "builtin", "manual"
     source_path: Optional[str] = None
 
     # Status
@@ -123,7 +126,9 @@ class ToolCapability:
         return {
             "name": self.name,
             "description": self.description,
-            "category": self.category.value if isinstance(self.category, ToolCategory) else self.category,
+            "category": self.category.value
+            if isinstance(self.category, ToolCategory)
+            else self.category,
             "capabilities": self.capabilities,
             "source": self.source,
             "source_path": self.source_path,
@@ -162,7 +167,9 @@ class ToolCapability:
             source=data.get("source", "manual"),
             source_path=data.get("source_path"),
             status=status,
-            last_checked=datetime.fromisoformat(data["last_checked"]) if data.get("last_checked") else None,
+            last_checked=datetime.fromisoformat(data["last_checked"])
+            if data.get("last_checked")
+            else None,
             health_score=data.get("health_score", 1.0),
             version=data.get("version", "1.0.0"),
             api_version=data.get("api_version"),
@@ -283,26 +290,17 @@ class ToolRegistry:
     def find_by_capability(self, capability: str) -> list[ToolCapability]:
         """Find tools with a specific capability."""
         with self._lock:
-            return [
-                t for t in self._tools.values()
-                if capability in t.capabilities
-            ]
+            return [t for t in self._tools.values() if capability in t.capabilities]
 
     def find_by_category(self, category: ToolCategory) -> list[ToolCapability]:
         """Find tools in a category."""
         with self._lock:
-            return [
-                t for t in self._tools.values()
-                if t.category == category
-            ]
+            return [t for t in self._tools.values() if t.category == category]
 
     def find_available(self) -> list[ToolCapability]:
         """Find all available tools."""
         with self._lock:
-            return [
-                t for t in self._tools.values()
-                if t.status == ToolStatus.AVAILABLE
-            ]
+            return [t for t in self._tools.values() if t.status == ToolStatus.AVAILABLE]
 
     def update_status(
         self,
@@ -337,7 +335,11 @@ class ToolRegistry:
             by_status = {}
 
             for tool in self._tools.values():
-                cat = tool.category.value if isinstance(tool.category, ToolCategory) else tool.category
+                cat = (
+                    tool.category.value
+                    if isinstance(tool.category, ToolCategory)
+                    else tool.category
+                )
                 by_category[cat] = by_category.get(cat, 0) + 1
 
                 stat = tool.status.value
@@ -706,8 +708,9 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Tool Discovery Manager")
-    parser.add_argument("command", choices=["list", "scan", "status", "watch"],
-                        help="Command to run")
+    parser.add_argument(
+        "command", choices=["list", "scan", "status", "watch"], help="Command to run"
+    )
     parser.add_argument("--category", "-c", help="Filter by category")
     parser.add_argument("--capability", help="Filter by capability")
     parser.add_argument("--verbose", "-v", action="store_true")
@@ -736,9 +739,16 @@ def main():
 
         if tools:
             for tool in tools:
-                status_marker = {"available": "+", "degraded": "~", "unavailable": "-", "unknown": "?"}
+                status_marker = {
+                    "available": "+",
+                    "degraded": "~",
+                    "unavailable": "-",
+                    "unknown": "?",
+                }
                 marker = status_marker.get(tool.status.value, "?")
-                print(f"[{marker}] {tool.name} ({tool.category.value if isinstance(tool.category, ToolCategory) else tool.category})")
+                print(
+                    f"[{marker}] {tool.name} ({tool.category.value if isinstance(tool.category, ToolCategory) else tool.category})"
+                )
                 print(f"    {tool.description}")
                 print(f"    Capabilities: {', '.join(tool.capabilities)}")
                 print(f"    Source: {tool.source}")
@@ -749,7 +759,7 @@ def main():
     elif args.command == "scan":
         watcher = get_tool_watcher()
         results = watcher.force_scan()
-        print(f"Scan complete:")
+        print("Scan complete:")
         print(f"  MCP tools: {results['mcp_tools']}")
         print(f"  Plugins: {results['plugins']}")
 

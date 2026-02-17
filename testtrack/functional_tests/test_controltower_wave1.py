@@ -13,7 +13,6 @@ Tests the following Wave 1 enhancements:
 Tests run offline - no databases, no APIs, no external services.
 """
 
-import json
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -398,7 +397,7 @@ class TestTimeKeeperEstimation:
 
     def test_estimate_duration_by_building(self):
         """Record timings for building A, estimate_duration(type, "A") uses only A's data."""
-        from controltower.timekeeper import TimeKeeper, TimeKeeperDB, TaskTiming
+        from controltower.timekeeper import TaskTiming, TimeKeeper, TimeKeeperDB
 
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "timekeeper.db"
@@ -456,7 +455,7 @@ class TestTimeKeeperEstimation:
 
     def test_get_efficiency_report(self):
         """Record some tasks, get_efficiency_report() returns expected structure."""
-        from controltower.timekeeper import TimeKeeper, TimeKeeperDB, TaskTiming
+        from controltower.timekeeper import TaskTiming, TimeKeeper, TimeKeeperDB
 
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "timekeeper.db"

@@ -8,10 +8,10 @@ This conftest provides common test fixtures used across all functional tests:
 """
 
 import sys
-from pathlib import Path
-from datetime import datetime, timezone
-from typing import Dict, Any, List
 import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
 from unittest.mock import MagicMock
 
 import pytest
@@ -53,7 +53,9 @@ def mock_grid():
     grid._events: List[Dict[str, Any]] = []
 
     def publish(topic: str, data: Dict[str, Any]):
-        grid._events.append({"topic": topic, "data": data, "timestamp": datetime.now(timezone.utc).isoformat()})
+        grid._events.append(
+            {"topic": topic, "data": data, "timestamp": datetime.now(timezone.utc).isoformat()}
+        )
 
     def get_recent(topic: str, count: int = 10) -> List[Dict[str, Any]]:
         matching = [e for e in grid._events if e["topic"] == topic]
@@ -87,10 +89,7 @@ def mock_governor():
         return True
 
     def check_budget(building: str) -> Dict[str, float]:
-        return {
-            "remaining": 100.0,
-            "utilization_pct": 10.0
-        }
+        return {"remaining": 100.0, "utilization_pct": 10.0}
 
     def record_spend(building: str, amount: float):
         pass
@@ -155,7 +154,7 @@ def sample_ticket() -> Dict[str, Any]:
         "priority": "P2",
         "building": "factory",
         "status": "pending",
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -178,5 +177,5 @@ def sample_directive() -> Dict[str, Any]:
         "content": "Improve test coverage",
         "priority": "P2",
         "source": "controltower",
-        "status": "active"
+        "status": "active",
     }

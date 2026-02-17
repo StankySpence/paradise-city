@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_tree
+from museum.cartographer_base import BuildingStructure, CartographerBase, simple_box, simple_tree
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -70,7 +70,9 @@ class MuseumCartographer(CartographerBase):
             cartographers_path = self.building_path / "cartographers"
             cartographer_files = list(cartographers_path.glob("*_cartographer.py"))
             children = {
-                "Building Cartographers": [f.stem.replace("_cartographer", "") for f in cartographer_files],
+                "Building Cartographers": [
+                    f.stem.replace("_cartographer", "") for f in cartographer_files
+                ],
             }
             return "\n".join(simple_tree("Museum Registry", children))
         return super().diagram(diagram_type)

@@ -7,13 +7,13 @@ spawn -> execute -> complete -> feedback -> trust -> memory -> shift handoff
 Usage:
     python -m factory.integration
 """
+
 from __future__ import annotations
 
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict
-
 
 SUBSYSTEMS = [
     "immigration_spawn",
@@ -139,7 +139,7 @@ def main() -> None:
     """CLI entry point."""
     result = run_integration_check()
 
-    print(f"\n=== Factory Integration Check ===")
+    print("\n=== Factory Integration Check ===")
     print(f"Passed: {result['passed_count']}/{len(SUBSYSTEMS)}")
     print()
 

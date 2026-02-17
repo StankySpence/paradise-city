@@ -13,6 +13,7 @@ Usage:
     # Get station description
     desc = STATIONS.get("builder", "Unknown station")
 """
+
 from __future__ import annotations
 
 from typing import Dict, List
@@ -54,55 +55,47 @@ STATION_ALIASES: Dict[str, str] = {
 BUILDINGS: List[str] = [
     # Command Annex
     "controltower",  # Command center: decisions, directives, planning, Governor, Grid, Radar
-
     # Port Annex
-    "port",          # LLM transport layer (Ollama + cloud)
-    "customs",       # Tier routing, policy, validation
-    "immigration",   # Agent assembly, skill tree, swarm coordination, charters
-    "embassy",       # Provider adapters (Claude, Gemini, etc)
-
+    "port",  # LLM transport layer (Ollama + cloud)
+    "customs",  # Tier routing, policy, validation
+    "immigration",  # Agent assembly, skill tree, swarm coordination, charters
+    "embassy",  # Provider adapters (Claude, Gemini, etc)
     # Factory Annex
-    "factory",       # Task execution: tickets, workers, stations, spawner
-    "rnd",           # Research & Development: experiments, discovery
-
+    "factory",  # Task execution: tickets, workers, stations, spawner
+    "rnd",  # Research & Development: experiments, discovery
     # QA Annex
-    "testtrack",     # Testing: execution, benchmarks, quality
-    "repairshop",    # Debugging: diagnosis, fixes, verification
-
+    "testtrack",  # Testing: execution, benchmarks, quality
+    "repairshop",  # Debugging: diagnosis, fixes, verification
     # Commons Annex
-    "memory",        # Knowledge: FSRS-6 decay, hybrid retrieval
-    "museum",        # Documentation: maps, diagrams, archives
-    "locksmith",     # Credential vault (Rust)
-    "postal",        # Human-in-the-loop output, Slack bots
-    "infrastructure", # Agent briefings, dispatch board
-    "streetsweeper", # Health monitoring: checks, sweeps, alerts
-    "jail",          # Container isolation for untrusted workloads
+    "memory",  # Knowledge: FSRS-6 decay, hybrid retrieval
+    "museum",  # Documentation: maps, diagrams, archives
+    "locksmith",  # Credential vault (Rust)
+    "postal",  # Human-in-the-loop output, Slack bots
+    "infrastructure",  # Agent briefings, dispatch board
+    "streetsweeper",  # Health monitoring: checks, sweeps, alerts
+    "jail",  # Container isolation for untrusted workloads
 ]
 
 # Deprecated buildings (migrated or absorbed)
 DEPRECATED_BUILDINGS: List[str] = [
-    "academy",       # Deprecated: use customs, immigration, embassy instead
+    "academy",  # Deprecated: use customs, immigration, embassy instead
 ]
 
 # Building descriptions for context (v3 Annexes Architecture)
 BUILDING_DESCRIPTIONS: Dict[str, str] = {
     # Command Annex
     "controltower": "Command center: decisions, directives, planning, Governor, Grid, Radar, TimeKeeper",
-
     # Port Annex
     "port": "LLM transport layer for Ollama and cloud providers",
     "customs": "Tier routing, policy enforcement, model validation",
     "immigration": "Agent assembly, skill tree, swarm coordination, charter management",
     "embassy": "Provider adapters for Claude, Gemini, OpenAI, Ollama",
-
     # Factory Annex
     "factory": "Task execution engine: tickets, workers, stations, spawner",
     "rnd": "Research & Development lab for experiments and discovery",
-
     # QA Annex
     "testtrack": "Testing circuit for quality verification and benchmarks",
     "repairshop": "Debugging workshop for diagnosis and fixes",
-
     # Commons Annex
     "memory": "Knowledge persistence with FSRS-6 decay and hybrid retrieval",
     "museum": "Documentation archive with maps and diagrams",
@@ -127,7 +120,6 @@ DEPRECATED: Dict[str, str] = {
     "get_head_chef": "get_supervisor",
     "SousChef": "Coordinator",
     "sous_chef": "coordinator",
-
     # Station names (old → new)
     "line_cook": "worker",
     "grill": "builder",
@@ -136,11 +128,9 @@ DEPRECATED: Dict[str, str] = {
     "garde-manger": "verifier",
     "pastry": "integrator",
     "expeditor": "dispatcher",
-
     # Building names
     "kitchen": "factory",
     "Kitchen": "Factory",
-
     # Concepts
     "The Pass": "Review Gate",
     "the_pass": "review_gate",

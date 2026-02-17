@@ -25,11 +25,12 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
-from rnd.patterns import PatternRecognizer, DetectedPattern, PatternType, get_recognizer
+from rnd.patterns import DetectedPattern, PatternRecognizer, PatternType, get_recognizer
 
 
 class SkillStatus(Enum):
     """Status of a generated skill."""
+
     PROPOSED = "proposed"
     PENDING_APPROVAL = "pending_approval"
     APPROVED = "approved"
@@ -40,14 +41,15 @@ class SkillStatus(Enum):
 @dataclass
 class GeneratedSkill:
     """A skill generated from a detected pattern."""
+
     id: str
     name: str
     description: str
     source_pattern: DetectedPattern
-    skill_template: str                    # SKILL.md content
+    skill_template: str  # SKILL.md content
     confidence: float
     status: SkillStatus = SkillStatus.PROPOSED
-    requires_review: bool = True           # Human approval needed
+    requires_review: bool = True  # Human approval needed
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     approved_at: Optional[datetime] = None
     approved_by: Optional[str] = None
@@ -82,7 +84,7 @@ class Forge:
     DB_PATH = Path.home() / ".autonomous" / "paradise-city" / "rnd" / "forge.db"
 
     # Skill template for generated skills
-    SKILL_TEMPLATE = '''---
+    SKILL_TEMPLATE = """---
 name: {name}
 description: {description}
 allowed-tools: [{tools}]
@@ -113,7 +115,7 @@ This skill was auto-generated from detected pattern:
 ## Validation
 
 {validation}
-'''
+"""
 
     def __init__(
         self,
@@ -148,6 +150,7 @@ This skill was auto-generated from detected pattern:
         if self._skill_tree is None:
             try:
                 from immigration.skill_tree import SkillTree
+
                 self._skill_tree = SkillTree()
             except ImportError:
                 self._skill_tree = None
@@ -261,24 +264,27 @@ This skill was auto-generated from detected pattern:
     def _save_skill(self, skill: GeneratedSkill) -> None:
         """Save skill to database."""
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT OR REPLACE INTO generated_skills
                 (id, name, description, source_pattern_json, skill_template,
                  confidence, status, requires_review, created_at, approved_at, approved_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                skill.id,
-                skill.name,
-                skill.description,
-                json.dumps(skill.source_pattern.to_dict()),
-                skill.skill_template,
-                skill.confidence,
-                skill.status.value,
-                1 if skill.requires_review else 0,
-                skill.created_at.isoformat(),
-                skill.approved_at.isoformat() if skill.approved_at else None,
-                skill.approved_by,
-            ))
+            """,
+                (
+                    skill.id,
+                    skill.name,
+                    skill.description,
+                    json.dumps(skill.source_pattern.to_dict()),
+                    skill.skill_template,
+                    skill.confidence,
+                    skill.status.value,
+                    1 if skill.requires_review else 0,
+                    skill.created_at.isoformat(),
+                    skill.approved_at.isoformat() if skill.approved_at else None,
+                    skill.approved_by,
+                ),
+            )
 
     def propose_skills(self, limit: int = 5) -> list[GeneratedSkill]:
         """
@@ -308,10 +314,13 @@ This skill was auto-generated from detected pattern:
     def _skill_exists(self, pattern: DetectedPattern) -> bool:
         """Check if a skill already exists for this pattern."""
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT COUNT(*) FROM generated_skills
                 WHERE name = ? AND status != 'rejected'
-            """, (pattern.suggested_skill or f"auto_{pattern.pattern_type.value}",))
+            """,
+                (pattern.suggested_skill or f"auto_{pattern.pattern_type.value}",),
+            )
             count = cursor.fetchone()[0]
             return count > 0
 
@@ -362,17 +371,20 @@ This skill was auto-generated from detected pattern:
         Returns True if approved, False if not found.
         """
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 UPDATE generated_skills
                 SET status = 'approved',
                     approved_at = ?,
                     approved_by = ?
                 WHERE id = ? AND status = 'pending_approval'
-            """, (
-                datetime.now(timezone.utc).isoformat(),
-                approved_by,
-                skill_id,
-            ))
+            """,
+                (
+                    datetime.now(timezone.utc).isoformat(),
+                    approved_by,
+                    skill_id,
+                ),
+            )
 
             return cursor.rowcount > 0
 
@@ -383,17 +395,20 @@ This skill was auto-generated from detected pattern:
         Returns True if rejected, False if not found.
         """
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 UPDATE generated_skills
                 SET status = 'rejected',
                     approved_at = ?,
                     approved_by = ?
                 WHERE id = ? AND status = 'pending_approval'
-            """, (
-                datetime.now(timezone.utc).isoformat(),
-                f"rejected_by_{rejected_by}",
-                skill_id,
-            ))
+            """,
+                (
+                    datetime.now(timezone.utc).isoformat(),
+                    f"rejected_by_{rejected_by}",
+                    skill_id,
+                ),
+            )
 
             return cursor.rowcount > 0
 
@@ -405,10 +420,13 @@ This skill was auto-generated from detected pattern:
         """
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT * FROM generated_skills
                 WHERE id = ? AND status = 'approved'
-            """, (skill_id,))
+            """,
+                (skill_id,),
+            )
 
             row = cursor.fetchone()
             if not row:
@@ -424,11 +442,14 @@ This skill was auto-generated from detected pattern:
             skill_file.write_text(skill.skill_template)
 
             # Update status
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE generated_skills
                 SET status = 'registered'
                 WHERE id = ?
-            """, (skill_id,))
+            """,
+                (skill_id,),
+            )
 
             return True
 
@@ -576,6 +597,7 @@ if __name__ == "__main__":
     elif args.command == "generate-template":
         # Create a mock pattern for template preview
         from rnd.patterns import DetectedPattern, PatternType
+
         pattern = DetectedPattern(
             pattern_type=PatternType.SUCCESS_PATTERN,
             description=f"Demo pattern for {args.pattern_name}",

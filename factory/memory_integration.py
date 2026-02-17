@@ -34,6 +34,7 @@ def get_memory():
     if _memory is None:
         try:
             from memory import Memory
+
             _memory = Memory()
         except ImportError:
             _memory = None

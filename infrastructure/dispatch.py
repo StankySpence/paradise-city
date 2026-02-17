@@ -130,7 +130,9 @@ class DispatchBoard:
             building_items = [i for i in all_items if i.building == b]
             summary[b] = self._calculate_building_summary(b, building_items)
 
-        active_items = [i.to_dict() for i in all_items if i.status not in ("blocked", "delivered", "completed")]
+        active_items = [
+            i.to_dict() for i in all_items if i.status not in ("blocked", "delivered", "completed")
+        ]
         blocked_items = [i.to_dict() for i in all_items if i.status == "blocked"]
 
         return {
@@ -205,7 +207,9 @@ class DispatchBoard:
                             priority=data.get("priority", "P2"),
                             description=data.get("description", data.get("task", ""))[:50],
                             created_at=self._parse_datetime(data.get("created_at")),
-                            updated_at=self._parse_datetime(data.get("updated_at", data.get("started_at"))),
+                            updated_at=self._parse_datetime(
+                                data.get("updated_at", data.get("started_at"))
+                            ),
                             source_file=str(f),
                             context=data.get("context"),
                             assigned_to=data.get("assigned_to", data.get("station")),
@@ -300,8 +304,10 @@ class DispatchBoard:
                 status=status,
                 priority=data.get("priority", "P2"),
                 description=data.get("description", data.get("name", ""))[:50],
-                created_at=self._parse_datetime(data.get("created_at")) or datetime.fromtimestamp(stat.st_ctime),
-                updated_at=self._parse_datetime(data.get("updated_at")) or datetime.fromtimestamp(stat.st_mtime),
+                created_at=self._parse_datetime(data.get("created_at"))
+                or datetime.fromtimestamp(stat.st_ctime),
+                updated_at=self._parse_datetime(data.get("updated_at"))
+                or datetime.fromtimestamp(stat.st_mtime),
             )
         except (json.JSONDecodeError, OSError):
             stat = f.stat()
@@ -466,7 +472,9 @@ class DispatchBoard:
         # Count active agents by building
         active_agents = {}
         for building in self.buildings:
-            building_active = [i for i in all_items if i.building == building and i.status == "active"]
+            building_active = [
+                i for i in all_items if i.building == building and i.status == "active"
+            ]
             if building_active:
                 active_agents[building] = len(building_active)
 
@@ -507,7 +515,9 @@ class DispatchBoard:
 
         return {
             "active_agents": active_agents,
-            "pending_tickets": {k: [item.to_dict() for item in v] for k, v in pending_tickets.items()},
+            "pending_tickets": {
+                k: [item.to_dict() for item in v] for k, v in pending_tickets.items()
+            },
             "recent_completions": [item.to_dict() for item in recent_completions],
         }
 
@@ -524,14 +534,20 @@ class DispatchBoard:
         all_items = self.active()
 
         # Get pending tickets for this building (unassigned only)
-        pending = [i for i in all_items if i.building == building and i.status == "pending" and not i.assigned_to]
+        pending = [
+            i
+            for i in all_items
+            if i.building == building and i.status == "pending" and not i.assigned_to
+        ]
 
         if not pending:
             return None
 
         # Sort by priority (P0 > P1 > P2 > P3), then by created_at (oldest first)
         priority_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
-        pending.sort(key=lambda x: (priority_order.get(x.priority, 9), x.created_at or datetime.max))
+        pending.sort(
+            key=lambda x: (priority_order.get(x.priority, 9), x.created_at or datetime.max)
+        )
 
         # Return highest priority ticket
         next_ticket = pending[0]
@@ -549,7 +565,9 @@ class DispatchBoard:
 
         for building in self.buildings:
             # Count pending items for this building
-            pending_count = len([i for i in all_items if i.building == building and i.status == "pending"])
+            pending_count = len(
+                [i for i in all_items if i.building == building and i.status == "pending"]
+            )
 
             if pending_count > 3:
                 bottlenecks.append({"building": building, "queue_depth": pending_count})
@@ -605,8 +623,12 @@ def print_status(board: DispatchBoard, building: Optional[str] = None, verbose: 
                     status=item["status"],
                     priority=item["priority"],
                     description=item["description"],
-                    created_at=datetime.fromisoformat(item["created_at"]) if item.get("created_at") else None,
-                    updated_at=datetime.fromisoformat(item["updated_at"]) if item.get("updated_at") else None,
+                    created_at=datetime.fromisoformat(item["created_at"])
+                    if item.get("created_at")
+                    else None,
+                    updated_at=datetime.fromisoformat(item["updated_at"])
+                    if item.get("updated_at")
+                    else None,
                     source_file=item.get("source_file"),
                     context=item.get("context"),
                     assigned_to=item.get("assigned_to"),
@@ -632,8 +654,12 @@ def print_status(board: DispatchBoard, building: Optional[str] = None, verbose: 
                     status=item["status"],
                     priority=item["priority"],
                     description=item["description"],
-                    created_at=datetime.fromisoformat(item["created_at"]) if item.get("created_at") else None,
-                    updated_at=datetime.fromisoformat(item["updated_at"]) if item.get("updated_at") else None,
+                    created_at=datetime.fromisoformat(item["created_at"])
+                    if item.get("created_at")
+                    else None,
+                    updated_at=datetime.fromisoformat(item["updated_at"])
+                    if item.get("updated_at")
+                    else None,
                     source_file=item.get("source_file"),
                     context=item.get("context"),
                     assigned_to=item.get("assigned_to"),
@@ -684,7 +710,9 @@ def print_active(board: DispatchBoard, verbose: bool = False):
         else:
             for item in items:
                 status_icon = "o" if item.status == "active" else "-"
-                print(f"  [{status_icon}] {item.building:<10} | {item.id:<12} | {item.description[:35]}")
+                print(
+                    f"  [{status_icon}] {item.building:<10} | {item.id:<12} | {item.description[:35]}"
+                )
 
     print("=" * 60)
     print(f" Total: {len(items)}")
@@ -719,7 +747,9 @@ def main():
     status_parser = subparsers.add_parser("status", help="Get full status")
     status_parser.add_argument("--building", "-b", help="Filter by building")
     status_parser.add_argument("--json", "-j", action="store_true", help="JSON output")
-    status_parser.add_argument("--verbose", "-v", action="store_true", help="Show detailed work item info")
+    status_parser.add_argument(
+        "--verbose", "-v", action="store_true", help="Show detailed work item info"
+    )
     status_parser.add_argument("--write", "-w", action="store_true", help="Write to status file")
 
     # Summary command
@@ -729,12 +759,16 @@ def main():
     # Active command
     active_parser = subparsers.add_parser("active", help="List active items")
     active_parser.add_argument("--json", "-j", action="store_true", help="JSON output")
-    active_parser.add_argument("--verbose", "-v", action="store_true", help="Show detailed work item info")
+    active_parser.add_argument(
+        "--verbose", "-v", action="store_true", help="Show detailed work item info"
+    )
 
     # Blocked command
     blocked_parser = subparsers.add_parser("blocked", help="List blocked items")
     blocked_parser.add_argument("--json", "-j", action="store_true", help="JSON output")
-    blocked_parser.add_argument("--verbose", "-v", action="store_true", help="Show detailed work item info")
+    blocked_parser.add_argument(
+        "--verbose", "-v", action="store_true", help="Show detailed work item info"
+    )
 
     args = parser.parse_args()
 

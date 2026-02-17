@@ -3,16 +3,12 @@ Wave 3: Factory + QA Annex Integration Tests
 Tests for lifecycle orchestration, daemon shutdown, R&D discovery/experiments,
 regression detection, and Repair Shop diagnostics.
 """
+
 from __future__ import annotations
 
-import json
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
-
 
 # === Factory Lifecycle Tests ===
 
@@ -116,11 +112,7 @@ def test_discover_opportunities_returns_list():
 
     with tempfile.TemporaryDirectory() as tmpdir:
         test_file = Path(tmpdir) / "example.py"
-        test_file.write_text(
-            "def example():\n"
-            "    # TODO: Add tests\n"
-            "    pass\n"
-        )
+        test_file.write_text("def example():\n    # TODO: Add tests\n    pass\n")
 
         opportunities = discover_opportunities(tmpdir)
         assert isinstance(opportunities, list)
@@ -132,10 +124,7 @@ def test_discovery_engine_scan():
 
     with tempfile.TemporaryDirectory() as tmpdir:
         test_file = Path(tmpdir) / "code.py"
-        test_file.write_text(
-            "def short():\n"
-            "    return 1\n"
-        )
+        test_file.write_text("def short():\n    return 1\n")
 
         engine = DiscoveryEngine()
         # scan method may not exist on all versions, check gracefully

@@ -15,7 +15,6 @@ Backward-compatible views exist for old code.
 import json
 import sqlite3
 import uuid
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,13 +25,13 @@ DB_PATH = DB_DIR / "orchestrator.db"
 # Factory station mapping
 STATION_MAP = {
     # Agent type → Station name
-    "research": "researcher",       # Research, analysis
-    "plan": "coordinator",          # Planning, coordination
-    "implement": "builder",         # Implementation, construction
-    "debug": "verifier",            # Testing, verification
-    "review": "dispatcher",         # QA, dispatch
-    "explore": "prep_worker",       # Setup, preparation
-    "general-purpose": "worker",    # General work
+    "research": "researcher",  # Research, analysis
+    "plan": "coordinator",  # Planning, coordination
+    "implement": "builder",  # Implementation, construction
+    "debug": "verifier",  # Testing, verification
+    "review": "dispatcher",  # QA, dispatch
+    "explore": "prep_worker",  # Setup, preparation
+    "general-purpose": "worker",  # General work
 }
 
 # Heat levels (model intensity)
@@ -63,6 +62,7 @@ def get_connection() -> sqlite3.Connection:
 # ============================================================================
 # SERVICE MANAGEMENT (formerly sessions)
 # ============================================================================
+
 
 def start_service(restaurant_path: str | None = None, cuisine: str | None = None) -> str:
     """
@@ -137,6 +137,7 @@ def get_active_services() -> list[dict]:
 # COOK MANAGEMENT (formerly agents)
 # ============================================================================
 
+
 def hire_cook(
     service_id: str,
     station: str,
@@ -168,7 +169,9 @@ def hire_cook(
     conn.close()
 
     # Log to ticket system
-    write_ticket(service_id, cook_id, "fire", {"station": station, "role": role, "heat": heat_level})
+    write_ticket(
+        service_id, cook_id, "fire", {"station": station, "role": role, "heat": heat_level}
+    )
 
     return cook_id
 
@@ -196,12 +199,15 @@ def cook_done(cook_id: str, status: str = "done", tokens_used: int = 0) -> None:
     conn.close()
 
     if row:
-        write_ticket(row["service_id"], cook_id, "pickup", {"status": status, "tokens": tokens_used})
+        write_ticket(
+            row["service_id"], cook_id, "pickup", {"status": status, "tokens": tokens_used}
+        )
 
 
 # ============================================================================
 # TICKET SYSTEM (formerly events)
 # ============================================================================
+
 
 def write_ticket(
     service_id: str,
@@ -244,6 +250,7 @@ def write_ticket(
 # EQUIPMENT TRACKING (formerly mcp_usage)
 # ============================================================================
 
+
 def use_equipment(
     cook_id: str,
     equipment: str,
@@ -279,6 +286,7 @@ def use_equipment(
 # ============================================================================
 # RECIPE BOOK (formerly learnings)
 # ============================================================================
+
 
 def add_recipe(
     content: str,
@@ -369,6 +377,7 @@ def get_top_recipes(min_importance: int = 7, limit: int = 50) -> list[dict]:
 # STATISTICS & REPORTING
 # ============================================================================
 
+
 def get_service_stats(service_id: str) -> dict:
     """
     Get comprehensive service statistics.
@@ -381,9 +390,7 @@ def get_service_stats(service_id: str) -> dict:
     """
     conn = get_connection()
 
-    service = conn.execute(
-        "SELECT * FROM services WHERE id = ?", (service_id,)
-    ).fetchone()
+    service = conn.execute("SELECT * FROM services WHERE id = ?", (service_id,)).fetchone()
 
     if not service:
         conn.close()
@@ -451,19 +458,26 @@ create_session = start_service
 end_session = end_service
 get_active_sessions = get_active_services
 
-def create_agent(session_id: str, agent_type: str, parent_id: str | None = None, model: str = "sonnet") -> str:
+
+def create_agent(
+    session_id: str, agent_type: str, parent_id: str | None = None, model: str = "sonnet"
+) -> str:
     """Backward compatible - maps agent type to station."""
     station = STATION_MAP.get(agent_type, "worker")
     heat = HEAT_LEVEL_MAP.get(model, "medium")
     return hire_cook(session_id, station, "worker", parent_id, heat)
+
 
 def complete_agent(agent_id: str, status: str = "completed", tokens_used: int = 0) -> None:
     """Backward compatible."""
     cook_status = "done" if status == "completed" else "fired"
     cook_done(agent_id, cook_status, tokens_used)
 
+
 log_event = write_ticket
-log_mcp_call = lambda agent_id, server, tool, dur, success: use_equipment(agent_id, server, tool, dur, success)
+log_mcp_call = lambda agent_id, server, tool, dur, success: use_equipment(
+    agent_id, server, tool, dur, success
+)
 add_learning = add_recipe
 create_reflection = create_special
 get_learnings_by_importance = get_top_recipes

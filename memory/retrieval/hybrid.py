@@ -34,8 +34,7 @@ from typing import Any, Literal, Optional
 
 from memory.core.config import get_config
 from memory.core.entry import MemoryEntry, MemoryState
-from memory.ingestion.embeddings import embed, cosine_similarity
-
+from memory.ingestion.embeddings import cosine_similarity, embed
 
 # Type alias for search modes
 SearchMode = Literal["keyword", "semantic", "hybrid"]

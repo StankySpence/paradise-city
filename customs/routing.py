@@ -29,6 +29,7 @@ def get_governor():
     if _governor is None:
         try:
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -79,13 +80,15 @@ def _log_routing_decision(task: str, tier: str, sensitivity: str, allowed: bool)
     """
     import datetime
 
-    _routing_log.append({
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "task": task,
-        "tier": tier,
-        "sensitivity": sensitivity,
-        "allowed": allowed,
-    })
+    _routing_log.append(
+        {
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "task": task,
+            "tier": tier,
+            "sensitivity": sensitivity,
+            "allowed": allowed,
+        }
+    )
 
 
 def get_routing_stats() -> dict:
@@ -137,6 +140,7 @@ def get_routing_stats() -> dict:
 @dataclass
 class RoutingResult:
     """Result of tier routing."""
+
     tier: str
     component: str
     task_type: Optional[str]
@@ -322,9 +326,9 @@ class TierRouter:
         # Style-to-tier preference mapping
         style_preferences = {
             CommunicationStyle.COMMUNICATIVE: "powerful",  # Claude excels at explanation
-            CommunicationStyle.DEEP_FOCUS: "fast",         # Local/Ollama for uninterrupted work
-            CommunicationStyle.RAPID_ITERATION: "fast",    # Speed over depth
-            CommunicationStyle.ANALYTICAL: "powerful",     # Thorough analysis
+            CommunicationStyle.DEEP_FOCUS: "fast",  # Local/Ollama for uninterrupted work
+            CommunicationStyle.RAPID_ITERATION: "fast",  # Speed over depth
+            CommunicationStyle.ANALYTICAL: "powerful",  # Thorough analysis
         }
 
         preferred_tier = style_preferences.get(style)

@@ -45,7 +45,7 @@ import math
 from dataclasses import dataclass
 from datetime import datetime
 from enum import IntEnum
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Any, Dict, List, Optional
 
 
 class Rating(IntEnum):
@@ -69,25 +69,25 @@ class Rating(IntEnum):
 DEFAULT_WEIGHTS = [
     0.40255,  # w[0]: Initial stability for Again
     1.18385,  # w[1]: Initial stability for Hard
-    3.173,    # w[2]: Initial stability for Good
-    15.69105, # w[3]: Initial stability for Easy
-    7.1949,   # w[4]: Difficulty weight
-    0.5345,   # w[5]: Difficulty weight
-    1.4604,   # w[6]: Difficulty weight
-    0.0046,   # w[7]: Stability weight for success
+    3.173,  # w[2]: Initial stability for Good
+    15.69105,  # w[3]: Initial stability for Easy
+    7.1949,  # w[4]: Difficulty weight
+    0.5345,  # w[5]: Difficulty weight
+    1.4604,  # w[6]: Difficulty weight
+    0.0046,  # w[7]: Stability weight for success
     1.54575,  # w[8]: Stability weight
-    0.1192,   # w[9]: Stability weight
+    0.1192,  # w[9]: Stability weight
     1.01925,  # w[10]: Stability weight
-    1.9395,   # w[11]: Stability weight for failure
-    0.11,     # w[12]: Stability weight
+    1.9395,  # w[11]: Stability weight for failure
+    0.11,  # w[12]: Stability weight
     0.29605,  # w[13]: Stability weight
-    2.2698,   # w[14]: Stability weight
-    0.2315,   # w[15]: Stability weight
-    2.9898,   # w[16]: Stability weight
+    2.2698,  # w[14]: Stability weight
+    0.2315,  # w[15]: Stability weight
+    2.9898,  # w[16]: Stability weight
     0.51655,  # w[17]: Stability weight for short-term
-    0.6621,   # w[18]: Stability weight
-    0.0,      # w[19]: Reserved
-    0.0,      # w[20]: Reserved
+    0.6621,  # w[18]: Stability weight
+    0.0,  # w[19]: Reserved
+    0.0,  # w[20]: Reserved
 ]
 
 
@@ -195,9 +195,7 @@ class FSRS:
 
         # Calculate interval to hit target retention
         # I = S * (ln(request_retention) / ln(0.9))
-        interval = new_stability * (
-            math.log(self.request_retention) / math.log(0.9)
-        )
+        interval = new_stability * (math.log(self.request_retention) / math.log(0.9))
 
         # Clamp to valid range
         return min(max(1.0, interval), float(self.maximum_interval))
@@ -218,9 +216,9 @@ class FSRS:
         """
         # Mean reversion: difficulty tends toward a baseline
         # The rating shifts it up or down
-        new_difficulty = self.w[6] * self._init_difficulty(Rating.GOOD) + (
-            1 - self.w[6]
-        ) * (difficulty - self.w[5] * (rating - 3))
+        new_difficulty = self.w[6] * self._init_difficulty(Rating.GOOD) + (1 - self.w[6]) * (
+            difficulty - self.w[5] * (rating - 3)
+        )
 
         # Clamp to valid range
         return min(max(0.0, new_difficulty), 1.0)
@@ -248,8 +246,10 @@ class FSRS:
             retrievability = 1.0  # Assume just reviewed
 
         new_stability, _ = self._update_state(
-            stability, difficulty, rating,
-            elapsed_days=stability if retrievability >= 0.99 else stability * (1 - retrievability)
+            stability,
+            difficulty,
+            rating,
+            elapsed_days=stability if retrievability >= 0.99 else stability * (1 - retrievability),
         )
         return new_stability
 
@@ -279,9 +279,7 @@ class FSRS:
         )
 
         # Calculate interval to achieve target retention
-        interval = new_stability * (
-            math.log(self.request_retention) / math.log(0.9)
-        )
+        interval = new_stability * (math.log(self.request_retention) / math.log(0.9))
         interval = min(max(1.0, interval), float(self.maximum_interval))
 
         # Retrievability at scheduled review time
@@ -308,9 +306,7 @@ class FSRS:
         difficulty = self._init_difficulty(rating)
 
         # Calculate initial interval
-        interval = stability * (
-            math.log(self.request_retention) / math.log(0.9)
-        )
+        interval = stability * (math.log(self.request_retention) / math.log(0.9))
         interval = min(max(1.0, interval), float(self.maximum_interval))
 
         return FSRSState(
@@ -359,14 +355,10 @@ class FSRS:
         # Update stability based on success or failure
         if rating == Rating.AGAIN:
             # Failed review - stability decreases
-            new_stability = self._stability_after_failure(
-                stability, difficulty, r
-            )
+            new_stability = self._stability_after_failure(stability, difficulty, r)
         else:
             # Successful review - stability increases
-            new_stability = self._stability_after_success(
-                stability, difficulty, r, rating
-            )
+            new_stability = self._stability_after_success(stability, difficulty, r, rating)
 
         return new_stability, new_difficulty
 
@@ -450,12 +442,12 @@ class FSRS:
         """
         if not review_history:
             return {
-                'original_weights': self.w.copy(),
-                'tuned_weights': self.w.copy(),
-                'improvement': 0.0,
-                'sample_size': 0,
-                'rmse_before': 0.0,
-                'rmse_after': 0.0
+                "original_weights": self.w.copy(),
+                "tuned_weights": self.w.copy(),
+                "improvement": 0.0,
+                "sample_size": 0,
+                "rmse_before": 0.0,
+                "rmse_after": 0.0,
             }
 
         # Calculate prediction error with current weights
@@ -476,20 +468,19 @@ class FSRS:
             # Calculate gradients for key parameters
             for record in review_history:
                 # Predict retrievability
-                predicted_r = self.retrievability(
-                    record['stability'],
-                    record['elapsed_days']
-                )
+                predicted_r = self.retrievability(record["stability"], record["elapsed_days"])
 
                 # Actual recall (1 if rating >= 3, 0 otherwise)
-                actual_r = 1.0 if record.get('actual_recall', record['rating'] >= 3) else 0.0
+                actual_r = 1.0 if record.get("actual_recall", record["rating"] >= 3) else 0.0
 
                 # Error
                 error = predicted_r - actual_r
 
                 # Update gradients for initial stability weights (w[0-3])
-                if record['elapsed_days'] <= record.get('scheduled_interval', record['elapsed_days']):
-                    rating_idx = min(max(record['rating'] - 1, 0), 3)
+                if record["elapsed_days"] <= record.get(
+                    "scheduled_interval", record["elapsed_days"]
+                ):
+                    rating_idx = min(max(record["rating"] - 1, 0), 3)
                     gradients[rating_idx] += error * (1.0 / len(review_history))
 
             # Apply gradients (only to initial stability weights for safety)
@@ -511,12 +502,12 @@ class FSRS:
             rmse_after = rmse_before
 
         return {
-            'original_weights': original_weights,
-            'tuned_weights': self.w.copy(),
-            'improvement': improvement,
-            'sample_size': len(review_history),
-            'rmse_before': rmse_before,
-            'rmse_after': rmse_after
+            "original_weights": original_weights,
+            "tuned_weights": self.w.copy(),
+            "improvement": improvement,
+            "sample_size": len(review_history),
+            "rmse_before": rmse_before,
+            "rmse_after": rmse_after,
         }
 
     def get_retention_stats(self) -> Dict[str, Any]:
@@ -537,19 +528,12 @@ class FSRS:
         """
         # Calculate optimal intervals for different difficulty levels
         optimal_intervals = {}
-        difficulties = {
-            'easy': 0.2,
-            'medium': 0.5,
-            'hard': 0.8
-        }
+        difficulties = {"easy": 0.2, "medium": 0.5, "hard": 0.8}
 
         for label, difficulty in difficulties.items():
             # Calculate for a stable item (stability = 10 days)
             state = self.update(
-                stability=10.0,
-                difficulty=difficulty,
-                rating=Rating.GOOD,
-                elapsed_days=10.0
+                stability=10.0, difficulty=difficulty, rating=Rating.GOOD, elapsed_days=10.0
             )
             optimal_intervals[label] = state.interval
 
@@ -569,11 +553,11 @@ class FSRS:
             recommendation = "Balanced retention target - good trade-off between effort and recall"
 
         return {
-            'target_retention': self.request_retention,
-            'maximum_interval': self.maximum_interval,
-            'optimal_intervals': optimal_intervals,
-            'predicted_retention_curve': retention_curve,
-            'recommendation': recommendation
+            "target_retention": self.request_retention,
+            "maximum_interval": self.maximum_interval,
+            "optimal_intervals": optimal_intervals,
+            "predicted_retention_curve": retention_curve,
+            "recommendation": recommendation,
         }
 
     def bulk_reschedule(self, entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -610,52 +594,55 @@ class FSRS:
 
         for entry in entries:
             # Parse last review date
-            last_review = datetime.fromisoformat(entry['last_review'])
+            last_review = datetime.fromisoformat(entry["last_review"])
             elapsed_days = (now - last_review).total_seconds() / 86400
 
             # Calculate old interval
             old_interval = 0.0
-            if entry.get('due_date'):
-                due_date = datetime.fromisoformat(entry['due_date'])
+            if entry.get("due_date"):
+                due_date = datetime.fromisoformat(entry["due_date"])
                 old_interval = (due_date - last_review).total_seconds() / 86400
 
             # If a rating is provided, update the state
-            if entry.get('rating'):
+            if entry.get("rating"):
                 state = self.update(
-                    stability=entry['stability'],
-                    difficulty=entry['difficulty'],
-                    rating=entry['rating'],
-                    elapsed_days=elapsed_days
+                    stability=entry["stability"],
+                    difficulty=entry["difficulty"],
+                    rating=entry["rating"],
+                    elapsed_days=elapsed_days,
                 )
                 new_stability = state.stability
                 new_difficulty = state.difficulty
                 new_interval = state.interval
             else:
                 # Just recalculate interval with current parameters
-                new_interval = entry['stability'] * (
+                new_interval = entry["stability"] * (
                     math.log(self.request_retention) / math.log(0.9)
                 )
                 new_interval = min(max(1.0, new_interval), float(self.maximum_interval))
-                new_stability = entry['stability']
-                new_difficulty = entry['difficulty']
+                new_stability = entry["stability"]
+                new_difficulty = entry["difficulty"]
 
             # Calculate new due date
             new_due_date = now + (now - now)  # Create timedelta
             from datetime import timedelta
+
             new_due_date = now + timedelta(days=new_interval)
 
             # Calculate current retrievability
             retrievability = self.retrievability(new_stability, elapsed_days)
 
-            results.append({
-                'id': entry['id'],
-                'old_interval': old_interval,
-                'new_interval': new_interval,
-                'new_stability': new_stability,
-                'new_difficulty': new_difficulty,
-                'new_due_date': new_due_date.isoformat(),
-                'retrievability': retrievability
-            })
+            results.append(
+                {
+                    "id": entry["id"],
+                    "old_interval": old_interval,
+                    "new_interval": new_interval,
+                    "new_stability": new_stability,
+                    "new_difficulty": new_difficulty,
+                    "new_due_date": new_due_date.isoformat(),
+                    "retrievability": retrievability,
+                }
+            )
 
         return results
 
@@ -675,13 +662,10 @@ class FSRS:
         squared_errors = []
         for record in review_history:
             # Predict retrievability
-            predicted_r = self.retrievability(
-                record['stability'],
-                record['elapsed_days']
-            )
+            predicted_r = self.retrievability(record["stability"], record["elapsed_days"])
 
             # Actual recall (1 if rating >= 3, 0 otherwise)
-            actual_r = 1.0 if record.get('actual_recall', record['rating'] >= 3) else 0.0
+            actual_r = 1.0 if record.get("actual_recall", record["rating"] >= 3) else 0.0
 
             # Squared error
             squared_errors.append((predicted_r - actual_r) ** 2)
@@ -701,8 +685,6 @@ def calculate_retrievability(stability: float, elapsed_days: float) -> float:
     return FSRS().retrievability(stability, elapsed_days)
 
 
-def calculate_interval(
-    stability: float, difficulty: float, rating: int
-) -> float:
+def calculate_interval(stability: float, difficulty: float, rating: int) -> float:
     """Calculate next interval using default FSRS instance."""
     return FSRS().next_interval(stability, difficulty, rating)

@@ -13,8 +13,6 @@ v0.3.0 Changes:
 - Governor is inside Control Tower
 """
 
-from pathlib import Path
-
 
 class ParadiseCity:
     """Unified access to all Paradise City buildings."""
@@ -40,6 +38,7 @@ class ParadiseCity:
         """Get the Factory (task orchestration)."""
         if self._factory is None:
             from .factory import Orchestrator
+
             self._factory = Orchestrator()
         return self._factory
 
@@ -48,6 +47,7 @@ class ParadiseCity:
         """Get the Postal Service (cross-building routing)."""
         if self._postal is None:
             from .postal import PostalService
+
             self._postal = PostalService()
         return self._postal
 
@@ -56,6 +56,7 @@ class ParadiseCity:
         """Get the Dispatch Board (agent briefings)."""
         if self._infrastructure is None:
             from .infrastructure import DispatchBoard
+
             self._infrastructure = DispatchBoard()
         return self._infrastructure
 
@@ -64,6 +65,7 @@ class ParadiseCity:
         """Get the Test Track (test execution)."""
         if self._testtrack is None:
             from .testtrack import TestRunner
+
             self._testtrack = TestRunner()
         return self._testtrack
 
@@ -72,6 +74,7 @@ class ParadiseCity:
         """Get the Repair Shop (debugging workflows)."""
         if self._repairshop is None:
             from .repairshop import RepairShop
+
             self._repairshop = RepairShop()
         return self._repairshop
 
@@ -80,6 +83,7 @@ class ParadiseCity:
         """Get Customs (tier routing + model resolution)."""
         if self._customs is None:
             from .customs import TierRouter
+
             self._customs = TierRouter()
         return self._customs
 
@@ -93,6 +97,7 @@ class ParadiseCity:
         """Get the Control Tower (directives, planning, governor)."""
         if self._controltower is None:
             from .controltower import DirectiveIssuer
+
             self._controltower = DirectiveIssuer()
         return self._controltower
 
@@ -101,6 +106,7 @@ class ParadiseCity:
         """Get R&D (unified research + experiments)."""
         if self._rnd is None:
             from .rnd import RnD
+
             self._rnd = RnD()
         return self._rnd
 
@@ -109,6 +115,7 @@ class ParadiseCity:
         """Get the Museum (documentation, maps)."""
         if self._museum is None:
             from .museum import Guide
+
             self._museum = Guide()
         return self._museum
 
@@ -117,6 +124,7 @@ class ParadiseCity:
         """Get Memory (Cognee-based knowledge persistence)."""
         if self._memory is None:
             from .memory import CogneeMemory
+
             self._memory = CogneeMemory()
         return self._memory
 
@@ -125,6 +133,7 @@ class ParadiseCity:
         """Get Street Sweeper (health monitoring)."""
         if self._streetsweeper is None:
             from .streetsweeper import StreetSweeper
+
             self._streetsweeper = StreetSweeper()
         return self._streetsweeper
 
@@ -132,6 +141,7 @@ class ParadiseCity:
     def governor(self):
         """Get the Governor (inside Control Tower)."""
         from .controltower import get_governor
+
         return get_governor()
 
     @property
@@ -139,6 +149,7 @@ class ParadiseCity:
         """Get the Library (research and knowledge)."""
         if self._library is None:
             from library import Library
+
             self._library = Library()
         return self._library
 
@@ -147,6 +158,7 @@ class ParadiseCity:
         """Get the Notifications Center (alerts and notifications)."""
         if self._notifications is None:
             from notifications import NotificationCenter
+
             self._notifications = NotificationCenter()
         return self._notifications
 
@@ -159,7 +171,14 @@ class ParadiseCity:
                 "port": ["customs", "embassy", "immigration"],
                 "factory": ["factory", "rnd", "library"],
                 "qa": ["testtrack", "repairshop"],
-                "commons": ["memory", "museum", "locksmith", "postal", "infrastructure", "streetsweeper"],
+                "commons": [
+                    "memory",
+                    "museum",
+                    "locksmith",
+                    "postal",
+                    "infrastructure",
+                    "streetsweeper",
+                ],
             },
             "buildings": [
                 "controltower",

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+
 """
 Postal Grid Bridge — Subscribe to Grid events and route to output channels.
 
@@ -50,6 +51,7 @@ class PostalGridBridge:
         # Lazy import Grid
         try:
             from controltower.grid import get_grid
+
             self._grid = get_grid()
             logger.info("Grid connection established")
         except ImportError as e:
@@ -62,6 +64,7 @@ class PostalGridBridge:
         # Lazy import Postal components
         try:
             from postal.slack_channel import SlackChannel
+
             self._slack = SlackChannel()
             logger.info("Slack channel loaded")
         except ImportError as e:
@@ -89,7 +92,9 @@ class PostalGridBridge:
             self._grid.subscribe("radar.remediation.executed", self._on_radar_remediation)
 
             # Infrastructure deployments (notify on completion)
-            self._grid.subscribe("infrastructure.deployment.completed", self._on_deployment_completed)
+            self._grid.subscribe(
+                "infrastructure.deployment.completed", self._on_deployment_completed
+            )
 
             self._subscribed = True
             logger.info("Successfully subscribed to Grid topics")
@@ -248,10 +253,7 @@ class PostalGridBridge:
             ticket_id = data.get("ticket_id", "")
             retry_count = data.get("retry_count", 0)
 
-            message = (
-                f"🔧 Radar auto-remediation executed\n"
-                f"Type: {remediation_type}\n"
-            )
+            message = f"🔧 Radar auto-remediation executed\nType: {remediation_type}\n"
 
             if original_id:
                 message += f"Original: {original_id}\n"
@@ -404,11 +406,7 @@ def main():
         bridge = get_bridge()
         if bridge.connect():
             print("Bridge connected. Sending test notification...")
-            bridge._route_notification(
-                "test",
-                "Test notification from Postal Grid Bridge",
-                "info"
-            )
+            bridge._route_notification("test", "Test notification from Postal Grid Bridge", "info")
             print("Test notification sent")
         else:
             print("Failed to connect bridge")

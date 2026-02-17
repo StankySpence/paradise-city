@@ -17,7 +17,6 @@ USAGE:
 import argparse
 import json
 import sys
-from datetime import datetime
 
 
 def main():
@@ -53,12 +52,8 @@ Examples:
         choices=["quick", "standard", "deep", "forensic"],
         help="Sweep level (default: standard)",
     )
-    sweep_parser.add_argument(
-        "--json", action="store_true", help="Output as JSON"
-    )
-    sweep_parser.add_argument(
-        "--fix", action="store_true", help="Attempt to fix detected issues"
-    )
+    sweep_parser.add_argument("--json", action="store_true", help="Output as JSON")
+    sweep_parser.add_argument("--fix", action="store_true", help="Attempt to fix detected issues")
     sweep_parser.add_argument(
         "--force", action="store_true", help="Force fix even destructive actions"
     )
@@ -72,38 +67,32 @@ Examples:
         "--force", action="store_true", help="Proceed with destructive actions without confirmation"
     )
     fix_parser.add_argument(
-        "--check", "-c", action="append", dest="checks",
-        help="Only fix specific check(s): buildings, state_files, budget, orphans"
+        "--check",
+        "-c",
+        action="append",
+        dest="checks",
+        help="Only fix specific check(s): buildings, state_files, budget, orphans",
     )
-    fix_parser.add_argument(
-        "--json", action="store_true", help="Output as JSON"
-    )
+    fix_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # plan command
     plan_parser = subparsers.add_parser("plan", help="Show remediation plan")
     plan_parser.add_argument(
-        "--check", "-c", action="append", dest="checks",
-        help="Only show plan for specific check(s)"
+        "--check", "-c", action="append", dest="checks", help="Only show plan for specific check(s)"
     )
-    plan_parser.add_argument(
-        "--json", action="store_true", help="Output as JSON"
-    )
+    plan_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # status command
     status_parser = subparsers.add_parser("status", help="Show sweeper status")
-    status_parser.add_argument(
-        "--json", action="store_true", help="Output as JSON"
-    )
+    status_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # latest command
     latest_parser = subparsers.add_parser("latest", help="Show latest report")
-    latest_parser.add_argument(
-        "--json", action="store_true", help="Output as JSON"
-    )
+    latest_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     args = parser.parse_args()
 
-    from .sweeper import Sweeper, CheckStatus
+    from .sweeper import Sweeper
 
     sweeper = Sweeper()
 
@@ -135,7 +124,7 @@ Examples:
             )
 
         # If --fix was specified, attempt remediation
-        if args.fix and (summary['warning'] > 0 or summary['failed'] > 0):
+        if args.fix and (summary["warning"] > 0 or summary["failed"] > 0):
             print()
             _print_header("Attempting Remediation")
 
@@ -185,7 +174,9 @@ Examples:
         if args.json:
             print(json.dumps(remediation_report.to_dict(), indent=2))
         else:
-            _print_header("Remediation Report" if not args.dry_run else "Remediation Plan (Dry Run)")
+            _print_header(
+                "Remediation Report" if not args.dry_run else "Remediation Plan (Dry Run)"
+            )
             _print_remediation_report(remediation_report)
 
     elif args.command == "plan":
@@ -257,10 +248,11 @@ def _print_header(text: str) -> None:
 def _status_icon(status: "CheckStatus") -> str:
     """Get icon for check status."""
     from .sweeper import CheckStatus
+
     icons = {
-        CheckStatus.PASSED: "\033[32m✓\033[0m",   # Green check
+        CheckStatus.PASSED: "\033[32m✓\033[0m",  # Green check
         CheckStatus.WARNING: "\033[33m!\033[0m",  # Yellow warning
-        CheckStatus.FAILED: "\033[31m✗\033[0m",   # Red X
+        CheckStatus.FAILED: "\033[31m✗\033[0m",  # Red X
         CheckStatus.SKIPPED: "\033[90m-\033[0m",  # Gray dash
     }
     return icons.get(status, "?")
@@ -269,10 +261,10 @@ def _status_icon(status: "CheckStatus") -> str:
 def _health_color(health: str) -> str:
     """Get ANSI color code for health status."""
     colors = {
-        "healthy": "\033[32m",   # Green
+        "healthy": "\033[32m",  # Green
         "degraded": "\033[33m",  # Yellow
         "critical": "\033[31m",  # Red
-        "unknown": "\033[90m",   # Gray
+        "unknown": "\033[90m",  # Gray
     }
     return colors.get(health, "")
 
@@ -295,10 +287,10 @@ def _print_remediation_report(report) -> None:
     for result in report.results:
         # Status icon
         status_icons = {
-            RemediationStatus.SUCCESS: "\033[32m+\033[0m",      # Green +
-            RemediationStatus.PARTIAL: "\033[33m~\033[0m",      # Yellow ~
-            RemediationStatus.FAILED: "\033[31m-\033[0m",       # Red -
-            RemediationStatus.SKIPPED: "\033[90m.\033[0m",      # Gray .
+            RemediationStatus.SUCCESS: "\033[32m+\033[0m",  # Green +
+            RemediationStatus.PARTIAL: "\033[33m~\033[0m",  # Yellow ~
+            RemediationStatus.FAILED: "\033[31m-\033[0m",  # Red -
+            RemediationStatus.SKIPPED: "\033[90m.\033[0m",  # Gray .
             RemediationStatus.NOT_APPLICABLE: "\033[90m-\033[0m",  # Gray -
         }
         icon = status_icons.get(result.status, "?")

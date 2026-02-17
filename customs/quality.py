@@ -7,12 +7,11 @@ Checks output against quality thresholds and recommends escalation when needed.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Optional
-import re
-
 
 # Module-level quality log for tracking trends
 _quality_log: list[dict] = []
@@ -20,16 +19,18 @@ _quality_log: list[dict] = []
 
 class QualityDimension(Enum):
     """Dimensions of quality assessment."""
+
     COMPLETENESS = "completeness"  # Did it answer the question?
-    ACCURACY = "accuracy"          # Is the answer correct?
-    CLARITY = "clarity"            # Is it clear and well-structured?
-    RELEVANCE = "relevance"        # Is it relevant to the task?
-    FORMAT = "format"              # Does it follow expected format?
+    ACCURACY = "accuracy"  # Is the answer correct?
+    CLARITY = "clarity"  # Is it clear and well-structured?
+    RELEVANCE = "relevance"  # Is it relevant to the task?
+    FORMAT = "format"  # Does it follow expected format?
 
 
 @dataclass
 class QualityResult:
     """Result of quality assessment."""
+
     score: float  # 0.0 to 1.0
     passed: bool
     dimensions: dict[str, float]
@@ -161,6 +162,7 @@ class QualityChecker:
         if expected_format == "json":
             try:
                 import json
+
                 json.loads(output_stripped)
                 return 1.0
             except json.JSONDecodeError:
@@ -287,9 +289,9 @@ def get_quality_trends(
 
     # Filter records by time window and building
     filtered = [
-        r for r in _quality_log
-        if r["timestamp"] >= cutoff
-        and (building is None or r.get("building") == building)
+        r
+        for r in _quality_log
+        if r["timestamp"] >= cutoff and (building is None or r.get("building") == building)
     ]
 
     if not filtered:
@@ -324,10 +326,7 @@ def should_escalate_tier(building: str) -> bool:
         True if escalation recommended, False otherwise
     """
     # Get last 10 requests for this building
-    building_records = [
-        r for r in _quality_log
-        if r.get("building") == building
-    ]
+    building_records = [r for r in _quality_log if r.get("building") == building]
 
     # Take last 10
     recent = building_records[-10:] if len(building_records) >= 10 else building_records

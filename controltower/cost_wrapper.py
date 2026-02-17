@@ -21,14 +21,14 @@ Usage:
         tracker.record_actual(0.03)  # Record actual cost
 """
 
+import logging
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import wraps
 from typing import Callable, Optional
-import logging
 
-from .governor import get_governor, reset_governor
-from .registry import get_registry, reset_registry
+from .governor import get_governor
+from .registry import get_registry
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class CostTracker:
     """Tracks cost for a single operation."""
+
     building: str
     work_id: str
     estimated_cost: float
@@ -57,11 +58,13 @@ class CostTracker:
 
 class CostNotApprovedError(Exception):
     """Raised when cost request is not approved by Governor."""
+
     pass
 
 
 class ConflictDetectedError(Exception):
     """Raised when conflicting work is already in progress."""
+
     pass
 
 
@@ -177,6 +180,7 @@ def with_governor(
             # do work
             return result
     """
+
     def decorator(func: Callable):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -189,7 +193,9 @@ def with_governor(
             ) as tracker:
                 result = func(*args, **kwargs)
                 return result
+
         return wrapper
+
     return decorator
 
 

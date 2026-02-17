@@ -27,10 +27,10 @@ from typing import Optional
 
 
 class ModeTier(Enum):
-    BASIC = 1        # Unlocked by default
+    BASIC = 1  # Unlocked by default
     INTERMEDIATE = 2  # Unlock at 5 uses of prereq
-    ADVANCED = 3     # Unlock at 10 uses + 80% success
-    EXPERT = 4       # Unlock at 20 uses + 90% success
+    ADVANCED = 3  # Unlock at 10 uses + 80% success
+    EXPERT = 4  # Unlock at 20 uses + 90% success
 
 
 @dataclass
@@ -148,10 +148,13 @@ class SkillTree:
             # Initialize BASIC tier modes as unlocked
             for mode in self.modes_data.get("modes", []):
                 if mode.get("tier") == 1:
-                    conn.execute("""
+                    conn.execute(
+                        """
                         INSERT OR IGNORE INTO mode_state (mode_id, unlocked, unlock_reason, unlock_date)
                         VALUES (?, TRUE, 'basic_tier', datetime('now'))
-                    """, (mode["id"],))
+                    """,
+                        (mode["id"],),
+                    )
 
     def _load_state(self):
         """Load mode state from database."""
@@ -173,7 +176,9 @@ class SkillTree:
 
         # Load higher tier modes from skill_tree.json
         for cluster_id, cluster_data in self.tree_data.get("clusters", {}).items():
-            for path_mode in cluster_data.get("progression", []) + cluster_data.get("alt_paths", []):
+            for path_mode in cluster_data.get("progression", []) + cluster_data.get(
+                "alt_paths", []
+            ):
                 mode_id = path_mode.get("mode_id")
                 if mode_id and mode_id not in self.modes:
                     # Check for definition in mode_definitions
@@ -246,33 +251,45 @@ class SkillTree:
 
         with sqlite3.connect(self.db_path) as conn:
             # Ensure mode_state exists
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT OR IGNORE INTO mode_state (mode_id, unlocked, usage_count, success_count)
                 VALUES (?, ?, 0, 0)
-            """, (mode_id, mode.unlocked))
+            """,
+                (mode_id, mode.unlocked),
+            )
 
             # Update usage counts
             if success:
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE mode_state
                     SET usage_count = usage_count + 1,
                         success_count = success_count + 1,
                         last_used = datetime('now')
                     WHERE mode_id = ?
-                """, (mode_id,))
+                """,
+                    (mode_id,),
+                )
             else:
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE mode_state
                     SET usage_count = usage_count + 1,
                         last_used = datetime('now')
                     WHERE mode_id = ?
-                """, (mode_id,))
+                """,
+                    (mode_id,),
+                )
 
             # Log usage
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO mode_usage (mode_id, success, task_description)
                 VALUES (?, ?, ?)
-            """, (mode_id, success, task_description))
+            """,
+                (mode_id, success, task_description),
+            )
 
         # Update in-memory state
         mode.usage_count += 1
@@ -359,18 +376,24 @@ class SkillTree:
             return False
 
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO mode_state (mode_id, unlocked, unlock_reason, unlock_date)
                 VALUES (?, TRUE, ?, datetime('now'))
                 ON CONFLICT(mode_id) DO UPDATE SET
                     unlocked = TRUE,
                     unlock_reason = excluded.unlock_reason,
                     unlock_date = excluded.unlock_date
-            """, (mode_id, reason))
+            """,
+                (mode_id, reason),
+            )
 
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO unlock_log (mode_id, reason) VALUES (?, ?)
-            """, (mode_id, reason))
+            """,
+                (mode_id, reason),
+            )
 
         mode.unlocked = True
         return True
@@ -394,26 +417,30 @@ class SkillTree:
             for path_mode in cluster_info.get("progression", []):
                 mode_id = path_mode.get("mode_id")
                 mode = self.get_mode(mode_id) if mode_id else None
-                cluster_tree["progression"].append({
-                    "tier": path_mode["tier"],
-                    "mode_id": mode_id,
-                    "name": path_mode["name"],
-                    "unlocked": mode.unlocked if mode else False,
-                    "usage_count": mode.usage_count if mode else 0,
-                    "success_rate": mode.success_rate if mode else 0,
-                    "type": path_mode.get("type"),
-                })
+                cluster_tree["progression"].append(
+                    {
+                        "tier": path_mode["tier"],
+                        "mode_id": mode_id,
+                        "name": path_mode["name"],
+                        "unlocked": mode.unlocked if mode else False,
+                        "usage_count": mode.usage_count if mode else 0,
+                        "success_rate": mode.success_rate if mode else 0,
+                        "type": path_mode.get("type"),
+                    }
+                )
 
             for alt_mode in cluster_info.get("alt_paths", []):
                 mode_id = alt_mode.get("mode_id")
                 mode = self.get_mode(mode_id) if mode_id else None
-                cluster_tree["alt_paths"].append({
-                    "tier": alt_mode["tier"],
-                    "mode_id": mode_id,
-                    "name": alt_mode["name"],
-                    "unlocked": mode.unlocked if mode else False,
-                    "usage_count": mode.usage_count if mode else 0,
-                })
+                cluster_tree["alt_paths"].append(
+                    {
+                        "tier": alt_mode["tier"],
+                        "mode_id": mode_id,
+                        "name": alt_mode["name"],
+                        "unlocked": mode.unlocked if mode else False,
+                        "usage_count": mode.usage_count if mode else 0,
+                    }
+                )
 
             result[cluster_id] = cluster_tree
 
@@ -451,7 +478,9 @@ class SkillTree:
             "percentage": round(unlocked / total * 100, 1) if total > 0 else 0,
             "total_uses": total_uses,
             "total_successes": total_successes,
-            "overall_success_rate": round(total_successes / total_uses * 100, 1) if total_uses > 0 else 0,
+            "overall_success_rate": round(total_successes / total_uses * 100, 1)
+            if total_uses > 0
+            else 0,
             "by_tier": by_tier,
             "by_cluster": by_cluster,
         }
@@ -466,10 +495,10 @@ def print_ascii_tree(tree_data: dict, cluster: str = None):
     tier_labels = {1: "BASIC", 2: "INTERMEDIATE", 3: "ADVANCED", 4: "EXPERT"}
 
     for cluster_id, cluster_info in tree_data.items():
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"  {cluster_info['name'].upper()}")
         print(f"  {cluster_info['description']}")
-        print('='*60)
+        print("=" * 60)
 
         # Main progression
         print("\nMain Progression:")
@@ -511,7 +540,9 @@ def main():
     # suggest command
     suggest_parser = subparsers.add_parser("suggest", help="Suggest modes for a task")
     suggest_parser.add_argument("--task", required=True, help="Task description")
-    suggest_parser.add_argument("--max-tier", type=int, choices=[1, 2, 3, 4], help="Max tier to suggest")
+    suggest_parser.add_argument(
+        "--max-tier", type=int, choices=[1, 2, 3, 4], help="Max tier to suggest"
+    )
 
     # mode command
     mode_parser = subparsers.add_parser("mode", help="Show mode details")
@@ -570,12 +601,16 @@ def main():
             print(f"Cluster: {mode.cluster}")
             print(f"Tier: {mode.tier.name} (T{mode.tier.value})")
             print(f"Status: {'UNLOCKED' if mode.unlocked else 'LOCKED'}")
-            print(f"Usage: {mode.usage_count} uses, {mode.success_count} successes ({mode.success_rate:.0%})")
+            print(
+                f"Usage: {mode.usage_count} uses, {mode.success_count} successes ({mode.success_rate:.0%})"
+            )
             print(f"\nDescription: {mode.description}")
             print(f"\nPreamble:\n{mode.preamble}")
             if mode.prerequisites:
                 prereqs = [skill_tree.get_mode(p) for p in mode.prerequisites]
-                prereq_names = [p.name if p else f"Mode {pid}" for pid, p in zip(mode.prerequisites, prereqs)]
+                prereq_names = [
+                    p.name if p else f"Mode {pid}" for pid, p in zip(mode.prerequisites, prereqs)
+                ]
                 print(f"\nPrerequisites: {', '.join(prereq_names)}")
             print(f"\nKeywords: {', '.join(mode.keywords)}")
         else:
@@ -605,7 +640,9 @@ def main():
 
     elif args.command == "progress":
         progress = skill_tree.progress()
-        print(f"\nImmigration Skill Tree Progress: {progress['unlocked']}/{progress['total_modes']} ({progress['percentage']}%)")
+        print(
+            f"\nImmigration Skill Tree Progress: {progress['unlocked']}/{progress['total_modes']} ({progress['percentage']}%)"
+        )
         print("=" * 50)
         print(f"Total uses: {progress['total_uses']}")
         print(f"Overall success rate: {progress['overall_success_rate']}%")
@@ -634,7 +671,9 @@ def main():
             print("-" * 70)
             for mode in sorted(modes, key=lambda m: (m.cluster, m.tier.value, m.id)):
                 status = "UNLOCKED" if mode.unlocked else "LOCKED"
-                print(f"{mode.id:4}  {status:8}  {mode.tier.name:12}  {mode.cluster:12}  {mode.name}")
+                print(
+                    f"{mode.id:4}  {status:8}  {mode.tier.name:12}  {mode.cluster:12}  {mode.name}"
+                )
         else:
             print("No modes match the filter criteria")
 

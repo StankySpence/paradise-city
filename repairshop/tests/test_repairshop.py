@@ -6,22 +6,19 @@ error diagnosis and fix recommendations.
 """
 
 import json
-import tempfile
-from datetime import datetime, timedelta
+import sys
+from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 import pytest
 
-import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from repairshop import (
-    DiagnosticEngine,
-    DiagnosticCase,
     CaseStatus,
+    DiagnosticCase,
+    DiagnosticEngine,
 )
-
 
 # =============================================================================
 # DiagnosticCase Tests
@@ -41,7 +38,7 @@ class TestDiagnosticCase:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         assert case.id == "CASE-001"
         assert case.ticket_id == "TKT-001"
         assert case.error_type == "AssertionError"
@@ -63,7 +60,7 @@ class TestDiagnosticCase:
             matched_patterns=["null_reference"],
             applied_modes=["41", "39"],
         )
-        
+
         assert case.stack_trace == "Traceback..."
         assert case.diagnosis == "Null reference"
         assert case.severity == "high"
@@ -80,9 +77,9 @@ class TestDiagnosticCase:
             stack_trace=None,
             status=CaseStatus.FIX_READY,
         )
-        
+
         result = case.to_dict()
-        
+
         assert isinstance(result, dict)
         assert result["id"] == "CASE-003"
         assert result["status"] == "fix_ready"
@@ -99,10 +96,10 @@ class TestDiagnosticCase:
             status=CaseStatus.RESOLVED,
             resolved_at=datetime.now(),
         )
-        
+
         result = case.to_dict()
         json_str = json.dumps(result)
-        
+
         assert isinstance(json_str, str)
         parsed = json.loads(json_str)
         assert parsed["id"] == "CASE-004"
@@ -118,9 +115,9 @@ class TestDiagnosticCase:
             "status": "intake",
             "created_at": datetime.now().isoformat(),
         }
-        
+
         case = DiagnosticCase.from_dict(data)
-        
+
         assert case.id == "CASE-005"
         assert case.status == CaseStatus.INTAKE
 
@@ -177,10 +174,10 @@ class TestDiagnosticEngine:
             error_message="AssertionError: expected 5, got 4",
             error_type="AssertionError",
         )
-        
+
         assert case_id is not None
         assert case_id.startswith("CASE-")
-        
+
         # Case should be saved
         case = engine.status(case_id)
         assert case is not None
@@ -194,7 +191,7 @@ class TestDiagnosticEngine:
             error_type="TypeError",
             stack_trace="Traceback (most recent call last):\n  File...",
         )
-        
+
         case = engine.status(case_id)
         assert case.stack_trace is not None
         assert "Traceback" in case.stack_trace
@@ -206,7 +203,7 @@ class TestDiagnosticEngine:
             error_message="AssertionError: expected True, got False",
             error_type="AssertionError",
         )
-        
+
         case = engine.status(case_id)
         # Should have matched assertion pattern
         assert len(case.matched_patterns) >= 0  # May or may not match depending on config
@@ -230,9 +227,9 @@ class TestDiagnose:
             ticket_id="TKT-001",
             error_message="Test error",
         )
-        
+
         case = engine.diagnose(case_id)
-        
+
         assert case.status == CaseStatus.DIAGNOSING
 
     def test_diagnose_generates_diagnosis(self, engine):
@@ -242,9 +239,9 @@ class TestDiagnose:
             error_message="AssertionError: expected 5, got 4",
             error_type="AssertionError",
         )
-        
+
         case = engine.diagnose(case_id)
-        
+
         assert case.diagnosis is not None
         assert len(case.diagnosis) > 0
         assert "AssertionError" in case.diagnosis
@@ -260,14 +257,14 @@ class TestDiagnose:
             ticket_id="TKT-003",
             error_message="Test error",
         )
-        
+
         # Diagnose and get fix
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
-        
+
         # Verify success to move to RESOLVED
         engine.verify(case_id, True)
-        
+
         # Now diagnose should fail
         with pytest.raises(ValueError, match="not available"):
             engine.diagnose(case_id)
@@ -293,9 +290,9 @@ class TestRecommendFix:
             error_type="AssertionError",
         )
         engine.diagnose(case_id)
-        
+
         recommendation = engine.recommend_fix(case_id)
-        
+
         assert recommendation is not None
         assert len(recommendation) > 0
 
@@ -308,7 +305,7 @@ class TestRecommendFix:
         )
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
-        
+
         case = engine.status(case_id)
         assert case.status == CaseStatus.FIX_READY
 
@@ -318,7 +315,7 @@ class TestRecommendFix:
             ticket_id="TKT-003",
             error_message="Test error",
         )
-        
+
         with pytest.raises(ValueError, match="must be diagnosed"):
             engine.recommend_fix(case_id)
 
@@ -343,9 +340,9 @@ class TestVerify:
         )
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
-        
+
         status = engine.verify(case_id, True)
-        
+
         assert status == CaseStatus.RESOLVED
         case = engine.status(case_id)
         assert case.resolved_at is not None
@@ -358,9 +355,9 @@ class TestVerify:
         )
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
-        
+
         engine.verify(case_id, False)
-        
+
         case = engine.status(case_id)
         assert case.retry_count == 1
         assert case.status == CaseStatus.DIAGNOSING
@@ -371,7 +368,7 @@ class TestVerify:
             ticket_id="TKT-003",
             error_message="Test error",
         )
-        
+
         # Exhaust retries
         for _ in range(3):  # max_retries is 2, so 3rd failure escalates
             engine.diagnose(case_id)
@@ -379,7 +376,7 @@ class TestVerify:
             status = engine.verify(case_id, False)
             if status == CaseStatus.ESCALATED:
                 break
-        
+
         case = engine.status(case_id)
         assert case.status == CaseStatus.ESCALATED
         assert "Auto-escalated" in case.escalation_reason
@@ -403,9 +400,9 @@ class TestEscalate:
             ticket_id="TKT-001",
             error_message="Complex error",
         )
-        
+
         engine.escalate(case_id, "Too complex for automation")
-        
+
         case = engine.status(case_id)
         assert case.status == CaseStatus.ESCALATED
         assert case.escalation_reason == "Too complex for automation"
@@ -439,9 +436,9 @@ class TestActiveCases:
             ticket_id="TKT-001",
             error_message="Test error",
         )
-        
+
         active = engine.active_cases(force_refresh=True)
-        
+
         assert any(c.id == case_id for c in active)
 
     def test_active_cases_excludes_resolved(self, engine):
@@ -453,20 +450,20 @@ class TestActiveCases:
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
         engine.verify(case_id, True)  # Resolve
-        
+
         active = engine.active_cases(force_refresh=True)
-        
+
         assert not any(c.id == case_id for c in active)
 
     def test_active_cases_caching(self, engine):
         """active_cases() should use caching."""
         engine.intake(ticket_id="TKT-001", error_message="Test")
-        
+
         # First call
         result1 = engine.active_cases()
         # Second call (should use cache)
         result2 = engine.active_cases()
-        
+
         assert len(result1) == len(result2)
 
 
@@ -485,7 +482,7 @@ class TestMetrics:
     def test_metrics_returns_dict(self, engine):
         """metrics() should return dict with expected keys."""
         result = engine.metrics()
-        
+
         assert isinstance(result, dict)
         assert "active" in result
         assert "completed" in result
@@ -496,9 +493,9 @@ class TestMetrics:
         """metrics() should count active cases."""
         engine.intake(ticket_id="TKT-001", error_message="Error 1")
         engine.intake(ticket_id="TKT-002", error_message="Error 2")
-        
+
         result = engine.metrics()
-        
+
         assert result["active"]["intake"] == 2
 
     def test_metrics_resolution_rate(self, engine):
@@ -508,9 +505,9 @@ class TestMetrics:
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
         engine.verify(case_id, True)
-        
+
         result = engine.metrics()
-        
+
         assert result["completed"]["resolved"] == 1
         assert result["resolution_rate"] == 1.0
 
@@ -530,7 +527,7 @@ class TestRotateCases:
     def test_rotate_returns_counts(self, engine):
         """rotate_cases() should return archived and error counts."""
         archived, errors = engine.rotate_cases(max_age_days=30)
-        
+
         assert isinstance(archived, int)
         assert isinstance(errors, int)
         assert archived >= 0
@@ -552,10 +549,9 @@ class TestErrorPatternMatching:
     def test_match_assertion_error(self, engine):
         """Should match assertion error patterns."""
         patterns, modes, severity = engine._match_error_patterns(
-            "expected 5, got 4",
-            "AssertionError"
+            "expected 5, got 4", "AssertionError"
         )
-        
+
         # Should return lists
         assert isinstance(patterns, list)
         assert isinstance(modes, list)
@@ -564,10 +560,9 @@ class TestErrorPatternMatching:
     def test_match_type_error(self, engine):
         """Should match type error patterns."""
         patterns, modes, severity = engine._match_error_patterns(
-            "NoneType has no attribute 'foo'",
-            "TypeError"
+            "NoneType has no attribute 'foo'", "TypeError"
         )
-        
+
         assert isinstance(patterns, list)
         assert isinstance(modes, list)
 
@@ -593,22 +588,22 @@ class TestIntegration:
             error_type="AssertionError",
         )
         assert case_id is not None
-        
+
         # Diagnose
         case = engine.diagnose(case_id)
         assert case.status == CaseStatus.DIAGNOSING
         assert case.diagnosis is not None
-        
+
         # Get fix recommendation
         fix = engine.recommend_fix(case_id)
         assert fix is not None
         case = engine.status(case_id)
         assert case.status == CaseStatus.FIX_READY
-        
+
         # Verify success
         status = engine.verify(case_id, True)
         assert status == CaseStatus.RESOLVED
-        
+
         # Check metrics
         metrics = engine.metrics()
         assert metrics["completed"]["resolved"] >= 1
@@ -619,13 +614,13 @@ class TestIntegration:
             ticket_id="TKT-INT-002",
             error_message="Complex error",
         )
-        
+
         engine.diagnose(case_id)
         engine.escalate(case_id, "Requires human review")
-        
+
         case = engine.status(case_id)
         assert case.status == CaseStatus.ESCALATED
-        
+
         # Should not be in active cases
         active = engine.active_cases(force_refresh=True)
         assert not any(c.id == case_id for c in active)
@@ -658,7 +653,7 @@ class TestEdgeCases:
             error_message="",
             error_type="UnknownError",
         )
-        
+
         assert case_id is not None
         case = engine.status(case_id)
         assert case.error_message == ""
@@ -670,7 +665,7 @@ class TestEdgeCases:
             ticket_id="TKT-EDGE-002",
             error_message=long_message,
         )
-        
+
         case = engine.status(case_id)
         assert len(case.error_message) == len(long_message)
 
@@ -681,7 +676,7 @@ class TestEdgeCases:
             ticket_id="TKT-EDGE-003",
             error_message=special_message,
         )
-        
+
         case = engine.status(case_id)
         assert case.error_message == special_message
 
@@ -692,7 +687,7 @@ class TestEdgeCases:
             ticket_id="TKT-EDGE-004",
             error_message=unicode_message,
         )
-        
+
         case = engine.status(case_id)
         assert case.error_message == unicode_message
 
@@ -703,7 +698,7 @@ class TestEdgeCases:
             ticket_id="TKT-EDGE-005",
             error_message=multiline,
         )
-        
+
         case = engine.status(case_id)
         assert "\n" in case.error_message
 
@@ -714,7 +709,7 @@ class TestEdgeCases:
             error_message="Test error",
             stack_trace=None,
         )
-        
+
         case = engine.status(case_id)
         assert case.stack_trace is None
 
@@ -725,7 +720,7 @@ class TestEdgeCases:
             error_message="Test error",
             stack_trace="",
         )
-        
+
         case = engine.status(case_id)
         assert case.stack_trace == ""
 
@@ -735,10 +730,10 @@ class TestEdgeCases:
             ticket_id="TKT-EDGE-008",
             error_message="Test error",
         )
-        
+
         case1 = engine.diagnose(case_id)
         case2 = engine.diagnose(case_id)  # Should not raise
-        
+
         assert case1.id == case2.id
         assert case2.status == CaseStatus.DIAGNOSING
 
@@ -751,7 +746,7 @@ class TestEdgeCases:
                 error_message=f"Error {i}",
             )
             ids.add(case_id)
-        
+
         assert len(ids) == 100  # All unique
 
     def test_case_with_all_error_types(self, engine):
@@ -774,7 +769,7 @@ class TestEdgeCases:
             "MemoryError",
             "ZeroDivisionError",
         ]
-        
+
         for error_type in error_types:
             case_id = engine.intake(
                 ticket_id=f"TKT-{error_type}",
@@ -804,7 +799,7 @@ class TestEdgeCases:
         # Create a corrupted file
         corrupted_file = engine.intake_dir / "CASE-CORRUPT.json"
         corrupted_file.write_text("{ invalid json }")
-        
+
         # active_cases should not crash
         active = engine.active_cases(force_refresh=True)
         assert isinstance(active, list)
@@ -815,7 +810,7 @@ class TestEdgeCases:
             ticket_id="",
             error_message="Test error",
         )
-        
+
         case = engine.status(case_id)
         assert case.ticket_id == ""
 
@@ -825,14 +820,14 @@ class TestEdgeCases:
             ticket_id="TKT-WHITESPACE",
             error_message="   \t\n   ",
         )
-        
+
         case = engine.status(case_id)
         assert case.error_message == "   \t\n   "
 
     def test_rapid_status_transitions(self, engine):
         """Should handle rapid status transitions."""
         case_id = engine.intake(ticket_id="TKT-RAPID", error_message="Test")
-        
+
         # Rapid transitions
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
@@ -840,14 +835,14 @@ class TestEdgeCases:
         engine.diagnose(case_id)
         engine.recommend_fix(case_id)
         engine.verify(case_id, True)  # Resolved
-        
+
         case = engine.status(case_id)
         assert case.status == CaseStatus.RESOLVED
 
     def test_metrics_with_no_cases(self, engine):
         """metrics() should work with no cases."""
         result = engine.metrics()
-        
+
         assert result["active"]["intake"] == 0
         assert result["completed"]["resolved"] == 0
         assert result["resolution_rate"] == 0.0
@@ -855,7 +850,7 @@ class TestEdgeCases:
     def test_rotate_with_no_old_cases(self, engine):
         """rotate_cases() should work with no old cases."""
         archived, errors = engine.rotate_cases(max_age_days=0)
-        
+
         assert archived == 0
         assert errors == 0
 
@@ -869,8 +864,8 @@ class TestEdgeCases:
             stack_trace=None,
             status=CaseStatus.DIAGNOSING,
         )
-        
+
         analysis = engine._generate_analysis(case)
-        
+
         assert isinstance(analysis, str)
         assert len(analysis) > 0

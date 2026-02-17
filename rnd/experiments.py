@@ -40,16 +40,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import secrets
-import subprocess
 import sys
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 # =============================================================================
 # GOVERNOR INTEGRATION - Lazy Imports for Cost Tracking
@@ -65,6 +63,7 @@ def get_governor():
     if _governor is None:
         try:
             from controltower.governor import get_governor as _get_gov
+
             _governor = _get_gov()
         except ImportError:
             _governor = None
@@ -77,6 +76,7 @@ def get_work_registry():
     if _work_registry is None:
         try:
             from controltower.registry import get_registry
+
             _work_registry = get_registry()
         except ImportError:
             _work_registry = None
@@ -120,9 +120,7 @@ class Experiment:
             "iterations": self.iterations,
             "artifact": self.artifact,
             "created_at": self.created_at.isoformat(),
-            "completed_at": self.completed_at.isoformat()
-            if self.completed_at
-            else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "failure_reason": self.failure_reason,
         }
 
@@ -139,9 +137,7 @@ class Experiment:
             artifact=data.get("artifact"),
             created_at=datetime.fromisoformat(data["created_at"]),
             completed_at=(
-                datetime.fromisoformat(data["completed_at"])
-                if data.get("completed_at")
-                else None
+                datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None
             ),
             failure_reason=data.get("failure_reason"),
         )
@@ -466,9 +462,7 @@ class Lab:
                 "artifact": exp.artifact,
                 "iterations": len(exp.iterations),
                 "created_at": exp.created_at.isoformat(),
-                "completed_at": exp.completed_at.isoformat()
-                if exp.completed_at
-                else None,
+                "completed_at": exp.completed_at.isoformat() if exp.completed_at else None,
             }
 
             context = {
@@ -590,14 +584,10 @@ class Lab:
                         }
                     )
                 except (json.JSONDecodeError, KeyError) as e:
-                    print(
-                        f"Warning: Could not load artifact {path}: {e}", file=sys.stderr
-                    )
+                    print(f"Warning: Could not load artifact {path}: {e}", file=sys.stderr)
 
         # Sort by completed_at (newest first)
-        artifacts.sort(
-            key=lambda a: a.get("completed_at") or a["created_at"], reverse=True
-        )
+        artifacts.sort(key=lambda a: a.get("completed_at") or a["created_at"], reverse=True)
         return artifacts
 
     def failed(self) -> list[Experiment]:
@@ -689,16 +679,18 @@ class Lab:
                         for pattern, desc in patterns:
                             match = re.search(pattern, line, re.IGNORECASE)
                             if match:
-                                improvements.append(Improvement(
-                                    id=self._generate_improvement_id(),
-                                    project=project_path.name,
-                                    improvement_type=ImprovementType.CODE_SMELL,
-                                    severity="P3",
-                                    title=f"{desc} found",
-                                    description=match.group(1).strip()[:100],
-                                    file_path=str(filepath.relative_to(project_path)),
-                                    line_number=line_num,
-                                ))
+                                improvements.append(
+                                    Improvement(
+                                        id=self._generate_improvement_id(),
+                                        project=project_path.name,
+                                        improvement_type=ImprovementType.CODE_SMELL,
+                                        severity="P3",
+                                        title=f"{desc} found",
+                                        description=match.group(1).strip()[:100],
+                                        file_path=str(filepath.relative_to(project_path)),
+                                        line_number=line_num,
+                                    )
+                                )
                 except (OSError, UnicodeDecodeError):
                     continue
 
@@ -718,20 +710,24 @@ class Lab:
         has_tests = any(d.exists() for d in test_indicators)
 
         # Also check for test files
-        test_files = list(project_path.rglob("*.test.*")) + \
-                     list(project_path.rglob("*.spec.*")) + \
-                     list(project_path.rglob("test_*.py"))
+        test_files = (
+            list(project_path.rglob("*.test.*"))
+            + list(project_path.rglob("*.spec.*"))
+            + list(project_path.rglob("test_*.py"))
+        )
 
         if not has_tests and not test_files:
-            improvements.append(Improvement(
-                id=self._generate_improvement_id(),
-                project=project_path.name,
-                improvement_type=ImprovementType.MISSING_TESTS,
-                severity="P2",
-                title="No test files found",
-                description="Project has no tests/ directory or test files. Add tests for reliability.",
-                suggested_fix="Create tests/ directory and add unit tests for core functionality.",
-            ))
+            improvements.append(
+                Improvement(
+                    id=self._generate_improvement_id(),
+                    project=project_path.name,
+                    improvement_type=ImprovementType.MISSING_TESTS,
+                    severity="P2",
+                    title="No test files found",
+                    description="Project has no tests/ directory or test files. Add tests for reliability.",
+                    suggested_fix="Create tests/ directory and add unit tests for core functionality.",
+                )
+            )
 
         return improvements
 
@@ -754,16 +750,18 @@ class Lab:
                     for line_num, line in enumerate(content.split("\n"), 1):
                         for pattern, desc in patterns:
                             if re.search(pattern, line, re.IGNORECASE):
-                                improvements.append(Improvement(
-                                    id=self._generate_improvement_id(),
-                                    project=project_path.name,
-                                    improvement_type=ImprovementType.INCOMPLETE,
-                                    severity="P2",
-                                    title=desc,
-                                    description=f"Found incomplete code: {line.strip()[:80]}",
-                                    file_path=str(filepath.relative_to(project_path)),
-                                    line_number=line_num,
-                                ))
+                                improvements.append(
+                                    Improvement(
+                                        id=self._generate_improvement_id(),
+                                        project=project_path.name,
+                                        improvement_type=ImprovementType.INCOMPLETE,
+                                        severity="P2",
+                                        title=desc,
+                                        description=f"Found incomplete code: {line.strip()[:80]}",
+                                        file_path=str(filepath.relative_to(project_path)),
+                                        line_number=line_num,
+                                    )
+                                )
                 except (OSError, UnicodeDecodeError):
                     continue
 
@@ -791,17 +789,19 @@ class Lab:
                     for line_num, line in enumerate(content.split("\n"), 1):
                         for pattern, desc in patterns:
                             if re.search(pattern, line, re.IGNORECASE):
-                                improvements.append(Improvement(
-                                    id=self._generate_improvement_id(),
-                                    project=project_path.name,
-                                    improvement_type=ImprovementType.SECURITY,
-                                    severity="P1",
-                                    title=desc,
-                                    description=f"Potential security issue in {filepath.name}",
-                                    file_path=str(filepath.relative_to(project_path)),
-                                    line_number=line_num,
-                                    suggested_fix="Use environment variables or secure secret management.",
-                                ))
+                                improvements.append(
+                                    Improvement(
+                                        id=self._generate_improvement_id(),
+                                        project=project_path.name,
+                                        improvement_type=ImprovementType.SECURITY,
+                                        severity="P1",
+                                        title=desc,
+                                        description=f"Potential security issue in {filepath.name}",
+                                        file_path=str(filepath.relative_to(project_path)),
+                                        line_number=line_num,
+                                        suggested_fix="Use environment variables or secure secret management.",
+                                    )
+                                )
                 except (OSError, UnicodeDecodeError):
                     continue
 
@@ -822,16 +822,18 @@ class Lab:
                 missing = [s for s in required_scripts if s not in scripts]
 
                 if missing:
-                    improvements.append(Improvement(
-                        id=self._generate_improvement_id(),
-                        project=project_path.name,
-                        improvement_type=ImprovementType.DX,
-                        severity="P3",
-                        title=f"Missing npm scripts: {', '.join(missing)}",
-                        description="Common development scripts are missing from package.json.",
-                        file_path="package.json",
-                        suggested_fix=f"Add scripts for: {', '.join(missing)}",
-                    ))
+                    improvements.append(
+                        Improvement(
+                            id=self._generate_improvement_id(),
+                            project=project_path.name,
+                            improvement_type=ImprovementType.DX,
+                            severity="P3",
+                            title=f"Missing npm scripts: {', '.join(missing)}",
+                            description="Common development scripts are missing from package.json.",
+                            file_path="package.json",
+                            suggested_fix=f"Add scripts for: {', '.join(missing)}",
+                        )
+                    )
             except (json.JSONDecodeError, OSError):
                 pass
 
@@ -841,30 +843,34 @@ class Lab:
             try:
                 content = pyproject.read_text()
                 if "[tool.poetry.scripts]" not in content and "[project.scripts]" not in content:
-                    improvements.append(Improvement(
-                        id=self._generate_improvement_id(),
-                        project=project_path.name,
-                        improvement_type=ImprovementType.DX,
-                        severity="P3",
-                        title="No CLI scripts defined",
-                        description="Python project has no entry point scripts.",
-                        file_path="pyproject.toml",
-                        suggested_fix="Add [project.scripts] section with CLI entry points.",
-                    ))
+                    improvements.append(
+                        Improvement(
+                            id=self._generate_improvement_id(),
+                            project=project_path.name,
+                            improvement_type=ImprovementType.DX,
+                            severity="P3",
+                            title="No CLI scripts defined",
+                            description="Python project has no entry point scripts.",
+                            file_path="pyproject.toml",
+                            suggested_fix="Add [project.scripts] section with CLI entry points.",
+                        )
+                    )
             except OSError:
                 pass
 
         # Check for .gitignore
         if not (project_path / ".gitignore").exists():
-            improvements.append(Improvement(
-                id=self._generate_improvement_id(),
-                project=project_path.name,
-                improvement_type=ImprovementType.DX,
-                severity="P3",
-                title="Missing .gitignore",
-                description="Project has no .gitignore file.",
-                suggested_fix="Add .gitignore with common exclusions for the tech stack.",
-            ))
+            improvements.append(
+                Improvement(
+                    id=self._generate_improvement_id(),
+                    project=project_path.name,
+                    improvement_type=ImprovementType.DX,
+                    severity="P3",
+                    title="Missing .gitignore",
+                    description="Project has no .gitignore file.",
+                    suggested_fix="Add .gitignore with common exclusions for the tech stack.",
+                )
+            )
 
         return improvements
 
@@ -933,27 +939,31 @@ class Lab:
 
             # Check for missing docs (from registry)
             if not proj.has_claude_md:
-                improvements.append(Improvement(
-                    id=self._generate_improvement_id(),
-                    project=proj.id,
-                    improvement_type=ImprovementType.MISSING_DOCS,
-                    severity="P2",
-                    title="Missing CLAUDE.md",
-                    description="Project has no CLAUDE.md for AI assistance.",
-                    suggested_fix="Create CLAUDE.md with project context, tech stack, and commands.",
-                ))
+                improvements.append(
+                    Improvement(
+                        id=self._generate_improvement_id(),
+                        project=proj.id,
+                        improvement_type=ImprovementType.MISSING_DOCS,
+                        severity="P2",
+                        title="Missing CLAUDE.md",
+                        description="Project has no CLAUDE.md for AI assistance.",
+                        suggested_fix="Create CLAUDE.md with project context, tech stack, and commands.",
+                    )
+                )
 
             # Check for missing tracking
             if not proj.has_beads:
-                improvements.append(Improvement(
-                    id=self._generate_improvement_id(),
-                    project=proj.id,
-                    improvement_type=ImprovementType.MISSING_TRACKING,
-                    severity="P3",
-                    title="Missing issue tracking",
-                    description="Project has no .beads directory for issue tracking.",
-                    suggested_fix="Initialize beads with: bd init",
-                ))
+                improvements.append(
+                    Improvement(
+                        id=self._generate_improvement_id(),
+                        project=proj.id,
+                        improvement_type=ImprovementType.MISSING_TRACKING,
+                        severity="P3",
+                        title="Missing issue tracking",
+                        description="Project has no .beads directory for issue tracking.",
+                        suggested_fix="Initialize beads with: bd init",
+                    )
+                )
 
         # Sort by severity (P0 first)
         severity_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
@@ -966,7 +976,9 @@ class Lab:
         # Actual cost is lower than estimate (local scanning is cheap)
         actual_cost = len(projects_to_scan) * 0.001  # $0.001 per project
         if gov:
-            desc = f"Discovered {len(improvements)} improvements in {len(projects_to_scan)} project(s)"
+            desc = (
+                f"Discovered {len(improvements)} improvements in {len(projects_to_scan)} project(s)"
+            )
             gov.record_spend("lab", actual_cost, desc)
 
         if work_reg:
@@ -1018,34 +1030,38 @@ class Lab:
             if path.exists():
                 data = json.loads(path.read_text())
                 for imp_data in data.get("improvements", []):
-                    improvements.append(Improvement(
-                        id=imp_data["id"],
-                        project=imp_data["project"],
-                        improvement_type=ImprovementType(imp_data["type"]),
-                        severity=imp_data["severity"],
-                        title=imp_data["title"],
-                        description=imp_data["description"],
-                        file_path=imp_data.get("file_path"),
-                        line_number=imp_data.get("line_number"),
-                        suggested_fix=imp_data.get("suggested_fix"),
-                        discovered_at=datetime.fromisoformat(imp_data["discovered_at"]),
-                    ))
+                    improvements.append(
+                        Improvement(
+                            id=imp_data["id"],
+                            project=imp_data["project"],
+                            improvement_type=ImprovementType(imp_data["type"]),
+                            severity=imp_data["severity"],
+                            title=imp_data["title"],
+                            description=imp_data["description"],
+                            file_path=imp_data.get("file_path"),
+                            line_number=imp_data.get("line_number"),
+                            suggested_fix=imp_data.get("suggested_fix"),
+                            discovered_at=datetime.fromisoformat(imp_data["discovered_at"]),
+                        )
+                    )
         else:
             for path in discoveries_dir.glob("*.json"):
                 data = json.loads(path.read_text())
                 for imp_data in data.get("improvements", []):
-                    improvements.append(Improvement(
-                        id=imp_data["id"],
-                        project=imp_data["project"],
-                        improvement_type=ImprovementType(imp_data["type"]),
-                        severity=imp_data["severity"],
-                        title=imp_data["title"],
-                        description=imp_data["description"],
-                        file_path=imp_data.get("file_path"),
-                        line_number=imp_data.get("line_number"),
-                        suggested_fix=imp_data.get("suggested_fix"),
-                        discovered_at=datetime.fromisoformat(imp_data["discovered_at"]),
-                    ))
+                    improvements.append(
+                        Improvement(
+                            id=imp_data["id"],
+                            project=imp_data["project"],
+                            improvement_type=ImprovementType(imp_data["type"]),
+                            severity=imp_data["severity"],
+                            title=imp_data["title"],
+                            description=imp_data["description"],
+                            file_path=imp_data.get("file_path"),
+                            line_number=imp_data.get("line_number"),
+                            suggested_fix=imp_data.get("suggested_fix"),
+                            discovered_at=datetime.fromisoformat(imp_data["discovered_at"]),
+                        )
+                    )
 
         return improvements
 
@@ -1323,15 +1339,9 @@ Examples:
 
     # sketch command
     sketch_parser = subparsers.add_parser("sketch", help="Create experiment sketch")
-    sketch_parser.add_argument(
-        "--name", "-n", required=True, help="Short name for the experiment"
-    )
-    sketch_parser.add_argument(
-        "--hypothesis", "-H", required=True, help="What we're testing"
-    )
-    sketch_parser.add_argument(
-        "--approach", "-a", required=True, help="Initial design/approach"
-    )
+    sketch_parser.add_argument("--name", "-n", required=True, help="Short name for the experiment")
+    sketch_parser.add_argument("--hypothesis", "-H", required=True, help="What we're testing")
+    sketch_parser.add_argument("--approach", "-a", required=True, help="Initial design/approach")
 
     # experiment command
     experiment_parser = subparsers.add_parser("experiment", help="Run the experiment")
@@ -1340,16 +1350,12 @@ Examples:
     # iterate command
     iterate_parser = subparsers.add_parser("iterate", help="Add an iteration")
     iterate_parser.add_argument("--exp", "-e", required=True, help="Experiment ID")
-    iterate_parser.add_argument(
-        "--notes", "-n", required=True, help="Notes about this iteration"
-    )
+    iterate_parser.add_argument("--notes", "-n", required=True, help="Notes about this iteration")
 
     # artifact command
     artifact_parser = subparsers.add_parser("artifact", help="Package as artifact")
     artifact_parser.add_argument("--exp", "-e", required=True, help="Experiment ID")
-    artifact_parser.add_argument(
-        "--output", "-o", required=True, help="Final artifact output"
-    )
+    artifact_parser.add_argument("--output", "-o", required=True, help="Final artifact output")
 
     # fail command
     fail_parser = subparsers.add_parser("fail", help="Mark experiment as failed")
@@ -1370,7 +1376,9 @@ Examples:
     get_parser.add_argument("--exp", "-e", required=True, help="Experiment ID")
 
     # discover command
-    discover_parser = subparsers.add_parser("discover", help="Discover improvements across projects")
+    discover_parser = subparsers.add_parser(
+        "discover", help="Discover improvements across projects"
+    )
     discover_parser.add_argument("--project", "-p", help="Specific project to scan")
     discover_parser.add_argument("--json", "-j", action="store_true", help="JSON output")
 
@@ -1422,9 +1430,7 @@ Examples:
         elif args.command == "artifact":
             artifact_id = lab.artifact(args.exp, args.output)
             print(f"Created artifact from: {artifact_id}")
-            print(
-                f"  Output: {args.output[:100]}{'...' if len(args.output) > 100 else ''}"
-            )
+            print(f"  Output: {args.output[:100]}{'...' if len(args.output) > 100 else ''}")
 
         elif args.command == "fail":
             lab.fail(args.exp, args.reason)
@@ -1457,9 +1463,7 @@ Examples:
                     print(
                         f"    Hypothesis: {art['hypothesis'][:50]}{'...' if len(art['hypothesis']) > 50 else ''}"
                     )
-                    artifact_preview = (
-                        art["artifact"][:50] if art["artifact"] else "N/A"
-                    )
+                    artifact_preview = art["artifact"][:50] if art["artifact"] else "N/A"
                     print(
                         f"    Artifact: {artifact_preview}{'...' if art['artifact'] and len(art['artifact']) > 50 else ''}"
                     )
@@ -1499,9 +1503,7 @@ Examples:
             if exp.iterations:
                 print(f"\n  Iterations ({len(exp.iterations)}):")
                 for it in exp.iterations:
-                    print(
-                        f"    #{it['attempt']} [{it['result']}] {it['notes'][:40]}..."
-                    )
+                    print(f"    #{it['attempt']} [{it['result']}] {it['notes'][:40]}...")
 
             if exp.artifact:
                 print(

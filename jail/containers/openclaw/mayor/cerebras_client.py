@@ -143,9 +143,7 @@ If you want to respond without using a tool, just write your response normally.
             try:
                 data = json.loads(match)
                 if "tool" in data and "arguments" in data:
-                    tool_calls.append(
-                        ToolCall(name=data["tool"], arguments=data["arguments"])
-                    )
+                    tool_calls.append(ToolCall(name=data["tool"], arguments=data["arguments"]))
             except json.JSONDecodeError:
                 continue
 
@@ -153,9 +151,7 @@ If you want to respond without using a tool, just write your response normally.
         try:
             data = json.loads(content.strip())
             if "tool" in data and "arguments" in data:
-                tool_calls.append(
-                    ToolCall(name=data["tool"], arguments=data["arguments"])
-                )
+                tool_calls.append(ToolCall(name=data["tool"], arguments=data["arguments"]))
         except json.JSONDecodeError:
             pass
 
@@ -212,13 +208,9 @@ If you want to respond without using a tool, just write your response normally.
 
                 latency_ms = int((time.time() - start_time) * 1000)
 
-                content = (
-                    completion.choices[0].message.content if completion.choices else ""
-                )
+                content = completion.choices[0].message.content if completion.choices else ""
                 input_tokens = completion.usage.prompt_tokens if completion.usage else 0
-                output_tokens = (
-                    completion.usage.completion_tokens if completion.usage else 0
-                )
+                output_tokens = completion.usage.completion_tokens if completion.usage else 0
 
                 # Extract any tool calls from the response
                 cleaned_content, tool_calls = self._extract_tool_calls(content)

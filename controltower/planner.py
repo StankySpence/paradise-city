@@ -13,12 +13,11 @@ Minimum 3 iterations, maximum 5 before execution.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 # Import performance profiling
 try:
@@ -28,7 +27,9 @@ except ImportError:
     def profile_function(name=None):
         def decorator(func):
             return func
+
         return decorator
+
 
 # Config
 PLANS_DIR = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "plans"
@@ -114,7 +115,8 @@ class Planner:
     def list_active(self) -> list["ExecutionPlan"]:
         """List all active (non-completed) plans."""
         return [
-            p for p in self._active_plans.values()
+            p
+            for p in self._active_plans.values()
             if p.status not in (PlanStatus.COMPLETED, PlanStatus.REJECTED)
         ]
 
@@ -248,7 +250,7 @@ class Planner:
             step = {
                 "id": phase.get("id", f"phase-{i}"),
                 "depends_on": phase.get("depends_on", []),
-                "duration": phase.get("estimated_duration", 1)
+                "duration": phase.get("estimated_duration", 1),
             }
             steps.append(step)
 
@@ -328,12 +330,7 @@ class Planner:
             plan = active[-1] if active else None
 
         if not plan or not plan.phases:
-            return {
-                "valid": True,
-                "cycles": [],
-                "orphaned_deps": [],
-                "critical_path": []
-            }
+            return {"valid": True, "cycles": [], "orphaned_deps": [], "critical_path": []}
 
         # Build steps from phases
         steps = []
@@ -341,10 +338,7 @@ class Planner:
         for i, phase in enumerate(plan.phases):
             step_id = phase.get("id", f"phase-{i}")
             step_ids.add(step_id)
-            steps.append({
-                "id": step_id,
-                "depends_on": phase.get("depends_on", [])
-            })
+            steps.append({"id": step_id, "depends_on": phase.get("depends_on", [])})
 
         # Build graph
         graph = self._build_dependency_graph(steps)
@@ -357,10 +351,7 @@ class Planner:
         for step_id, deps in graph.items():
             for dep in deps:
                 if dep not in step_ids:
-                    orphaned_deps.append({
-                        "step": step_id,
-                        "missing_dep": dep
-                    })
+                    orphaned_deps.append({"step": step_id, "missing_dep": dep})
 
         # Get critical path (only if valid)
         critical_path = []
@@ -374,7 +365,7 @@ class Planner:
             "valid": valid,
             "cycles": cycles,
             "orphaned_deps": orphaned_deps,
-            "critical_path": critical_path
+            "critical_path": critical_path,
         }
 
 
@@ -390,6 +381,7 @@ class PlanStatus(Enum):
 @dataclass
 class PlanIteration:
     """A single iteration of the planning loop."""
+
     number: int
     timestamp: str
     changes: list[str]
@@ -400,6 +392,7 @@ class PlanIteration:
 @dataclass
 class ExecutionPlan:
     """An execution plan in the Control Tower Protocol."""
+
     id: str
     directive: str  # Original directive/request
     cuisine: str  # Tech stack
@@ -421,7 +414,9 @@ class ExecutionPlan:
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
-    def add_iteration(self, changes: list[str], reviewer_notes: str = "", auto_approve: bool = False) -> PlanIteration:
+    def add_iteration(
+        self, changes: list[str], reviewer_notes: str = "", auto_approve: bool = False
+    ) -> PlanIteration:
         """Add a planning iteration."""
         self.current_iteration += 1
         iteration = PlanIteration(
@@ -439,11 +434,11 @@ class ExecutionPlan:
             self.status = PlanStatus.APPROVED
 
         return iteration
-    
+
     def is_ready_for_approval(self) -> bool:
         """
         Check if plan is ready for approval based on quality metrics.
-        
+
         Returns True if:
         - Has minimum iterations
         - Has goal, phases, and stations defined
@@ -451,15 +446,15 @@ class ExecutionPlan:
         """
         if self.current_iteration < MIN_ITERATIONS:
             return False
-        
+
         # Check required fields
         if not self.goal or not self.phases or not self.stations_needed:
             return False
-        
+
         # Check if last iteration has unresolved issues
         if self.iterations and self.iterations[-1].reviewer_notes:
             return False
-        
+
         return True
 
     def can_execute(self) -> bool:
@@ -487,16 +482,16 @@ class ExecutionPlan:
     def send_to_factory(self) -> Optional[str]:
         """
         Send this execution plan to Factory via Postal service.
-        
+
         Returns:
             handoff_id if successful, None if plan cannot be executed
         """
         if not self.can_execute():
             return None
-        
+
         # Import here to avoid circular dependencies
-        from pathlib import Path
         import sys
+        from pathlib import Path
 
         # Add project root (parent of postal/) to path, not postal dir itself
         project_root = Path(__file__).parent.parent
@@ -504,12 +499,12 @@ class ExecutionPlan:
             sys.path.insert(0, str(project_root))
 
         from postal import PostalService
-        
+
         postal = PostalService()
-        
+
         # Convert plan to factory format
         factory_payload = self.to_factory_format()
-        
+
         # Send via postal
         handoff_id = postal.send(
             source="controltower",
@@ -523,17 +518,17 @@ class ExecutionPlan:
             },
             priority="normal",
         )
-        
+
         # Update status
         self.status = PlanStatus.EXECUTING
         self.save()
-        
+
         return handoff_id
 
     def to_factory_format(self) -> dict:
         """
         Convert execution plan to Factory-compatible format.
-        
+
         Returns:
             Dictionary with plan data formatted for Factory consumption
         """
@@ -572,17 +567,21 @@ class ExecutionPlan:
         ]
 
         if self.constraints:
-            lines.extend([
-                "## Constraints",
-                *[f"- {c}" for c in self.constraints],
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Constraints",
+                    *[f"- {c}" for c in self.constraints],
+                    "",
+                ]
+            )
 
         if self.phases:
-            lines.extend([
-                "## Phases",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Phases",
+                    "",
+                ]
+            )
             for i, phase in enumerate(self.phases, 1):
                 status = phase.get("status", "pending")
                 marker = "[x]" if status == "done" else "[→]" if status == "in_progress" else "[ ]"
@@ -592,17 +591,21 @@ class ExecutionPlan:
             lines.append("")
 
         if self.stations_needed:
-            lines.extend([
-                "## Stations",
-                *[f"- {s}" for s in self.stations_needed],
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Stations",
+                    *[f"- {s}" for s in self.stations_needed],
+                    "",
+                ]
+            )
 
         if self.iterations:
-            lines.extend([
-                "## Iteration History",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Iteration History",
+                    "",
+                ]
+            )
             for it in self.iterations:
                 lines.append(f"### Iteration {it.number} ({it.timestamp})")
                 lines.extend([f"- {c}" for c in it.changes])
@@ -625,9 +628,7 @@ class ExecutionPlan:
     @classmethod
     def from_dict(cls, data: dict) -> "ExecutionPlan":
         """Create plan from dict."""
-        iterations = [
-            PlanIteration(**it) for it in data.pop("iterations", [])
-        ]
+        iterations = [PlanIteration(**it) for it in data.pop("iterations", [])]
         status = PlanStatus(data.pop("status", "drafting"))
         return cls(iterations=iterations, status=status, **data)
 
@@ -715,9 +716,9 @@ def review_plan(plan: ExecutionPlan, notes: str = "") -> dict:
         # Check phase quality
         for i, phase in enumerate(plan.phases):
             if not phase.get("name"):
-                result["suggestions"].append(f"Phase {i+1} needs a name")
+                result["suggestions"].append(f"Phase {i + 1} needs a name")
             if not phase.get("description"):
-                result["suggestions"].append(f"Phase {i+1} needs a description")
+                result["suggestions"].append(f"Phase {i + 1} needs a description")
 
     # Check for stations
     if not plan.stations_needed:

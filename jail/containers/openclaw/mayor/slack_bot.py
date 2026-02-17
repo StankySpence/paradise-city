@@ -79,9 +79,7 @@ class MayorSlackBot:
             # Add thinking reaction
             try:
                 client.reactions_add(
-                    channel=channel_id,
-                    timestamp=event.get("ts"),
-                    name="thinking_face"
+                    channel=channel_id, timestamp=event.get("ts"), name="thinking_face"
                 )
             except Exception as e:
                 logger.debug(f"Could not add reaction: {e}")
@@ -93,14 +91,10 @@ class MayorSlackBot:
                 # Remove thinking, add checkmark
                 try:
                     client.reactions_remove(
-                        channel=channel_id,
-                        timestamp=event.get("ts"),
-                        name="thinking_face"
+                        channel=channel_id, timestamp=event.get("ts"), name="thinking_face"
                     )
                     client.reactions_add(
-                        channel=channel_id,
-                        timestamp=event.get("ts"),
-                        name="white_check_mark"
+                        channel=channel_id, timestamp=event.get("ts"), name="white_check_mark"
                     )
                 except Exception:
                     pass
@@ -111,15 +105,9 @@ class MayorSlackBot:
                 logger.error(f"Error processing message: {e}")
                 try:
                     client.reactions_remove(
-                        channel=channel_id,
-                        timestamp=event.get("ts"),
-                        name="thinking_face"
+                        channel=channel_id, timestamp=event.get("ts"), name="thinking_face"
                     )
-                    client.reactions_add(
-                        channel=channel_id,
-                        timestamp=event.get("ts"),
-                        name="x"
-                    )
+                    client.reactions_add(channel=channel_id, timestamp=event.get("ts"), name="x")
                 except Exception:
                     pass
                 say(f"Sorry, I encountered an error: {str(e)[:100]}")
@@ -132,7 +120,12 @@ class MayorSlackBot:
             item = event.get("item", {})
 
             # Only process approval reactions
-            if reaction not in ("white_check_mark", "heavy_check_mark", "x", "negative_squared_cross_mark"):
+            if reaction not in (
+                "white_check_mark",
+                "heavy_check_mark",
+                "x",
+                "negative_squared_cross_mark",
+            ):
                 return
 
             logger.info(f"Approval reaction '{reaction}' from {user_id} on message {item}")

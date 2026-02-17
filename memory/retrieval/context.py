@@ -34,13 +34,12 @@ Usage:
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-
 # Context fields and their weights for matching
 CONTEXT_WEIGHTS = {
-    "project": 0.4,   # Project match is most important
+    "project": 0.4,  # Project match is most important
     "building": 0.2,  # Building context
-    "domain": 0.2,    # Domain area
-    "tags": 0.2,      # Tag overlap
+    "domain": 0.2,  # Domain area
+    "tags": 0.2,  # Tag overlap
 }
 
 

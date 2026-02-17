@@ -93,9 +93,7 @@ class EmbeddingCache:
                 return json.loads(row[0])
         return None
 
-    def set(
-        self, content: str, embedding: list[float], model: str = EMBEDDING_MODEL
-    ) -> None:
+    def set(self, content: str, embedding: list[float], model: str = EMBEDDING_MODEL) -> None:
         """
         Cache an embedding for content.
 
@@ -120,9 +118,7 @@ class EmbeddingCache:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("SELECT COUNT(*) FROM embedding_cache")
             total = cursor.fetchone()[0]
-            cursor = conn.execute(
-                "SELECT model, COUNT(*) FROM embedding_cache GROUP BY model"
-            )
+            cursor = conn.execute("SELECT model, COUNT(*) FROM embedding_cache GROUP BY model")
             by_model = {row[0]: row[1] for row in cursor.fetchall()}
         return {"total_cached": total, "by_model": by_model}
 
@@ -175,9 +171,7 @@ def embed(
         )
         response.raise_for_status()
     except requests.exceptions.ConnectionError as e:
-        raise ConnectionError(
-            "Ollama not running. Start with: ollama serve"
-        ) from e
+        raise ConnectionError("Ollama not running. Start with: ollama serve") from e
     except requests.exceptions.Timeout as e:
         raise ConnectionError("Ollama embedding request timed out") from e
 
@@ -229,9 +223,7 @@ def cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
         Cosine similarity (0.0 to 1.0 for normalized embeddings)
     """
     if len(vec1) != len(vec2):
-        raise ValueError(
-            f"Vector dimensions must match: {len(vec1)} vs {len(vec2)}"
-        )
+        raise ValueError(f"Vector dimensions must match: {len(vec1)} vs {len(vec2)}")
 
     # Calculate dot product and magnitudes
     dot_product = sum(a * b for a, b in zip(vec1, vec2))

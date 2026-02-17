@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from museum.cartographer_base import CartographerBase, BuildingStructure, simple_box, simple_tree
+from museum.cartographer_base import BuildingStructure, CartographerBase, simple_box, simple_tree
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -42,7 +42,15 @@ class ControlTowerCartographer(CartographerBase):
             connections=connections,
             metadata={
                 "building": "controltower",
-                "components": ["directives", "planner", "router", "feedback", "trust", "governor", "grid"],
+                "components": [
+                    "directives",
+                    "planner",
+                    "router",
+                    "feedback",
+                    "trust",
+                    "governor",
+                    "grid",
+                ],
             },
         )
 

@@ -23,14 +23,13 @@ USAGE:
     bs.run()
 """
 
+import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import json
-import logging
-
 
 # Bootstrap state location
 STATE_ROOT = Path.home() / ".autonomous" / "paradise-city"
@@ -56,19 +55,20 @@ REQUIRED_DIRECTORIES = [
 # Buildings to initialize in order (dependencies matter) - V3 Architecture
 BUILDING_INIT_ORDER = [
     "controltower",  # Must be first - manages everything
-    "governor",      # Budget management
-    "immigration",   # Agent assembly (replaces academy)
-    "customs",       # Tier routing
-    "factory",       # Work execution
-    "memory",        # Knowledge storage
-    "postal",        # Communication
-    "streetsweeper", # Health monitoring
-    "rnd",           # Research & Discovery
+    "governor",  # Budget management
+    "immigration",  # Agent assembly (replaces academy)
+    "customs",  # Tier routing
+    "factory",  # Work execution
+    "memory",  # Knowledge storage
+    "postal",  # Communication
+    "streetsweeper",  # Health monitoring
+    "rnd",  # Research & Discovery
 ]
 
 
 class BootstrapPhase(Enum):
     """Bootstrap phases."""
+
     NOT_STARTED = "not_started"
     DIRECTORIES_CREATED = "directories_created"
     CONTROL_TOWER_READY = "control_tower_ready"
@@ -81,6 +81,7 @@ class BootstrapPhase(Enum):
 @dataclass
 class BootstrapState:
     """Persistent bootstrap state."""
+
     phase: BootstrapPhase = BootstrapPhase.NOT_STARTED
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
@@ -102,8 +103,12 @@ class BootstrapState:
     def from_dict(cls, data: dict) -> "BootstrapState":
         return cls(
             phase=BootstrapPhase(data.get("phase", "not_started")),
-            started_at=datetime.fromisoformat(data["started_at"]) if data.get("started_at") else None,
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            started_at=datetime.fromisoformat(data["started_at"])
+            if data.get("started_at")
+            else None,
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             buildings_initialized=data.get("buildings_initialized", []),
             errors=data.get("errors", []),
             version=data.get("version", "1.0.0"),
@@ -199,7 +204,9 @@ class Bootstrap:
             self._save_state()
 
             # Phase 5: Initialize remaining buildings
-            remaining = [b for b in BUILDING_INIT_ORDER if b not in self.state.buildings_initialized]
+            remaining = [
+                b for b in BUILDING_INIT_ORDER if b not in self.state.buildings_initialized
+            ]
             for building in remaining:
                 self._init_building(building)
                 self.state.buildings_initialized.append(building)
@@ -219,11 +226,13 @@ class Bootstrap:
 
         except Exception as e:
             self.logger.error(f"Bootstrap failed: {e}")
-            self.state.errors.append({
-                "phase": self.state.phase.value,
-                "error": str(e),
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            })
+            self.state.errors.append(
+                {
+                    "phase": self.state.phase.value,
+                    "error": str(e),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            )
             self._save_state()
             return False
 
@@ -329,12 +338,17 @@ class Bootstrap:
         # Create budget state file
         budget_file = root / "budget_state.json"
         if not budget_file.exists():
-            budget_file.write_text(json.dumps({
-                "daily_budget": 10.0,
-                "spent_today": 0.0,
-                "budget_reset_hour": 0,
-                "last_reset": datetime.now(timezone.utc).isoformat(),
-            }, indent=2))
+            budget_file.write_text(
+                json.dumps(
+                    {
+                        "daily_budget": 10.0,
+                        "spent_today": 0.0,
+                        "budget_reset_hour": 0,
+                        "last_reset": datetime.now(timezone.utc).isoformat(),
+                    },
+                    indent=2,
+                )
+            )
 
     def _init_customs(self, root: Path):
         """Initialize Customs for tier routing."""
@@ -354,15 +368,20 @@ class Bootstrap:
 
         routes_file = routes_dir / "routes.json"
         if not routes_file.exists():
-            routes_file.write_text(json.dumps({
-                "routes": [
-                    {"from": "factory", "to": "controltower", "type": "report"},
-                    {"from": "factory", "to": "repairshop", "type": "escalation"},
-                    {"from": "immigration", "to": "factory", "type": "agent"},
-                    {"from": "rnd", "to": "factory", "type": "research"},
-                    {"from": "streetsweeper", "to": "controltower", "type": "health"},
-                ]
-            }, indent=2))
+            routes_file.write_text(
+                json.dumps(
+                    {
+                        "routes": [
+                            {"from": "factory", "to": "controltower", "type": "report"},
+                            {"from": "factory", "to": "repairshop", "type": "escalation"},
+                            {"from": "immigration", "to": "factory", "type": "agent"},
+                            {"from": "rnd", "to": "factory", "type": "research"},
+                            {"from": "streetsweeper", "to": "controltower", "type": "health"},
+                        ]
+                    },
+                    indent=2,
+                )
+            )
 
     def _init_streetsweeper(self, root: Path):
         """Initialize Street Sweeper health monitoring."""
@@ -391,14 +410,20 @@ class Bootstrap:
                 updated_at TEXT
             )
         """)
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT OR REPLACE INTO _metadata (key, value, updated_at)
             VALUES ('db_type', ?, ?)
-        """, (db_type, datetime.now(timezone.utc).isoformat()))
-        cursor.execute("""
+        """,
+            (db_type, datetime.now(timezone.utc).isoformat()),
+        )
+        cursor.execute(
+            """
             INSERT OR REPLACE INTO _metadata (key, value, updated_at)
             VALUES ('created_at', ?, ?)
-        """, (datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()))
+        """,
+            (datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()),
+        )
 
         conn.commit()
         conn.close()
@@ -413,7 +438,9 @@ class Bootstrap:
             raise RuntimeError(f"Missing directories: {missing_dirs}")
 
         # Check all buildings initialized
-        missing_buildings = [b for b in BUILDING_INIT_ORDER if b not in self.state.buildings_initialized]
+        missing_buildings = [
+            b for b in BUILDING_INIT_ORDER if b not in self.state.buildings_initialized
+        ]
         if missing_buildings:
             raise RuntimeError(f"Missing buildings: {missing_buildings}")
 
@@ -434,7 +461,9 @@ class Bootstrap:
             "needs_bootstrap": self.needs_bootstrap(),
             "buildings_initialized": self.state.buildings_initialized,
             "started_at": self.state.started_at.isoformat() if self.state.started_at else None,
-            "completed_at": self.state.completed_at.isoformat() if self.state.completed_at else None,
+            "completed_at": self.state.completed_at.isoformat()
+            if self.state.completed_at
+            else None,
             "errors": self.state.errors,
         }
 
@@ -444,12 +473,9 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Paradise City Bootstrap")
-    parser.add_argument("command", choices=["init", "status", "reset"],
-                        help="Bootstrap command")
-    parser.add_argument("--force", action="store_true",
-                        help="Force re-run even if complete")
-    parser.add_argument("--verbose", "-v", action="store_true",
-                        help="Verbose output")
+    parser.add_argument("command", choices=["init", "status", "reset"], help="Bootstrap command")
+    parser.add_argument("--force", action="store_true", help="Force re-run even if complete")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
 
     args = parser.parse_args()
 

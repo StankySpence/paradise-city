@@ -6,8 +6,6 @@ Includes tests for channel management, message formatting,
 and multi-channel delivery.
 """
 
-import asyncio
-import json
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,8 +16,8 @@ import pytest
 from notifications.center import (
     AlertSeverity,
     Notification,
-    NotificationChannel,
     NotificationCenter,
+    NotificationChannel,
     NotificationType,
     TelegramChannel,
 )
@@ -67,7 +65,7 @@ class TestNotification:
             building="factory",
             source="test",
         )
-        
+
         assert notification.id == "NOTIF-001"
         assert notification.title == "Test Notification"
         assert notification.severity == AlertSeverity.INFO
@@ -82,7 +80,7 @@ class TestNotification:
             severity=AlertSeverity.WARNING,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         assert notification.building is None
         assert notification.source is None
         assert notification.metadata == {}
@@ -102,9 +100,9 @@ class TestNotification:
             metadata={"ticket_id": "TKT-001"},
             mentions=["user1", "user2"],
         )
-        
+
         data = notification.to_dict()
-        
+
         assert data["id"] == "NOTIF-003"
         assert data["severity"] == "error"
         assert data["notification_type"] == "test_failure"
@@ -126,9 +124,9 @@ class TestNotification:
             "metadata": {"threat_level": "high"},
             "mentions": ["admin"],
         }
-        
+
         notification = Notification.from_dict(data)
-        
+
         assert notification.id == "NOTIF-004"
         assert notification.severity == AlertSeverity.CRITICAL
         assert notification.notification_type == NotificationType.SECURITY_ALERT
@@ -141,21 +139,21 @@ class TestNotificationChannel:
     def test_channel_initialization(self):
         """Test channel initialization."""
         channel = NotificationChannel("test_channel", enabled=True)
-        
+
         assert channel.name == "test_channel"
         assert channel.enabled is True
 
     def test_channel_health_check(self):
         """Test default health check."""
         channel = NotificationChannel("test")
-        
+
         assert channel.health_check() is True
 
     @pytest.mark.asyncio
     async def test_channel_send_not_implemented(self):
         """Test that send raises NotImplementedError."""
         channel = NotificationChannel("test")
-        
+
         notification = Notification(
             id="NOTIF-001",
             title="Test",
@@ -163,7 +161,7 @@ class TestNotificationChannel:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         with pytest.raises(NotImplementedError):
             await channel.send(notification)
 
@@ -200,13 +198,13 @@ class TestTelegramChannel:
             building="factory",
             source="test",
         )
-        
-        with patch.object(telegram_channel, '_get_bot') as mock_get_bot:
+
+        with patch.object(telegram_channel, "_get_bot") as mock_get_bot:
             mock_bot = AsyncMock()
             mock_get_bot.return_value = mock_bot
-            
+
             result = await telegram_channel.send(notification)
-            
+
             assert result is True
             mock_bot.send_message.assert_called_once()
 
@@ -221,13 +219,13 @@ class TestTelegramChannel:
             notification_type=NotificationType.ESCALATION_TRIGGERED,
             mentions=["admin", "manager"],
         )
-        
-        with patch.object(telegram_channel, '_get_bot') as mock_get_bot:
+
+        with patch.object(telegram_channel, "_get_bot") as mock_get_bot:
             mock_bot = AsyncMock()
             mock_get_bot.return_value = mock_bot
-            
+
             result = await telegram_channel.send(notification)
-            
+
             assert result is True
             # Should include mentions in message
             call_args = mock_bot.send_message.call_args
@@ -243,21 +241,21 @@ class TestTelegramChannel:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
-        with patch.object(telegram_channel, '_get_bot') as mock_get_bot:
+
+        with patch.object(telegram_channel, "_get_bot") as mock_get_bot:
             mock_bot = AsyncMock()
             mock_bot.send_message.side_effect = Exception("Network error")
             mock_get_bot.return_value = mock_bot
-            
+
             result = await telegram_channel.send(notification)
-            
+
             assert result is False
 
     @pytest.mark.asyncio
     async def test_telegram_disabled_send(self):
         """Test sending when channel is disabled."""
         channel = TelegramChannel(enabled=False)
-        
+
         notification = Notification(
             id="NOTIF-004",
             title="Test",
@@ -265,9 +263,9 @@ class TestTelegramChannel:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         result = await channel.send(notification)
-        
+
         assert result is False
 
     def test_telegram_emoji_mapping(self, telegram_channel: TelegramChannel):
@@ -280,7 +278,7 @@ class TestTelegramChannel:
             AlertSeverity.CRITICAL: "🚨",
             AlertSeverity.URGENT: "🔴",
         }
-        
+
         for severity, expected_emoji in emoji_map.items():
             assert expected_emoji in ["ℹ️", "⚠️", "❌", "🚨", "🔴"]
 
@@ -302,9 +300,9 @@ class TestNotificationCenter:
         """Test registering a notification channel."""
         channel = MagicMock(spec=NotificationChannel)
         channel.name = "test_channel"
-        
+
         center.register_channel(channel)
-        
+
         assert "test_channel" in center.channels
         assert center.channels["test_channel"] == channel
 
@@ -312,10 +310,10 @@ class TestNotificationCenter:
         """Test unregistering a notification channel."""
         channel = MagicMock(spec=NotificationChannel)
         channel.name = "test_channel"
-        
+
         center.register_channel(channel)
         center.unregister_channel("test_channel")
-        
+
         assert "test_channel" not in center.channels
 
     @pytest.mark.asyncio
@@ -325,9 +323,9 @@ class TestNotificationCenter:
         channel.name = "test"
         channel.enabled = True
         channel.send = AsyncMock(return_value=True)
-        
+
         center.register_channel(channel)
-        
+
         notification = Notification(
             id="NOTIF-001",
             title="Test",
@@ -335,9 +333,9 @@ class TestNotificationCenter:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         results = await center.send(notification, channels=["test"])
-        
+
         assert results["test"] is True
         channel.send.assert_called_once_with(notification)
 
@@ -348,15 +346,15 @@ class TestNotificationCenter:
         channel1.name = "channel1"
         channel1.enabled = True
         channel1.send = AsyncMock(return_value=True)
-        
+
         channel2 = AsyncMock(spec=NotificationChannel)
         channel2.name = "channel2"
         channel2.enabled = True
         channel2.send = AsyncMock(return_value=True)
-        
+
         center.register_channel(channel1)
         center.register_channel(channel2)
-        
+
         notification = Notification(
             id="NOTIF-002",
             title="Broadcast",
@@ -364,9 +362,9 @@ class TestNotificationCenter:
             severity=AlertSeverity.WARNING,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         results = await center.broadcast(notification)
-        
+
         assert results["channel1"] is True
         assert results["channel2"] is True
 
@@ -376,9 +374,9 @@ class TestNotificationCenter:
         channel = AsyncMock(spec=NotificationChannel)
         channel.name = "disabled"
         channel.enabled = False
-        
+
         center.register_channel(channel)
-        
+
         notification = Notification(
             id="NOTIF-003",
             title="Test",
@@ -386,9 +384,9 @@ class TestNotificationCenter:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         results = await center.send(notification, channels=["disabled"])
-        
+
         assert "disabled" not in results or results["disabled"] is False
 
     def test_get_channel_health(self, center: NotificationCenter):
@@ -397,17 +395,17 @@ class TestNotificationCenter:
         healthy_channel.name = "healthy"
         healthy_channel.enabled = True
         healthy_channel.health_check = MagicMock(return_value=True)
-        
+
         unhealthy_channel = MagicMock(spec=NotificationChannel)
         unhealthy_channel.name = "unhealthy"
         unhealthy_channel.enabled = True
         unhealthy_channel.health_check = MagicMock(return_value=False)
-        
+
         center.register_channel(healthy_channel)
         center.register_channel(unhealthy_channel)
-        
+
         health = center.get_channel_health()
-        
+
         assert health["healthy"] is True
         assert health["unhealthy"] is False
 
@@ -426,9 +424,9 @@ class TestNotificationFormatting:
             building="factory",
             metadata={"directive_id": "DIR-001", "target": "factory"},
         )
-        
+
         data = notification.to_dict()
-        
+
         assert data["notification_type"] == "directive_complete"
         assert "DIR-001" in data["message"]
 
@@ -443,9 +441,9 @@ class TestNotificationFormatting:
             building="testtrack",
             metadata={"ticket_id": "TKT-001", "test_id": "TEST-001"},
         )
-        
+
         data = notification.to_dict()
-        
+
         assert data["severity"] == "error"
         assert data["notification_type"] == "test_failure"
 
@@ -461,9 +459,9 @@ class TestNotificationFormatting:
             metadata={"threat_type": "unauthorized_access"},
             mentions=["security_team"],
         )
-        
+
         data = notification.to_dict()
-        
+
         assert data["severity"] == "critical"
         assert data["mentions"] == ["security_team"]
 
@@ -486,9 +484,9 @@ class TestNotificationRouting:
             severity=AlertSeverity.CRITICAL,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         channels = center._route_by_severity(critical_notification)
-        
+
         # Should return all available channels for critical
         assert isinstance(channels, list)
 
@@ -502,9 +500,9 @@ class TestNotificationRouting:
             notification_type=NotificationType.BUILDING_HEALTH,
             building="factory",
         )
-        
+
         channels = center._route_by_building(notification)
-        
+
         assert isinstance(channels, list)
 
     def test_route_by_type(self, center: NotificationCenter):
@@ -516,9 +514,9 @@ class TestNotificationRouting:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.TEST_SUCCESS,
         )
-        
+
         channels = center._route_by_type(notification)
-        
+
         assert isinstance(channels, list)
 
 
@@ -539,30 +537,44 @@ class TestNotificationHistory:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
-        with patch.object(center, '_save_to_history') as mock_save:
+
+        with patch.object(center, "_save_to_history") as mock_save:
             center._log_notification(notification, {"telegram": True})
-            
+
             mock_save.assert_called_once()
 
     def test_get_notification_history(self, center: NotificationCenter):
         """Test retrieving notification history."""
-        with patch.object(center, '_load_history', return_value=[]) as mock_load:
+        with patch.object(center, "_load_history", return_value=[]) as mock_load:
             history = center.get_history(limit=10)
-            
+
             mock_load.assert_called_once()
             assert isinstance(history, list)
 
     def test_get_history_by_building(self, center: NotificationCenter):
         """Test filtering history by building."""
         notifications = [
-            Notification(id="N1", title="A", message="A", severity=AlertSeverity.INFO, notification_type=NotificationType.CUSTOM, building="factory"),
-            Notification(id="N2", title="B", message="B", severity=AlertSeverity.INFO, notification_type=NotificationType.CUSTOM, building="repairshop"),
+            Notification(
+                id="N1",
+                title="A",
+                message="A",
+                severity=AlertSeverity.INFO,
+                notification_type=NotificationType.CUSTOM,
+                building="factory",
+            ),
+            Notification(
+                id="N2",
+                title="B",
+                message="B",
+                severity=AlertSeverity.INFO,
+                notification_type=NotificationType.CUSTOM,
+                building="repairshop",
+            ),
         ]
-        
-        with patch.object(center, '_load_history', return_value=notifications):
+
+        with patch.object(center, "_load_history", return_value=notifications):
             history = center.get_history(building="factory")
-            
+
             assert len(history) == 1
             assert history[0].building == "factory"
 
@@ -582,9 +594,9 @@ class TestNotificationRetry:
         channel.name = "retry_channel"
         channel.enabled = True
         channel.send = AsyncMock(return_value=True)
-        
+
         center.register_channel(channel)
-        
+
         notification = Notification(
             id="NOTIF-RETRY-001",
             title="Retry Test",
@@ -592,9 +604,9 @@ class TestNotificationRetry:
             severity=AlertSeverity.WARNING,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         result = await center.retry(notification, channel="retry_channel")
-        
+
         assert result is True
         channel.send.assert_called_once()
 
@@ -606,9 +618,9 @@ class TestNotificationRetry:
         channel.enabled = True
         # Fail twice, then succeed
         channel.send = AsyncMock(side_effect=[False, False, True])
-        
+
         center.register_channel(channel)
-        
+
         notification = Notification(
             id="NOTIF-RETRY-002",
             title="Backoff Test",
@@ -616,14 +628,14 @@ class TestNotificationRetry:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         with patch("asyncio.sleep") as mock_sleep:
             result = await center.send_with_retry(
                 notification,
                 channel="backoff_channel",
                 max_retries=3,
             )
-            
+
             # Should have slept between retries
             assert mock_sleep.call_count >= 2
 
@@ -643,16 +655,22 @@ class TestBulkNotifications:
         channel.name = "bulk_channel"
         channel.enabled = True
         channel.send = AsyncMock(return_value=True)
-        
+
         center.register_channel(channel)
-        
+
         notifications = [
-            Notification(id=f"BULK-{i}", title=f"Test {i}", message=f"Message {i}", severity=AlertSeverity.INFO, notification_type=NotificationType.CUSTOM)
+            Notification(
+                id=f"BULK-{i}",
+                title=f"Test {i}",
+                message=f"Message {i}",
+                severity=AlertSeverity.INFO,
+                notification_type=NotificationType.CUSTOM,
+            )
             for i in range(5)
         ]
-        
+
         results = await center.send_bulk(notifications, channel="bulk_channel")
-        
+
         assert len(results) == 5
         assert all(results.values())
 
@@ -666,10 +684,10 @@ class TestBulkNotifications:
             severity=AlertSeverity.INFO,
             notification_type=NotificationType.CUSTOM,
         )
-        
+
         scheduled_time = datetime.now()
-        
-        with patch.object(center, '_schedule_delivery') as mock_schedule:
+
+        with patch.object(center, "_schedule_delivery") as mock_schedule:
             await center.schedule(notification, scheduled_time)
-            
+
             mock_schedule.assert_called_once()

@@ -237,9 +237,7 @@ class SwarmLauncher:
 
             loop = asyncio.new_event_loop()
             try:
-                response = loop.run_until_complete(
-                    complete(prompt, tier="fast", max_tokens=1024)
-                )
+                response = loop.run_until_complete(complete(prompt, tier="fast", max_tokens=1024))
                 return response.content
             finally:
                 loop.close()
@@ -323,7 +321,7 @@ class SwarmLauncher:
         import asyncio
 
         target = context.get("target", "unknown")
-        numbered = "\n".join(f"{i+1}. {r}" for i, r in enumerate(results))
+        numbered = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(results))
         synthesis_input = (
             f"{prompt}\n\n"
             f"Target: {target}\n\n"
@@ -422,8 +420,12 @@ class SwarmLauncher:
                 agents=agents,
                 status=SwarmStatus(data["status"]),
                 synthesis=data.get("synthesis"),
-                created_at=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else datetime.now(),
-                completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+                created_at=datetime.fromisoformat(data["created_at"])
+                if data.get("created_at")
+                else datetime.now(),
+                completed_at=datetime.fromisoformat(data["completed_at"])
+                if data.get("completed_at")
+                else None,
             )
         except (json.JSONDecodeError, KeyError, OSError):
             return None

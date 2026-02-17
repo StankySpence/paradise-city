@@ -27,26 +27,28 @@ USAGE:
         notify_human(resolution.human_decision_needed)
 """
 
+import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import json
-import logging
 
 
 class ResolutionType(Enum):
     """How the rejection was resolved."""
-    OLLAMA_FALLBACK = "ollama_fallback"      # Can use free Ollama model
-    QUEUED = "queued"                         # Queued for later when budget available
-    HUMAN_DECISION = "human_decision"         # Needs human to approve/deny
-    DENIED = "denied"                         # Cannot proceed, no fallback
+
+    OLLAMA_FALLBACK = "ollama_fallback"  # Can use free Ollama model
+    QUEUED = "queued"  # Queued for later when budget available
+    HUMAN_DECISION = "human_decision"  # Needs human to approve/deny
+    DENIED = "denied"  # Cannot proceed, no fallback
 
 
 @dataclass
 class RejectionResolution:
     """Result of handling a Governor rejection."""
+
     resolution_type: ResolutionType
     original_rejection: str
     fallback_available: bool = False
@@ -82,8 +84,8 @@ OLLAMA_CAPABLE_TASKS = {
     "code_generation": (True, "codellama:7b"),
     "complex_reasoning": (True, "nemotron-3-nano"),
     "multi_file_refactor": (False, None),  # Needs Claude
-    "architecture_design": (False, None),   # Needs Claude
-    "human_facing_output": (False, None),   # Needs powerful tier
+    "architecture_design": (False, None),  # Needs Claude
+    "human_facing_output": (False, None),  # Needs powerful tier
 }
 
 # Default Ollama model for unknown tasks
@@ -100,7 +102,9 @@ class GovernorRejectionHandler:
         queue_dir: Optional[Path] = None,
         logger: Optional[logging.Logger] = None,
     ):
-        self.queue_dir = queue_dir or Path.home() / ".autonomous" / "paradise-city" / "governor" / "queue"
+        self.queue_dir = (
+            queue_dir or Path.home() / ".autonomous" / "paradise-city" / "governor" / "queue"
+        )
         self.logger = logger or logging.getLogger("paradise.rejection_handler")
         self.queue_dir.mkdir(parents=True, exist_ok=True)
 
@@ -133,7 +137,9 @@ class GovernorRejectionHandler:
 
         # Step 1: Check if human decision is forced
         if force_human:
-            return self._create_human_decision(building, agent_type, rejection_reason, task_description)
+            return self._create_human_decision(
+                building, agent_type, rejection_reason, task_description
+            )
 
         # Step 2: Determine if Ollama can handle this task
         can_use_ollama, ollama_model = self._check_ollama_capability(
@@ -185,16 +191,29 @@ class GovernorRejectionHandler:
 
         # Check for tasks that need Claude
         claude_required_keywords = [
-            "multi-file", "multifile", "architecture", "design pattern",
-            "complex refactor", "user-facing", "human-facing", "production",
+            "multi-file",
+            "multifile",
+            "architecture",
+            "design pattern",
+            "complex refactor",
+            "user-facing",
+            "human-facing",
+            "production",
         ]
         if any(kw in description_lower for kw in claude_required_keywords):
             return False, None
 
         # Check for simple tasks that Ollama handles well
         simple_keywords = [
-            "format", "lint", "syntax", "simple", "quick",
-            "comment", "docstring", "rename", "typo",
+            "format",
+            "lint",
+            "syntax",
+            "simple",
+            "quick",
+            "comment",
+            "docstring",
+            "rename",
+            "typo",
         ]
         if any(kw in description_lower for kw in simple_keywords):
             return True, "llama3.2:3b"
@@ -215,6 +234,7 @@ class GovernorRejectionHandler:
     def _is_ollama_available(self, model: str) -> bool:
         """Check if Ollama and the specific model are available."""
         import subprocess
+
         try:
             result = subprocess.run(
                 ["ollama", "list"],
@@ -268,7 +288,9 @@ class GovernorRejectionHandler:
     ) -> RejectionResolution:
         """Create a human decision point."""
         # Write to decisions directory for human review
-        decisions_dir = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
+        decisions_dir = (
+            Path.home() / ".autonomous" / "paradise-city" / "controltower" / "decisions" / "pending"
+        )
         decisions_dir.mkdir(parents=True, exist_ok=True)
 
         decision_id = f"spawn_{building}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"

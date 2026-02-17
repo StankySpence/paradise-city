@@ -26,13 +26,13 @@ Usage:
     memory_id = ingester.ingest("New learning content", metadata={"source": "test"})
 """
 
+import json
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
-import json
 from pathlib import Path
+from typing import Optional
 
-from memory.ingestion.embeddings import embed, cosine_similarity
+from memory.ingestion.embeddings import cosine_similarity, embed
 
 
 class IngestAction(Enum):
@@ -87,11 +87,7 @@ class SmartIngester:
         # Local memory cache for testing without full storage
         self._local_cache: list[dict] = []
         self._cache_file = (
-            Path.home()
-            / ".autonomous"
-            / "paradise-city"
-            / "memory"
-            / "ingestion_cache.json"
+            Path.home() / ".autonomous" / "paradise-city" / "memory" / "ingestion_cache.json"
         )
         self._load_local_cache()
 
@@ -108,9 +104,7 @@ class SmartIngester:
         self._cache_file.parent.mkdir(parents=True, exist_ok=True)
         self._cache_file.write_text(json.dumps(self._local_cache, indent=2))
 
-    def classify(
-        self, new_content: str, existing_content: str
-    ) -> tuple[IngestAction, float]:
+    def classify(self, new_content: str, existing_content: str) -> tuple[IngestAction, float]:
         """
         Classify what action to take based on similarity.
 
@@ -285,9 +279,7 @@ class SmartIngester:
         """Reinforce an existing memory (boost its importance)."""
         for memory in self._local_cache:
             if memory["id"] == memory_id:
-                memory["reinforcement_count"] = (
-                    memory.get("reinforcement_count", 0) + 1
-                )
+                memory["reinforcement_count"] = memory.get("reinforcement_count", 0) + 1
                 self._save_local_cache()
                 return memory_id
 
@@ -305,9 +297,7 @@ class SmartIngester:
         """Get ingestion statistics."""
         memories = self._get_all_memories()
         reinforced = sum(1 for m in memories if m.get("reinforcement_count", 0) > 0)
-        total_reinforcements = sum(
-            m.get("reinforcement_count", 0) for m in memories
-        )
+        total_reinforcements = sum(m.get("reinforcement_count", 0) for m in memories)
 
         return {
             "total_memories": len(memories),

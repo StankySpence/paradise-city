@@ -9,12 +9,9 @@ The Factory Supervisor oversees the entire factory operation:
 - Integrates with Kiro for complex orchestration
 """
 
-import json
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from pathlib import Path
-from typing import Any, Callable
 
 MIN_ITERATIONS = 3
 MAX_ITERATIONS = 5
@@ -50,7 +47,7 @@ class FactorySupervisor:
     def review_plan(self, plan) -> SupervisorReview:
         suggestions = []
         stations = []
-        current_iter = getattr(plan, 'current_iteration', 0)
+        current_iter = getattr(plan, "current_iteration", 0)
 
         if current_iter < MIN_ITERATIONS:
             remaining = MIN_ITERATIONS - current_iter
@@ -62,12 +59,12 @@ class FactorySupervisor:
                 estimated_iterations_remaining=remaining,
             )
 
-        goal = getattr(plan, 'goal', '')
+        goal = getattr(plan, "goal", "")
         if not goal or len(goal) < 20:
             suggestions.append("Goal needs more detail")
             stations.append("coordinator")
 
-        phases = getattr(plan, 'phases', [])
+        phases = getattr(plan, "phases", [])
         if not phases:
             suggestions.append("Plan needs concrete phases")
             stations.append("coordinator")
@@ -77,7 +74,7 @@ class FactorySupervisor:
                 decision=ReviewDecision.APPROVE,
                 reason="Plan meets all quality standards",
                 suggestions=[],
-                stations_to_involve=getattr(plan, 'stations_needed', []),
+                stations_to_involve=getattr(plan, "stations_needed", []),
                 estimated_iterations_remaining=0,
             )
 
@@ -102,7 +99,7 @@ class FactorySupervisor:
         if output.get("errors"):
             return SupervisorReview(
                 decision=ReviewDecision.REDO,
-                reason=f"Output has errors",
+                reason="Output has errors",
                 suggestions=["Fix errors"],
                 stations_to_involve=[station],
                 estimated_iterations_remaining=1,
@@ -117,13 +114,15 @@ class FactorySupervisor:
 
     def coordinate_stations(self, plan, heat: str = "medium") -> list[dict]:
         assignments = []
-        for i, phase in enumerate(getattr(plan, 'phases', [])):
-            assignments.append({
-                "phase": i + 1,
-                "name": phase.get("name", f"Phase {i+1}"),
-                "station": self._phase_to_station(phase),
-                "heat": heat,
-            })
+        for i, phase in enumerate(getattr(plan, "phases", [])):
+            assignments.append(
+                {
+                    "phase": i + 1,
+                    "name": phase.get("name", f"Phase {i + 1}"),
+                    "station": self._phase_to_station(phase),
+                    "heat": heat,
+                }
+            )
         return assignments
 
     def _phase_to_station(self, phase: dict) -> str:
@@ -138,6 +137,7 @@ class FactorySupervisor:
 
 
 _supervisor = None
+
 
 def get_supervisor() -> FactorySupervisor:
     global _supervisor

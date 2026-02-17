@@ -42,22 +42,21 @@ Internal usage only:
     process_id = await spawner.spawn_worker(ticket_data, building="factory")
 """
 
-import warnings
-
 import asyncio
 import json
 import os
 import shutil
 import subprocess
 import sys
+import warnings
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from core.security import validate_path, validate_identifier, PathValidationError
 from core.schemas import TicketPayload
-from immigration.charter import load_charter, BuildingCharter
+from core.security import PathValidationError, validate_identifier, validate_path
+from immigration.charter import BuildingCharter, load_charter
 
 # Paths
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"
@@ -69,6 +68,7 @@ HEALTH_DIR = FACTORY_ROOT / "health"
 @dataclass
 class SpawnedWorker:
     """Information about a spawned worker."""
+
     worker_id: str
     ticket_id: str
     building: str
@@ -110,7 +110,7 @@ class Spawner:
                 "Direct use of factory.spawner.Spawner is deprecated. "
                 "Use immigration.spawn_interface.request_spawn() instead.",
                 DeprecationWarning,
-                stacklevel=2
+                stacklevel=2,
             )
         self.active_workers: dict[str, SpawnedWorker] = {}
         self._briefing_assembler = None
@@ -123,6 +123,7 @@ class Spawner:
         if self._briefing_assembler is None:
             try:
                 from infrastructure.briefing import BriefingAssembler
+
                 self._briefing_assembler = BriefingAssembler()
             except ImportError:
                 pass
@@ -211,13 +212,17 @@ class Spawner:
         ticket_id: str,
         ticket_description: str,
         priority: str,
-        briefing: str
+        briefing: str,
     ) -> str:
         """Build charter-injected system prompt for agent."""
-        responsibilities = "\n".join(f"- {r}" for r in charter.responsibilities) or "- Execute assigned tasks"
+        responsibilities = (
+            "\n".join(f"- {r}" for r in charter.responsibilities) or "- Execute assigned tasks"
+        )
         integrations = ", ".join(charter.allowed_integrations) or "None specified"
         tools = "\n".join(f"- {t}" for t in charter.allowed_tools) or "- Standard tools"
-        anti_patterns = "\n".join(f"- DO NOT: {p}" for p in charter.anti_patterns) or "- None specified"
+        anti_patterns = (
+            "\n".join(f"- DO NOT: {p}" for p in charter.anti_patterns) or "- None specified"
+        )
 
         return f"""# {charter.building.upper()} SPECIALIST AGENT
 
@@ -252,8 +257,7 @@ class Spawner:
 Execute as a skilled {charter.building} specialist. Follow your charter strictly.
 """
 
-    def _create_worker_prompt(self, ticket_data: dict, handoff_path: Path,
-                               building: str) -> str:
+    def _create_worker_prompt(self, ticket_data: dict, handoff_path: Path, building: str) -> str:
         """Create the prompt for the Claude Code worker."""
         ticket_id = ticket_data.get("id", "unknown")
         description = ticket_data.get("description", "")
@@ -307,11 +311,11 @@ Begin implementation now.
         # SECURITY: Validate ticket ID format (TKT-123 or legacy 12-char hex)
         raw_id = ticket_data.get("id", "unknown")
         try:
-            ticket_id = validate_identifier(raw_id, pattern=r'^TKT-\d+$')
+            ticket_id = validate_identifier(raw_id, pattern=r"^TKT-\d+$")
         except ValueError:
             # Try legacy hex format for backwards compatibility
             try:
-                ticket_id = validate_identifier(raw_id, pattern=r'^[a-f0-9]{12}$')
+                ticket_id = validate_identifier(raw_id, pattern=r"^[a-f0-9]{12}$")
             except ValueError:
                 print(f"ERROR: Invalid ticket ID format: {raw_id}")
                 return None
@@ -347,10 +351,10 @@ Begin implementation now.
             handoff_content = f"""# Handoff: {ticket_id}
 
 ## Goal
-{ticket_data.get('description', 'No description')}
+{ticket_data.get("description", "No description")}
 
 ## Priority
-{ticket_data.get('priority', 'P2')}
+{ticket_data.get("priority", "P2")}
 
 ## Instructions
 Execute the task described above.
@@ -367,7 +371,7 @@ Report completion when done.
             ticket_id=validated.id,
             ticket_description=validated.description,
             priority=validated.priority,
-            briefing=self._assemble_briefing(building, ticket_data)
+            briefing=self._assemble_briefing(building, ticket_data),
         )
 
         # Create worker prompt
@@ -386,7 +390,8 @@ Report completion when done.
             cmd = [
                 claude_path,
                 "--print",  # Non-interactive mode
-                "--model", model,
+                "--model",
+                model,
                 prompt,
             ]
 
@@ -430,13 +435,18 @@ Report completion when done.
         """Update heartbeat for a worker."""
         HEALTH_DIR.mkdir(parents=True, exist_ok=True)
         hb_file = HEALTH_DIR / f"{worker.worker_id}.json"
-        hb_file.write_text(json.dumps({
-            "worker_id": worker.worker_id,
-            "station": worker.building,
-            "last_beat": datetime.now().isoformat(),
-            "status": worker.status,
-            "ticket_id": worker.ticket_id,
-        }, indent=2))
+        hb_file.write_text(
+            json.dumps(
+                {
+                    "worker_id": worker.worker_id,
+                    "station": worker.building,
+                    "last_beat": datetime.now().isoformat(),
+                    "status": worker.status,
+                    "ticket_id": worker.ticket_id,
+                },
+                indent=2,
+            )
+        )
 
     def check_worker(self, worker_id: str) -> Optional[str]:
         """
@@ -534,14 +544,21 @@ Report completion when done.
             # Update heartbeat to terminated
             HEALTH_DIR.mkdir(parents=True, exist_ok=True)
             hb_file = HEALTH_DIR / f"{worker.worker_id}.json"
-            hb_file.write_text(json.dumps({
-                "worker_id": worker.worker_id,
-                "station": worker.building,
-                "last_beat": datetime.now().isoformat(),
-                "status": "terminated",
-                "terminated_at": datetime.now().isoformat(),
-                "termination_reason": "completed" if worker.status == "completed" else "manual",
-            }, indent=2))
+            hb_file.write_text(
+                json.dumps(
+                    {
+                        "worker_id": worker.worker_id,
+                        "station": worker.building,
+                        "last_beat": datetime.now().isoformat(),
+                        "status": "terminated",
+                        "terminated_at": datetime.now().isoformat(),
+                        "termination_reason": "completed"
+                        if worker.status == "completed"
+                        else "manual",
+                    },
+                    indent=2,
+                )
+            )
 
             # Remove from active
             worker_file = ACTIVE_WORKERS / f"{worker_id}.json"
@@ -550,15 +567,11 @@ Report completion when done.
 
             del self.active_workers[worker_id]
 
-    def _on_task_complete(
-        self,
-        ticket_id: str,
-        result: dict,
-        building: str
-    ) -> None:
+    def _on_task_complete(self, ticket_id: str, result: dict, building: str) -> None:
         """Record learnings from completed task."""
         try:
             from memory.v2 import Memory
+
             memory = Memory()
         except ImportError:
             return  # Memory not available
@@ -572,7 +585,7 @@ Report completion when done.
                         "type": "pattern",
                         "status": "success",
                         "source": f"ticket:{ticket_id}",
-                    }
+                    },
                 )
             else:
                 memory.add(
@@ -582,7 +595,7 @@ Report completion when done.
                         "type": "pitfall",
                         "status": "error",
                         "source": f"ticket:{ticket_id}",
-                    }
+                    },
                 )
         except Exception:
             pass  # Graceful degradation - don't fail on memory errors

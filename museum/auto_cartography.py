@@ -21,7 +21,6 @@ from typing import Optional
 from museum.cartographers import get_cartographer, list_cartographers
 from museum.curator import Curator
 
-
 # Storage for generated diagrams
 DIAGRAMS_DIR = Path.home() / ".autonomous" / "paradise-city" / "museum" / "diagrams"
 
@@ -224,7 +223,11 @@ class AutoCartography:
             Dict with status information.
         """
         diagram_files = list(self.diagrams_dir.glob("*-map.txt"))
-        history_count = len(list((self.diagrams_dir / "history").glob("*.txt"))) if (self.diagrams_dir / "history").exists() else 0
+        history_count = (
+            len(list((self.diagrams_dir / "history").glob("*.txt")))
+            if (self.diagrams_dir / "history").exists()
+            else 0
+        )
 
         diagrams_info = {}
         for f in diagram_files:
@@ -248,6 +251,7 @@ class AutoCartography:
 # ─────────────────────────────────────────────────────────────────────────────
 # StreetSweeper Integration
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def generate_sweep_diagrams() -> list[dict]:
     """
@@ -286,6 +290,7 @@ def get_building_diagram(building: str) -> Optional[str]:
 # Factory Integration
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def generate_workflow_diagram(ticket_id: str, ticket_data: dict) -> Optional[str]:
     """
     Generate a workflow diagram for a completed ticket.
@@ -307,6 +312,7 @@ def generate_workflow_diagram(ticket_id: str, ticket_data: dict) -> Optional[str
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     import argparse

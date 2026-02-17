@@ -1,19 +1,21 @@
 """Charter evolution based on feedback patterns."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
-from datetime import datetime
 
-from immigration.charter import load_charter, BuildingCharter
+from immigration.charter import BuildingCharter, load_charter
 from immigration.charter_history import CharterHistory
 
 
 @dataclass
 class CharterChange:
     """A single suggested change to a charter."""
+
     section: str  # e.g., "anti_patterns", "quality_standards"
     change_type: str  # "add", "remove", "modify"
     content: str
@@ -24,6 +26,7 @@ class CharterChange:
 @dataclass
 class EvolutionResult:
     """Result of charter evolution analysis."""
+
     building: str
     current_version: str
     suggested_changes: list[CharterChange]
@@ -134,36 +137,44 @@ class CharterEvolution:
         for error_type, count in analysis["common_errors"]:
             if count >= 3:
                 # Check if already in anti-patterns
-                existing = any(error_type.lower() in ap.lower() for ap in current_charter.anti_patterns)
+                existing = any(
+                    error_type.lower() in ap.lower() for ap in current_charter.anti_patterns
+                )
                 if not existing:
-                    suggestions.append(CharterChange(
-                        section="anti_patterns",
-                        change_type="add",
-                        content=f"DO NOT {error_type.lower()} (common failure pattern)",
-                        reason=f"Error occurred {count} times in recent feedback",
-                        confidence=min(0.9, 0.5 + (count * 0.1)),
-                    ))
+                    suggestions.append(
+                        CharterChange(
+                            section="anti_patterns",
+                            change_type="add",
+                            content=f"DO NOT {error_type.lower()} (common failure pattern)",
+                            reason=f"Error occurred {count} times in recent feedback",
+                            confidence=min(0.9, 0.5 + (count * 0.1)),
+                        )
+                    )
 
         # Suggest quality standards for task types with low success rates
         for task_type, success_rate in analysis["task_types"].items():
             if success_rate < 0.7 and task_type != "unknown":
-                suggestions.append(CharterChange(
-                    section="quality_standards",
-                    change_type="add",
-                    content=f"For {task_type} tasks: validate inputs before processing (success rate: {success_rate:.0%})",
-                    reason=f"Task type {task_type} has low success rate: {success_rate:.0%}",
-                    confidence=0.6,
-                ))
+                suggestions.append(
+                    CharterChange(
+                        section="quality_standards",
+                        change_type="add",
+                        content=f"For {task_type} tasks: validate inputs before processing (success rate: {success_rate:.0%})",
+                        reason=f"Task type {task_type} has low success rate: {success_rate:.0%}",
+                        confidence=0.6,
+                    )
+                )
 
         # Overall low success rate suggests process issue
         if analysis["success_rate"] < 0.7 and analysis["failure_count"] >= 5:
-            suggestions.append(CharterChange(
-                section="quality_standards",
-                change_type="add",
-                content=f"Implement pre-execution validation checklist (current success: {analysis['success_rate']:.0%})",
-                reason=f"Overall success rate {analysis['success_rate']:.0%} indicates need for better validation",
-                confidence=0.8,
-            ))
+            suggestions.append(
+                CharterChange(
+                    section="quality_standards",
+                    change_type="add",
+                    content=f"Implement pre-execution validation checklist (current success: {analysis['success_rate']:.0%})",
+                    reason=f"Overall success rate {analysis['success_rate']:.0%} indicates need for better validation",
+                    confidence=0.8,
+                )
+            )
 
         return suggestions
 
@@ -233,40 +244,48 @@ class CharterEvolution:
             new_val = new.get(key)
 
             if key not in old:
-                changes.append({
-                    "field": key,
-                    "change_type": "added",
-                    "old_value": None,
-                    "new_value": new_val,
-                })
+                changes.append(
+                    {
+                        "field": key,
+                        "change_type": "added",
+                        "old_value": None,
+                        "new_value": new_val,
+                    }
+                )
             elif key not in new:
-                changes.append({
-                    "field": key,
-                    "change_type": "removed",
-                    "old_value": old_val,
-                    "new_value": None,
-                })
+                changes.append(
+                    {
+                        "field": key,
+                        "change_type": "removed",
+                        "old_value": old_val,
+                        "new_value": None,
+                    }
+                )
             elif old_val != new_val:
                 # Handle list fields specially
                 if isinstance(old_val, list) and isinstance(new_val, list):
                     added = [item for item in new_val if item not in old_val]
                     removed = [item for item in old_val if item not in new_val]
                     if added or removed:
-                        changes.append({
+                        changes.append(
+                            {
+                                "field": key,
+                                "change_type": "modified",
+                                "old_value": old_val,
+                                "new_value": new_val,
+                                "added_items": added,
+                                "removed_items": removed,
+                            }
+                        )
+                else:
+                    changes.append(
+                        {
                             "field": key,
                             "change_type": "modified",
                             "old_value": old_val,
                             "new_value": new_val,
-                            "added_items": added,
-                            "removed_items": removed,
-                        })
-                else:
-                    changes.append({
-                        "field": key,
-                        "change_type": "modified",
-                        "old_value": old_val,
-                        "new_value": new_val,
-                    })
+                        }
+                    )
 
         return changes
 
@@ -389,11 +408,46 @@ if __name__ == "__main__":
 
     # Mock feedback data for testing
     mock_feedback = [
-        {"task_id": "T1", "task_type": "code_review", "success": True, "error": None, "model": "claude", "building": building},
-        {"task_id": "T2", "task_type": "code_review", "success": False, "error": "Path validation failed", "model": "claude", "building": building},
-        {"task_id": "T3", "task_type": "test_execution", "success": False, "error": "Path validation failed", "model": "claude", "building": building},
-        {"task_id": "T4", "task_type": "test_execution", "success": False, "error": "Path validation failed", "model": "claude", "building": building},
-        {"task_id": "T5", "task_type": "deployment", "success": True, "error": None, "model": "claude", "building": building},
+        {
+            "task_id": "T1",
+            "task_type": "code_review",
+            "success": True,
+            "error": None,
+            "model": "claude",
+            "building": building,
+        },
+        {
+            "task_id": "T2",
+            "task_type": "code_review",
+            "success": False,
+            "error": "Path validation failed",
+            "model": "claude",
+            "building": building,
+        },
+        {
+            "task_id": "T3",
+            "task_type": "test_execution",
+            "success": False,
+            "error": "Path validation failed",
+            "model": "claude",
+            "building": building,
+        },
+        {
+            "task_id": "T4",
+            "task_type": "test_execution",
+            "success": False,
+            "error": "Path validation failed",
+            "model": "claude",
+            "building": building,
+        },
+        {
+            "task_id": "T5",
+            "task_type": "deployment",
+            "success": True,
+            "error": None,
+            "model": "claude",
+            "building": building,
+        },
     ]
 
     result = evolve_charter(building, mock_feedback)
@@ -404,7 +458,7 @@ if __name__ == "__main__":
     print(f"\nAnalysis: {result['analysis_summary']}")
     print(f"\nSuggested Changes ({len(result['suggested_changes'])}):")
 
-    for i, change in enumerate(result['suggested_changes'], 1):
+    for i, change in enumerate(result["suggested_changes"], 1):
         print(f"\n{i}. [{change['change_type'].upper()}] {change['section']}")
         print(f"   Content: {change['content']}")
         print(f"   Reason: {change['reason']}")

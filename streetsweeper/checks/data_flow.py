@@ -17,14 +17,13 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from ..sweeper import CheckResult, CheckStatus
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # Remediation properties
 CAN_REMEDIATE = False  # Cannot auto-fix data flow wiring
@@ -62,8 +61,9 @@ def run_check() -> CheckResult:
     # Check 2: Feedback module has record_outcome
     try:
         from controltower.feedback import Feedback
+
         fb = Feedback()
-        if hasattr(fb, 'record_outcome'):
+        if hasattr(fb, "record_outcome"):
             details["feedback_records_to_db"] = True
         else:
             issues.append("Feedback class missing record_outcome method")
@@ -90,6 +90,7 @@ def run_check() -> CheckResult:
     # Check 4: Grid is functional
     try:
         from controltower.grid import get_grid
+
         grid = get_grid()
         if grid is not None:
             details["grid_functional"] = True
@@ -154,31 +155,37 @@ def get_remediation_plan(result: CheckResult) -> Optional[RemediationPlan]:
     details = result.details or {}
 
     if not details.get("completion_to_feedback"):
-        actions.append(RemediationAction(
-            action_type="manual_fix",
-            target="factory/lifecycle.py",
-            description="Add feedback.record_outcome() call in record_completion()",
-            reversible=True,
-            destructive=False,
-        ))
+        actions.append(
+            RemediationAction(
+                action_type="manual_fix",
+                target="factory/lifecycle.py",
+                description="Add feedback.record_outcome() call in record_completion()",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     if not details.get("trust_subscribes_to_grid"):
-        actions.append(RemediationAction(
-            action_type="manual_fix",
-            target="controltower/trust.py",
-            description="Add subscribe_to_grid() that listens for factory.ticket.completed events",
-            reversible=True,
-            destructive=False,
-        ))
+        actions.append(
+            RemediationAction(
+                action_type="manual_fix",
+                target="controltower/trust.py",
+                description="Add subscribe_to_grid() that listens for factory.ticket.completed events",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     if not details.get("memory_integration"):
-        actions.append(RemediationAction(
-            action_type="manual_fix",
-            target="factory/lifecycle.py",
-            description="Add memory.add() call to store learnings from completed tickets",
-            reversible=True,
-            destructive=False,
-        ))
+        actions.append(
+            RemediationAction(
+                action_type="manual_fix",
+                target="factory/lifecycle.py",
+                description="Add memory.add() call to store learnings from completed tickets",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     return RemediationPlan(
         check_name="data_flow",

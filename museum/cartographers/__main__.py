@@ -18,7 +18,6 @@ from pathlib import Path
 
 from museum.cartographers import get_cartographer, list_cartographers
 
-
 # Storage for generated diagrams
 DIAGRAMS_DIR = Path.home() / ".autonomous" / "paradise-city" / "museum" / "diagrams"
 

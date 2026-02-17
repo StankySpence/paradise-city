@@ -93,31 +93,28 @@ OPENCLAW_WHITELIST: list[WhitelistEntry] = [
     WhitelistEntry(host="localhost", port=8100, description="Local MCP services"),
     WhitelistEntry(host="localhost", port=5432, description="Local PostgreSQL"),
     WhitelistEntry(host="localhost", port=6379, description="Local Redis"),
-
     # --- AI Providers ---
     WhitelistEntry(host="api.anthropic.com", port=443, description="Anthropic/Claude API"),
     WhitelistEntry(host="api.openai.com", port=443, description="OpenAI API"),
-    WhitelistEntry(host="generativelanguage.googleapis.com", port=443, description="Google Gemini API"),
+    WhitelistEntry(
+        host="generativelanguage.googleapis.com", port=443, description="Google Gemini API"
+    ),
     WhitelistEntry(host="api.groq.com", port=443, description="Groq API"),
     WhitelistEntry(host="api.together.xyz", port=443, description="Together AI API"),
     WhitelistEntry(host="api.fireworks.ai", port=443, description="Fireworks AI API"),
-
     # --- Communication ---
     WhitelistEntry(host="slack.com", port=443, description="Slack main"),
     WhitelistEntry(host="*.slack.com", port=443, description="Slack subdomains"),
     WhitelistEntry(host="hooks.slack.com", port=443, description="Slack webhooks"),
-
     # --- Productivity Tools ---
     WhitelistEntry(host="api.notion.com", port=443, description="Notion API"),
     WhitelistEntry(host="api.linear.app", port=443, description="Linear API"),
-
     # --- Observability (per FinOps research) ---
     WhitelistEntry(host="api.smith.langchain.com", port=443, description="LangSmith"),
     WhitelistEntry(host="*.langfuse.com", port=443, description="Langfuse"),
     WhitelistEntry(host="api.helicone.ai", port=443, description="Helicone"),
     WhitelistEntry(host="*.datadoghq.com", port=443, description="Datadog"),
     WhitelistEntry(host="api.braintrust.dev", port=443, description="Braintrust"),
-
     # --- Version Control (READ-ONLY for openclaw) ---
     WhitelistEntry(host="api.github.com", port=443, description="GitHub API"),
     WhitelistEntry(host="raw.githubusercontent.com", port=443, description="GitHub raw content"),
@@ -127,7 +124,6 @@ OPENCLAW_WHITELIST: list[WhitelistEntry] = [
 RESEARCH_WHITELIST: list[WhitelistEntry] = [
     # --- Include all OPENCLAW entries ---
     *OPENCLAW_WHITELIST,
-
     # --- Research APIs ---
     WhitelistEntry(host="api.perplexity.ai", port=443, description="Perplexity API"),
     WhitelistEntry(host="api.firecrawl.dev", port=443, description="Firecrawl API"),
@@ -135,13 +131,11 @@ RESEARCH_WHITELIST: list[WhitelistEntry] = [
     WhitelistEntry(host="api.tavily.com", port=443, description="Tavily Search API"),
     WhitelistEntry(host="api.exa.ai", port=443, description="Exa Search API"),
     WhitelistEntry(host="api.serper.dev", port=443, description="Serper Google Search"),
-
     # --- Documentation Sites ---
     WhitelistEntry(host="docs.python.org", port=443, description="Python docs"),
     WhitelistEntry(host="docs.anthropic.com", port=443, description="Anthropic docs"),
     WhitelistEntry(host="platform.openai.com", port=443, description="OpenAI docs"),
     WhitelistEntry(host="developer.mozilla.org", port=443, description="MDN Web Docs"),
-
     # --- Package Registries (READ-ONLY) ---
     WhitelistEntry(host="pypi.org", port=443, description="PyPI"),
     WhitelistEntry(host="registry.npmjs.org", port=443, description="npm registry"),
@@ -152,21 +146,17 @@ RESEARCH_WHITELIST: list[WhitelistEntry] = [
 DEVELOPMENT_WHITELIST: list[WhitelistEntry] = [
     # --- Include all RESEARCH entries ---
     *RESEARCH_WHITELIST,
-
     # --- Full GitHub Access ---
     WhitelistEntry(host="github.com", port=443, description="GitHub main"),
     WhitelistEntry(host="*.github.com", port=443, description="GitHub subdomains"),
     WhitelistEntry(host="github.githubassets.com", port=443, description="GitHub assets"),
     WhitelistEntry(host="objects.githubusercontent.com", port=443, description="GitHub objects"),
-
     # --- GitLab ---
     WhitelistEntry(host="gitlab.com", port=443, description="GitLab main"),
     WhitelistEntry(host="*.gitlab.com", port=443, description="GitLab subdomains"),
-
     # --- Package Installation ---
     WhitelistEntry(host="files.pythonhosted.org", port=443, description="PyPI files"),
     WhitelistEntry(host="*.npmjs.com", port=443, description="npm CDN"),
-
     # --- Cloud Services ---
     WhitelistEntry(host="*.railway.app", port=443, description="Railway deployment"),
     WhitelistEntry(host="*.netlify.app", port=443, description="Netlify deployment"),
@@ -196,10 +186,8 @@ BUILTIN_WHITELISTS: dict[str, list[WhitelistEntry]] = {
 BUILTIN_BLOCKED: dict[str, list[str]] = {
     # Minimal: Block everything except localhost
     "minimal": ["0.0.0.0/0"],
-
     # Default: Block all external
     "default": ["0.0.0.0/0"],
-
     # Openclaw: AI agent operations
     "openclaw": [
         # --- Private Networks (prevent lateral movement) ---
@@ -207,10 +195,8 @@ BUILTIN_BLOCKED: dict[str, list[str]] = {
         "172.16.0.0/12",
         "192.168.0.0/16",
         "100.64.0.0/10",  # CGNAT
-
         # --- Competitors ---
         "clawhub.ai",
-
         # --- Messaging (exfiltration risk) ---
         "signal.org",
         "*.signal.org",
@@ -220,24 +206,20 @@ BUILTIN_BLOCKED: dict[str, list[str]] = {
         "*.telegram.org",
         "discord.com",
         "*.discord.com",
-
         # --- Social Media (distraction/exfiltration) ---
         "twitter.com",
         "x.com",
         "facebook.com",
         "instagram.com",
         "tiktok.com",
-
         # --- Email (use approved channels only) ---
         "mail.google.com",
         "outlook.com",
-
         # --- Full GitHub blocked in openclaw (use api.github.com only) ---
         "github.com",
         "gitlab.com",
         "bitbucket.org",
     ],
-
     # Research: More permissive but still block messaging
     "research": [
         # --- Private Networks ---
@@ -245,7 +227,6 @@ BUILTIN_BLOCKED: dict[str, list[str]] = {
         "172.16.0.0/12",
         "192.168.0.0/16",
         "100.64.0.0/10",
-
         # --- Messaging (exfiltration risk) ---
         "signal.org",
         "*.signal.org",
@@ -255,15 +236,12 @@ BUILTIN_BLOCKED: dict[str, list[str]] = {
         "*.telegram.org",
         "discord.com",
         "*.discord.com",
-
         # --- Competitors ---
         "clawhub.ai",
-
         # --- Full GitHub still blocked (use api.github.com) ---
         "github.com",
         "gitlab.com",
     ],
-
     # Development: Trust the developer, minimal blocking
     "development": [
         # --- Private Networks ---
@@ -271,11 +249,9 @@ BUILTIN_BLOCKED: dict[str, list[str]] = {
         "172.16.0.0/12",
         "192.168.0.0/16",
         "100.64.0.0/10",
-
         # --- Messaging only ---
         "signal.org",
         "telegram.org",
-
         # --- Competitors ---
         "clawhub.ai",
     ],

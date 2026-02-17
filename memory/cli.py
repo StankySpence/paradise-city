@@ -32,8 +32,8 @@ import argparse
 import json
 import sys
 
-from memory.v2 import Memory
 from memory.core.config import check_ollama
+from memory.v2 import Memory
 
 
 def cmd_add(args):
@@ -101,7 +101,9 @@ def cmd_search(args):
             if boost > 0:
                 print(f"   Context boost: +{boost:.2f}")
             if entry.get("metadata"):
-                meta = ", ".join(f"{k}={v}" for k, v in entry["metadata"].items() if not k.startswith("_"))
+                meta = ", ".join(
+                    f"{k}={v}" for k, v in entry["metadata"].items() if not k.startswith("_")
+                )
                 if meta:
                     print(f"   Meta: {meta}")
             print()
@@ -123,7 +125,9 @@ def cmd_recent(args):
             state = entry.get("state", "active")
             print(f"{i}. [{entry.get('id', '?')}] [{state}] {entry['content'][:60]}...")
             if entry.get("metadata"):
-                meta = ", ".join(f"{k}={v}" for k, v in entry["metadata"].items() if not k.startswith("_"))
+                meta = ", ".join(
+                    f"{k}={v}" for k, v in entry["metadata"].items() if not k.startswith("_")
+                )
                 if meta:
                     print(f"   Meta: {meta}")
 
@@ -348,13 +352,13 @@ def cmd_health(args):
         print(f"\nOllama: {'✓' if ollama_ok else '✗'} {ollama_msg}")
 
         storage = health.get("storage", {})
-        print(f"\nStorage:")
+        print("\nStorage:")
         print(f"  Database: {storage.get('db_path', 'N/A')}")
         print(f"  Size: {storage.get('db_size_mb', 0)} MB")
         print(f"  FTS Index: {'✓' if storage.get('fts_index_ok') else '✗'}")
 
         search = health.get("search", {})
-        print(f"\nSearch:")
+        print("\nSearch:")
         print(f"  FTS: {'✓' if search.get('fts_available') else '✗'}")
         print(f"  Embeddings: {search.get('embeddings_count', 0)}")
 
@@ -403,9 +407,13 @@ def main():
     search_parser = subparsers.add_parser("search", help="Search memories")
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument("--limit", "-n", type=int, default=5, help="Max results")
-    search_parser.add_argument("--mode", "-m", choices=["keyword", "semantic", "hybrid"], default="hybrid")
+    search_parser.add_argument(
+        "--mode", "-m", choices=["keyword", "semantic", "hybrid"], default="hybrid"
+    )
     search_parser.add_argument("--context", "-c", help="Context JSON for matching")
-    search_parser.add_argument("--include-dormant", action="store_true", help="Include dormant memories")
+    search_parser.add_argument(
+        "--include-dormant", action="store_true", help="Include dormant memories"
+    )
     search_parser.add_argument("--json", action="store_true", help="Output as JSON")
     search_parser.set_defaults(func=cmd_search)
 
@@ -433,7 +441,9 @@ def main():
     # review
     review_parser = subparsers.add_parser("review", help="Review a memory")
     review_parser.add_argument("id", help="Memory ID")
-    review_parser.add_argument("--rating", "-r", type=int, required=True, help="Rating (1=Again, 2=Hard, 3=Good, 4=Easy)")
+    review_parser.add_argument(
+        "--rating", "-r", type=int, required=True, help="Rating (1=Again, 2=Hard, 3=Good, 4=Easy)"
+    )
     review_parser.add_argument("--json", action="store_true", help="Output as JSON")
     review_parser.set_defaults(func=cmd_review)
 
@@ -457,7 +467,12 @@ def main():
 
     # intentions
     intentions_parser = subparsers.add_parser("intentions", help="List intentions")
-    intentions_parser.add_argument("--status", "-s", default="pending", choices=["pending", "completed", "snoozed", "cancelled"])
+    intentions_parser.add_argument(
+        "--status",
+        "-s",
+        default="pending",
+        choices=["pending", "completed", "snoozed", "cancelled"],
+    )
     intentions_parser.add_argument("--json", action="store_true", help="Output as JSON")
     intentions_parser.set_defaults(func=cmd_intentions)
 
@@ -481,7 +496,9 @@ def main():
     migrate_parser = subparsers.add_parser("migrate", help="Migrate from v1 to v2")
     migrate_parser.add_argument("--dry-run", action="store_true", help="Preview changes")
     migrate_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
-    migrate_parser.add_argument("--skip-embeddings", action="store_true", help="Skip embedding generation")
+    migrate_parser.add_argument(
+        "--skip-embeddings", action="store_true", help="Skip embedding generation"
+    )
     migrate_parser.set_defaults(func=cmd_migrate)
 
     # health

@@ -47,52 +47,58 @@ USAGE (RECOMMENDED - v2):
 """
 
 import warnings
+
 warnings.warn(
     "ResilientMemory is deprecated. Memory v2 has built-in resilience. "
     "Use memory.v2.Memory instead. Run 'python -m memory.cli migrate' to migrate.",
     DeprecationWarning,
-    stacklevel=2
+    stacklevel=2,
 )
 
-import asyncio
 import json
 import logging
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
-import uuid
+from typing import Optional
 
 # Configuration
 DEFAULT_TIMEOUT_SECONDS = 5.0
 MAX_RETRIES = 3
 RETRY_DELAY_SECONDS = 0.5
 WAL_DIR = Path.home() / ".autonomous" / "paradise-city" / "memory" / "wal"
-FALLBACK_CACHE_FILE = Path.home() / ".autonomous" / "paradise-city" / "memory" / "fallback_cache.json"
+FALLBACK_CACHE_FILE = (
+    Path.home() / ".autonomous" / "paradise-city" / "memory" / "fallback_cache.json"
+)
 
 
 class MemoryStatus(Enum):
     """Status of memory system."""
-    HEALTHY = "healthy"           # Cognee working normally
-    DEGRADED = "degraded"         # Using fallback cache
-    SLOW = "slow"                 # Cognee responding but slow
-    UNAVAILABLE = "unavailable"   # Complete failure
+
+    HEALTHY = "healthy"  # Cognee working normally
+    DEGRADED = "degraded"  # Using fallback cache
+    SLOW = "slow"  # Cognee responding but slow
+    UNAVAILABLE = "unavailable"  # Complete failure
 
 
 class WriteStatus(Enum):
     """Status of a write operation."""
-    CONFIRMED = "confirmed"       # Write persisted successfully
-    PENDING = "pending"           # In WAL, not yet confirmed
-    FAILED = "failed"             # Write failed, in retry queue
+
+    CONFIRMED = "confirmed"  # Write persisted successfully
+    PENDING = "pending"  # In WAL, not yet confirmed
+    FAILED = "failed"  # Write failed, in retry queue
 
 
 @dataclass
 class WriteAheadLogEntry:
     """Entry in the write-ahead log."""
+
     id: str
     content: str
     metadata: dict
@@ -125,6 +131,7 @@ class WriteAheadLogEntry:
 @dataclass
 class MemoryHealthReport:
     """Health status of memory system."""
+
     status: MemoryStatus
     cognee_available: bool
     cache_size: int
@@ -198,11 +205,13 @@ class FallbackCache:
                 overlap = len(query_words & content_words)
 
                 if overlap > 0 or query_lower in content:
-                    results.append({
-                        **entry,
-                        "score": overlap + (0.5 if query_lower in content else 0),
-                        "source": "fallback_cache",
-                    })
+                    results.append(
+                        {
+                            **entry,
+                            "score": overlap + (0.5 if query_lower in content else 0),
+                            "source": "fallback_cache",
+                        }
+                    )
 
         results.sort(key=lambda x: -x.get("score", 0))
         return results[:limit]
@@ -285,7 +294,8 @@ class WriteAheadLog:
         """Get all pending writes for retry."""
         with self._lock:
             return [
-                e for e in self._entries.values()
+                e
+                for e in self._entries.values()
                 if e.status == WriteStatus.PENDING and e.retries < MAX_RETRIES
             ]
 
@@ -331,6 +341,7 @@ class ResilientMemory:
         if self._cognee_memory is None:
             try:
                 from memory.v2 import Memory
+
                 self._cognee_memory = Memory()
             except Exception as e:
                 self.logger.warning(f"Failed to initialize Memory v2: {e}")
@@ -368,12 +379,14 @@ class ResilientMemory:
                     cognee.add(content, metadata)
 
                 # Also add to fallback cache
-                self.fallback_cache.add({
-                    "id": memory_id,
-                    "content": content,
-                    "metadata": metadata,
-                    "created_at": wal_entry.timestamp,
-                })
+                self.fallback_cache.add(
+                    {
+                        "id": memory_id,
+                        "content": content,
+                        "metadata": metadata,
+                        "created_at": wal_entry.timestamp,
+                    }
+                )
 
                 # Confirm write
                 self.wal.confirm(memory_id)
@@ -385,12 +398,14 @@ class ResilientMemory:
                 self._cognee_available = False
 
                 # Still add to fallback cache for immediate access
-                self.fallback_cache.add({
-                    "id": memory_id,
-                    "content": content,
-                    "metadata": metadata,
-                    "created_at": wal_entry.timestamp,
-                })
+                self.fallback_cache.add(
+                    {
+                        "id": memory_id,
+                        "content": content,
+                        "metadata": metadata,
+                        "created_at": wal_entry.timestamp,
+                    }
+                )
 
         else:
             # Simple write without WAL
@@ -403,12 +418,14 @@ class ResilientMemory:
                 self.logger.warning(f"Cognee write failed: {e}")
                 self._cognee_available = False
 
-            self.fallback_cache.add({
-                "id": memory_id,
-                "content": content,
-                "metadata": metadata,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            })
+            self.fallback_cache.add(
+                {
+                    "id": memory_id,
+                    "content": content,
+                    "metadata": metadata,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
 
         return memory_id
 
@@ -571,8 +588,7 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Memory Resilience Layer")
-    parser.add_argument("command", choices=["health", "retry", "stats"],
-                        help="Command to run")
+    parser.add_argument("command", choices=["health", "retry", "stats"], help="Command to run")
     args = parser.parse_args()
 
     memory = ResilientMemory()

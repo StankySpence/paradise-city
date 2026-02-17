@@ -37,6 +37,7 @@ class MemoryQueryBuilder:
         if self._memory is None:
             try:
                 from memory.v2 import Memory
+
                 self._memory = Memory()
             except ImportError:
                 self._memory = None

@@ -11,7 +11,8 @@ Usage:
 import argparse
 import json
 import sys
-from . import Governor, get_governor
+
+from . import get_governor
 
 
 def cmd_status(args):
@@ -31,12 +32,14 @@ def cmd_status(args):
 
     print("BUILDING GATES:")
     print("-" * 60)
-    for building, gate in status['gates'].items():
-        if gate['spent'] > 0 or gate['agents_active'] > 0:
-            print(f"  {building:12} | {gate['state']:8} | "
-                  f"${gate['spent']:.2f} spent | "
-                  f"{gate['agents_active']} active | "
-                  f"{gate['quota_percent']}% quota")
+    for building, gate in status["gates"].items():
+        if gate["spent"] > 0 or gate["agents_active"] > 0:
+            print(
+                f"  {building:12} | {gate['state']:8} | "
+                f"${gate['spent']:.2f} spent | "
+                f"{gate['agents_active']} active | "
+                f"{gate['quota_percent']}% quota"
+            )
 
     if args.json:
         print()
@@ -73,18 +76,19 @@ def cmd_checkpoints(args):
     print("=" * 60)
     for cp in checkpoints:
         print(f"  {cp['id']}: {cp['phase']}")
-        print(f"    Spent: ${cp['spent_at_checkpoint']:.2f} | "
-              f"Remaining: ${cp['remaining_at_checkpoint']:.2f}")
+        print(
+            f"    Spent: ${cp['spent_at_checkpoint']:.2f} | "
+            f"Remaining: ${cp['remaining_at_checkpoint']:.2f}"
+        )
         print(f"    Created: {cp['created_at']}")
-        if cp.get('description'):
+        if cp.get("description"):
             print(f"    {cp['description']}")
         print()
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Governor - Budget Management CLI",
-        prog="python -m controltower.governor"
+        description="Governor - Budget Management CLI", prog="python -m controltower.governor"
     )
     subparsers = parser.add_subparsers(dest="command", help="Commands")
 

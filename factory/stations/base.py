@@ -17,6 +17,7 @@ TICKETS_DIR = FACTORY_ROOT / "tickets"
 @dataclass
 class WorkResult:
     """Result of station work."""
+
     success: bool
     output: str
     artifacts: list[str]
@@ -54,12 +55,17 @@ class StationWorker(ABC):
 
         HEALTH_DIR.mkdir(parents=True, exist_ok=True)
         hb_file = HEALTH_DIR / f"{self.worker_id}.json"
-        hb_file.write_text(json.dumps({
-            "worker_id": self.worker_id,
-            "station": self.station_name,
-            "last_beat": datetime.now().isoformat(),
-            "status": "active",
-        }, indent=2))
+        hb_file.write_text(
+            json.dumps(
+                {
+                    "worker_id": self.worker_id,
+                    "station": self.station_name,
+                    "last_beat": datetime.now().isoformat(),
+                    "status": "active",
+                },
+                indent=2,
+            )
+        )
         self._last_heartbeat = now
 
     def claim_ticket(self, ticket_id: str) -> Optional[dict]:

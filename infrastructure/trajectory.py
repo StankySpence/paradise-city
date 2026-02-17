@@ -18,14 +18,13 @@ Usage:
     recorder.complete(traj_id, retrospective="Key insight: validation order matters")
 """
 
+import argparse
+import json
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-import json
-import argparse
-import uuid
-
 
 TRAJECTORY_ROOT = Path.home() / ".autonomous" / "paradise-city" / "trajectories"
 
@@ -33,6 +32,7 @@ TRAJECTORY_ROOT = Path.home() / ".autonomous" / "paradise-city" / "trajectories"
 @dataclass
 class TrajectoryEvent:
     """A single event in a trajectory."""
+
     timestamp: str
     action: str  # e.g., "read_file", "search", "edit", "decision"
     description: str
@@ -62,6 +62,7 @@ class TrajectoryEvent:
 @dataclass
 class TrajectoryChapter:
     """A chapter in the trajectory narrative."""
+
     title: str  # e.g., "Investigation", "Implementation", "Debugging"
     events: list[TrajectoryEvent] = field(default_factory=list)
     summary: Optional[str] = None
@@ -87,7 +88,9 @@ class TrajectoryChapter:
             ended_at=data.get("ended_at"),
         )
 
-    def add_event(self, action: str, description: str, outcome: str = None, confidence: float = 1.0) -> TrajectoryEvent:
+    def add_event(
+        self, action: str, description: str, outcome: str = None, confidence: float = 1.0
+    ) -> TrajectoryEvent:
         """Add an event to this chapter."""
         event = TrajectoryEvent(
             timestamp=datetime.now().isoformat(),
@@ -109,6 +112,7 @@ class TrajectoryChapter:
 @dataclass
 class Trajectory:
     """Complete trajectory for a ticket."""
+
     trajectory_id: str
     ticket_id: str
     chapters: list[TrajectoryChapter] = field(default_factory=list)
@@ -213,7 +217,9 @@ class TrajectoryRecorder:
         self._save_index()
         return trajectory_id
 
-    def add_chapter(self, trajectory_id: str, title: str, summary: Optional[str] = None) -> TrajectoryChapter:
+    def add_chapter(
+        self, trajectory_id: str, title: str, summary: Optional[str] = None
+    ) -> TrajectoryChapter:
         """Add a new chapter to the trajectory."""
         trajectory = self._get_active(trajectory_id)
         if not trajectory:
@@ -235,7 +241,7 @@ class TrajectoryRecorder:
         action: str,
         description: str,
         outcome: str = None,
-        confidence: float = 1.0
+        confidence: float = 1.0,
     ) -> TrajectoryEvent:
         """Add event to current chapter."""
         trajectory = self._get_active(trajectory_id)
@@ -256,7 +262,7 @@ class TrajectoryRecorder:
         trajectory_id: str,
         retrospective: str,
         key_learnings: list[str] = None,
-        confidence: float = 1.0
+        confidence: float = 1.0,
     ):
         """Complete the trajectory with retrospective."""
         trajectory = self._get_active(trajectory_id)
@@ -290,6 +296,7 @@ class TrajectoryRecorder:
         """Index key learnings to Memory v2 if available."""
         try:
             from memory.v2 import MemorySystem, get_memory
+
             memory = get_memory()
             for learning in trajectory.key_learnings:
                 memory.add(
@@ -392,9 +399,9 @@ def _format_trajectory(traj: Trajectory, verbose: bool = False) -> str:
             if duration < 60:
                 dur_str = f"{duration:.0f}s"
             elif duration < 3600:
-                dur_str = f"{duration/60:.1f}m"
+                dur_str = f"{duration / 60:.1f}m"
             else:
-                dur_str = f"{duration/3600:.1f}h"
+                dur_str = f"{duration / 3600:.1f}h"
             lines.append(f"  Duration: {dur_str}")
 
     lines.append(f"  Chapters: {len(traj.chapters)}, Events: {traj.total_events()}")

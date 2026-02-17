@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Claim:
     """A claim extracted from agent output."""
+
     text: str
     provider: str
     agent_id: str
@@ -25,6 +26,7 @@ class Claim:
 @dataclass
 class ConsensusItem:
     """A consensus finding from multiple agents."""
+
     claim: str
     supporting_agents: list[str]
     supporting_providers: set[str]
@@ -46,6 +48,7 @@ class ConsensusItem:
 @dataclass
 class SynthesisResult:
     """Result of synthesis operation."""
+
     consensus_items: list[ConsensusItem]
     disagreements: list[str]
     summary: str
@@ -62,10 +65,22 @@ class Synthesizer:
 
     # Keywords that indicate key findings
     FINDING_KEYWORDS = [
-        "issue", "problem", "risk", "concern", "weakness",
-        "should", "recommend", "suggest", "consider",
-        "found", "identified", "noticed", "observed",
-        "important", "critical", "significant",
+        "issue",
+        "problem",
+        "risk",
+        "concern",
+        "weakness",
+        "should",
+        "recommend",
+        "suggest",
+        "consider",
+        "found",
+        "identified",
+        "noticed",
+        "observed",
+        "important",
+        "critical",
+        "significant",
     ]
 
     def __init__(self, consensus_threshold: float = 0.5):
@@ -97,7 +112,7 @@ class Synthesizer:
         claims = []
 
         # Split into sentences
-        sentences = re.split(r'[.!?]\s+', text)
+        sentences = re.split(r"[.!?]\s+", text)
 
         for sentence in sentences:
             sentence = sentence.strip()
@@ -105,10 +120,7 @@ class Synthesizer:
                 continue
 
             # Check for finding keywords
-            keywords_found = [
-                kw for kw in self.FINDING_KEYWORDS
-                if kw.lower() in sentence.lower()
-            ]
+            keywords_found = [kw for kw in self.FINDING_KEYWORDS if kw.lower() in sentence.lower()]
 
             if keywords_found:
                 # Higher confidence for keyword matches
@@ -116,13 +128,15 @@ class Synthesizer:
             else:
                 confidence = 0.3
 
-            claims.append(Claim(
-                text=sentence,
-                provider=provider,
-                agent_id=agent_id,
-                confidence=confidence,
-                keywords=keywords_found,
-            ))
+            claims.append(
+                Claim(
+                    text=sentence,
+                    provider=provider,
+                    agent_id=agent_id,
+                    confidence=confidence,
+                    keywords=keywords_found,
+                )
+            )
 
         return claims
 
@@ -152,7 +166,7 @@ class Synthesizer:
             group = [claim]
             claim_words = set(claim.text.lower().split())
 
-            for j, other in enumerate(claims[i + 1:], i + 1):
+            for j, other in enumerate(claims[i + 1 :], i + 1):
                 if j in used:
                     continue
 
@@ -224,13 +238,15 @@ class Synthesizer:
             # Use the claim with highest confidence as representative
             best_claim = max(group, key=lambda c: c.confidence)
 
-            consensus_items.append(ConsensusItem(
-                claim=best_claim.text,
-                supporting_agents=agents,
-                supporting_providers=providers,
-                agreement_score=agreement_score,
-                is_cross_provider=is_cross_provider,
-            ))
+            consensus_items.append(
+                ConsensusItem(
+                    claim=best_claim.text,
+                    supporting_agents=agents,
+                    supporting_providers=providers,
+                    agreement_score=agreement_score,
+                    is_cross_provider=is_cross_provider,
+                )
+            )
 
         # Sort by agreement score
         consensus_items.sort(key=lambda x: x.agreement_score, reverse=True)
@@ -273,14 +289,10 @@ class Synthesizer:
             for kw in keyword_by_provider[provider]:
                 # Check if other providers mention this keyword
                 others_mention = any(
-                    kw in keyword_by_provider[other]
-                    for other in all_providers
-                    if other != provider
+                    kw in keyword_by_provider[other] for other in all_providers if other != provider
                 )
                 if not others_mention:
-                    disagreements.append(
-                        f"{provider} emphasized '{kw}' but others did not"
-                    )
+                    disagreements.append(f"{provider} emphasized '{kw}' but others did not")
 
         return disagreements[:5]  # Limit to top 5
 
@@ -370,10 +382,22 @@ def synthesize_results(
 if __name__ == "__main__":
     # Demo with sample results
     sample_results = [
-        ("agent-1", "claude", "I found a critical issue with the authentication flow. The session handling should be improved."),
-        ("agent-2", "gemini", "There's a significant concern with authentication. I recommend reviewing the session management."),
+        (
+            "agent-1",
+            "claude",
+            "I found a critical issue with the authentication flow. The session handling should be improved.",
+        ),
+        (
+            "agent-2",
+            "gemini",
+            "There's a significant concern with authentication. I recommend reviewing the session management.",
+        ),
         ("agent-3", "claude", "The database queries could be optimized for better performance."),
-        ("agent-4", "gemini", "I noticed the authentication system has some weaknesses. Also found database optimization opportunities."),
+        (
+            "agent-4",
+            "gemini",
+            "I noticed the authentication system has some weaknesses. Also found database optimization opportunities.",
+        ),
     ]
 
     print("Synthesizing sample results...")

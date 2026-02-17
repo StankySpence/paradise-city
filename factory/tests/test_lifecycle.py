@@ -5,8 +5,6 @@ Tests the LifecycleOrchestrator, SpawnContext, and CompletionResult
 that manage full agent lifecycle from spawn to completion.
 """
 
-import json
-from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -16,7 +14,6 @@ from factory.lifecycle import (
     LifecycleOrchestrator,
     SpawnContext,
 )
-
 
 # =============================================================================
 # SpawnContext Tests

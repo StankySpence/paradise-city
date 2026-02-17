@@ -12,7 +12,7 @@ Usage:
     diagnosis = engine.diagnose(case.id)
 """
 
-from .core import DiagnosticEngine, DiagnosticCase, CaseStatus
+from .core import CaseStatus, DiagnosticCase, DiagnosticEngine
 
 # Alias for convenience
 RepairShop = DiagnosticEngine

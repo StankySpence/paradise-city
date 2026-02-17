@@ -16,7 +16,6 @@ import json
 import sys
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Iterator, Optional
 
 from embassy.base import (
@@ -35,6 +34,7 @@ from embassy.base import (
 # Try to import MLX-LM
 try:
     import mlx_lm
+
     MLX_AVAILABLE = True
 except ImportError:
     MLX_AVAILABLE = False
@@ -44,6 +44,7 @@ except ImportError:
 try:
     from core.security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
@@ -51,6 +52,7 @@ except ImportError:
 @dataclass
 class ModelConfig:
     """Configuration for an MLX model."""
+
     name: str
     hf_repo: str
     tier: str
@@ -207,13 +209,16 @@ class MLXAdapter(EmbassyAdapter):
         input_tokens = self._estimate_tokens(formatted)
         output_tokens = self._estimate_tokens(response)
 
-        audit_log("mlx_execute", {
-            "tier": tier,
-            "repo": self._loaded_repo,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "elapsed_ms": elapsed_ms,
-        })
+        audit_log(
+            "mlx_execute",
+            {
+                "tier": tier,
+                "repo": self._loaded_repo,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "elapsed_ms": elapsed_ms,
+            },
+        )
 
         return ExecutionResponse(
             content=response,
@@ -268,13 +273,16 @@ class MLXAdapter(EmbassyAdapter):
         )
 
         elapsed = time.time() - start_time
-        audit_log("mlx_query", {
-            "tier": tier,
-            "repo": self._loaded_repo,
-            "prompt_length": len(prompt),
-            "response_length": len(response),
-            "elapsed_ms": int(elapsed * 1000),
-        })
+        audit_log(
+            "mlx_query",
+            {
+                "tier": tier,
+                "repo": self._loaded_repo,
+                "prompt_length": len(prompt),
+                "response_length": len(response),
+                "elapsed_ms": int(elapsed * 1000),
+            },
+        )
 
         return response
 
@@ -437,14 +445,16 @@ class MLXAdapter(EmbassyAdapter):
         """
         models = []
         for tier, config in MODEL_CATALOG.items():
-            models.append(ModelInfo(
-                name=config.name,
-                display_name=f"{config.name} ({tier})",
-                cost_per_1k_tokens=0.0,  # Free local inference
-                max_context=config.context_length,
-                capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING],
-                description=config.description,
-            ))
+            models.append(
+                ModelInfo(
+                    name=config.name,
+                    display_name=f"{config.name} ({tier})",
+                    cost_per_1k_tokens=0.0,  # Free local inference
+                    max_context=config.context_length,
+                    capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING],
+                    description=config.description,
+                )
+            )
         return models
 
     def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
@@ -544,11 +554,15 @@ Examples:
             else:
                 result = adapter.query(args.prompt, tier=args.tier, system=args.system)
                 if args.json:
-                    print(json.dumps({
-                        "response": result,
-                        "tier": args.tier,
-                        "repo": adapter._loaded_repo,
-                    }))
+                    print(
+                        json.dumps(
+                            {
+                                "response": result,
+                                "tier": args.tier,
+                                "repo": adapter._loaded_repo,
+                            }
+                        )
+                    )
                 else:
                     print(result)
         except RuntimeError as e:

@@ -9,12 +9,14 @@ model to ensure quality, clarity, and appropriateness.
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
 import yaml
 
 
 @dataclass
 class ReviewResult:
     """Result of human review check."""
+
     requires_review: bool
     tier: str
     component: str

@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from museum.cartographer_base import (
-    CartographerBase,
     BuildingStructure,
+    CartographerBase,
     simple_box,
     simple_subway_map,
     subway_connection_map,
@@ -22,10 +22,10 @@ class RepairShopCartographer(CartographerBase):
     def scan(self) -> BuildingStructure:
         files = self.scan_python_files()
         modules = self.scan_modules()
-        
+
         # RepairShop-specific workflows
         workflows = ["diagnose", "fix", "repair", "restore"]
-        
+
         # Check for specific components
         if (self.building_path / "diagnostic_modes.json").exists():
             workflows.append("diagnostic_modes")
@@ -37,7 +37,7 @@ class RepairShopCartographer(CartographerBase):
             workflows.append("backup_management")
         if (self.building_path / "recovery").exists():
             workflows.append("recovery_procedures")
-        
+
         # Scan connections between modules
         connections = {}
         for f in files:
@@ -47,11 +47,12 @@ class RepairShopCartographer(CartographerBase):
                 local = [i for i in imps if any(i in x for x in files)]
                 if local:
                     connections[Path(f).stem] = local
-        
+
         # Collect metadata
         metadata = {
             "building": "repairshop",
-            "has_diagnostics": (self.building_path / "diagnostic_modes.json").exists() or (self.building_path / "diagnostics").exists(),
+            "has_diagnostics": (self.building_path / "diagnostic_modes.json").exists()
+            or (self.building_path / "diagnostics").exists(),
             "has_backups": (self.building_path / "backups").exists(),
             "has_recovery": (self.building_path / "recovery").exists(),
         }
@@ -67,22 +68,22 @@ class RepairShopCartographer(CartographerBase):
 
     def map(self) -> str:
         s = self.structure
-        
+
         # Build map content
         content_lines = [
             f"files: {len(s.files)} total",
         ]
-        
+
         if s.files:
             content_lines.append("  " + ", ".join(s.files[:6]))
             if len(s.files) > 6:
                 content_lines.append(f"  ...and {len(s.files) - 6} more")
-        
+
         content_lines.append("")
         content_lines.append(f"workflows: {', '.join(s.workflows[:5])}")
         if len(s.workflows) > 5:
             content_lines.append(f"  ...and {len(s.workflows) - 5} more")
-        
+
         lines = simple_box("Repair Shop", content_lines, 55)
         return "\n".join(lines)
 

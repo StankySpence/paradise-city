@@ -9,12 +9,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
 import yaml
 
 
 @dataclass
 class EscalationResult:
     """Result of an escalation attempt."""
+
     original_tier: str
     new_tier: Optional[str]
     escalated: bool

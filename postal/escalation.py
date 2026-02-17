@@ -339,8 +339,8 @@ class ChannelNotifier:
     def _notify_email(self, request: EscalationRequest, config: dict) -> bool:
         """Send email notification via SMTP."""
         import smtplib
-        from email.mime.text import MIMEText
         from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
 
         smtp_host = config.get("smtp_host", "")
         smtp_port = config.get("smtp_port", 587)
@@ -358,7 +358,9 @@ class ChannelNotifier:
 
         try:
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"[Paradise City] {request.urgency.value.upper()}: {request.reason[:80]}"
+            msg["Subject"] = (
+                f"[Paradise City] {request.urgency.value.upper()}: {request.reason[:80]}"
+            )
             msg["From"] = from_addr
             msg["To"] = to_addr
 
@@ -438,9 +440,7 @@ class ChannelNotifier:
                                 "reason": request.reason,
                             },
                         )
-                        self.logger.info(
-                            f"Approval tracking started: {request.escalation_id}"
-                        )
+                        self.logger.info(f"Approval tracking started: {request.escalation_id}")
                 except ImportError:
                     self.logger.debug("approval_watcher not available")
                 except Exception as e:
@@ -997,7 +997,9 @@ class EscalationManager:
                     "via": "slack_reaction",
                 }
 
-                self.respond(resp.escalation_id, response_data, responder=resp.responder or "slack_user")
+                self.respond(
+                    resp.escalation_id, response_data, responder=resp.responder or "slack_user"
+                )
                 resolved.append(response_data | {"escalation_id": resp.escalation_id})
                 self.logger.info(f"Escalation {resp.escalation_id} resolved via Slack: {action}")
 

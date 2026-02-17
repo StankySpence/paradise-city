@@ -40,7 +40,7 @@ class HeartbeatManager:
         ticket_id: Optional[str] = None,
         station: Optional[str] = None,
         turn: int = 0,
-        status: str = "active"
+        status: str = "active",
     ) -> Path:
         """Send a heartbeat from a worker."""
         now = datetime.now()
@@ -257,10 +257,7 @@ if __name__ == "__main__":
 
     if args.command == "beat":
         path = manager.beat(
-            args.worker_id,
-            ticket_id=args.ticket,
-            station=args.station,
-            turn=args.turn
+            args.worker_id, ticket_id=args.ticket, station=args.station, turn=args.turn
         )
         print(f"Heartbeat sent: {path}")
 
@@ -277,7 +274,7 @@ if __name__ == "__main__":
             for w in stale:
                 print(f"  {w['worker_id']}: stale for {w['stale_seconds']:.0f}s")
                 if args.terminate:
-                    manager.terminate_worker(w['worker_id'], "stale")
+                    manager.terminate_worker(w["worker_id"], "stale")
         else:
             print("No stale workers")
 
@@ -286,7 +283,7 @@ if __name__ == "__main__":
         if active:
             print(f"Active workers ({len(active)}):")
             for w in active:
-                age = w.get('age_seconds', 0)
+                age = w.get("age_seconds", 0)
                 print(f"  {w['worker_id']}: {w.get('station', '?')} (last beat {age:.0f}s ago)")
         else:
             print("No active workers")

@@ -4,8 +4,8 @@ Test Track - Automated Test Generation & Execution.
 
 Agent 5.2 in Self-Improvement Swarm.
 """
+
 import uuid
-from typing import List, Optional
 
 # Control Tower Integration
 try:
@@ -15,12 +15,13 @@ except ImportError:
     Governor = None
     WorkRegistry = None
 
+
 class TestTrack:
     """
     The Test Track generates new tests and runs suites.
     It burns budget via Governor and tracks work via Registry.
     """
-    
+
     def __init__(self):
         pass
 
@@ -43,7 +44,7 @@ class TestTrack:
             work_id=work_id,
             topics=[action],
             estimated_cost=cost,
-            description=description
+            description=description,
         )
         return work_id
 
@@ -58,7 +59,9 @@ class TestTrack:
         Generate a Pytest case for a file.
         Cost: $0.15
         """
-        work_id = self._request_resources("generate_test", 0.15, f"Generating tests for {file_path}")
+        work_id = self._request_resources(
+            "generate_test", 0.15, f"Generating tests for {file_path}"
+        )
         try:
             # Placeholder for AI generation
             return f"# Test for {file_path}\ndef test_placeholder(): assert True"
@@ -91,6 +94,7 @@ class TestTrack:
 
     def status(self) -> str:
         return "Test Track Online"
+
 
 if __name__ == "__main__":
     track = TestTrack()

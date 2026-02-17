@@ -9,7 +9,6 @@ Implements the Factory Protocol trust ladder:
 - L3: Exceptions only
 """
 
-import json
 import logging
 import sqlite3
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ if TYPE_CHECKING:
 
 class TrustLevel(IntEnum):
     """Trust levels from Factory Protocol."""
+
     L0 = 0  # Review everything
     L1 = 1  # Review P1+
     L2 = 2  # Review P0 only
@@ -32,9 +32,10 @@ class TrustLevel(IntEnum):
 
 class AgentLifespan(IntEnum):
     """Agent lifespan classification (Gap 9.2)."""
+
     EPHEMERAL = 0  # Single-task, auto-cleanup
-    SESSION = 1    # Session-scoped, reusable within session
-    PERSISTENT = 2 # Long-lived, maintains history
+    SESSION = 1  # Session-scoped, reusable within session
+    PERSISTENT = 2  # Long-lived, maintains history
 
 
 # Temp agent trust rules (Gap 9.2)
@@ -66,6 +67,7 @@ TEMP_AGENT_RULES = {
 @dataclass
 class TrustRecord:
     """Trust record for an entity."""
+
     entity_id: str  # Agent or building ID
     entity_type: str  # "agent" or "building"
     level: TrustLevel
@@ -85,6 +87,7 @@ class TrustRecord:
 @dataclass
 class ReviewRequirement:
     """Review requirements for a trust level."""
+
     level: TrustLevel
     review_all: bool
     min_priority: Optional[int]  # P0=0, P1=1, P2=2
@@ -328,10 +331,7 @@ class TrustManager:
             TrustLevel (defaults to L0 if not found)
         """
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute(
-                "SELECT level FROM trust WHERE entity_id = ?",
-                (entity_id,)
-            )
+            cursor = conn.execute("SELECT level FROM trust WHERE entity_id = ?", (entity_id,))
             row = cursor.fetchone()
             if row:
                 return TrustLevel(row[0])
@@ -349,10 +349,7 @@ class TrustManager:
         """
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
-            cursor = conn.execute(
-                "SELECT * FROM trust WHERE entity_id = ?",
-                (entity_id,)
-            )
+            cursor = conn.execute("SELECT * FROM trust WHERE entity_id = ?", (entity_id,))
             row = cursor.fetchone()
             if row:
                 total = row["total_tasks"]
@@ -391,10 +388,7 @@ class TrustManager:
 
         with sqlite3.connect(self.db_path) as conn:
             # Get current record
-            cursor = conn.execute(
-                "SELECT * FROM trust WHERE entity_id = ?",
-                (entity_id,)
-            )
+            cursor = conn.execute("SELECT * FROM trust WHERE entity_id = ?", (entity_id,))
             row = cursor.fetchone()
 
             if row:
@@ -414,7 +408,8 @@ class TrustManager:
                     consecutive,
                 )
 
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE trust SET
                         level = ?,
                         total_tasks = ?,
@@ -424,10 +419,18 @@ class TrustManager:
                         last_outcome = ?,
                         last_updated = ?
                     WHERE entity_id = ?
-                """, (
-                    new_level.value, total, successes, failures,
-                    consecutive, outcome, now, entity_id,
-                ))
+                """,
+                    (
+                        new_level.value,
+                        total,
+                        successes,
+                        failures,
+                        consecutive,
+                        outcome,
+                        now,
+                        entity_id,
+                    ),
+                )
 
                 # Notify on trust level change
                 if change_reason is not None and new_level != old_level:
@@ -451,16 +454,25 @@ class TrustManager:
                 return new_level
             else:
                 # Create new record
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO trust
                     (entity_id, entity_type, level, total_tasks, successes,
                      failures, consecutive_failures, last_outcome, last_updated)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    entity_id, entity_type, TrustLevel.L0.value,
-                    1, 1 if is_success else 0, 0 if is_success else 1,
-                    0 if is_success else 1, outcome, now,
-                ))
+                """,
+                    (
+                        entity_id,
+                        entity_type,
+                        TrustLevel.L0.value,
+                        1,
+                        1 if is_success else 0,
+                        0 if is_success else 1,
+                        0 if is_success else 1,
+                        outcome,
+                        now,
+                    ),
+                )
 
                 return TrustLevel.L0
 
@@ -498,8 +510,7 @@ class TrustManager:
             return TrustLevel(current.value - 1), f"low_success_rate ({success_rate:.0%})"
 
         # Upgrade for high success rate with enough samples
-        if (success_rate >= self.UPGRADE_THRESHOLD and
-                total_tasks >= self.MIN_TASKS_FOR_UPGRADE):
+        if success_rate >= self.UPGRADE_THRESHOLD and total_tasks >= self.MIN_TASKS_FOR_UPGRADE:
             # Check if already at max level before trying to increment
             if current == TrustLevel.L3:
                 return TrustLevel.L3, None
@@ -545,17 +556,29 @@ class TrustManager:
 
         # Register the temp agent
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT OR REPLACE INTO trust
                 (entity_id, entity_type, level, total_tasks, successes,
                  failures, consecutive_failures, last_outcome, last_updated,
                  lifespan, parent_id, session_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                agent_id, "temp_agent", initial_level.value,
-                0, 0, 0, 0, None, now,
-                lifespan.value, parent_id, session_id,
-            ))
+            """,
+                (
+                    agent_id,
+                    "temp_agent",
+                    initial_level.value,
+                    0,
+                    0,
+                    0,
+                    0,
+                    None,
+                    now,
+                    lifespan.value,
+                    parent_id,
+                    session_id,
+                ),
+            )
 
         return initial_level
 
@@ -594,13 +617,16 @@ class TrustManager:
         # Promote to persistent
         now = datetime.now(timezone.utc).isoformat()
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE trust SET
                     entity_type = 'agent',
                     lifespan = ?,
                     last_updated = ?
                 WHERE entity_id = ?
-            """, (AgentLifespan.PERSISTENT.value, now, agent_id))
+            """,
+                (AgentLifespan.PERSISTENT.value, now, agent_id),
+            )
 
         return True
 
@@ -615,11 +641,14 @@ class TrustManager:
             Number of agents cleaned up
         """
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 DELETE FROM trust
                 WHERE session_id = ?
                 AND lifespan IN (?, ?)
-            """, (session_id, AgentLifespan.EPHEMERAL.value, AgentLifespan.SESSION.value))
+            """,
+                (session_id, AgentLifespan.EPHEMERAL.value, AgentLifespan.SESSION.value),
+            )
             return cursor.rowcount
 
     def get_temp_agent_rules(self, lifespan: AgentLifespan) -> dict:
@@ -637,22 +666,22 @@ class TrustManager:
         now = datetime.now(timezone.utc).isoformat()
 
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute(
-                "SELECT entity_id FROM trust WHERE entity_id = ?",
-                (entity_id,)
-            )
+            cursor = conn.execute("SELECT entity_id FROM trust WHERE entity_id = ?", (entity_id,))
             if cursor.fetchone():
                 conn.execute(
                     "UPDATE trust SET level = ?, last_updated = ? WHERE entity_id = ?",
-                    (level.value, now, entity_id)
+                    (level.value, now, entity_id),
                 )
             else:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO trust
                     (entity_id, entity_type, level, total_tasks, successes,
                      failures, consecutive_failures, last_outcome, last_updated)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (entity_id, "unknown", level.value, 0, 0, 0, 0, None, now))
+                """,
+                    (entity_id, "unknown", level.value, 0, 0, 0, 0, None, now),
+                )
 
     def get_review_requirements(self, level: TrustLevel) -> ReviewRequirement:
         """
@@ -676,15 +705,12 @@ class TrustManager:
         import re
 
         # Check format first (e.g., "factory-worker-001234")
-        if not re.match(r'^[a-zA-Z]+-[a-zA-Z0-9]+-\d{6}$', agent_id):
+        if not re.match(r"^[a-zA-Z]+-[a-zA-Z0-9]+-\d{6}$", agent_id):
             return False, f"Invalid agent ID format: {agent_id}"
 
         # Check if registered in database
         with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute(
-                "SELECT 1 FROM trust WHERE entity_id = ?",
-                (agent_id,)
-            ).fetchone()
+            row = conn.execute("SELECT 1 FROM trust WHERE entity_id = ?", (agent_id,)).fetchone()
 
         if not row:
             return False, f"Unknown agent: {agent_id}"
@@ -728,18 +754,20 @@ class TrustManager:
             records = []
             for row in cursor.fetchall():
                 total = row["total_tasks"]
-                records.append(TrustRecord(
-                    entity_id=row["entity_id"],
-                    entity_type=row["entity_type"],
-                    level=TrustLevel(row["level"]),
-                    total_tasks=total,
-                    successes=row["successes"],
-                    failures=row["failures"],
-                    success_rate=row["successes"] / total if total > 0 else 0.0,
-                    last_outcome=row["last_outcome"],
-                    last_updated=datetime.fromisoformat(row["last_updated"]),
-                    consecutive_failures=row["consecutive_failures"],
-                ))
+                records.append(
+                    TrustRecord(
+                        entity_id=row["entity_id"],
+                        entity_type=row["entity_type"],
+                        level=TrustLevel(row["level"]),
+                        total_tasks=total,
+                        successes=row["successes"],
+                        failures=row["failures"],
+                        success_rate=row["successes"] / total if total > 0 else 0.0,
+                        last_outcome=row["last_outcome"],
+                        last_updated=datetime.fromisoformat(row["last_updated"]),
+                        consecutive_failures=row["consecutive_failures"],
+                    )
+                )
 
             return records
 
@@ -810,8 +838,7 @@ class TrustManager:
         """
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute(
-                "SELECT entity_id FROM trust WHERE level = ? ORDER BY entity_id",
-                (level,)
+                "SELECT entity_id FROM trust WHERE level = ? ORDER BY entity_id", (level,)
             )
             return [row[0] for row in cursor.fetchall()]
 
@@ -859,9 +886,7 @@ def subscribe_to_grid() -> None:
             if agent_id:
                 outcome = "success" if success else "failure"
                 manager.record_outcome(agent_id, outcome, entity_type="agent")
-                logging.getLogger(__name__).debug(
-                    f"Trust updated for {agent_id}: {outcome}"
-                )
+                logging.getLogger(__name__).debug(f"Trust updated for {agent_id}: {outcome}")
 
             # Also track building-level trust
             if building:
@@ -918,7 +943,7 @@ if __name__ == "__main__":
         print("Trust Status:")
         print(f"  Total Entities: {stats['total_entities']}")
         print("  By Level:")
-        for level, count in stats['by_level'].items():
+        for level, count in stats["by_level"].items():
             print(f"    {level}: {count}")
 
         records = manager.get_all_records()
@@ -958,7 +983,11 @@ if __name__ == "__main__":
         reqs = manager.get_review_requirements(level)
         print(f"L{level.value} Requirements:")
         print(f"  Review All: {reqs.review_all}")
-        print(f"  Min Priority: P{reqs.min_priority}" if reqs.min_priority is not None else "  Min Priority: None")
+        print(
+            f"  Min Priority: P{reqs.min_priority}"
+            if reqs.min_priority is not None
+            else "  Min Priority: None"
+        )
         print(f"  Description: {reqs.description}")
 
     else:

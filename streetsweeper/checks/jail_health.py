@@ -20,7 +20,8 @@ from typing import Optional
 import httpx
 
 try:
-    from ..sweeper import CheckResult as SweeperCheckResult, CheckStatus
+    from ..sweeper import CheckResult as SweeperCheckResult
+    from ..sweeper import CheckStatus
 except ImportError:
     # Fallback for standalone execution
     SweeperCheckResult = None
@@ -78,7 +79,9 @@ def check_jail_health() -> list[CheckResult]:
         elif container_status:
             results.append(
                 CheckResult(
-                    name="jail.container", status="warn", message=f"Container status: {container_status}"
+                    name="jail.container",
+                    status="warn",
+                    message=f"Container status: {container_status}",
                 )
             )
         else:
@@ -98,7 +101,9 @@ def check_jail_health() -> list[CheckResult]:
             if response.status_code == 200:
                 results.append(
                     CheckResult(
-                        name="jail.suggestions_api", status="pass", message="Suggestions API healthy"
+                        name="jail.suggestions_api",
+                        status="pass",
+                        message="Suggestions API healthy",
                     )
                 )
             else:
@@ -148,7 +153,9 @@ def check_jail_health() -> list[CheckResult]:
     if quarantine_file.exists():
         reason = quarantine_file.read_text().strip().split("\n")[0]
         results.append(
-            CheckResult(name="jail.quarantine", status="warn", message=f"Mayor QUARANTINED: {reason}")
+            CheckResult(
+                name="jail.quarantine", status="warn", message=f"Mayor QUARANTINED: {reason}"
+            )
         )
     else:
         results.append(
@@ -181,56 +188,66 @@ def get_remediation_plan() -> RemediationPlan:
         container_status = result.stdout.strip()
 
         if container_status and container_status != "running":
-            plan.actions.append(RemediationAction(
-                action_type="restart_jail_container",
-                target="openclaw-mayor",
-                description=f"Restart jail container (current status: {container_status})",
-                reversible=True,
-                destructive=False,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="restart_jail_container",
+                    target="openclaw-mayor",
+                    description=f"Restart jail container (current status: {container_status})",
+                    reversible=True,
+                    destructive=False,
+                )
+            )
         elif not container_status:
-            plan.actions.append(RemediationAction(
-                action_type="start_jail_container",
-                target="openclaw-mayor",
-                description="Start missing jail container",
-                reversible=True,
-                destructive=False,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="start_jail_container",
+                    target="openclaw-mayor",
+                    description="Start missing jail container",
+                    reversible=True,
+                    destructive=False,
+                )
+            )
     except Exception:
         pass
 
     # Check for stale quarantine
     quarantine_file = Path.home() / ".autonomous" / "jail" / "quarantine" / "openclaw-mayor"
     if quarantine_file.exists():
-        plan.actions.append(RemediationAction(
-            action_type="clear_quarantine",
-            target=str(quarantine_file),
-            description="Clear stale quarantine status (container appears healthy)",
-            reversible=True,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="clear_quarantine",
+                target=str(quarantine_file),
+                description="Clear stale quarantine status (container appears healthy)",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     # Check API responsiveness
     try:
         with httpx.Client(timeout=HTTP_TIMEOUT) as client:
             response = client.get(f"{SUGGESTIONS_API_BASE}/health")
             if response.status_code != 200:
-                plan.actions.append(RemediationAction(
-                    action_type="restart_jail_api",
-                    target="suggestions_api",
-                    description=f"Restart jail API (unhealthy: status {response.status_code})",
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="restart_jail_api",
+                        target="suggestions_api",
+                        description=f"Restart jail API (unhealthy: status {response.status_code})",
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
     except Exception:
         # API unreachable - likely needs container restart
-        plan.actions.append(RemediationAction(
-            action_type="restart_jail_container",
-            target="openclaw-mayor",
-            description="Restart jail container (API unreachable)",
-            reversible=True,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="restart_jail_container",
+                target="openclaw-mayor",
+                description="Restart jail container (API unreachable)",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     return plan
 
@@ -279,17 +296,21 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     timeout=30,
                 )
                 if result.returncode == 0:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "restarted",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "restarted",
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "failed",
-                        "error": result.stderr,
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "failed",
+                            "error": result.stderr,
+                        }
+                    )
                     failed += 1
 
             elif action.action_type == "start_jail_container":
@@ -301,17 +322,21 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     timeout=30,
                 )
                 if result.returncode == 0:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "started",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "started",
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "failed",
-                        "error": result.stderr,
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "failed",
+                            "error": result.stderr,
+                        }
+                    )
                     failed += 1
 
             elif action.action_type == "clear_quarantine":
@@ -319,41 +344,51 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                 quarantine_path = Path(action.target)
                 if quarantine_path.exists():
                     quarantine_path.unlink()
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "cleared",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "cleared",
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "skipped",
-                        "reason": "already cleared",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "skipped",
+                            "reason": "already cleared",
+                        }
+                    )
                     succeeded += 1
 
             elif action.action_type == "restart_jail_api":
                 # API restart is handled by container restart
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "deferred",
-                    "note": "API restart handled by container restart",
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "deferred",
+                        "note": "API restart handled by container restart",
+                    }
+                )
                 succeeded += 1
 
         except subprocess.TimeoutExpired:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": "operation timed out",
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": "operation timed out",
+                }
+            )
             failed += 1
         except Exception as e:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": str(e),
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": str(e),
+                }
+            )
             failed += 1
 
     if failed == 0:

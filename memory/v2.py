@@ -38,24 +38,23 @@ Usage:
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
-import json
 
-from memory.core.storage import Storage
-from memory.core.entry import MemoryEntry, MemoryState
 from memory.core.config import get_config
+from memory.core.entry import MemoryEntry, MemoryState
+from memory.core.storage import Storage
 from memory.decay.fsrs import FSRS
 from memory.decay.scheduler import Scheduler
-from memory.ingestion.smart_ingest import SmartIngester, IngestAction
 from memory.ingestion.embeddings import embed
-from memory.retrieval.hybrid import HybridSearch
-from memory.retrieval.context import ContextMatcher
-from memory.prospective.intentions import Intentions, IntentionStatus, Intention
+from memory.ingestion.smart_ingest import SmartIngester
+from memory.prospective.intentions import Intentions
 from memory.prospective.triggers import check_all as check_triggers
-
+from memory.retrieval.context import ContextMatcher
+from memory.retrieval.hybrid import HybridSearch
 
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 
@@ -287,11 +286,9 @@ class Memory:
 
                 # Apply context boost
                 if context and entry.metadata.get("_context"):
-                    boost = self._context_matcher.match_context(
-                        entry.metadata["_context"], context
-                    )
+                    boost = self._context_matcher.match_context(entry.metadata["_context"], context)
                     result.context_boost = boost
-                    result.score *= (1 + boost * 0.5)
+                    result.score *= 1 + boost * 0.5
 
             results.append(result)
 
@@ -460,9 +457,7 @@ class Memory:
         """
         return self._intentions.complete(intention_id)
 
-    def snooze_intention(
-        self, intention_id: str, until: Union[str, datetime]
-    ) -> bool:
+    def snooze_intention(self, intention_id: str, until: Union[str, datetime]) -> bool:
         """
         Snooze an intention.
 
@@ -720,18 +715,20 @@ class Memory:
                     if building not in ticket_id.lower():
                         continue
 
-                results.append({
-                    "id": entry.id,
-                    "content": entry.content,
-                    "trajectory_id": entry.metadata.get("trajectory_id"),
-                    "ticket_id": entry.metadata.get("ticket_id"),
-                    "chapter": entry.metadata.get("chapter"),
-                    "type": entry.metadata.get("type"),
-                    "confidence": entry.metadata.get("confidence", 1.0),
-                    "created_at": entry.created_at.isoformat(),
-                    "retrievability": entry.retrievability,
-                    "state": entry.state.value,
-                })
+                results.append(
+                    {
+                        "id": entry.id,
+                        "content": entry.content,
+                        "trajectory_id": entry.metadata.get("trajectory_id"),
+                        "ticket_id": entry.metadata.get("ticket_id"),
+                        "chapter": entry.metadata.get("chapter"),
+                        "type": entry.metadata.get("type"),
+                        "confidence": entry.metadata.get("confidence", 1.0),
+                        "created_at": entry.created_at.isoformat(),
+                        "retrievability": entry.retrievability,
+                        "state": entry.state.value,
+                    }
+                )
 
         # Sort by creation date (newest first)
         results.sort(key=lambda x: x["created_at"], reverse=True)

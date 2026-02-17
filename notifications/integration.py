@@ -8,10 +8,10 @@ Automatically wires up notifications to key events across the city.
 from __future__ import annotations
 
 import logging
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
-    from notifications import NotificationCenter, AlertSeverity, NotificationType
+    from notifications import NotificationCenter
 
 logger = logging.getLogger("paradise.notifications.integration")
 
@@ -19,7 +19,7 @@ logger = logging.getLogger("paradise.notifications.integration")
 class NotificationsIntegration:
     """
     Integrates notifications with Paradise City buildings.
-    
+
     Automatically sends alerts for:
     - Directive completions/failures
     - Test failures
@@ -27,45 +27,46 @@ class NotificationsIntegration:
     - Escalations
     - Security events
     """
-    
+
     def __init__(self, notification_center: Optional["NotificationCenter"] = None):
         self.logger = logging.getLogger("paradise.notifications.integration")
-        
+
         # Lazy import to avoid circular deps
         if notification_center is None:
             from notifications import NotificationCenter
+
             self.notifications = NotificationCenter()
         else:
             self.notifications = notification_center
-        
+
         self._registered = False
-    
+
     def register_all(self) -> None:
         """Register all notification hooks."""
         if self._registered:
             return
-        
+
         self.register_control_tower()
         self.register_test_track()
         self.register_street_sweeper()
-        
+
         self._registered = True
         self.logger.info("Notifications integration registered")
-    
+
     def register_control_tower(self) -> None:
         """Register Control Tower notifications."""
         try:
             # Import here to avoid circular deps
             from controltower import DirectiveIssuer
-            
+
             # Store reference to original methods
             original_complete = DirectiveIssuer.complete_directive
-            original_fail = getattr(DirectiveIssuer, 'fail_directive', None)
-            
+            original_fail = getattr(DirectiveIssuer, "fail_directive", None)
+
             def notify_complete_wrapper(issuer, directive_id, *args, **kwargs):
                 """Wrap directive completion."""
                 result = original_complete(issuer, directive_id, *args, **kwargs)
-                
+
                 self.notifications.send_alert(
                     title="Directive Completed",
                     message=f"Directive {directive_id} completed successfully",
@@ -75,28 +76,28 @@ class NotificationsIntegration:
                     metadata={"directive_id": directive_id},
                 )
                 return result
-            
+
             # Only patch if not already patched
-            if not hasattr(DirectiveIssuer.complete_directive, '_notifications_wrapped'):
+            if not hasattr(DirectiveIssuer.complete_directive, "_notifications_wrapped"):
                 DirectiveIssuer.complete_directive = notify_complete_wrapper
                 DirectiveIssuer.complete_directive._notifications_wrapped = True
-            
+
             self.logger.debug("Control Tower notifications registered")
-            
+
         except Exception as e:
             self.logger.warning(f"Could not register Control Tower notifications: {e}")
-    
+
     def register_test_track(self) -> None:
         """Register Test Track notifications."""
         try:
             from testtrack import TestRunner
-            
+
             original_run = TestRunner.run_test
-            
+
             def notify_test_wrapper(runner, test_id, *args, **kwargs):
                 """Wrap test execution."""
                 result = original_run(runner, test_id, *args, **kwargs)
-                
+
                 if not result.success:
                     self.notifications.send_alert(
                         title="Test Failed",
@@ -104,7 +105,12 @@ class NotificationsIntegration:
                         severity="error",
                         notification_type="test_failure",
                         building="testtrack",
-                        metadata={"test_id": test_id, "result": result.to_dict() if hasattr(result, 'to_dict') else str(result)},
+                        metadata={
+                            "test_id": test_id,
+                            "result": result.to_dict()
+                            if hasattr(result, "to_dict")
+                            else str(result),
+                        },
                     )
                 else:
                     self.notifications.send_alert(
@@ -115,29 +121,29 @@ class NotificationsIntegration:
                         building="testtrack",
                         metadata={"test_id": test_id},
                     )
-                
+
                 return result
-            
-            if not hasattr(TestRunner.run_test, '_notifications_wrapped'):
+
+            if not hasattr(TestRunner.run_test, "_notifications_wrapped"):
                 TestRunner.run_test = notify_test_wrapper
                 TestRunner.run_test._notifications_wrapped = True
-            
+
             self.logger.debug("Test Track notifications registered")
-            
+
         except Exception as e:
             self.logger.warning(f"Could not register Test Track notifications: {e}")
-    
+
     def register_street_sweeper(self) -> None:
         """Register Street Sweeper notifications."""
         try:
-            from streetsweeper import Sweeper, SweepReport
-            
+            from streetsweeper import Sweeper
+
             original_sweep = Sweeper.sweep
-            
+
             def notify_sweep_wrapper(sweeper, level="standard", *args, **kwargs):
                 """Wrap sweep execution."""
                 report = original_sweep(sweeper, level, *args, **kwargs)
-                
+
                 # Alert on unhealthy status
                 if report.overall_health != "healthy":
                     issues = [c.name for c in report.checks if c.status.value != "passed"]
@@ -149,18 +155,18 @@ class NotificationsIntegration:
                         building="streetsweeper",
                         metadata={"health": report.overall_health, "issues": issues},
                     )
-                
+
                 return report
-            
-            if not hasattr(Sweeper.sweep, '_notifications_wrapped'):
+
+            if not hasattr(Sweeper.sweep, "_notifications_wrapped"):
                 Sweeper.sweep = notify_sweep_wrapper
                 Sweeper.sweep._notifications_wrapped = True
-            
+
             self.logger.debug("Street Sweeper notifications registered")
-            
+
         except Exception as e:
             self.logger.warning(f"Could not register Street Sweeper notifications: {e}")
-    
+
     def manual_alert(
         self,
         title: str,
@@ -171,7 +177,7 @@ class NotificationsIntegration:
     ) -> None:
         """
         Send a manual alert through the notification system.
-        
+
         Args:
             title: Alert title
             message: Alert message
@@ -180,7 +186,7 @@ class NotificationsIntegration:
             mentions: List of user IDs to @ mention
         """
         from notifications import AlertSeverity, NotificationType
-        
+
         self.notifications.send_alert(
             title=title,
             message=message,

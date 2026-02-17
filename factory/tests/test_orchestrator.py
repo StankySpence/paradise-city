@@ -8,7 +8,6 @@ that manage ticket lifecycle and threshold enforcement.
 import json
 import sqlite3
 from datetime import datetime, timedelta
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,7 +20,6 @@ from factory.orchestrator import (
     Ticket,
     TicketStatus,
 )
-
 
 # =============================================================================
 # Shared Fixtures
@@ -50,13 +48,15 @@ def orch_dirs(tmp_path):
 @pytest.fixture
 def mock_externals():
     """Mock all external lazy imports for orchestrator."""
-    with patch("factory.orchestrator.get_governor", return_value=None), \
-         patch("factory.orchestrator.get_work_registry", return_value=None), \
-         patch("factory.orchestrator.get_feedback", return_value=None), \
-         patch("factory.orchestrator.get_memory_integration", return_value=None), \
-         patch("factory.orchestrator.get_memory_v2", return_value=None), \
-         patch("factory.orchestrator._notify_slack"), \
-         patch("factory.orchestrator.get_escalation_engine", return_value=None):
+    with (
+        patch("factory.orchestrator.get_governor", return_value=None),
+        patch("factory.orchestrator.get_work_registry", return_value=None),
+        patch("factory.orchestrator.get_feedback", return_value=None),
+        patch("factory.orchestrator.get_memory_integration", return_value=None),
+        patch("factory.orchestrator.get_memory_v2", return_value=None),
+        patch("factory.orchestrator._notify_slack"),
+        patch("factory.orchestrator.get_escalation_engine", return_value=None),
+    ):
         yield
 
 
@@ -514,8 +514,7 @@ class TestFileLock:
         with sqlite3.connect(db_path) as conn:
             past_time = (datetime.now() - timedelta(seconds=10)).isoformat()
             conn.execute(
-                "UPDATE locks SET expires_at = ? WHERE path = ?",
-                (past_time, "/path/to/file")
+                "UPDATE locks SET expires_at = ? WHERE path = ?", (past_time, "/path/to/file")
             )
 
         # Should be able to acquire again
@@ -632,13 +631,15 @@ class TestOrchestratorTicketCreation:
         mock_gov = MagicMock()
         mock_gov.request_spawn.return_value = (True, "approved")
 
-        with patch("factory.orchestrator.get_governor", return_value=mock_gov), \
-             patch("factory.orchestrator.get_work_registry", return_value=None), \
-             patch("factory.orchestrator.get_feedback", return_value=None), \
-             patch("factory.orchestrator.get_memory_integration", return_value=None), \
-             patch("factory.orchestrator.get_memory_v2", return_value=None), \
-             patch("factory.orchestrator._notify_slack"), \
-             patch("factory.orchestrator.get_escalation_engine", return_value=None):
+        with (
+            patch("factory.orchestrator.get_governor", return_value=mock_gov),
+            patch("factory.orchestrator.get_work_registry", return_value=None),
+            patch("factory.orchestrator.get_feedback", return_value=None),
+            patch("factory.orchestrator.get_memory_integration", return_value=None),
+            patch("factory.orchestrator.get_memory_v2", return_value=None),
+            patch("factory.orchestrator._notify_slack"),
+            patch("factory.orchestrator.get_escalation_engine", return_value=None),
+        ):
             o = Orchestrator()
             o.create_ticket("Test")
 

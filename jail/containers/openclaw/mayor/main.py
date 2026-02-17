@@ -41,9 +41,7 @@ HTTP_TIMEOUT = httpx.Timeout(
     write=10.0,  # Write timeout
     pool=5.0,  # Pool timeout
 )
-HTTP_LIMITS = httpx.Limits(
-    max_keepalive_connections=5, max_connections=10, keepalive_expiry=30.0
-)
+HTTP_LIMITS = httpx.Limits(max_keepalive_connections=5, max_connections=10, keepalive_expiry=30.0)
 
 # Module-level client (initialized in main)
 _http_client: Optional[httpx.AsyncClient] = None
@@ -233,6 +231,7 @@ async def main():
         telegram_token = os.environ.get("TELEGRAM_BOT_TOKEN")
 
         if telegram_token:
+
             def on_message(user_id: str, channel_id: str, message: str) -> str:
                 """Callback for Telegram messages."""
                 return processor.process(message, user_id, channel_id)

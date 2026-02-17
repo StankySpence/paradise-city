@@ -58,9 +58,7 @@ def get_remediation_plan() -> RemediationPlan:
         cursor = conn.cursor()
 
         # Check if table exists
-        cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage'"
-        )
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage'")
         if not cursor.fetchone():
             conn.close()
             return plan
@@ -76,26 +74,30 @@ def get_remediation_plan() -> RemediationPlan:
         old_record_count = cursor.fetchone()[0] or 0
 
         if old_record_count > 0:
-            plan.actions.append(RemediationAction(
-                action_type="archive_old_records",
-                target="token_usage",
-                description=f"Archive {old_record_count} old token usage record(s) (>30 days)",
-                reversible=True,
-                destructive=False,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="archive_old_records",
+                    target="token_usage",
+                    description=f"Archive {old_record_count} old token usage record(s) (>30 days)",
+                    reversible=True,
+                    destructive=False,
+                )
+            )
 
         # Check for excessive record count (>10000)
         cursor.execute("SELECT COUNT(*) FROM token_usage")
         total_records = cursor.fetchone()[0] or 0
 
         if total_records > 10000:
-            plan.actions.append(RemediationAction(
-                action_type="compact_records",
-                target="token_usage",
-                description=f"Compact {total_records} token usage records (aggregate by day)",
-                reversible=False,
-                destructive=True,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="compact_records",
+                    target="token_usage",
+                    description=f"Compact {total_records} token usage records (aggregate by day)",
+                    reversible=False,
+                    destructive=True,
+                )
+            )
             plan.estimated_impact = "high"
 
         conn.close()
@@ -103,13 +105,15 @@ def get_remediation_plan() -> RemediationPlan:
     except sqlite3.OperationalError:
         pass  # DB error, skip
     except Exception as e:
-        plan.actions.append(RemediationAction(
-            action_type="error",
-            target="token_budget",
-            description=f"Failed to analyze token budget: {e}",
-            reversible=False,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="error",
+                target="token_budget",
+                description=f"Failed to analyze token budget: {e}",
+                reversible=False,
+                destructive=False,
+            )
+        )
 
     return plan
 
@@ -287,9 +291,7 @@ def check_token_budget() -> list[CheckResult]:
         cursor = conn.cursor()
 
         # Check if table exists
-        cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage'"
-        )
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='token_usage'")
         if not cursor.fetchone():
             results.append(
                 CheckResult(
@@ -302,9 +304,7 @@ def check_token_budget() -> list[CheckResult]:
             return results
 
         # Get total token usage
-        cursor.execute(
-            "SELECT COUNT(*), SUM(tokens_in + tokens_out) FROM token_usage"
-        )
+        cursor.execute("SELECT COUNT(*), SUM(tokens_in + tokens_out) FROM token_usage")
         row = cursor.fetchone()
         record_count = row[0] or 0
         total_tokens = row[1] or 0

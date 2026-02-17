@@ -8,20 +8,16 @@ tick processing, directive handling, checkpoint save/restore, and graceful shutd
 import json
 import os
 import signal
-import tempfile
 from datetime import datetime, timedelta
-from pathlib import Path
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from factory.daemon import (
     FactoryDaemon,
     is_daemon_running,
-    stop_daemon,
 )
-from factory.orchestrator import Ticket, TicketStatus, Priority
-
+from factory.orchestrator import Priority, Ticket, TicketStatus
 
 # =============================================================================
 # FactoryDaemon Initialization Tests

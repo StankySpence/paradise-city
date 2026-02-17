@@ -1,13 +1,16 @@
 """Charter loader for Paradise City building isolation."""
+
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+
 import yaml
-import re
+
 
 @dataclass
 class BuildingCharter:
     """Parsed building charter."""
+
     building: str
     purpose: str
     expertise: str
@@ -27,6 +30,7 @@ class BuildingCharter:
             expertise=building,
         )
 
+
 def _parse_yaml_frontmatter(content: str) -> tuple[dict, str]:
     """Extract YAML frontmatter from markdown."""
     if not content.startswith("---"):
@@ -42,6 +46,7 @@ def _parse_yaml_frontmatter(content: str) -> tuple[dict, str]:
     except yaml.YAMLError:
         return {}, content
 
+
 def _extract_list_section(content: str, header: str) -> list[str]:
     """Extract bullet list items from a markdown section."""
     pattern = rf"#+\s*{re.escape(header)}.*?\n((?:[-*]\s+.+\n?)+)"
@@ -55,6 +60,7 @@ def _extract_list_section(content: str, header: str) -> list[str]:
         if line.startswith(("-", "*")):
             items.append(line[1:].strip())
     return items
+
 
 def load_charter(building: str) -> BuildingCharter:
     """
@@ -84,9 +90,11 @@ def load_charter(building: str) -> BuildingCharter:
         responsibilities=_extract_list_section(body, "Responsibilities"),
         allowed_integrations=_extract_list_section(body, "Allowed Integrations"),
         allowed_tools=frontmatter.get("allowed_tools", []),
-        anti_patterns=_extract_list_section(body, "Forbidden") or _extract_list_section(body, "Anti-Patterns"),
+        anti_patterns=_extract_list_section(body, "Forbidden")
+        or _extract_list_section(body, "Anti-Patterns"),
         quality_standards=_extract_list_section(body, "Quality Standards"),
     )
+
 
 def get_all_charters() -> dict[str, BuildingCharter]:
     """Load charters for all buildings that have them."""

@@ -13,19 +13,18 @@ Remediation:
 """
 
 import time
-from typing import Optional
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # Thresholds
 CRITICAL_THRESHOLD = 0.10  # 10%
-LOW_THRESHOLD = 0.25       # 25%
+LOW_THRESHOLD = 0.25  # 25%
 
 
 # Remediation properties
@@ -47,6 +46,7 @@ def get_remediation_plan() -> RemediationPlan:
 
     try:
         from controltower.governor import get_governor
+
         gov = get_governor()
         status = gov.status()
 
@@ -60,29 +60,32 @@ def get_remediation_plan() -> RemediationPlan:
         if remaining_pct > LOW_THRESHOLD:
             for name, gate in gates.items():
                 if gate.get("state") == "closed":
-                    plan.actions.append(RemediationAction(
-                        action_type="reopen_gate",
-                        target=name,
-                        description=(
-                            f"Reopen stuck gate '{name}' "
-                            f"(budget is {remaining_pct:.0%} but gate is closed)"
-                        ),
-                        reversible=True,
-                        destructive=False,
-                    ))
+                    plan.actions.append(
+                        RemediationAction(
+                            action_type="reopen_gate",
+                            target=name,
+                            description=(
+                                f"Reopen stuck gate '{name}' "
+                                f"(budget is {remaining_pct:.0%} but gate is closed)"
+                            ),
+                            reversible=True,
+                            destructive=False,
+                        )
+                    )
 
         # Check for budget completely stuck (spent > total, indicating state corruption)
         if spent > total and total > 0:
-            plan.actions.append(RemediationAction(
-                action_type="reset_budget",
-                target="governor",
-                description=(
-                    f"Reset corrupted budget state "
-                    f"(spent ${spent:.2f} > total ${total:.2f})"
-                ),
-                reversible=False,
-                destructive=True,
-            ))
+            plan.actions.append(
+                RemediationAction(
+                    action_type="reset_budget",
+                    target="governor",
+                    description=(
+                        f"Reset corrupted budget state (spent ${spent:.2f} > total ${total:.2f})"
+                    ),
+                    reversible=False,
+                    destructive=True,
+                )
+            )
             plan.estimated_impact = "high"
 
     except ImportError:
@@ -129,6 +132,7 @@ def remediate(dry_run: bool = False) -> RemediationResult:
     try:
         from controltower.governor import get_governor
         from controltower.governor.governor import GateState
+
         gov = get_governor()
 
         for action in plan.actions:
@@ -139,34 +143,42 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     if gate_name in gov.gates:
                         gov.gates[gate_name].state = GateState.OPEN
                         gov._save_state()
-                        details["actions"].append({
-                            "action": action.to_dict(),
-                            "result": "reopened",
-                        })
+                        details["actions"].append(
+                            {
+                                "action": action.to_dict(),
+                                "result": "reopened",
+                            }
+                        )
                         succeeded += 1
                     else:
-                        details["actions"].append({
-                            "action": action.to_dict(),
-                            "result": "failed",
-                            "error": f"Gate '{gate_name}' not found",
-                        })
+                        details["actions"].append(
+                            {
+                                "action": action.to_dict(),
+                                "result": "failed",
+                                "error": f"Gate '{gate_name}' not found",
+                            }
+                        )
                         failed += 1
 
                 elif action.action_type == "reset_budget":
                     # Reset the governor's budget tracking
                     gov.reset()
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "reset",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "reset",
+                        }
+                    )
                     succeeded += 1
 
             except Exception as e:
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "failed",
-                    "error": str(e),
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "failed",
+                        "error": str(e),
+                    }
+                )
                 failed += 1
 
     except ImportError:
@@ -214,6 +226,7 @@ def check_budget() -> CheckResult:
 
     try:
         from controltower.governor import get_governor
+
         gov = get_governor()
         status = gov.status()
 
@@ -224,10 +237,7 @@ def check_budget() -> CheckResult:
 
         # Check gate states
         gates = status.get("gates", {})
-        closed_gates = [
-            name for name, gate in gates.items()
-            if gate.get("state") == "closed"
-        ]
+        closed_gates = [name for name, gate in gates.items() if gate.get("state") == "closed"]
 
         duration_ms = (time.monotonic() - start) * 1000
 

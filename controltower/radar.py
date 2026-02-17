@@ -47,17 +47,17 @@ if str(project_root) not in sys.path:
 
 try:
     from .directives import DirectiveIssuer, DirectiveStatus
-    from .registry import get_registry
     from .grid import get_grid
+    from .registry import get_registry
 except ImportError:
     try:
         from directives import DirectiveIssuer, DirectiveStatus
-        from registry import get_registry
         from grid import get_grid
+        from registry import get_registry
     except ImportError:
         from controltower.directives import DirectiveIssuer, DirectiveStatus
-        from controltower.registry import get_registry
         from controltower.grid import get_grid
+        from controltower.registry import get_registry
 
 # Paths
 CONTROLTOWER_ROOT = Path.home() / ".autonomous" / "paradise-city" / "controltower"
@@ -106,10 +106,10 @@ class ScanResult:
     @property
     def has_issues(self) -> bool:
         return bool(
-            self.stale_directives or
-            self.stale_tickets or
-            self.orphaned_work > 0 or
-            self.building_alerts
+            self.stale_directives
+            or self.stale_tickets
+            or self.orphaned_work > 0
+            or self.building_alerts
         )
 
     def to_dict(self) -> dict:
@@ -160,18 +160,14 @@ class Radar:
         file_handler = RotatingFileHandler(
             RADAR_LOG,
             maxBytes=5 * 1024 * 1024,  # 5MB
-            backupCount=3
+            backupCount=3,
         )
-        file_handler.setFormatter(
-            logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-        )
+        file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
         logger.addHandler(file_handler)
 
         # Console handler
         console_handler = logging.StreamHandler()
-        console_handler.setFormatter(
-            logging.Formatter("%(asctime)s [RADAR] %(message)s")
-        )
+        console_handler.setFormatter(logging.Formatter("%(asctime)s [RADAR] %(message)s"))
         logger.addHandler(console_handler)
 
         return logger
@@ -252,7 +248,7 @@ class Radar:
                     if age > DIRECTIVE_STALE_THRESHOLD:
                         result.stale_directives.append(directive.id)
                         self.logger.warning(
-                            f"Stale directive {directive.id}: {age.total_seconds()/60:.1f} min old, "
+                            f"Stale directive {directive.id}: {age.total_seconds() / 60:.1f} min old, "
                             f"not accepted by {directive.target_building}"
                         )
 
@@ -283,7 +279,7 @@ class Radar:
                             ticket_id = data.get("id", ticket_file.stem)
                             result.stale_tickets.append(ticket_id)
                             self.logger.warning(
-                                f"Stale ticket {ticket_id}: {age.total_seconds()/3600:.1f} hours old, "
+                                f"Stale ticket {ticket_id}: {age.total_seconds() / 3600:.1f} hours old, "
                                 f"status={status}"
                             )
                 except (json.JSONDecodeError, KeyError) as e:
@@ -331,7 +327,7 @@ class Radar:
                     if age > HEARTBEAT_STALE_THRESHOLD:
                         worker_id = data.get("worker_id", heartbeat_file.stem)
                         result.building_alerts.append(
-                            f"No heartbeat from {worker_id} for {age.total_seconds()/60:.1f} min"
+                            f"No heartbeat from {worker_id} for {age.total_seconds() / 60:.1f} min"
                         )
 
                 except (json.JSONDecodeError, KeyError):
@@ -354,37 +350,33 @@ class Radar:
                 target = directive.target_building if directive else "unknown"
 
                 trust_level = self._get_trust_level(target)
-                min_trust = self._parse_trust_level(
-                    trust_gates.get("reissue_directive", "L1")
-                )
+                min_trust = self._parse_trust_level(trust_gates.get("reissue_directive", "L1"))
 
                 if trust_level >= min_trust:
                     retries = self._get_retry_count(directive_id)
                     if retries < max_retries:
-                        new_id = self.directive_issuer.reissue(
-                            directive_id, priority_bump=True
-                        )
+                        new_id = self.directive_issuer.reissue(directive_id, priority_bump=True)
                         self._record_retry(directive_id, retries + 1)
-                        result.actions_taken.append(
-                            f"RE-ISSUED: {directive_id} → {new_id}"
-                        )
+                        result.actions_taken.append(f"RE-ISSUED: {directive_id} → {new_id}")
                         self.logger.info(
                             f"Re-issued {directive_id} → {new_id} "
                             f"(retry {retries + 1}/{max_retries})"
                         )
-                        self._publish_remediation("reissue_directive", {
-                            "original_id": directive_id,
-                            "new_id": new_id,
-                            "retry_count": retries + 1,
-                        })
+                        self._publish_remediation(
+                            "reissue_directive",
+                            {
+                                "original_id": directive_id,
+                                "new_id": new_id,
+                                "retry_count": retries + 1,
+                            },
+                        )
                     else:
                         self._escalate_to_postal(
-                            directive_id, "max_retries_exceeded",
+                            directive_id,
+                            "max_retries_exceeded",
                             context={"retries": retries, "target": target},
                         )
-                        result.actions_taken.append(
-                            f"ESCALATED: {directive_id} (max retries)"
-                        )
+                        result.actions_taken.append(f"ESCALATED: {directive_id} (max retries)")
                 else:
                     result.actions_taken.append(
                         f"ALERT: {directive_id} (trust L{trust_level} < L{min_trust})"
@@ -400,9 +392,7 @@ class Radar:
         for ticket_id in result.stale_tickets:
             try:
                 trust_level = self._get_trust_level("factory")
-                min_trust = self._parse_trust_level(
-                    trust_gates.get("restart_ticket", "L2")
-                )
+                min_trust = self._parse_trust_level(trust_gates.get("restart_ticket", "L2"))
 
                 if trust_level >= min_trust:
                     retries = self._get_retry_count(ticket_id)
@@ -410,25 +400,24 @@ class Radar:
                         self._record_retry(ticket_id, retries + 1)
                         result.actions_taken.append(f"RESTARTED: {ticket_id}")
                         self.logger.info(
-                            f"Would restart ticket {ticket_id} "
-                            f"(retry {retries + 1}/{max_retries})"
+                            f"Would restart ticket {ticket_id} (retry {retries + 1}/{max_retries})"
                         )
-                        self._publish_remediation("restart_ticket", {
-                            "ticket_id": ticket_id,
-                            "retry_count": retries + 1,
-                        })
+                        self._publish_remediation(
+                            "restart_ticket",
+                            {
+                                "ticket_id": ticket_id,
+                                "retry_count": retries + 1,
+                            },
+                        )
                     else:
                         self._escalate_to_postal(
-                            ticket_id, "max_retries_exceeded",
+                            ticket_id,
+                            "max_retries_exceeded",
                             context={"retries": retries, "entity": "ticket"},
                         )
-                        result.actions_taken.append(
-                            f"ESCALATED: {ticket_id} (max retries)"
-                        )
+                        result.actions_taken.append(f"ESCALATED: {ticket_id} (max retries)")
                 else:
-                    result.actions_taken.append(
-                        f"ALERT: {ticket_id} (trust too low)"
-                    )
+                    result.actions_taken.append(f"ALERT: {ticket_id} (trust too low)")
             except Exception as e:
                 self.logger.error(f"Error remediating ticket {ticket_id}: {e}")
 
@@ -448,7 +437,9 @@ class Radar:
                 archived = self.directive_issuer.archive_stale(max_age_days=DIRECTIVE_ARCHIVE_DAYS)
                 if archived > 0:
                     result.actions_taken.append(f"Archived {archived} old directives")
-                    self.logger.info(f"Archived {archived} directives older than {DIRECTIVE_ARCHIVE_DAYS} days")
+                    self.logger.info(
+                        f"Archived {archived} directives older than {DIRECTIVE_ARCHIVE_DAYS} days"
+                    )
             except Exception as e:
                 self.logger.debug(f"Could not archive directives: {e}")
 
@@ -458,7 +449,9 @@ class Radar:
                 deleted = self.directive_issuer.clear_archived(max_age_days=DIRECTIVE_DELETE_DAYS)
                 if deleted > 0:
                     result.actions_taken.append(f"Deleted {deleted} archived directives")
-                    self.logger.info(f"Deleted {deleted} archived directives older than {DIRECTIVE_DELETE_DAYS} days")
+                    self.logger.info(
+                        f"Deleted {deleted} archived directives older than {DIRECTIVE_DELETE_DAYS} days"
+                    )
             except Exception as e:
                 self.logger.debug(f"Could not delete archived directives: {e}")
 
@@ -513,6 +506,7 @@ class Radar:
         """Get trust level for an entity (building or agent). Returns 0 on error."""
         try:
             from controltower.trust import get_trust_manager
+
             mgr = get_trust_manager()
             return int(mgr.get_level(entity_id))
         except Exception:
@@ -551,9 +545,7 @@ class Radar:
             )
             self.logger.info(f"Escalated {entity_id} to Postal: {reason}")
         except ImportError:
-            self.logger.warning(
-                f"Postal not available — escalation for {entity_id} logged only"
-            )
+            self.logger.warning(f"Postal not available — escalation for {entity_id} logged only")
         except Exception as exc:
             self.logger.error(f"Failed to escalate {entity_id}: {exc}")
 
@@ -576,12 +568,16 @@ class Radar:
                 self.grid.publish_sync("radar.scan.complete", result.to_dict(), "radar")
 
                 if result.has_issues:
-                    self.grid.publish_sync("radar.issues.detected", {
-                        "stale_directives": len(result.stale_directives),
-                        "stale_tickets": len(result.stale_tickets),
-                        "orphaned_work": result.orphaned_work,
-                        "alerts": result.building_alerts,
-                    }, "radar")
+                    self.grid.publish_sync(
+                        "radar.issues.detected",
+                        {
+                            "stale_directives": len(result.stale_directives),
+                            "stale_tickets": len(result.stale_tickets),
+                            "orphaned_work": result.orphaned_work,
+                            "alerts": result.building_alerts,
+                        },
+                        "radar",
+                    )
         except Exception as e:
             self.logger.debug(f"Could not publish to Grid: {e}")
 
@@ -688,12 +684,7 @@ class Radar:
         """
         try:
             if metric_name not in self._metric_history:
-                return {
-                    "metric": metric_name,
-                    "slope": 0.0,
-                    "direction": "stable",
-                    "samples": 0
-                }
+                return {"metric": metric_name, "slope": 0.0, "direction": "stable", "samples": 0}
 
             # Filter to window
             now = datetime.now()
@@ -705,7 +696,7 @@ class Radar:
                     "metric": metric_name,
                     "slope": 0.0,
                     "direction": "stable",
-                    "samples": len(data)
+                    "samples": len(data),
                 }
 
             # Convert timestamps to numeric (seconds since first point)
@@ -737,21 +728,11 @@ class Radar:
             else:
                 direction = "decreasing"
 
-            return {
-                "metric": metric_name,
-                "slope": slope,
-                "direction": direction,
-                "samples": n
-            }
+            return {"metric": metric_name, "slope": slope, "direction": direction, "samples": n}
 
         except Exception as e:
             self.logger.debug(f"Error calculating trends for {metric_name}: {e}")
-            return {
-                "metric": metric_name,
-                "slope": 0.0,
-                "direction": "stable",
-                "samples": 0
-            }
+            return {"metric": metric_name, "slope": 0.0, "direction": "stable", "samples": 0}
 
     def _detect_drift(self, metric_name: str) -> Union[dict, None]:
         """
@@ -780,8 +761,10 @@ class Radar:
 
             # Calculate baseline statistics
             baseline_mean = sum(baseline_vals) / len(baseline_vals)
-            baseline_variance = sum((x - baseline_mean) ** 2 for x in baseline_vals) / len(baseline_vals)
-            baseline_std = baseline_variance ** 0.5
+            baseline_variance = sum((x - baseline_mean) ** 2 for x in baseline_vals) / len(
+                baseline_vals
+            )
+            baseline_std = baseline_variance**0.5
 
             if baseline_std < 1e-10:  # Avoid division by zero for constant metrics
                 return None
@@ -805,14 +788,14 @@ class Radar:
                     "metric": metric_name,
                     "drift_detected": True,
                     "direction": "up",
-                    "magnitude": max_cusum
+                    "magnitude": max_cusum,
                 }
             elif min_cusum < -threshold:
                 return {
                     "metric": metric_name,
                     "drift_detected": True,
                     "direction": "down",
-                    "magnitude": abs(min_cusum)
+                    "magnitude": abs(min_cusum),
                 }
 
             return None
@@ -839,7 +822,7 @@ class Radar:
                     "slope": 0.0,
                     "direction": "stable",
                     "samples": 0,
-                    "error": str(e)
+                    "error": str(e),
                 }
         return trends
 
@@ -926,12 +909,13 @@ Examples:
         """,
     )
 
-    parser.add_argument("command", nargs="?", choices=["start", "stop", "status", "scan"],
-                        help="Command to run")
-    parser.add_argument("--background", "-b", action="store_true",
-                        help="Run in background (daemon mode)")
-    parser.add_argument("--test-mode", action="store_true",
-                        help="Run for 5 cycles then exit")
+    parser.add_argument(
+        "command", nargs="?", choices=["start", "stop", "status", "scan"], help="Command to run"
+    )
+    parser.add_argument(
+        "--background", "-b", action="store_true", help="Run in background (daemon mode)"
+    )
+    parser.add_argument("--test-mode", action="store_true", help="Run for 5 cycles then exit")
 
     args = parser.parse_args()
 

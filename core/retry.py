@@ -16,14 +16,14 @@ USAGE:
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
 
 
 class RetryStrategy(Enum):
     """Retry delay calculation strategies."""
+
     EXPONENTIAL = "exponential"  # 1s, 2s, 4s, 8s... (2^n)
-    LINEAR = "linear"            # 1s, 2s, 3s, 4s... (n+1)
-    FIXED = "fixed"              # 3s, 3s, 3s... (constant)
+    LINEAR = "linear"  # 1s, 2s, 3s, 4s... (n+1)
+    FIXED = "fixed"  # 3s, 3s, 3s... (constant)
 
 
 @dataclass
@@ -38,6 +38,7 @@ class RetryConfig:
         max_delay_seconds: Maximum delay cap (default: 60.0)
         jitter: Add randomness to delay (0.0-1.0, default: 0.0)
     """
+
     max_attempts: int = 3
     strategy: RetryStrategy = RetryStrategy.EXPONENTIAL
     base_delay_seconds: float = 1.0
@@ -86,7 +87,7 @@ def get_delay(attempt: int, config: RetryConfig) -> float:
         Delay in seconds (capped at max_delay_seconds)
     """
     if config.strategy == RetryStrategy.EXPONENTIAL:
-        delay = config.base_delay_seconds * (2 ** attempt)
+        delay = config.base_delay_seconds * (2**attempt)
     elif config.strategy == RetryStrategy.LINEAR:
         delay = config.base_delay_seconds * (attempt + 1)
     else:  # FIXED
@@ -98,6 +99,7 @@ def get_delay(attempt: int, config: RetryConfig) -> float:
     # Apply jitter if configured
     if config.jitter > 0:
         import random
+
         jitter_range = delay * config.jitter
         delay += random.uniform(-jitter_range, jitter_range)
         delay = max(0, delay)  # Ensure non-negative

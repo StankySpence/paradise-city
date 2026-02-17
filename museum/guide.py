@@ -7,8 +7,8 @@ Provides the Guide class for city navigation and building status.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
 from typing import Optional
 
 
@@ -354,7 +354,8 @@ def main():
     parser.add_argument("--to", help="Destination building for path")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument(
-        "--format", "-f",
+        "--format",
+        "-f",
         choices=["ascii", "mermaid"],
         default="ascii",
         help="For city-map: ascii (default) or mermaid (Art Studio)",
@@ -368,11 +369,13 @@ def main():
             try:
                 import sys
                 from pathlib import Path
+
                 # Ensure project root is on path (like conftest.py)
                 project_root = Path(__file__).resolve().parent.parent
                 if str(project_root) not in sys.path:
                     sys.path.insert(0, str(project_root))
                 from artstudio import city_map_mermaid
+
                 out = city_map_mermaid()
                 print("```mermaid")
                 print(out)
@@ -421,110 +424,111 @@ class MuseumGuide:
     def __init__(self):
         # Lazy import to avoid circular dependencies
         from museum.cartographers import get_cartographer
+
         self._get_cartographer = get_cartographer
 
     def _map_factory(self) -> dict:
         """Map the Factory building."""
-        cartographer = self._get_cartographer('factory')
+        cartographer = self._get_cartographer("factory")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['orchestrator.py', 'daemon.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["orchestrator.py", "daemon.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_controltower(self) -> dict:
         """Map the Control Tower building."""
-        cartographer = self._get_cartographer('controltower')
+        cartographer = self._get_cartographer("controltower")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['directives.py', 'planner.py', 'radar.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["directives.py", "planner.py", "radar.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_port(self) -> dict:
         """Map the Port building."""
-        cartographer = self._get_cartographer('port')
+        cartographer = self._get_cartographer("port")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['client.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["client.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_customs(self) -> dict:
         """Map the Customs building."""
-        cartographer = self._get_cartographer('customs')
+        cartographer = self._get_cartographer("customs")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['routing.py', 'models.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["routing.py", "models.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_immigration(self) -> dict:
         """Map the Immigration building."""
-        cartographer = self._get_cartographer('immigration')
+        cartographer = self._get_cartographer("immigration")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['spawn_interface.py', 'assembly.py', 'swarm_engine.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["spawn_interface.py", "assembly.py", "swarm_engine.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_embassy(self) -> dict:
         """Map the Embassy building."""
-        cartographer = self._get_cartographer('embassy')
+        cartographer = self._get_cartographer("embassy")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['base.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["base.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_repairshop(self) -> dict:
         """Map the Repair Shop building."""
-        cartographer = self._get_cartographer('repairshop')
+        cartographer = self._get_cartographer("repairshop")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['core.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["core.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def _map_infrastructure(self) -> dict:
         """Map the Infrastructure building."""
-        cartographer = self._get_cartographer('infrastructure')
+        cartographer = self._get_cartographer("infrastructure")
         if not cartographer:
             return {}
         structure = cartographer.structure
         return {
-            'files': structure.files,
-            'entry_points': ['dispatch.py', 'briefing.py', 'shift_change.py'],
-            'dependencies': list(structure.connections.keys()),
-            'protocols': structure.workflows
+            "files": structure.files,
+            "entry_points": ["dispatch.py", "briefing.py", "shift_change.py"],
+            "dependencies": list(structure.connections.keys()),
+            "protocols": structure.workflows,
         }
 
     def generate_city_map(self) -> dict:
@@ -538,18 +542,18 @@ class MuseumGuide:
 
         # Map all buildings
         for building_name, mapper in [
-            ('factory', self._map_factory),
-            ('controltower', self._map_controltower),
-            ('port', self._map_port),
-            ('customs', self._map_customs),
-            ('immigration', self._map_immigration),
-            ('embassy', self._map_embassy),
-            ('repairshop', self._map_repairshop),
-            ('infrastructure', self._map_infrastructure),
+            ("factory", self._map_factory),
+            ("controltower", self._map_controltower),
+            ("port", self._map_port),
+            ("customs", self._map_customs),
+            ("immigration", self._map_immigration),
+            ("embassy", self._map_embassy),
+            ("repairshop", self._map_repairshop),
+            ("infrastructure", self._map_infrastructure),
         ]:
             buildings[building_name] = mapper()
 
-        return {'buildings': buildings}
+        return {"buildings": buildings}
 
 
 if __name__ == "__main__":

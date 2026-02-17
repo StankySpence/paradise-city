@@ -29,9 +29,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-from memory.decay.fsrs import FSRS, FSRSState, Rating
-from memory.core.storage import Storage
 from memory.core.entry import MemoryEntry, MemoryState
+from memory.core.storage import Storage
+from memory.decay.fsrs import FSRS, Rating
 
 
 @dataclass
@@ -265,9 +265,7 @@ class Scheduler:
 
         # Calculate average retrievability
         reviewed_count = len(memories) - new_count
-        avg_retrievability = (
-            total_retrievability / reviewed_count if reviewed_count > 0 else 1.0
-        )
+        avg_retrievability = total_retrievability / reviewed_count if reviewed_count > 0 else 1.0
 
         return {
             "due_count": due_count,
@@ -358,7 +356,7 @@ class Scheduler:
 
             for i in range(days):
                 date = now + timedelta(days=i)
-                if (memory.due_date.date() == date.date()):
+                if memory.due_date.date() == date.date():
                     date_str = date.strftime("%Y-%m-%d")
                     forecast[date_str] = forecast.get(date_str, 0) + 1
 

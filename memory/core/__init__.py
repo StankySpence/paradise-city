@@ -13,9 +13,9 @@ Components:
     - get_config: Configuration loader with Ollama settings
 """
 
+from memory.core.config import MemoryConfig, check_ollama, ensure_data_dir, get_config
 from memory.core.entry import MemoryEntry, MemoryState
 from memory.core.storage import Storage
-from memory.core.config import get_config, MemoryConfig, check_ollama, ensure_data_dir
 
 __all__ = [
     "MemoryEntry",

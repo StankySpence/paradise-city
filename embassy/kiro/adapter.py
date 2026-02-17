@@ -55,7 +55,6 @@ from embassy.base import (
     ModelInfo,
     ProviderCapabilities,
     ProviderType,
-    StreamChunk,
 )
 
 # Add parent paths for imports
@@ -282,13 +281,16 @@ class KiroAdapter(EmbassyAdapter):
         output_tokens = self._estimate_tokens(response_text)
         cost = (input_tokens + output_tokens) / 1000 * config.cost_per_1k_tokens
 
-        audit_log("kiro_execute", {
-            "model": model,
-            "mcp_tool": config.mcp_tool,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "elapsed_ms": elapsed_ms,
-        })
+        audit_log(
+            "kiro_execute",
+            {
+                "model": model,
+                "mcp_tool": config.mcp_tool,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "elapsed_ms": elapsed_ms,
+            },
+        )
 
         return ExecutionResponse(
             content=response_text,
@@ -329,14 +331,16 @@ class KiroAdapter(EmbassyAdapter):
         """
         models = []
         for name, config in MODEL_CATALOG.items():
-            models.append(ModelInfo(
-                name=name,
-                display_name=name,
-                cost_per_1k_tokens=config.cost_per_1k_tokens,
-                max_context=config.context_length,
-                capabilities=[Capability.TEXT, Capability.CODE, Capability.TOOLS],
-                description=config.description,
-            ))
+            models.append(
+                ModelInfo(
+                    name=name,
+                    display_name=name,
+                    cost_per_1k_tokens=config.cost_per_1k_tokens,
+                    max_context=config.context_length,
+                    capabilities=[Capability.TEXT, Capability.CODE, Capability.TOOLS],
+                    description=config.description,
+                )
+            )
         return models
 
     def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:

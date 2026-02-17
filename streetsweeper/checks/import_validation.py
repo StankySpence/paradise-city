@@ -8,13 +8,14 @@ Scans Python files in each building and validates imports.
 import ast
 import time
 from pathlib import Path
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
+from ..sweeper import CheckResult, CheckStatus
 
 PARADISE_ROOT = Path(__file__).parent.parent.parent
 
@@ -23,32 +24,71 @@ INTERNAL_MODULES = {
     # Command Annex
     "controltower",
     # Port Annex
-    "port", "customs", "immigration", "embassy",
+    "port",
+    "customs",
+    "immigration",
+    "embassy",
     # Factory Annex
-    "factory", "rnd",
+    "factory",
+    "rnd",
     # QA Annex
-    "testtrack", "repairshop",
+    "testtrack",
+    "repairshop",
     # Commons Annex
-    "memory", "museum", "postal", "infrastructure", "streetsweeper", "locksmith",
+    "memory",
+    "museum",
+    "postal",
+    "infrastructure",
+    "streetsweeper",
+    "locksmith",
     # Other
-    "core", "shared", "artstudio",
+    "core",
+    "shared",
+    "artstudio",
     # Legacy (deprecated but may still exist in imports)
-    "academy", "embassies",
+    "academy",
+    "embassies",
 }
 
 # Optional external dependencies (not errors if missing)
 OPTIONAL_DEPS = {
-    "slack_sdk", "slack_bolt", "cognee", "google", "watchdog", "aiohttp",
-    "anthropic", "openai", "httpx", "tiktoken",
+    "slack_sdk",
+    "slack_bolt",
+    "cognee",
+    "google",
+    "watchdog",
+    "aiohttp",
+    "anthropic",
+    "openai",
+    "httpx",
+    "tiktoken",
 }
 
 # Submodules used in try/except fallback patterns for standalone execution
 # These appear as "from module import X" (absolute) as fallbacks for ".module"
 STANDALONE_FALLBACKS = {
-    "directives", "registry", "grid", "trust", "projects", "escalation",
-    "orchestrator", "routes", "briefing", "dispatch", "swarms", "router",
-    "planner", "coordinator", "cost_tracker", "assembly", "guide",
-    "cartographer_base", "dashboard", "heartbeat", "heat", "passes",
+    "directives",
+    "registry",
+    "grid",
+    "trust",
+    "projects",
+    "escalation",
+    "orchestrator",
+    "routes",
+    "briefing",
+    "dispatch",
+    "swarms",
+    "router",
+    "planner",
+    "coordinator",
+    "cost_tracker",
+    "assembly",
+    "guide",
+    "cartographer_base",
+    "dashboard",
+    "heartbeat",
+    "heat",
+    "passes",
     "security",
 }
 
@@ -72,7 +112,9 @@ def check_import_validation() -> CheckResult:
 
     for py_file in PARADISE_ROOT.rglob("*.py"):
         # Skip tests, venv, cache
-        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/"]):
+        if any(
+            skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/"]
+        ):
             continue
 
         try:
@@ -162,7 +204,9 @@ def get_remediation_plan() -> RemediationPlan:
 
     broken_imports = []
     for py_file in PARADISE_ROOT.rglob("*.py"):
-        if any(skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/"]):
+        if any(
+            skip in str(py_file) for skip in ["__pycache__", "venv", ".venv", "test_", "tests/"]
+        ):
             continue
 
         try:
@@ -173,34 +217,40 @@ def get_remediation_plan() -> RemediationPlan:
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         if not _can_import(alias.name):
-                            broken_imports.append({
-                                "file": str(py_file),
-                                "line": node.lineno,
-                                "module": alias.name,
-                                "type": "import",
-                            })
+                            broken_imports.append(
+                                {
+                                    "file": str(py_file),
+                                    "line": node.lineno,
+                                    "module": alias.name,
+                                    "type": "import",
+                                }
+                            )
                 elif isinstance(node, ast.ImportFrom):
                     if node.level > 0:
                         continue
                     if node.module and not _can_import(node.module):
-                        broken_imports.append({
-                            "file": str(py_file),
-                            "line": node.lineno,
-                            "module": node.module,
-                            "type": "from_import",
-                        })
+                        broken_imports.append(
+                            {
+                                "file": str(py_file),
+                                "line": node.lineno,
+                                "module": node.module,
+                                "type": "from_import",
+                            }
+                        )
         except Exception:
             continue
 
     # Create actions for each broken import (for manual review)
     for imp in broken_imports:
-        plan.actions.append(RemediationAction(
-            action_type="manual_import_fix",
-            target=f"{Path(imp['file']).name}:{imp['line']}",
-            description=f"Fix broken import '{imp['module']}' at {Path(imp['file']).name}:{imp['line']}",
-            reversible=True,
-            destructive=False,
-        ))
+        plan.actions.append(
+            RemediationAction(
+                action_type="manual_import_fix",
+                target=f"{Path(imp['file']).name}:{imp['line']}",
+                description=f"Fix broken import '{imp['module']}' at {Path(imp['file']).name}:{imp['line']}",
+                reversible=True,
+                destructive=False,
+            )
+        )
 
     return plan
 

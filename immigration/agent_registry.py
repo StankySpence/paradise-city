@@ -1,15 +1,19 @@
 """Agent registry for persistent identity."""
+
 from __future__ import annotations
+
+import sqlite3
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
-import sqlite3
-import uuid
+
 
 @dataclass
 class AgentProfile:
     """Persistent agent profile."""
+
     agent_id: str
     building: str
     created_at: datetime
@@ -25,6 +29,7 @@ class AgentProfile:
         total = self.tasks_completed + self.tasks_failed
         return self.tasks_completed / total if total > 0 else 0.0
 
+
 class AgentRegistry:
     """
     Persistent agent identity registry.
@@ -33,7 +38,9 @@ class AgentRegistry:
     """
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or Path.home() / ".autonomous" / "paradise-city" / "immigration" / "agents.db"
+        self.db_path = (
+            db_path or Path.home() / ".autonomous" / "paradise-city" / "immigration" / "agents.db"
+        )
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
@@ -59,9 +66,11 @@ class AgentRegistry:
         # Set secure permissions
         try:
             from core.security import secure_db_permissions
+
             secure_db_permissions(self.db_path)
         except ImportError:
             import os
+
             os.chmod(self.db_path, 0o600)
 
     def register(self, building: str) -> str:
@@ -80,25 +89,26 @@ class AgentRegistry:
         agent_id = f"{building}-{short_uuid}-{sequence}"
 
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO agents (agent_id, building, created_at, last_active)
                 VALUES (?, ?, ?, ?)
-            """, (agent_id, building, now.isoformat(), now.isoformat()))
+            """,
+                (agent_id, building, now.isoformat(), now.isoformat()),
+            )
 
         return agent_id
 
     def get(self, agent_id: str) -> Optional[AgentProfile]:
         """Get agent profile by ID."""
         with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute(
-                "SELECT * FROM agents WHERE agent_id = ?",
-                (agent_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM agents WHERE agent_id = ?", (agent_id,)).fetchone()
 
         if not row:
             return None
 
         import json
+
         return AgentProfile(
             agent_id=row[0],
             building=row[1],
@@ -116,17 +126,23 @@ class AgentRegistry:
 
         with sqlite3.connect(self.db_path) as conn:
             if success:
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE agents
                     SET tasks_completed = tasks_completed + 1, last_active = ?
                     WHERE agent_id = ?
-                """, (now, agent_id))
+                """,
+                    (now, agent_id),
+                )
             else:
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE agents
                     SET tasks_failed = tasks_failed + 1, last_active = ?
                     WHERE agent_id = ?
-                """, (now, agent_id))
+                """,
+                    (now, agent_id),
+                )
 
     def add_specialization(self, agent_id: str, specialization: str) -> None:
         """Add a specialization to an agent."""
@@ -134,8 +150,7 @@ class AgentRegistry:
 
         with sqlite3.connect(self.db_path) as conn:
             row = conn.execute(
-                "SELECT specializations FROM agents WHERE agent_id = ?",
-                (agent_id,)
+                "SELECT specializations FROM agents WHERE agent_id = ?", (agent_id,)
             ).fetchone()
 
             if row:
@@ -144,20 +159,24 @@ class AgentRegistry:
                     specs.append(specialization)
                     conn.execute(
                         "UPDATE agents SET specializations = ? WHERE agent_id = ?",
-                        (json.dumps(specs), agent_id)
+                        (json.dumps(specs), agent_id),
                     )
 
     def get_by_building(self, building: str, limit: int = 10) -> list[AgentProfile]:
         """Get agents for a building, ordered by success rate."""
         with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute("""
+            rows = conn.execute(
+                """
                 SELECT * FROM agents
                 WHERE building = ?
                 ORDER BY (CAST(tasks_completed AS REAL) / NULLIF(tasks_completed + tasks_failed, 0)) DESC
                 LIMIT ?
-            """, (building, limit)).fetchall()
+            """,
+                (building, limit),
+            ).fetchall()
 
         import json
+
         return [
             AgentProfile(
                 agent_id=row[0],
@@ -179,8 +198,7 @@ class AgentRegistry:
 
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
-                "UPDATE agents SET trust_level = ? WHERE agent_id = ?",
-                (trust_level, agent_id)
+                "UPDATE agents SET trust_level = ? WHERE agent_id = ?", (trust_level, agent_id)
             )
 
     def cleanup_stale(self, max_age_hours: int = 24) -> int:
@@ -197,10 +215,7 @@ class AgentRegistry:
         cutoff_iso = cutoff.isoformat()
 
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute(
-                "DELETE FROM agents WHERE created_at < ?",
-                (cutoff_iso,)
-            )
+            cursor = conn.execute("DELETE FROM agents WHERE created_at < ?", (cutoff_iso,))
             return cursor.rowcount
 
     def get_agent_stats(self, building: Optional[str] = None) -> dict:
@@ -213,11 +228,11 @@ class AgentRegistry:
         Returns:
             Dictionary with spawn_count, success_rate, avg_duration_seconds
         """
-        import json
 
         with sqlite3.connect(self.db_path) as conn:
             if building:
-                row = conn.execute("""
+                row = conn.execute(
+                    """
                     SELECT
                         COUNT(*) as spawn_count,
                         SUM(tasks_completed) as total_completed,
@@ -231,7 +246,9 @@ class AgentRegistry:
                         ) as avg_duration
                     FROM agents
                     WHERE building = ?
-                """, (building,)).fetchone()
+                """,
+                    (building,),
+                ).fetchone()
             else:
                 row = conn.execute("""
                     SELECT
@@ -275,10 +292,7 @@ class AgentRegistry:
         import json
 
         with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute(
-                "SELECT * FROM agents WHERE agent_id = ?",
-                (agent_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM agents WHERE agent_id = ?", (agent_id,)).fetchone()
 
         if not row:
             return None

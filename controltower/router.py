@@ -28,6 +28,7 @@ except ImportError:
     def profile_function(name=None):
         def decorator(func):
             return func
+
         return decorator
 
 
@@ -46,6 +47,7 @@ MAX_CACHE_SIZE = 1000  # Maximum number of cached entries
 
 class Priority(Enum):
     """Work priority levels."""
+
     P0 = 0  # FIRE - Drop everything
     P1 = 1  # Urgent - Next in queue
     P2 = 2  # Normal - Standard FIFO
@@ -55,16 +57,17 @@ class Priority(Enum):
 @dataclass
 class RoutingDecision:
     """Result of routing analysis."""
-    primary_building: str           # "factory", "testtrack", "repairshop", etc.
+
+    primary_building: str  # "factory", "testtrack", "repairshop", etc.
     primary_station: Optional[str]  # For factory: "builder", "researcher", etc.
-    supporting_buildings: list[str] # Buildings that may be needed
-    routing_reason: str             # Why this routing
-    priority: Priority              # P0-P3
-    estimated_complexity: str       # "simple", "medium", "complex"
-    dependencies: list[str]         # Other work items needed
-    confidence: float               # 0.0-1.0 routing confidence
-    annex: str = ""                 # Annex of primary building
-    crosses_annex: bool = False     # True if supporting buildings span annexes
+    supporting_buildings: list[str]  # Buildings that may be needed
+    routing_reason: str  # Why this routing
+    priority: Priority  # P0-P3
+    estimated_complexity: str  # "simple", "medium", "complex"
+    dependencies: list[str]  # Other work items needed
+    confidence: float  # 0.0-1.0 routing confidence
+    annex: str = ""  # Annex of primary building
+    crosses_annex: bool = False  # True if supporting buildings span annexes
 
     def to_dict(self) -> dict:
         """Convert to dictionary for serialization."""
@@ -86,6 +89,7 @@ class RoutingDecision:
 # WORK ROUTER
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class WorkRouter:
     """Routes work to appropriate buildings and stations."""
 
@@ -95,7 +99,7 @@ class WorkRouter:
         self.routing_rules = self._load_routing_rules()
         self.priorities_config = self._load_priorities()
         self.stations_config = self._load_stations()
-        
+
         # Routing decision cache: {cache_key: (decision, timestamp)}
         self._routing_cache: dict[str, tuple[RoutingDecision, float]] = {}
         self._cache_hits = 0
@@ -106,24 +110,130 @@ class WorkRouter:
         path = CONFIG_DIR / "buildings.json"
         if path.exists():
             return json.loads(path.read_text())
-        
+
         # Default building configuration (all 16 buildings)
         return {
-            "factory": {"capabilities": ["implement", "build", "create", "add", "modify"], "annex": "factory", "stations": ["builder", "researcher", "verifier", "integrator", "dispatcher"], "max_concurrent_tickets": 10, "cost_per_hour": 5.0, "accepts_execution_plans": True},
-            "testtrack": {"capabilities": ["test", "verify", "validate", "check", "qa"], "annex": "qa", "max_concurrent_tickets": 5, "cost_per_hour": 2.0, "accepts_execution_plans": False},
-            "repairshop": {"capabilities": ["fix", "debug", "repair", "diagnose"], "annex": "qa", "max_concurrent_tickets": 3, "cost_per_hour": 3.0, "accepts_execution_plans": False},
-            "rnd": {"capabilities": ["research", "learn", "document", "discover", "scan", "analyze", "experiment"], "annex": "factory", "max_concurrent_tickets": 5, "cost_per_hour": 3.0, "accepts_execution_plans": False},
-            "controltower": {"capabilities": ["route", "direct", "orchestrate", "schedule", "prioritize", "assign"], "annex": "command", "max_concurrent_tickets": 20, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "port": {"capabilities": ["import", "export", "ship", "dock", "receive"], "annex": "port", "max_concurrent_tickets": 5, "cost_per_hour": 2.0, "accepts_execution_plans": False},
-            "customs": {"capabilities": ["inspect", "review", "audit", "compliance"], "annex": "port", "max_concurrent_tickets": 3, "cost_per_hour": 2.0, "accepts_execution_plans": False},
-            "immigration": {"capabilities": ["spawn", "agent", "visa", "onboard", "register"], "annex": "port", "max_concurrent_tickets": 10, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "embassy": {"capabilities": ["external", "api", "partner", "delegate"], "annex": "port", "max_concurrent_tickets": 3, "cost_per_hour": 4.0, "accepts_execution_plans": False},
-            "locksmith": {"capabilities": ["credential", "secret", "key", "token", "rotate", "vault"], "annex": "commons", "max_concurrent_tickets": 3, "cost_per_hour": 2.0, "accepts_execution_plans": False},
-            "museum": {"capabilities": ["archive", "artifact", "preserve", "snapshot"], "annex": "commons", "max_concurrent_tickets": 3, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "memory": {"capabilities": ["remember", "recall", "pattern", "history", "context"], "annex": "commons", "max_concurrent_tickets": 5, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "streetsweeper": {"capabilities": ["health", "cleanup", "sweep", "prune", "gc", "stale"], "annex": "commons", "max_concurrent_tickets": 2, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "postal": {"capabilities": ["notify", "escalate", "message", "communicate", "alert"], "annex": "commons", "max_concurrent_tickets": 10, "cost_per_hour": 1.0, "accepts_execution_plans": False},
-            "infrastructure": {"capabilities": ["deploy", "dispatch", "brief", "schedule", "infra"], "annex": "commons", "max_concurrent_tickets": 5, "cost_per_hour": 2.0, "accepts_execution_plans": False},
+            "factory": {
+                "capabilities": ["implement", "build", "create", "add", "modify"],
+                "annex": "factory",
+                "stations": ["builder", "researcher", "verifier", "integrator", "dispatcher"],
+                "max_concurrent_tickets": 10,
+                "cost_per_hour": 5.0,
+                "accepts_execution_plans": True,
+            },
+            "testtrack": {
+                "capabilities": ["test", "verify", "validate", "check", "qa"],
+                "annex": "qa",
+                "max_concurrent_tickets": 5,
+                "cost_per_hour": 2.0,
+                "accepts_execution_plans": False,
+            },
+            "repairshop": {
+                "capabilities": ["fix", "debug", "repair", "diagnose"],
+                "annex": "qa",
+                "max_concurrent_tickets": 3,
+                "cost_per_hour": 3.0,
+                "accepts_execution_plans": False,
+            },
+            "rnd": {
+                "capabilities": [
+                    "research",
+                    "learn",
+                    "document",
+                    "discover",
+                    "scan",
+                    "analyze",
+                    "experiment",
+                ],
+                "annex": "factory",
+                "max_concurrent_tickets": 5,
+                "cost_per_hour": 3.0,
+                "accepts_execution_plans": False,
+            },
+            "controltower": {
+                "capabilities": [
+                    "route",
+                    "direct",
+                    "orchestrate",
+                    "schedule",
+                    "prioritize",
+                    "assign",
+                ],
+                "annex": "command",
+                "max_concurrent_tickets": 20,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "port": {
+                "capabilities": ["import", "export", "ship", "dock", "receive"],
+                "annex": "port",
+                "max_concurrent_tickets": 5,
+                "cost_per_hour": 2.0,
+                "accepts_execution_plans": False,
+            },
+            "customs": {
+                "capabilities": ["inspect", "review", "audit", "compliance"],
+                "annex": "port",
+                "max_concurrent_tickets": 3,
+                "cost_per_hour": 2.0,
+                "accepts_execution_plans": False,
+            },
+            "immigration": {
+                "capabilities": ["spawn", "agent", "visa", "onboard", "register"],
+                "annex": "port",
+                "max_concurrent_tickets": 10,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "embassy": {
+                "capabilities": ["external", "api", "partner", "delegate"],
+                "annex": "port",
+                "max_concurrent_tickets": 3,
+                "cost_per_hour": 4.0,
+                "accepts_execution_plans": False,
+            },
+            "locksmith": {
+                "capabilities": ["credential", "secret", "key", "token", "rotate", "vault"],
+                "annex": "commons",
+                "max_concurrent_tickets": 3,
+                "cost_per_hour": 2.0,
+                "accepts_execution_plans": False,
+            },
+            "museum": {
+                "capabilities": ["archive", "artifact", "preserve", "snapshot"],
+                "annex": "commons",
+                "max_concurrent_tickets": 3,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "memory": {
+                "capabilities": ["remember", "recall", "pattern", "history", "context"],
+                "annex": "commons",
+                "max_concurrent_tickets": 5,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "streetsweeper": {
+                "capabilities": ["health", "cleanup", "sweep", "prune", "gc", "stale"],
+                "annex": "commons",
+                "max_concurrent_tickets": 2,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "postal": {
+                "capabilities": ["notify", "escalate", "message", "communicate", "alert"],
+                "annex": "commons",
+                "max_concurrent_tickets": 10,
+                "cost_per_hour": 1.0,
+                "accepts_execution_plans": False,
+            },
+            "infrastructure": {
+                "capabilities": ["deploy", "dispatch", "brief", "schedule", "infra"],
+                "annex": "commons",
+                "max_concurrent_tickets": 5,
+                "cost_per_hour": 2.0,
+                "accepts_execution_plans": False,
+            },
         }
 
     def _load_routing_rules(self) -> dict:
@@ -131,28 +241,103 @@ class WorkRouter:
         path = CONFIG_DIR / "routing_rules.json"
         if path.exists():
             return json.loads(path.read_text())
-        
+
         # Default routing rules (all 16 buildings)
         return {
             "patterns": [
-                {"pattern": "implement|add|create|build|modify", "building": "factory", "confidence": 0.9, "keywords": ["feature", "functionality", "component"]},
-                {"pattern": "test|verify|validate|check|qa", "building": "testtrack", "confidence": 0.9, "keywords": ["test", "spec", "validation"]},
-                {"pattern": "fix|debug|repair|diagnose", "building": "repairshop", "confidence": 0.9, "keywords": ["bug", "error", "issue"]},
-                {"pattern": "research|learn|document|discover|scan|analyze|experiment", "building": "rnd", "confidence": 0.8, "keywords": ["research", "documentation", "learning", "discovery", "analysis"]},
-                {"pattern": "route|direct|orchestrate|schedule|prioritize|assign", "building": "controltower", "confidence": 0.9, "keywords": ["routing", "directive", "coordination", "priority"]},
-                {"pattern": "credential|secret|key|token|rotate|vault", "building": "locksmith", "confidence": 0.9, "keywords": ["credential", "secret", "api-key", "vault"]},
-                {"pattern": "remember|recall|pattern|history|context", "building": "memory", "confidence": 0.8, "keywords": ["memory", "pattern", "recall", "context"]},
-                {"pattern": "archive|artifact|preserve|snapshot", "building": "museum", "confidence": 0.7, "keywords": ["archive", "artifact", "historical", "snapshot"]},
-                {"pattern": "health|cleanup|sweep|prune|gc|stale", "building": "streetsweeper", "confidence": 0.8, "keywords": ["health", "cleanup", "garbage", "stale"]},
-                {"pattern": "notify|escalate|message|communicate|alert", "building": "postal", "confidence": 0.8, "keywords": ["notification", "escalation", "message", "alert"]},
-                {"pattern": "deploy|dispatch|brief|schedule|infra", "building": "infrastructure", "confidence": 0.8, "keywords": ["deployment", "dispatch", "briefing", "infrastructure"]},
-                {"pattern": "import|export|ship|dock|receive", "building": "port", "confidence": 0.8, "keywords": ["import", "export", "shipping", "receiving"]},
-                {"pattern": "customs|inspect|review|audit|compliance", "building": "customs", "confidence": 0.8, "keywords": ["inspection", "review", "audit", "compliance"]},
-                {"pattern": "spawn|agent|visa|onboard|register", "building": "immigration", "confidence": 0.9, "keywords": ["agent", "spawn", "visa", "onboarding"]},
-                {"pattern": "external|api|partner|delegate|embassy", "building": "embassy", "confidence": 0.8, "keywords": ["external", "api", "partner", "delegation"]},
+                {
+                    "pattern": "implement|add|create|build|modify",
+                    "building": "factory",
+                    "confidence": 0.9,
+                    "keywords": ["feature", "functionality", "component"],
+                },
+                {
+                    "pattern": "test|verify|validate|check|qa",
+                    "building": "testtrack",
+                    "confidence": 0.9,
+                    "keywords": ["test", "spec", "validation"],
+                },
+                {
+                    "pattern": "fix|debug|repair|diagnose",
+                    "building": "repairshop",
+                    "confidence": 0.9,
+                    "keywords": ["bug", "error", "issue"],
+                },
+                {
+                    "pattern": "research|learn|document|discover|scan|analyze|experiment",
+                    "building": "rnd",
+                    "confidence": 0.8,
+                    "keywords": ["research", "documentation", "learning", "discovery", "analysis"],
+                },
+                {
+                    "pattern": "route|direct|orchestrate|schedule|prioritize|assign",
+                    "building": "controltower",
+                    "confidence": 0.9,
+                    "keywords": ["routing", "directive", "coordination", "priority"],
+                },
+                {
+                    "pattern": "credential|secret|key|token|rotate|vault",
+                    "building": "locksmith",
+                    "confidence": 0.9,
+                    "keywords": ["credential", "secret", "api-key", "vault"],
+                },
+                {
+                    "pattern": "remember|recall|pattern|history|context",
+                    "building": "memory",
+                    "confidence": 0.8,
+                    "keywords": ["memory", "pattern", "recall", "context"],
+                },
+                {
+                    "pattern": "archive|artifact|preserve|snapshot",
+                    "building": "museum",
+                    "confidence": 0.7,
+                    "keywords": ["archive", "artifact", "historical", "snapshot"],
+                },
+                {
+                    "pattern": "health|cleanup|sweep|prune|gc|stale",
+                    "building": "streetsweeper",
+                    "confidence": 0.8,
+                    "keywords": ["health", "cleanup", "garbage", "stale"],
+                },
+                {
+                    "pattern": "notify|escalate|message|communicate|alert",
+                    "building": "postal",
+                    "confidence": 0.8,
+                    "keywords": ["notification", "escalation", "message", "alert"],
+                },
+                {
+                    "pattern": "deploy|dispatch|brief|schedule|infra",
+                    "building": "infrastructure",
+                    "confidence": 0.8,
+                    "keywords": ["deployment", "dispatch", "briefing", "infrastructure"],
+                },
+                {
+                    "pattern": "import|export|ship|dock|receive",
+                    "building": "port",
+                    "confidence": 0.8,
+                    "keywords": ["import", "export", "shipping", "receiving"],
+                },
+                {
+                    "pattern": "customs|inspect|review|audit|compliance",
+                    "building": "customs",
+                    "confidence": 0.8,
+                    "keywords": ["inspection", "review", "audit", "compliance"],
+                },
+                {
+                    "pattern": "spawn|agent|visa|onboard|register",
+                    "building": "immigration",
+                    "confidence": 0.9,
+                    "keywords": ["agent", "spawn", "visa", "onboarding"],
+                },
+                {
+                    "pattern": "external|api|partner|delegate|embassy",
+                    "building": "embassy",
+                    "confidence": 0.8,
+                    "keywords": ["external", "api", "partner", "delegation"],
+                },
             ],
             "default_building": "factory",
-            "multi_building_keywords": ["integrate", "end-to-end", "full-stack"]
+            "multi_building_keywords": ["integrate", "end-to-end", "full-stack"],
         }
 
     def _load_priorities(self) -> dict:
@@ -161,24 +346,24 @@ class WorkRouter:
         path = CONFIG_DIR / "priorities.json"
         if not path.exists():
             path = FACTORY_CONFIG_DIR / "priorities.json"
-        
+
         if path.exists():
             return json.loads(path.read_text())
-        
+
         # Default priorities
         return {
             "levels": {
                 "P0": {"name": "FIRE"},
                 "P1": {"name": "Urgent"},
                 "P2": {"name": "Normal"},
-                "P3": {"name": "Background"}
+                "P3": {"name": "Background"},
             },
             "default": "P2",
             "keywords": {
                 "P0": ["fire", "emergency", "critical", "broken", "down"],
                 "P1": ["urgent", "asap", "blocking", "today"],
-                "P3": ["whenever", "low priority", "nice to have", "backlog"]
-            }
+                "P3": ["whenever", "low priority", "nice to have", "backlog"],
+            },
         }
 
     def _load_stations(self) -> dict:
@@ -186,12 +371,9 @@ class WorkRouter:
         path = FACTORY_CONFIG_DIR / "stations.json"
         if path.exists():
             return json.loads(path.read_text())
-        
+
         # Default stations
-        return {
-            "stations": {},
-            "routing_rules": []
-        }
+        return {"stations": {}, "routing_rules": []}
 
     def _generate_cache_key(self, description: str, context: Optional[dict]) -> str:
         """Generate a cache key for routing decisions."""
@@ -203,27 +385,27 @@ class WorkRouter:
             relevant_keys = ["priority", "dependencies"]
             relevant_context = {k: v for k, v in context.items() if k in relevant_keys}
             context_str = json.dumps(relevant_context, sort_keys=True)
-        
+
         # Use full description to ensure different descriptions get different cache keys
         cache_input = f"{description}:{context_str}"
         return hashlib.md5(cache_input.encode()).hexdigest()
-    
+
     def _get_cached_decision(self, cache_key: str) -> Optional[RoutingDecision]:
         """Get a cached routing decision if still valid."""
         if cache_key in self._routing_cache:
             decision, timestamp = self._routing_cache[cache_key]
             age = time.time() - timestamp
-            
+
             if age < CACHE_TTL_SECONDS:
                 self._cache_hits += 1
                 return decision
             else:
                 # Expired, remove from cache
                 del self._routing_cache[cache_key]
-        
+
         self._cache_misses += 1
         return None
-    
+
     def _cache_decision(self, cache_key: str, decision: RoutingDecision) -> None:
         """Cache a routing decision."""
         # Implement simple LRU by removing oldest entries if cache is full
@@ -233,14 +415,14 @@ class WorkRouter:
             entries_to_remove = int(MAX_CACHE_SIZE * 0.1)
             for key, _ in sorted_entries[:entries_to_remove]:
                 del self._routing_cache[key]
-        
+
         self._routing_cache[cache_key] = (decision, time.time())
-    
+
     def get_cache_stats(self) -> dict:
         """Get cache statistics."""
         total_requests = self._cache_hits + self._cache_misses
         hit_rate = self._cache_hits / total_requests if total_requests > 0 else 0.0
-        
+
         return {
             "cache_size": len(self._routing_cache),
             "cache_hits": self._cache_hits,
@@ -249,7 +431,7 @@ class WorkRouter:
             "ttl_seconds": CACHE_TTL_SECONDS,
             "max_size": MAX_CACHE_SIZE,
         }
-    
+
     def clear_cache(self) -> None:
         """Clear the routing cache."""
         self._routing_cache.clear()
@@ -260,50 +442,48 @@ class WorkRouter:
     def route_work(self, description: str, context: Optional[dict] = None) -> RoutingDecision:
         """
         Route work to appropriate building and station.
-        
+
         Args:
             description: Work description
             context: Optional context (priority hint, dependencies, etc.)
-        
+
         Returns:
             RoutingDecision with routing details
         """
         context = context or {}
-        
+
         # Check cache first
         cache_key = self._generate_cache_key(description, context)
         cached_decision = self._get_cached_decision(cache_key)
         if cached_decision:
             return cached_decision
-        
+
         # Cache miss - compute routing decision
         desc_lower = description.lower()
-        
+
         # Detect priority
         priority = self.detect_priority(description, context.get("priority"))
-        
+
         # Route to building
         building, confidence, reason = self._route_to_building(desc_lower)
-        
+
         # Route to station (if factory)
         station = None
         if building == "factory":
             station = self.route_to_factory_station(description)
-        
+
         # Analyze dependencies
         dependencies = self.analyze_dependencies(description, context)
-        
+
         # Determine supporting buildings
         supporting = self._determine_supporting_buildings(desc_lower, building)
-        
+
         # Estimate complexity
         complexity = self._estimate_complexity(description, dependencies)
 
         # Annex awareness
         primary_annex = self._get_annex(building)
-        crosses = any(
-            self._get_annex(s) != primary_annex for s in supporting
-        )
+        crosses = any(self._get_annex(s) != primary_annex for s in supporting)
 
         decision = RoutingDecision(
             primary_building=building,
@@ -317,17 +497,17 @@ class WorkRouter:
             annex=primary_annex,
             crosses_annex=crosses,
         )
-        
+
         # Cache the decision
         self._cache_decision(cache_key, decision)
-        
+
         return decision
 
     @profile_function("router.route_to_building")
     def _route_to_building(self, description: str) -> tuple[str, float, str]:
         """
         Determine which building should handle the work.
-        
+
         Returns:
             (building_name, confidence, reason)
         """
@@ -338,7 +518,7 @@ class WorkRouter:
                 confidence = pattern_rule.get("confidence", 0.8)
                 reason = f"Matched pattern: {pattern_rule['pattern']}"
                 return building, confidence, reason
-        
+
         # Default to factory
         default = self.routing_rules.get("default_building", "factory")
         return default, 0.5, "Default routing (no pattern match)"
@@ -346,20 +526,20 @@ class WorkRouter:
     def route_to_factory_station(self, description: str) -> str:
         """
         Route work to appropriate Factory station.
-        
+
         Args:
             description: Work description
-        
+
         Returns:
             Station name (e.g., "builder", "researcher")
         """
         desc_lower = description.lower()
-        
+
         # Check station routing rules
         for rule in self.stations_config.get("routing_rules", []):
             if re.search(rule["pattern"], desc_lower):
                 return rule["station"]
-        
+
         # Default to builder station
         return "builder"
 
@@ -367,11 +547,11 @@ class WorkRouter:
     def detect_priority(self, description: str, priority_hint: Optional[str] = None) -> Priority:
         """
         Detect work priority from description and hints.
-        
+
         Args:
             description: Work description
             priority_hint: Optional explicit priority (P0-P3)
-        
+
         Returns:
             Priority enum value
         """
@@ -381,14 +561,14 @@ class WorkRouter:
                 return Priority[priority_hint]
             except KeyError:
                 pass
-        
+
         # Detect from keywords
         desc_lower = description.lower()
         for level, keywords in self.priorities_config.get("keywords", {}).items():
             for keyword in keywords:
                 if keyword in desc_lower:
                     return Priority[level]
-        
+
         # Default priority
         default = self.priorities_config.get("default", "P2")
         return Priority[default]
@@ -396,35 +576,35 @@ class WorkRouter:
     def analyze_dependencies(self, description: str, context: dict) -> list[str]:
         """
         Analyze work dependencies.
-        
+
         Args:
             description: Work description
             context: Additional context
-        
+
         Returns:
             List of dependency identifiers
         """
         dependencies = []
-        
+
         # Explicit dependencies from context
         if "dependencies" in context:
             dependencies.extend(context["dependencies"])
-        
+
         # Detect implicit dependencies from description
         desc_lower = description.lower()
-        
+
         # Research dependency
         if any(kw in desc_lower for kw in ["research", "investigate", "find out"]):
             dependencies.append("research")
-        
+
         # Integration dependency
         if any(kw in desc_lower for kw in ["integrate", "connect", "wire"]):
             dependencies.append("integration")
-        
+
         # Testing dependency
         if any(kw in desc_lower for kw in ["test", "verify", "validate"]):
             dependencies.append("testing")
-        
+
         return dependencies
 
     def _get_annex(self, building: str) -> str:
@@ -435,7 +615,8 @@ class WorkRouter:
     def _buildings_in_annex(self, annex: str, exclude: Optional[str] = None) -> list[str]:
         """Return all buildings in a given annex, optionally excluding one."""
         return [
-            name for name, cfg in self.buildings.items()
+            name
+            for name, cfg in self.buildings.items()
             if cfg.get("annex") == annex and name != exclude
         ]
 
@@ -498,11 +679,18 @@ class WorkRouter:
         # Simple heuristics
         word_count = len(description.split())
         dep_count = len(dependencies)
-        
+
         # Check for complexity indicators
-        complexity_keywords = ["comprehensive", "system", "multiple", "integrate", "oauth", "role-based"]
+        complexity_keywords = [
+            "comprehensive",
+            "system",
+            "multiple",
+            "integrate",
+            "oauth",
+            "role-based",
+        ]
         has_complex_keywords = any(kw in description.lower() for kw in complexity_keywords)
-        
+
         if word_count < 5 and dep_count == 0:
             return "simple"
         elif word_count > 20 or dep_count > 2 or has_complex_keywords:
@@ -519,22 +707,23 @@ class WorkRouter:
 
 if __name__ == "__main__":
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Control Tower Router")
     parser.add_argument("description", help="Work description to route")
-    parser.add_argument("--priority", "-p", choices=["P0", "P1", "P2", "P3"],
-                       help="Explicit priority")
+    parser.add_argument(
+        "--priority", "-p", choices=["P0", "P1", "P2", "P3"], help="Explicit priority"
+    )
     parser.add_argument("--json", action="store_true", help="Output as JSON")
-    
+
     args = parser.parse_args()
-    
+
     router = WorkRouter()
     context = {}
     if args.priority:
         context["priority"] = args.priority
-    
+
     decision = router.route_work(args.description, context)
-    
+
     if args.json:
         print(json.dumps(decision.to_dict(), indent=2))
     else:
@@ -547,7 +736,7 @@ if __name__ == "__main__":
         print(f"Confidence: {decision.confidence:.2f}")
         print(f"Reason: {decision.routing_reason}")
         if decision.crosses_annex:
-            print(f"⚠ Cross-annex routing (Postal intermediation recommended)")
+            print("⚠ Cross-annex routing (Postal intermediation recommended)")
         if decision.dependencies:
             print(f"Dependencies: {', '.join(decision.dependencies)}")
         if decision.supporting_buildings:

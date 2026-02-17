@@ -18,30 +18,32 @@ USAGE:
     python notion_sync.py sync-all            # Full sync (projects + directives + dispatch)
     python notion_sync.py status              # Show sync status
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-
 # Notion database IDs (from search results)
 NOTION_PROJECTS_DB = "7397e1fc-9006-4b08-b5f3-4a6512f833e3"
 NOTION_DIRECTIVES_DB = "YOUR_DIRECTIVES_DB_ID_HERE"  # TODO: Set this
 
 # Sync state file
-SYNC_STATE_FILE = Path.home() / ".autonomous" / "paradise-city" / "controltower" / "notion_sync_state.json"
+SYNC_STATE_FILE = (
+    Path.home() / ".autonomous" / "paradise-city" / "controltower" / "notion_sync_state.json"
+)
 
 
 @dataclass
 class SyncState:
     """Track what's been synced to Notion."""
+
     last_sync: Optional[datetime] = None
     synced_projects: dict[str, str] = None  # project_id -> notion_page_id
     synced_directives: dict[str, str] = None
@@ -98,6 +100,7 @@ class NotionSync:
             try:
                 sys.path.insert(0, str(Path(__file__).parent))
                 from projects import ProjectRegistry
+
                 self._registry = ProjectRegistry()
             except ImportError:
                 pass
@@ -148,8 +151,8 @@ class NotionSync:
         Returns:
             API response dict, or {"status": "no_api_key"} if unconfigured
         """
-        import urllib.request
         import urllib.error
+        import urllib.request
 
         api_key = os.environ.get("NOTION_API_KEY", "")
         if not api_key:
@@ -204,23 +207,27 @@ class NotionSync:
             # Check if already synced
             if proj.id in self.state.synced_projects:
                 # Would update existing
-                results["to_update"].append({
-                    "id": proj.id,
-                    "name": proj.name,
-                    "notion_page": self.state.synced_projects[proj.id],
-                    "status": proj.status.value,
-                    "health": proj.health_score,
-                })
+                results["to_update"].append(
+                    {
+                        "id": proj.id,
+                        "name": proj.name,
+                        "notion_page": self.state.synced_projects[proj.id],
+                        "status": proj.status.value,
+                        "health": proj.health_score,
+                    }
+                )
             else:
                 # Would create new
-                results["to_create"].append({
-                    "id": proj.id,
-                    "name": proj.name,
-                    "path": proj.path,
-                    "status": proj.status.value,
-                    "health": proj.health_score,
-                    "tech_stack": proj.tech_stack,
-                })
+                results["to_create"].append(
+                    {
+                        "id": proj.id,
+                        "name": proj.name,
+                        "path": proj.path,
+                        "status": proj.status.value,
+                        "health": proj.health_score,
+                        "tech_stack": proj.tech_stack,
+                    }
+                )
 
         if dry_run:
             return results
@@ -240,8 +247,16 @@ class NotionSync:
                         "Name": {"title": [{"text": {"content": proj["name"]}}]},
                         "Status": {"select": {"name": self._map_status(proj["status"])}},
                         "Project Type": {"select": {"name": "Infrastructure"}},
-                        "Notes": {"rich_text": [{"text": {"content": f"Path: {proj['path']}\nHealth: {proj['health']}%\nTech: {', '.join(proj.get('tech_stack', []))}"}}]},
-                    }
+                        "Notes": {
+                            "rich_text": [
+                                {
+                                    "text": {
+                                        "content": f"Path: {proj['path']}\nHealth: {proj['health']}%\nTech: {', '.join(proj.get('tech_stack', []))}"
+                                    }
+                                }
+                            ]
+                        },
+                    },
                 }
                 resp = self._call_notion_api("POST", "/v1/pages", page_body)
                 if resp.get("id"):
@@ -323,7 +338,12 @@ class NotionSync:
             Sync results summary: {"created": int, "updated": int, "errors": int}
         """
         if not self.directive_issuer:
-            return {"error": "Directive issuer not available", "created": 0, "updated": 0, "errors": 0}
+            return {
+                "error": "Directive issuer not available",
+                "created": 0,
+                "updated": 0,
+                "errors": 0,
+            }
 
         # Get active directives from the database
         try:
@@ -343,21 +363,25 @@ class NotionSync:
         for directive in directives:
             if directive.id in self.state.synced_directives:
                 # Already synced - will update
-                results["to_update"].append({
-                    "id": directive.id,
-                    "description": directive.description[:100],
-                    "status": directive.status.value,
-                    "notion_page": self.state.synced_directives[directive.id],
-                })
+                results["to_update"].append(
+                    {
+                        "id": directive.id,
+                        "description": directive.description[:100],
+                        "status": directive.status.value,
+                        "notion_page": self.state.synced_directives[directive.id],
+                    }
+                )
             else:
                 # New - will create
-                results["to_create"].append({
-                    "id": directive.id,
-                    "description": directive.description[:100],
-                    "target": directive.target_building,
-                    "priority": directive.priority,
-                    "status": directive.status.value,
-                })
+                results["to_create"].append(
+                    {
+                        "id": directive.id,
+                        "description": directive.description[:100],
+                        "target": directive.target_building,
+                        "priority": directive.priority,
+                        "status": directive.status.value,
+                    }
+                )
 
         if dry_run:
             return results
@@ -376,13 +400,13 @@ class NotionSync:
                 try:
                     directive = self.directive_issuer.status(item["id"])
                     if not directive:
-                        print(f"    Skipped: directive not found")
+                        print("    Skipped: directive not found")
                         results["errors"] += 1
                         continue
 
                     page_body = {
                         "parent": {"database_id": NOTION_DIRECTIVES_DB},
-                        "properties": self._map_directive_to_notion_props(directive)
+                        "properties": self._map_directive_to_notion_props(directive),
                     }
 
                     resp = self._call_notion_api("POST", "/v1/pages", page_body)
@@ -402,26 +426,30 @@ class NotionSync:
         if results["to_update"]:
             print(f"\nUpdating {len(results['to_update'])} existing directives:")
             for item in results["to_update"]:
-                print(f"  - {item['id']}: {item['description']} (page: {item['notion_page'][:8]}...)")
+                print(
+                    f"  - {item['id']}: {item['description']} (page: {item['notion_page'][:8]}...)"
+                )
 
                 try:
                     directive = self.directive_issuer.status(item["id"])
                     if not directive:
-                        print(f"    Skipped: directive not found")
+                        print("    Skipped: directive not found")
                         results["errors"] += 1
                         continue
 
                     # Update only the status property
                     update_body = {
                         "properties": {
-                            "Status": {"select": {"name": self._map_directive_status(directive.status.value)}}
+                            "Status": {
+                                "select": {
+                                    "name": self._map_directive_status(directive.status.value)
+                                }
+                            }
                         }
                     }
 
                     resp = self._call_notion_api(
-                        "PATCH",
-                        f"/v1/pages/{item['notion_page']}",
-                        update_body
+                        "PATCH", f"/v1/pages/{item['notion_page']}", update_body
                     )
 
                     if resp.get("id"):
@@ -507,8 +535,7 @@ class NotionSync:
 
         # Reverse mapping: notion_page_id -> directive_id
         notion_to_directive = {
-            page_id: dir_id
-            for dir_id, page_id in self.state.synced_directives.items()
+            page_id: dir_id for dir_id, page_id in self.state.synced_directives.items()
         }
 
         if not notion_to_directive:
@@ -556,7 +583,7 @@ class NotionSync:
                     "complete": "complete",
                     "failed": "failed",
                     "approved": "accepted",  # User approval maps to accepted
-                    "rejected": "failed",    # User rejection maps to failed
+                    "rejected": "failed",  # User rejection maps to failed
                 }
 
                 mapped_status = status_reverse_map.get(notion_status)
@@ -578,12 +605,9 @@ class NotionSync:
                     # Update local directive
                     try:
                         new_status = DirectiveStatus(mapped_status)
-                        self.directive_issuer._update_directive(
-                            directive_id,
-                            status=new_status
-                        )
+                        self.directive_issuer._update_directive(directive_id, status=new_status)
                         results["updated"] += 1
-                        print(f"    Updated local directive")
+                        print("    Updated local directive")
                     except Exception as e:
                         print(f"    Error updating: {e}")
                         results["errors"] += 1
@@ -629,22 +653,30 @@ def main():
 
     # sync-projects command
     proj_parser = subparsers.add_parser("sync-projects", help="Sync projects to Notion")
-    proj_parser.add_argument("--dry-run", "-n", action="store_true", help="Show what would be synced")
+    proj_parser.add_argument(
+        "--dry-run", "-n", action="store_true", help="Show what would be synced"
+    )
 
     # sync-directives command
     dir_parser = subparsers.add_parser("sync-directives", help="Sync directives to Notion")
-    dir_parser.add_argument("--dry-run", "-n", action="store_true", help="Show what would be synced")
+    dir_parser.add_argument(
+        "--dry-run", "-n", action="store_true", help="Show what would be synced"
+    )
 
     # sync-from-notion command
     subparsers.add_parser("sync-from-notion", help="Poll Notion for directive status updates")
 
     # sync-dispatch command
     dispatch_parser = subparsers.add_parser("sync-dispatch", help="Sync dispatch board to Notion")
-    dispatch_parser.add_argument("--dry-run", "-n", action="store_true", help="Show what would be synced")
+    dispatch_parser.add_argument(
+        "--dry-run", "-n", action="store_true", help="Show what would be synced"
+    )
 
     # sync-all command
     all_parser = subparsers.add_parser("sync-all", help="Sync everything to Notion")
-    all_parser.add_argument("--dry-run", "-n", action="store_true", help="Show what would be synced")
+    all_parser.add_argument(
+        "--dry-run", "-n", action="store_true", help="Show what would be synced"
+    )
 
     # status command
     subparsers.add_parser("status", help="Show sync status")
@@ -671,14 +703,14 @@ def main():
             print(f"  Create: {len(results.get('to_create', []))} directives")
             print(f"  Update: {len(results.get('to_update', []))} directives")
         else:
-            print(f"\nSync results:")
+            print("\nSync results:")
             print(f"  Created: {results.get('created', 0)}")
             print(f"  Updated: {results.get('updated', 0)}")
             print(f"  Errors: {results.get('errors', 0)}")
 
     elif args.command == "sync-from-notion":
         results = sync.sync_from_notion()
-        print(f"\nPoll results:")
+        print("\nPoll results:")
         print(f"  Checked: {results.get('checked', 0)}")
         print(f"  Updated: {results.get('updated', 0)}")
         print(f"  Errors: {results.get('errors', 0)}")

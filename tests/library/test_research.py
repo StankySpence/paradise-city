@@ -6,12 +6,9 @@ Includes tests for Brave Search, Perplexity, Firecrawl backends,
 caching, and citation tracking.
 """
 
-import asyncio
-import hashlib
-import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -56,7 +53,7 @@ class TestCitation:
             date="2024-01-15",
             snippet="This is a test snippet",
         )
-        
+
         assert citation.source == "https://example.com/article"
         assert citation.title == "Test Article"
         assert citation.author == "John Doe"
@@ -67,9 +64,9 @@ class TestCitation:
             source="https://example.com",
             title="Test",
         )
-        
+
         data = citation.to_dict()
-        
+
         assert data["source"] == "https://example.com"
         assert data["title"] == "Test"
         assert "accessed_at" in data
@@ -84,9 +81,9 @@ class TestCitation:
             "snippet": "Test snippet",
             "accessed_at": datetime.now(timezone.utc).isoformat(),
         }
-        
+
         citation = Citation.from_dict(data)
-        
+
         assert citation.source == "https://example.com"
         assert citation.title == "Test Article"
 
@@ -101,7 +98,7 @@ class TestResearchResult:
             content="Test content",
             backend=ResearchBackend.BRAVE,
         )
-        
+
         assert result.query == "test query"
         assert result.content == "Test content"
         assert result.backend == ResearchBackend.BRAVE
@@ -112,14 +109,14 @@ class TestResearchResult:
             Citation(source="https://a.com", title="A"),
             Citation(source="https://b.com", title="B"),
         ]
-        
+
         result = ResearchResult(
             query="test",
             content="content",
             backend=ResearchBackend.BRAVE,
             citations=citations,
         )
-        
+
         assert len(result.citations) == 2
 
     def test_format_with_citations(self):
@@ -127,16 +124,16 @@ class TestResearchResult:
         citations = [
             Citation(source="https://a.com", title="Article A", snippet="Snippet A"),
         ]
-        
+
         result = ResearchResult(
             query="test",
             content="Research content",
             backend=ResearchBackend.BRAVE,
             citations=citations,
         )
-        
+
         formatted = result.format_with_citations()
-        
+
         assert "Research content" in formatted
         assert "Sources:" in formatted
         assert "[1] Article A" in formatted
@@ -150,9 +147,9 @@ class TestResearchResult:
             query_time_ms=1500,
             cached=False,
         )
-        
+
         data = result.to_dict()
-        
+
         assert data["query"] == "test"
         assert data["backend"] == "brave"
         assert data["query_time_ms"] == 1500
@@ -170,9 +167,9 @@ class TestResearchResult:
             "query_time_ms": 1000,
             "cached": True,
         }
-        
+
         result = ResearchResult.from_dict(data)
-        
+
         assert result.query == "test query"
         assert result.cached is True
         assert result.backend == ResearchBackend.BRAVE
@@ -189,7 +186,7 @@ class TestResearchQuery:
             context="Programming language research",
             max_results=10,
         )
-        
+
         assert query.query == "What is Python?"
         assert query.backend == ResearchBackend.BRAVE
         assert query.max_results == 10
@@ -201,9 +198,9 @@ class TestResearchQuery:
             backend=ResearchBackend.BRAVE,
             context="context",
         )
-        
+
         key = query.to_cache_key()
-        
+
         assert len(key) == 16  # SHA256 hex, truncated
         assert isinstance(key, str)
 
@@ -211,10 +208,10 @@ class TestResearchQuery:
         """Test that different queries produce different cache keys."""
         query1 = ResearchQuery(query="query 1", backend=ResearchBackend.BRAVE)
         query2 = ResearchQuery(query="query 2", backend=ResearchBackend.BRAVE)
-        
+
         key1 = query1.to_cache_key()
         key2 = query2.to_cache_key()
-        
+
         assert key1 != key2
 
 
@@ -228,12 +225,12 @@ class TestCacheEntry:
             content="content",
             backend=ResearchBackend.BRAVE,
         )
-        
+
         entry = CacheEntry(
             key="abc123",
             result=result,
         )
-        
+
         assert entry.key == "abc123"
         assert entry.result == result
         assert entry.access_count == 0
@@ -245,17 +242,17 @@ class TestCacheEntry:
             content="content",
             backend=ResearchBackend.BRAVE,
         )
-        
+
         # Entry created 2 hours ago
         entry = CacheEntry(
             key="abc123",
             result=result,
             created_at=datetime.now(timezone.utc) - timedelta(hours=2),
         )
-        
+
         # Should be expired with 1 hour TTL
         assert entry.is_expired(3600) is True
-        
+
         # Should not be expired with 3 hour TTL
         assert entry.is_expired(10800) is False
 
@@ -266,15 +263,15 @@ class TestCacheEntry:
             content="content",
             backend=ResearchBackend.BRAVE,
         )
-        
+
         entry = CacheEntry(
             key="abc123",
             result=result,
             access_count=5,
         )
-        
+
         data = entry.to_dict()
-        
+
         assert data["key"] == "abc123"
         assert data["access_count"] == 5
         assert "result" in data
@@ -286,7 +283,7 @@ class TestBaseBackend:
     def test_backend_initialization(self):
         """Test backend initialization."""
         backend = BaseBackend(ResearchBackend.BRAVE)
-        
+
         assert backend.name == ResearchBackend.BRAVE
         assert backend.enabled is False  # Base class returns False
 
@@ -324,17 +321,17 @@ class TestBraveBackend:
                 ]
             }
         }
-        
+
         mock_client = AsyncMock()
         mock_client.__aenter__.return_value.status = 200
         mock_client.__aenter__.return_value.json = AsyncMock(return_value=mock_response)
-        
+
         with patch("aiohttp.ClientSession") as mock_session:
             mock_session.return_value.get = MagicMock(return_value=mock_client)
-            
+
             query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
             result = await brave_backend.search(query)
-            
+
             assert result.query == "test"
             assert result.backend == ResearchBackend.BRAVE
             assert "Test Result" in result.content
@@ -345,12 +342,12 @@ class TestBraveBackend:
         mock_client = AsyncMock()
         mock_client.__aenter__.return_value.status = 429
         mock_client.__aenter__.return_value.text = AsyncMock(return_value="Rate limited")
-        
+
         with patch("aiohttp.ClientSession") as mock_session:
             mock_session.return_value.get = MagicMock(return_value=mock_client)
-            
+
             query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
-            
+
             with pytest.raises(Exception):
                 await brave_backend.search(query)
 
@@ -358,17 +355,17 @@ class TestBraveBackend:
     async def test_brave_search_empty_results(self, brave_backend: BraveBackend):
         """Test handling of empty search results."""
         mock_response = {"web": {"results": []}}
-        
+
         mock_client = AsyncMock()
         mock_client.__aenter__.return_value.status = 200
         mock_client.__aenter__.return_value.json = AsyncMock(return_value=mock_response)
-        
+
         with patch("aiohttp.ClientSession") as mock_session:
             mock_session.return_value.get = MagicMock(return_value=mock_client)
-            
+
             query = ResearchQuery(query="obscure query", backend=ResearchBackend.BRAVE)
             result = await brave_backend.search(query)
-            
+
             assert result.query == "obscure query"
             assert "No results found" in result.content or result.content == ""
 
@@ -389,24 +386,24 @@ class TestLibrary:
     def test_backend_selection_auto(self, library: Library):
         """Test auto backend selection."""
         query = ResearchQuery(query="test", backend=ResearchBackend.AUTO)
-        
+
         # Mock available backends
         library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=False),
         }
-        
+
         backend = library._select_backend(query)
-        
+
         # Should select enabled backend
         assert backend == ResearchBackend.BRAVE
 
     def test_backend_selection_specific(self, library: Library):
         """Test specific backend selection."""
         query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
-        
+
         backend = library._select_backend(query)
-        
+
         assert backend == ResearchBackend.BRAVE
 
     @pytest.mark.asyncio
@@ -414,7 +411,7 @@ class TestLibrary:
         """Test research with result caching."""
         query = ResearchQuery(query="cached query", backend=ResearchBackend.BRAVE)
         cache_key = query.to_cache_key()
-        
+
         # Create cached result
         cached_result = ResearchResult(
             query="cached query",
@@ -422,11 +419,11 @@ class TestLibrary:
             backend=ResearchBackend.BRAVE,
             cached=True,
         )
-        
-        with patch.object(engine, '_get_from_cache', return_value=cached_result):
-            with patch.object(engine, '_save_to_cache') as mock_save:
+
+        with patch.object(engine, "_get_from_cache", return_value=cached_result):
+            with patch.object(engine, "_save_to_cache") as mock_save:
                 result = await library.research(query)
-                
+
                 assert result.cached is True
                 assert result.content == "Cached content"
                 mock_save.assert_not_called()  # Should not re-save cached result
@@ -435,19 +432,19 @@ class TestLibrary:
     async def test_research_cache_miss(self, library: Library):
         """Test research with cache miss."""
         query = ResearchQuery(query="new query", backend=ResearchBackend.BRAVE)
-        
+
         mock_result = ResearchResult(
             query="new query",
             content="Fresh content",
             backend=ResearchBackend.BRAVE,
             cached=False,
         )
-        
-        with patch.object(engine, '_get_from_cache', return_value=None):
-            with patch.object(engine, '_execute_search', return_value=mock_result):
-                with patch.object(engine, '_save_to_cache') as mock_save:
+
+        with patch.object(engine, "_get_from_cache", return_value=None):
+            with patch.object(engine, "_execute_search", return_value=mock_result):
+                with patch.object(engine, "_save_to_cache") as mock_save:
                     result = await library.research(query)
-                    
+
                     assert result.cached is False
                     mock_save.assert_called_once()
 
@@ -459,32 +456,32 @@ class TestLibrary:
             backend=ResearchBackend.BRAVE,
             context="Looking for programming language information",
         )
-        
+
         mock_result = ResearchResult(
             query="Python programming language",
             content="Python is a programming language",
             backend=ResearchBackend.BRAVE,
         )
-        
-        with patch.object(engine, '_execute_search', return_value=mock_result):
+
+        with patch.object(engine, "_execute_search", return_value=mock_result):
             result = await library.research(query)
-            
+
             assert result is not None
 
     def test_cache_invalidation(self, library: Library):
         """Test cache invalidation."""
         cache_key = "test-key-123"
-        
-        with patch.object(engine, '_delete_from_cache') as mock_delete:
+
+        with patch.object(engine, "_delete_from_cache") as mock_delete:
             library.invalidate_cache(cache_key)
-            
+
             mock_delete.assert_called_once_with(cache_key)
 
     def test_clear_cache(self, library: Library):
         """Test clearing all cache."""
-        with patch.object(engine, '_clear_all_cache') as mock_clear:
+        with patch.object(engine, "_clear_all_cache") as mock_clear:
             library.clear_cache()
-            
+
             mock_clear.assert_called_once()
 
 
@@ -494,39 +491,39 @@ class TestBackendSelection:
     def test_select_brave_for_simple_queries(self):
         """Test selecting Brave for simple queries."""
         library = Library()
-        
+
         query = ResearchQuery(query="simple query", backend=ResearchBackend.AUTO)
-        
+
         # Mock backends
         library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=True),
         }
-        
+
         # Simple queries should prefer Brave
         backend = library._select_backend(query)
-        
+
         assert backend == ResearchBackend.BRAVE
 
     def test_select_perplexity_for_complex_queries(self):
         """Test selecting Perplexity for complex queries."""
         library = Library()
-        
+
         query = ResearchQuery(
             query="Explain the implications of quantum computing on cryptography",
             backend=ResearchBackend.AUTO,
         )
-        
+
         # Mock backends
         library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=True),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=True),
         }
-        
+
         # Complex queries might prefer Perplexity
         # (actual logic depends on implementation)
         backend = library._select_backend(query)
-        
+
         assert backend in [ResearchBackend.BRAVE, ResearchBackend.PERPLEXITY]
 
 
@@ -551,10 +548,10 @@ class TestCitationTracking:
                 ]
             }
         }
-        
+
         backend = BraveBackend()
         citations = backend._extract_citations(brave_results)
-        
+
         assert len(citations) == 2
         assert citations[0].title == "Article 1"
         assert citations[1].source == "https://b.com"
@@ -566,16 +563,16 @@ class TestCitationTracking:
             Citation(source="https://b.com", title="B"),
             Citation(source="https://c.com", title="C"),
         ]
-        
+
         result = ResearchResult(
             query="test",
             content="Content",
             backend=ResearchBackend.BRAVE,
             citations=citations,
         )
-        
+
         formatted = result.format_with_citations()
-        
+
         assert "[1] A" in formatted
         assert "[2] B" in formatted
         assert "[3] C" in formatted
@@ -588,12 +585,12 @@ class TestErrorHandling:
     async def test_network_error_handling(self):
         """Test handling of network errors."""
         backend = BraveBackend()
-        
+
         with patch("aiohttp.ClientSession") as mock_session:
             mock_session.return_value.get = MagicMock(side_effect=Exception("Network error"))
-            
+
             query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
-            
+
             with pytest.raises(Exception):
                 await backend.search(query)
 
@@ -601,16 +598,16 @@ class TestErrorHandling:
     async def test_malformed_response_handling(self):
         """Test handling of malformed API responses."""
         backend = BraveBackend()
-        
+
         mock_client = AsyncMock()
         mock_client.__aenter__.return_value.status = 200
         mock_client.__aenter__.return_value.json = AsyncMock(return_value={"invalid": "response"})
-        
+
         with patch("aiohttp.ClientSession") as mock_session:
             mock_session.return_value.get = MagicMock(return_value=mock_client)
-            
+
             query = ResearchQuery(query="test", backend=ResearchBackend.BRAVE)
-            
+
             # Should handle gracefully
             result = await backend.search(query)
             assert result is not None
@@ -618,14 +615,14 @@ class TestErrorHandling:
     def test_invalid_backend_selection(self):
         """Test handling of invalid backend selection."""
         library = Library()
-        
+
         query = ResearchQuery(query="test", backend=ResearchBackend.AUTO)
-        
+
         # No enabled backends
         library._backends = {
             ResearchBackend.BRAVE: MagicMock(enabled=False),
             ResearchBackend.PERPLEXITY: MagicMock(enabled=False),
         }
-        
+
         with pytest.raises(Exception):
             library._select_backend(query)

@@ -40,6 +40,7 @@ class MLXClient:
         """Lazy load MLX adapter."""
         if self._mlx is None:
             from embassy.mlx import MLXAdapter
+
             self._mlx = MLXAdapter()
         return self._mlx
 
@@ -47,6 +48,7 @@ class MLXClient:
         """Lazy load Ollama adapter."""
         if self._ollama is None:
             from embassy.ollama import OllamaAdapter
+
             self._ollama = OllamaAdapter()
         return self._ollama
 
@@ -164,6 +166,7 @@ if __name__ == "__main__":
 
         if args.health:
             import json
+
             health = await client.health_check()
             print(json.dumps(health, indent=2))
         elif args.task:

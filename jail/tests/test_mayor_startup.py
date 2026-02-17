@@ -20,7 +20,7 @@ class TestCerebrasClient:
 
     def test_import_cerebras_client(self):
         """Verify cerebras_client module can be imported."""
-        from mayor.cerebras_client import MayorCerebrasClient, CompletionResult, ToolCall
+        from mayor.cerebras_client import CompletionResult, MayorCerebrasClient, ToolCall
 
         assert MayorCerebrasClient is not None
         assert CompletionResult is not None
@@ -70,13 +70,13 @@ class TestCerebrasClient:
         client = MayorCerebrasClient(api_key="test-key")
 
         # Test with JSON in code block
-        content = '''I'll suggest a directive.
+        content = """I'll suggest a directive.
 
 ```json
 {"tool": "suggest_directive", "arguments": {"goal": "test goal", "target_building": "factory"}}
 ```
 
-Done!'''
+Done!"""
 
         cleaned, tool_calls = client._extract_tool_calls(content)
 
@@ -157,7 +157,7 @@ class TestMayorTools:
 
     def test_import_tools(self):
         """Verify tools module can be imported."""
-        from mayor.tools import MAYOR_TOOLS, SUGGEST_DIRECTIVE_TOOL, GET_TRUST_STATUS_TOOL
+        from mayor.tools import GET_TRUST_STATUS_TOOL, MAYOR_TOOLS, SUGGEST_DIRECTIVE_TOOL
 
         assert len(MAYOR_TOOLS) == 2
         assert SUGGEST_DIRECTIVE_TOOL["name"] == "suggest_directive"
@@ -222,6 +222,7 @@ class TestMayorMainImports:
 def _cerebras_sdk_available():
     try:
         import cerebras.cloud.sdk  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -230,14 +231,8 @@ def _cerebras_sdk_available():
 class TestIntegration:
     """Integration tests (require API key and Cerebras SDK)."""
 
-    @pytest.mark.skipif(
-        not os.environ.get("CEREBRAS_API_KEY"),
-        reason="CEREBRAS_API_KEY not set"
-    )
-    @pytest.mark.skipif(
-        not _cerebras_sdk_available(),
-        reason="cerebras SDK not installed"
-    )
+    @pytest.mark.skipif(not os.environ.get("CEREBRAS_API_KEY"), reason="CEREBRAS_API_KEY not set")
+    @pytest.mark.skipif(not _cerebras_sdk_available(), reason="cerebras SDK not installed")
     def test_real_cerebras_health_check(self):
         """Test actual Cerebras connection (requires API key)."""
         from mayor.cerebras_client import MayorCerebrasClient
@@ -245,14 +240,8 @@ class TestIntegration:
         client = MayorCerebrasClient()
         assert client.health_check() is True
 
-    @pytest.mark.skipif(
-        not os.environ.get("CEREBRAS_API_KEY"),
-        reason="CEREBRAS_API_KEY not set"
-    )
-    @pytest.mark.skipif(
-        not _cerebras_sdk_available(),
-        reason="cerebras SDK not installed"
-    )
+    @pytest.mark.skipif(not os.environ.get("CEREBRAS_API_KEY"), reason="CEREBRAS_API_KEY not set")
+    @pytest.mark.skipif(not _cerebras_sdk_available(), reason="cerebras SDK not installed")
     def test_real_cerebras_completion(self):
         """Test actual Cerebras completion (requires API key)."""
         from mayor.cerebras_client import MayorCerebrasClient

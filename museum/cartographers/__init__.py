@@ -10,41 +10,41 @@ from typing import Optional
 
 from museum.cartographer_base import (
     BuildingStructure,
-    MapArtifact,
     CartographerBase,
+    MapArtifact,
     simple_box,
-    simple_tree,
     simple_flow,
     simple_subway_map,
+    simple_tree,
     subway_connection_map,
 )
 
+# Wave 2A: Academy cartographer
+from museum.cartographers.academy_cartographer import AcademyCartographer
+
 # Core buildings
 from museum.cartographers.controltower_cartographer import ControlTowerCartographer
+
+# Port Annex buildings
+from museum.cartographers.customs_cartographer import CustomsCartographer
+from museum.cartographers.embassy_cartographer import EmbassyCartographer
 from museum.cartographers.factory_cartographer import FactoryCartographer
-from museum.cartographers.rnd_cartographer import RnDCartographer
-from museum.cartographers.testtrack_cartographer import ValidationTrackCartographer
-from museum.cartographers.repairshop_cartographer import RepairShopCartographer
+from museum.cartographers.immigration_cartographer import ImmigrationCartographer
+from museum.cartographers.infrastructure_cartographer import InfrastructureCartographer
+from museum.cartographers.lab_cartographer import LabCartographer
+
+# Deprecated cartographers (kept for backwards compatibility)
+from museum.cartographers.library_cartographer import LibraryCartographer
 
 # Commons buildings
 from museum.cartographers.memory_cartographer import MemoryCartographer
 from museum.cartographers.museum_cartographer import MuseumCartographer
-from museum.cartographers.postal_cartographer import PostalCartographer
-from museum.cartographers.infrastructure_cartographer import InfrastructureCartographer
-from museum.cartographers.streetsweeper_cartographer import StreetSweeperCartographer
 from museum.cartographers.port_cartographer import PortCartographer
-
-# Port Annex buildings
-from museum.cartographers.customs_cartographer import CustomsCartographer
-from museum.cartographers.immigration_cartographer import ImmigrationCartographer
-from museum.cartographers.embassy_cartographer import EmbassyCartographer
-
-# Deprecated cartographers (kept for backwards compatibility)
-from museum.cartographers.library_cartographer import LibraryCartographer
-from museum.cartographers.lab_cartographer import LabCartographer
-
-# Wave 2A: Academy cartographer
-from museum.cartographers.academy_cartographer import AcademyCartographer
+from museum.cartographers.postal_cartographer import PostalCartographer
+from museum.cartographers.repairshop_cartographer import RepairShopCartographer
+from museum.cartographers.rnd_cartographer import RnDCartographer
+from museum.cartographers.streetsweeper_cartographer import StreetSweeperCartographer
+from museum.cartographers.testtrack_cartographer import ValidationTrackCartographer
 
 # Backwards compatibility aliases
 TestTrackCartographer = ValidationTrackCartographer

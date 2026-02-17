@@ -11,7 +11,7 @@ The Notifications building handles alerting and notifications across the city:
 
 Usage:
     from notifications import NotificationCenter, AlertSeverity
-    
+
     center = NotificationCenter()
     center.send_alert(
         title="Test Failed",
@@ -21,17 +21,17 @@ Usage:
     )
 """
 
-from .center import NotificationCenter, AlertSeverity, NotificationType
-from .rules import NotificationRule, RuleEngine, RuleCondition
-from .history import NotificationHistory, NotificationEntry
-from .preferences import UserPreferences, BuildingPreferences, PreferenceManager
-from .mentions import MentionResolver, MentionParser
+from .center import AlertSeverity, NotificationCenter, NotificationType
+from .history import NotificationEntry, NotificationHistory
+from .mentions import MentionParser, MentionResolver
+from .preferences import BuildingPreferences, PreferenceManager, UserPreferences
+from .rules import NotificationRule, RuleCondition, RuleEngine
 
 __version__ = "0.1.0"
 __all__ = [
     # Core
     "NotificationCenter",
-    "AlertSeverity", 
+    "AlertSeverity",
     "NotificationType",
     # Rules
     "NotificationRule",
@@ -42,7 +42,7 @@ __all__ = [
     "NotificationEntry",
     # Preferences
     "UserPreferences",
-    "BuildingPreferences", 
+    "BuildingPreferences",
     "PreferenceManager",
     # Mentions
     "MentionResolver",

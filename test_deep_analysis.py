@@ -3,8 +3,8 @@
 
 from streetsweeper.checks.deep import (
     check_circular_imports,
-    check_dead_code,
     check_credential_leaks,
+    check_dead_code,
     check_deprecated_apis,
     run_deep_analysis,
 )

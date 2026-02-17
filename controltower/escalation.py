@@ -47,8 +47,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Callable
-
+from typing import Optional
 
 # Configuration
 FACTORY_ROOT = Path.home() / ".autonomous" / "factory"  # Keep for monitoring Factory tickets
@@ -70,26 +69,27 @@ class EscalationType(Enum):
 
 
 class EscalationAction(Enum):
-    NOTIFY = "notify"               # Log + alert
-    SPAWN_HELPER = "spawn_helper"   # Add another worker
-    REASSIGN = "reassign"           # Move to different station
+    NOTIFY = "notify"  # Log + alert
+    SPAWN_HELPER = "spawn_helper"  # Add another worker
+    REASSIGN = "reassign"  # Move to different station
     ESCALATE_HUMAN = "escalate_human"  # Require human review
-    ABORT = "abort"                 # Kill the ticket
+    ABORT = "abort"  # Kill the ticket
     # Legacy aliases for backward compatibility
-    ALERT = "alert"                 # Alias for NOTIFY
-    EXPEDITE = "expedite"           # Alias for REASSIGN
-    HUMAN = "human"                 # Alias for ESCALATE_HUMAN
-    RETRY = "retry"                 # Attempt retry with different approach
+    ALERT = "alert"  # Alias for NOTIFY
+    EXPEDITE = "expedite"  # Alias for REASSIGN
+    HUMAN = "human"  # Alias for ESCALATE_HUMAN
+    RETRY = "retry"  # Attempt retry with different approach
 
 
 @dataclass
 class EscalationRule:
     """A rule defining when and how to escalate."""
-    trigger: str              # Trigger name (e.g., "time_exceeded")
-    threshold: float          # When to trigger
+
+    trigger: str  # Trigger name (e.g., "time_exceeded")
+    threshold: float  # When to trigger
     action: EscalationAction
     params: dict = field(default_factory=dict)  # Action-specific params
-    priority_bump: int = 0    # How much to bump priority (0 = no change)
+    priority_bump: int = 0  # How much to bump priority (0 = no change)
     notify_stations: list[str] = field(default_factory=list)
     cooldown_minutes: int = 5  # Don't re-escalate within this window
 
@@ -118,6 +118,7 @@ class EscalationRule:
 @dataclass
 class Escalation:
     """A triggered escalation event."""
+
     escalation_id: str
     escalation_type: EscalationType
     action: EscalationAction
@@ -188,13 +189,15 @@ class EscalationEngine:
                 except ValueError:
                     # Try uppercase for legacy format
                     action = EscalationAction[rule_data["action"].upper()]
-                rules.append(EscalationRule(
-                    trigger=rule_data["trigger"],
-                    threshold=rule_data["threshold"],
-                    action=action,
-                    params=rule_data.get("params", {}),
-                    notify_stations=["dispatcher"],
-                ))
+                rules.append(
+                    EscalationRule(
+                        trigger=rule_data["trigger"],
+                        threshold=rule_data["threshold"],
+                        action=action,
+                        params=rule_data.get("params", {}),
+                        notify_stations=["dispatcher"],
+                    )
+                )
 
         # Fall back to thresholds.json if no escalation.json
         if not rules:
@@ -258,13 +261,27 @@ class EscalationEngine:
         if not rules:
             rules = [
                 EscalationRule(trigger="time_warning", threshold=5, action=EscalationAction.NOTIFY),
-                EscalationRule(trigger="time_exceeded", threshold=10, action=EscalationAction.SPAWN_HELPER),
-                EscalationRule(trigger="cost_warning", threshold=0.25, action=EscalationAction.NOTIFY),
-                EscalationRule(trigger="cost_exceeded", threshold=0.50, action=EscalationAction.ESCALATE_HUMAN),
-                EscalationRule(trigger="turns_warning", threshold=15, action=EscalationAction.NOTIFY),
-                EscalationRule(trigger="turns_exceeded", threshold=20, action=EscalationAction.REASSIGN),
-                EscalationRule(trigger="retries_exceeded", threshold=3, action=EscalationAction.ABORT),
-                EscalationRule(trigger="blocked_too_long", threshold=5, action=EscalationAction.ESCALATE_HUMAN),
+                EscalationRule(
+                    trigger="time_exceeded", threshold=10, action=EscalationAction.SPAWN_HELPER
+                ),
+                EscalationRule(
+                    trigger="cost_warning", threshold=0.25, action=EscalationAction.NOTIFY
+                ),
+                EscalationRule(
+                    trigger="cost_exceeded", threshold=0.50, action=EscalationAction.ESCALATE_HUMAN
+                ),
+                EscalationRule(
+                    trigger="turns_warning", threshold=15, action=EscalationAction.NOTIFY
+                ),
+                EscalationRule(
+                    trigger="turns_exceeded", threshold=20, action=EscalationAction.REASSIGN
+                ),
+                EscalationRule(
+                    trigger="retries_exceeded", threshold=3, action=EscalationAction.ABORT
+                ),
+                EscalationRule(
+                    trigger="blocked_too_long", threshold=5, action=EscalationAction.ESCALATE_HUMAN
+                ),
             ]
 
         return rules
@@ -313,6 +330,7 @@ class EscalationEngine:
     def execute_action(self, ticket: dict, action: EscalationAction, params: dict) -> Escalation:
         """Execute an escalation action and record the event."""
         import hashlib
+
         ticket_id = ticket.get("id", "unknown")
         event_id = hashlib.sha256(
             f"{ticket_id}{action.value}{datetime.now().isoformat()}".encode()
@@ -386,7 +404,9 @@ class EscalationEngine:
         reassign_request = {
             "ticket_id": ticket.get("id"),
             "current_station": ticket.get("station"),
-            "target_station": params.get("prefer_station", action_config.get("fallback_station", "dispatcher")),
+            "target_station": params.get(
+                "prefer_station", action_config.get("fallback_station", "dispatcher")
+            ),
             "reason": params.get("reason", "threshold_violation"),
             "preserve_progress": action_config.get("preserve_progress", True),
             "requested_at": datetime.now().isoformat(),
@@ -426,12 +446,15 @@ class EscalationEngine:
             review_request["slack_ts"] = slack_ts
             request_path.write_text(json.dumps(review_request, indent=2))
 
-        escalation.violation_details = f"Human review requested (severity: {review_request['severity']})"
+        escalation.violation_details = (
+            f"Human review requested (severity: {review_request['severity']})"
+        )
 
     def _send_slack_approval(self, review_request: dict, escalation: Escalation) -> Optional[str]:
         """Send approval request to Slack and track for response."""
         try:
             from postal.slack_channel import SlackChannel
+
             from postal.approval_watcher import get_watcher
 
             slack = SlackChannel()
@@ -483,6 +506,7 @@ class EscalationEngine:
         except Exception as e:
             # Don't fail escalation if Slack fails
             import logging
+
             logging.getLogger("controltower.escalation").warning(f"Slack notification failed: {e}")
             return None
 
@@ -493,7 +517,9 @@ class EscalationEngine:
         abort_request = {
             "ticket_id": ticket.get("id"),
             "reason": params.get("reason", "threshold_violation"),
-            "preserve_artifacts": params.get("preserve_artifacts", action_config.get("archive_artifacts", True)),
+            "preserve_artifacts": params.get(
+                "preserve_artifacts", action_config.get("archive_artifacts", True)
+            ),
             "notify_human": params.get("notify_human", True),
             "create_postmortem": action_config.get("create_postmortem", True),
             "requested_at": datetime.now().isoformat(),
@@ -542,7 +568,7 @@ class EscalationEngine:
             List of resolved approvals with decision and escalation_id
         """
         try:
-            from postal.approval_watcher import get_watcher, ApprovalDecision
+            from postal.approval_watcher import get_watcher
 
             watcher = get_watcher()
             responses = watcher.check_pending()
@@ -584,6 +610,7 @@ class EscalationEngine:
 
         except Exception as e:
             import logging
+
             logging.getLogger("controltower.escalation").error(f"Failed to check approvals: {e}")
             return []
 
@@ -737,7 +764,9 @@ class EscalationEngine:
         self._record_escalation(esc)
         return esc
 
-    def check_stale_worker(self, worker_id: str, ticket_id: Optional[str], stale_seconds: float) -> Escalation:
+    def check_stale_worker(
+        self, worker_id: str, ticket_id: Optional[str], stale_seconds: float
+    ) -> Escalation:
         """Create an escalation for a stale worker."""
         rule = self._get_rule(EscalationType.STALE_WORKER)
 
@@ -789,10 +818,10 @@ class EscalationEngine:
     def escalate_to_system(self, issue: dict) -> Escalation:
         """
         Escalate an issue to the system level (Control Tower operator).
-        
+
         This is used when Factory or other buildings need to escalate
         issues that require system-level intervention.
-        
+
         Args:
             issue: Dict with issue details:
                 - ticket_id: The ticket ID (if applicable)
@@ -801,7 +830,7 @@ class EscalationEngine:
                 - severity: "low", "medium", "high", "critical"
                 - description: Human-readable description
                 - context: Additional context dict
-                
+
         Returns:
             Escalation object representing the system escalation
         """
@@ -810,7 +839,7 @@ class EscalationEngine:
         issue_type = issue.get("issue_type", "unknown")
         severity = issue.get("severity", "medium")
         description = issue.get("description", "System escalation required")
-        
+
         # Map issue type to escalation type
         type_mapping = {
             "threshold_violation": EscalationType.TIME_EXCEEDED,
@@ -820,7 +849,7 @@ class EscalationEngine:
             "cost_overrun": EscalationType.COST_EXCEEDED,
         }
         escalation_type = type_mapping.get(issue_type, EscalationType.PRIORITY_ESCALATION)
-        
+
         # Create escalation
         esc = Escalation(
             escalation_id=f"ESC-{datetime.now().strftime('%Y%m%d%H%M%S')}-{source}",
@@ -830,7 +859,7 @@ class EscalationEngine:
             station=source,
             violation_details=f"[{severity.upper()}] {description}",
         )
-        
+
         # Create system escalation file
         system_escalation = {
             "escalation_id": esc.escalation_id,
@@ -843,72 +872,73 @@ class EscalationEngine:
             "escalated_at": datetime.now().isoformat(),
             "status": "pending",
         }
-        
+
         system_dir = ESCALATIONS_DIR / "system"
         system_dir.mkdir(parents=True, exist_ok=True)
         system_path = system_dir / f"{esc.escalation_id}.json"
         system_path.write_text(json.dumps(system_escalation, indent=2))
-        
+
         # Record escalation
         self._record_escalation(esc)
-        
+
         return esc
 
     def handle_factory_escalation(self, ticket_data: dict, violation_type: str) -> Escalation:
         """
         Handle an escalation request from Factory.
-        
+
         This method is called when Factory detects a threshold violation
         and needs Control Tower to make a decision.
-        
+
         Args:
             ticket_data: Ticket information from Factory
             violation_type: Type of violation (e.g., "time_exceeded", "cost_exceeded")
-            
+
         Returns:
             Escalation with recommended action
         """
         # Check the ticket against our rules
         escalations = self.check_ticket(ticket_data)
-        
+
         # If we found matching escalations, return the first one
         if escalations:
             return escalations[0]
-        
+
         # Otherwise, create a generic escalation
-        return self.escalate_to_system({
-            "ticket_id": ticket_data.get("id", "unknown"),
-            "source": "factory",
-            "issue_type": violation_type,
-            "severity": "medium",
-            "description": f"Factory reported {violation_type}",
-            "context": ticket_data,
-        })
+        return self.escalate_to_system(
+            {
+                "ticket_id": ticket_data.get("id", "unknown"),
+                "source": "factory",
+                "issue_type": violation_type,
+                "severity": "medium",
+                "description": f"Factory reported {violation_type}",
+                "context": ticket_data,
+            }
+        )
 
     def check_factory_tickets(self) -> list[Escalation]:
         """
         Check all active Factory tickets for escalation conditions.
-        
+
         This allows Control Tower to proactively monitor Factory
         and detect issues before Factory reports them.
-        
+
         Returns:
             List of escalations found across all Factory tickets
         """
-        from pathlib import Path
-        
+
         escalations = []
         tickets_dir = FACTORY_ROOT / "tickets"
-        
+
         if not tickets_dir.exists():
             return escalations
-        
+
         # Check tickets in active and blocked states
         for subdir in ["active", "blocked"]:
             ticket_subdir = tickets_dir / subdir
             if not ticket_subdir.exists():
                 continue
-                
+
             for ticket_path in ticket_subdir.glob("*.json"):
                 try:
                     ticket_data = json.loads(ticket_path.read_text())
@@ -918,7 +948,7 @@ class EscalationEngine:
                     # Log error but continue checking other tickets
                     print(f"Warning: Could not check ticket {ticket_path.name}: {e}")
                     continue
-        
+
         return escalations
 
     def get_rules_summary(self) -> list[dict]:
@@ -949,14 +979,18 @@ if __name__ == "__main__":
     # check command
     check_parser = subparsers.add_parser("check", help="Check a ticket for escalations")
     check_parser.add_argument("--ticket", "-t", required=True, help="Ticket ID")
-    check_parser.add_argument("--execute", "-x", action="store_true", help="Execute escalation actions")
+    check_parser.add_argument(
+        "--execute", "-x", action="store_true", help="Execute escalation actions"
+    )
 
     # rules command
     subparsers.add_parser("rules", help="Show escalation rules")
 
     # history command
     history_parser = subparsers.add_parser("history", help="Show escalation history")
-    history_parser.add_argument("--limit", "-l", type=int, default=20, help="Number of events to show")
+    history_parser.add_argument(
+        "--limit", "-l", type=int, default=20, help="Number of events to show"
+    )
     history_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
     # test command
@@ -967,9 +1001,13 @@ if __name__ == "__main__":
     # simulate command (legacy, alias for test)
     sim_parser = subparsers.add_parser("simulate", help="Simulate an escalation (legacy)")
     sim_parser.add_argument("--ticket-id", "-t", required=True, help="Ticket ID")
-    sim_parser.add_argument("--violation", "-v", required=True,
-                           choices=[e.value for e in EscalationType],
-                           help="Violation type")
+    sim_parser.add_argument(
+        "--violation",
+        "-v",
+        required=True,
+        choices=[e.value for e in EscalationType],
+        help="Violation type",
+    )
 
     args = parser.parse_args()
     engine = EscalationEngine()
@@ -1066,7 +1104,9 @@ if __name__ == "__main__":
         else:
             print(f"Unknown trigger: {trigger}")
             print("Valid triggers: time_warning, time_exceeded, cost_warning, cost_exceeded,")
-            print("                turns_warning, turns_exceeded, retries_exceeded, blocked_too_long")
+            print(
+                "                turns_warning, turns_exceeded, retries_exceeded, blocked_too_long"
+            )
             exit(1)
 
         print(f"Testing trigger '{trigger}' with ticket:")

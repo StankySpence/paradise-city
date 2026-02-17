@@ -8,7 +8,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Iterator
+from typing import Any, Dict, Iterator, List, Optional
 
 
 @dataclass
@@ -32,11 +32,7 @@ class Span:
 
     def add_event(self, name: str, attributes: Optional[Dict[str, Any]] = None) -> None:
         """Add an event to the span."""
-        event = {
-            "name": name,
-            "timestamp": time.time(),
-            "attributes": attributes or {}
-        }
+        event = {"name": name, "timestamp": time.time(), "attributes": attributes or {}}
         self.events.append(event)
 
     def set_attribute(self, key: str, value: Any) -> None:
@@ -55,7 +51,7 @@ class Span:
             "status": self.status,
             "attributes": self.attributes,
             "events": self.events,
-            "duration_ms": (self.end_time - self.start_time) * 1000 if self.end_time else None
+            "duration_ms": (self.end_time - self.start_time) * 1000 if self.end_time else None,
         }
 
 
@@ -98,7 +94,7 @@ class Tracer:
             parent_id=parent_id,
             name=name,
             start_time=time.time(),
-            attributes=attributes or {}
+            attributes=attributes or {},
         )
 
         # Push to stack

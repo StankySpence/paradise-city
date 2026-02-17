@@ -127,7 +127,9 @@ class WorkingMemoryFormatter:
                 sections.append(f"  ({b.reason})\n")
 
         # Failure patterns
-        failures = [b for b in briefs if "failure" in b.reason.lower() or "avoid" in b.reason.lower()]
+        failures = [
+            b for b in briefs if "failure" in b.reason.lower() or "avoid" in b.reason.lower()
+        ]
         if failures:
             sections.append("\n### Failure Patterns to Avoid\n")
             for b in failures:
@@ -174,9 +176,6 @@ def inject_memory_into_briefing(briefing: dict, briefs: List[MemoryBrief]) -> di
         briefing["memory_injection_enabled"] = True
 
     # Store IDs for reinforcement
-    briefing["_injected_memory_ids"] = [
-        {"id": b.memory_id, "priority": b.priority}
-        for b in briefs
-    ]
+    briefing["_injected_memory_ids"] = [{"id": b.memory_id, "priority": b.priority} for b in briefs]
 
     return briefing

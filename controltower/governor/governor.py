@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -728,7 +728,9 @@ class Governor:
                 estimated_total_tokens = int(self.budget.total_budget * 1000)
                 building_percent = (self._building_tokens[building] / estimated_total_tokens) * 100
                 if building_percent > 50:
-                    self._publish_budget_warning(building, self._building_tokens[building], building_percent)
+                    self._publish_budget_warning(
+                        building, self._building_tokens[building], building_percent
+                    )
         finally:
             conn.close()
 

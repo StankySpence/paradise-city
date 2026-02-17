@@ -9,34 +9,37 @@ Provides a seamless pipeline from research question to implemented artifact.
 import argparse
 import json
 import sys
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional
-import uuid
+
+from .experiments import Experiment, Improvement, Lab
 
 # Import from local modules (formerly library and lab buildings)
 from .research import Library, ResearchProject, ResearchStatus
-from .experiments import Lab, Experiment, ExperimentStatus, Improvement
 
 
 class PipelineStage(Enum):
     """Stages in the R&D pipeline."""
-    QUESTION = "question"           # Initial research question
-    RESEARCHING = "researching"     # Gathering information
-    NOTES = "notes"                 # Collected notes
-    SYNTHESIS = "synthesis"         # Research synthesized
-    SKETCH = "sketch"               # Experiment planned
-    EXPERIMENTING = "experimenting" # Running experiment
-    ITERATING = "iterating"         # Refining approach
-    ARTIFACT = "artifact"           # Complete output
-    COMPLETE = "complete"           # Fully done
+
+    QUESTION = "question"  # Initial research question
+    RESEARCHING = "researching"  # Gathering information
+    NOTES = "notes"  # Collected notes
+    SYNTHESIS = "synthesis"  # Research synthesized
+    SKETCH = "sketch"  # Experiment planned
+    EXPERIMENTING = "experimenting"  # Running experiment
+    ITERATING = "iterating"  # Refining approach
+    ARTIFACT = "artifact"  # Complete output
+    COMPLETE = "complete"  # Fully done
 
 
 @dataclass
 class Pipeline:
     """A complete R&D pipeline from question to artifact."""
+
     id: str
     research_id: Optional[str] = None
     experiment_id: Optional[str] = None
@@ -63,8 +66,12 @@ class Pipeline:
             research_id=data.get("research_id"),
             experiment_id=data.get("experiment_id"),
             stage=PipelineStage(data.get("stage", "question")),
-            created_at=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else datetime.now(timezone.utc),
-            completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
+            created_at=datetime.fromisoformat(data["created_at"])
+            if data.get("created_at")
+            else datetime.now(timezone.utc),
+            completed_at=datetime.fromisoformat(data["completed_at"])
+            if data.get("completed_at")
+            else None,
             metadata=data.get("metadata", {}),
         )
 
@@ -205,7 +212,9 @@ class RnD:
     # EXPERIMENT METHODS (delegating to Lab)
     # =========================================================================
 
-    def sketch(self, name: str, hypothesis: str, approach: str, pipeline_id: Optional[str] = None) -> str:
+    def sketch(
+        self, name: str, hypothesis: str, approach: str, pipeline_id: Optional[str] = None
+    ) -> str:
         """
         Create experiment sketch.
 
@@ -235,7 +244,9 @@ class RnD:
         if pipeline:
             exp_id = pipeline.experiment_id
             if not exp_id:
-                raise ValueError(f"Pipeline {id} has no experiment. Create one with sketch() first.")
+                raise ValueError(
+                    f"Pipeline {id} has no experiment. Create one with sketch() first."
+                )
             result = self._lab.experiment(exp_id)
             pipeline.stage = PipelineStage.EXPERIMENTING
             self._save_pipeline(pipeline)
@@ -314,7 +325,9 @@ class RnD:
             raise ValueError(f"Research project not found: {project_id}")
 
         if project.status not in (ResearchStatus.SYNTHESIS, ResearchStatus.COMPLETE):
-            raise ValueError(f"Research must be synthesized first (current: {project.status.value})")
+            raise ValueError(
+                f"Research must be synthesized first (current: {project.status.value})"
+            )
 
         # Create experiment from research
         exp_id = self._lab.sketch(
@@ -556,12 +569,14 @@ Examples:
             else:
                 print("\n=== R&D Status ===")
                 print(f"\nPipelines: {status['pipelines']['total']}")
-                for stage, count in status['pipelines']['by_stage'].items():
+                for stage, count in status["pipelines"]["by_stage"].items():
                     print(f"  {stage}: {count}")
                 print(f"\nResearch: {status['research']['active']} active")
-                print(f"Experiments: {status['experiments']['active']} active, "
-                      f"{status['experiments']['artifacts']} artifacts, "
-                      f"{status['experiments']['failed']} failed")
+                print(
+                    f"Experiments: {status['experiments']['active']} active, "
+                    f"{status['experiments']['artifacts']} artifacts, "
+                    f"{status['experiments']['failed']} failed"
+                )
                 print(f"Discoveries: {status['discoveries']['total']} total")
 
     except ValueError as e:

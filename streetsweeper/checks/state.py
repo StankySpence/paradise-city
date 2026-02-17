@@ -18,15 +18,14 @@ import shutil
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
-from ..sweeper import CheckResult, CheckStatus
+
 from ..remediation import (
     RemediationAction,
     RemediationPlan,
     RemediationResult,
     RemediationStatus,
 )
-
+from ..sweeper import CheckResult, CheckStatus
 
 # State file locations to check
 STATE_PATHS = [
@@ -67,13 +66,15 @@ def get_remediation_plan() -> RemediationPlan:
             if not path.exists():
                 # Parent directory might need creation
                 if not path.parent.exists():
-                    plan.actions.append(RemediationAction(
-                        action_type="create_directory",
-                        target=str(path.parent),
-                        description=f"Create missing directory for {name}",
-                        reversible=True,
-                        destructive=False,
-                    ))
+                    plan.actions.append(
+                        RemediationAction(
+                            action_type="create_directory",
+                            target=str(path.parent),
+                            description=f"Create missing directory for {name}",
+                            reversible=True,
+                            destructive=False,
+                        )
+                    )
             else:
                 # Check for corruption
                 try:
@@ -81,24 +82,28 @@ def get_remediation_plan() -> RemediationPlan:
                     if content.strip():
                         json.loads(content)
                 except json.JSONDecodeError:
-                    plan.actions.append(RemediationAction(
-                        action_type="repair_json",
-                        target=str(path),
-                        description=f"Backup and reset corrupted {name} file",
-                        reversible=True,  # Backup preserved
-                        destructive=True,  # Overwrites existing
-                    ))
+                    plan.actions.append(
+                        RemediationAction(
+                            action_type="repair_json",
+                            target=str(path),
+                            description=f"Backup and reset corrupted {name} file",
+                            reversible=True,  # Backup preserved
+                            destructive=True,  # Overwrites existing
+                        )
+                    )
                     plan.estimated_impact = "medium"
         else:
             # Directory
             if not path.exists():
-                plan.actions.append(RemediationAction(
-                    action_type="create_directory",
-                    target=str(path),
-                    description=f"Create missing {name} directory",
-                    reversible=True,
-                    destructive=False,
-                ))
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="create_directory",
+                        target=str(path),
+                        description=f"Create missing {name} directory",
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
             else:
                 # Check for corrupted JSON files in directory
                 for json_file in list(path.glob("*.json"))[:100]:
@@ -107,13 +112,15 @@ def get_remediation_plan() -> RemediationPlan:
                         if content.strip():
                             json.loads(content)
                     except json.JSONDecodeError:
-                        plan.actions.append(RemediationAction(
-                            action_type="repair_json",
-                            target=str(json_file),
-                            description=f"Backup and remove corrupted file: {json_file.name}",
-                            reversible=True,
-                            destructive=True,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="repair_json",
+                                target=str(json_file),
+                                description=f"Backup and remove corrupted file: {json_file.name}",
+                                reversible=True,
+                                destructive=True,
+                            )
+                        )
                         plan.estimated_impact = "medium"
 
     return plan
@@ -173,24 +180,30 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                 if path.name == "registry.json":
                     path.write_text("{}")
                 elif path.name == "active_work.json":
-                    path.write_text(json.dumps({"active": [], "updated_at": datetime.now().isoformat()}))
+                    path.write_text(
+                        json.dumps({"active": [], "updated_at": datetime.now().isoformat()})
+                    )
                 else:
                     # For ticket/queue files, just remove the corrupted one
                     path.unlink()
 
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "repaired",
-                    "backup": str(backup_path),
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "repaired",
+                        "backup": str(backup_path),
+                    }
+                )
                 succeeded += 1
 
         except Exception as e:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": str(e),
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": str(e),
+                }
+            )
             failed += 1
 
     if failed == 0:

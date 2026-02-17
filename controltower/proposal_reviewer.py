@@ -30,7 +30,6 @@ from __future__ import annotations
 import json
 import logging
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -64,6 +63,7 @@ def _load_policy() -> dict:
 # ProposalReviewer
 # ---------------------------------------------------------------------------
 
+
 class ProposalReviewer:
     """
     Reviews agent proposals against policy and trust levels.
@@ -85,9 +85,11 @@ class ProposalReviewer:
         # Lazy imports to avoid circular dependency at module level
         if proposals_mgr is None:
             from controltower.proposals import ProposalManager
+
             proposals_mgr = ProposalManager()
         if trust_mgr is None:
             from controltower.trust import get_trust_manager
+
             trust_mgr = get_trust_manager()
 
         self.proposals = proposals_mgr
@@ -137,10 +139,7 @@ class ProposalReviewer:
 
     def _auto_approve(self, proposal, trust_level) -> None:
         """Auto-approve a proposal and optionally issue a directive."""
-        notes = (
-            f"Auto-approved: trust L{int(trust_level)}, "
-            f"priority {proposal.priority}"
-        )
+        notes = f"Auto-approved: trust L{int(trust_level)}, priority {proposal.priority}"
         self.proposals.approve(
             proposal.id,
             reviewer="proposal_reviewer",
@@ -148,17 +147,23 @@ class ProposalReviewer:
         )
         logger.info(
             "Auto-approved %s (agent=%s, trust=L%d, priority=%s)",
-            proposal.id, proposal.agent_id, int(trust_level), proposal.priority,
+            proposal.id,
+            proposal.agent_id,
+            int(trust_level),
+            proposal.priority,
         )
 
         # Publish Grid event
-        self._publish("proposal.approved", {
-            "proposal_id": proposal.id,
-            "agent_id": proposal.agent_id,
-            "priority": proposal.priority,
-            "auto_approved": True,
-            "trust_level": int(trust_level),
-        })
+        self._publish(
+            "proposal.approved",
+            {
+                "proposal_id": proposal.id,
+                "agent_id": proposal.agent_id,
+                "priority": proposal.priority,
+                "auto_approved": True,
+                "trust_level": int(trust_level),
+            },
+        )
 
         # Create directive for approved proposals
         self._create_directive_from_proposal(proposal)
@@ -174,17 +179,23 @@ class ProposalReviewer:
 
         logger.info(
             "Escalating %s for human review (agent=%s, trust=L%d, priority=%s)",
-            proposal.id, proposal.agent_id, int(trust_level), proposal.priority,
+            proposal.id,
+            proposal.agent_id,
+            int(trust_level),
+            proposal.priority,
         )
 
         # Publish reviewing event
-        self._publish("proposal.reviewing", {
-            "proposal_id": proposal.id,
-            "agent_id": proposal.agent_id,
-            "priority": proposal.priority,
-            "trust_level": int(trust_level),
-            "reason": "Requires human review per policy",
-        })
+        self._publish(
+            "proposal.reviewing",
+            {
+                "proposal_id": proposal.id,
+                "agent_id": proposal.agent_id,
+                "priority": proposal.priority,
+                "trust_level": int(trust_level),
+                "reason": "Requires human review per policy",
+            },
+        )
 
         # Escalate via Postal
         try:
@@ -199,7 +210,9 @@ class ProposalReviewer:
                 context={
                     "proposal_id": proposal.id,
                     "agent_id": proposal.agent_id,
-                    "type": proposal.type.value if hasattr(proposal.type, "value") else str(proposal.type),
+                    "type": proposal.type.value
+                    if hasattr(proposal.type, "value")
+                    else str(proposal.type),
                     "priority": proposal.priority,
                     "description": proposal.description,
                     "trust_level": int(trust_level),
@@ -260,9 +273,7 @@ class ProposalReviewer:
             }
 
             proposal_type_str = (
-                proposal.type.value
-                if hasattr(proposal.type, "value")
-                else str(proposal.type)
+                proposal.type.value if hasattr(proposal.type, "value") else str(proposal.type)
             ).lower()
 
             directive_type = type_map.get(proposal_type_str, DirectiveType.IMPLEMENT)
@@ -283,7 +294,8 @@ class ProposalReviewer:
 
             logger.info(
                 "Created directive %s from proposal %s",
-                directive_id, proposal.id,
+                directive_id,
+                proposal.id,
             )
 
             # Mark proposal as implementing
@@ -300,7 +312,8 @@ class ProposalReviewer:
         except Exception as exc:
             logger.error(
                 "Failed to create directive from proposal %s: %s",
-                proposal.id, exc,
+                proposal.id,
+                exc,
             )
             return None
 
@@ -349,18 +362,22 @@ class ProposalReviewer:
 
             if can_auto:
                 self._auto_approve(proposal, trust_level)
-                decisions.append({
-                    "proposal_id": proposal.id,
-                    "action": "auto_approved",
-                    "reason": f"Trust L{int(trust_level)}, priority {proposal.priority}",
-                })
+                decisions.append(
+                    {
+                        "proposal_id": proposal.id,
+                        "action": "auto_approved",
+                        "reason": f"Trust L{int(trust_level)}, priority {proposal.priority}",
+                    }
+                )
             else:
                 self._escalate_for_review(proposal, trust_level)
-                decisions.append({
-                    "proposal_id": proposal.id,
-                    "action": "escalated",
-                    "reason": f"Trust L{int(trust_level)}, priority {proposal.priority} requires human review",
-                })
+                decisions.append(
+                    {
+                        "proposal_id": proposal.id,
+                        "action": "escalated",
+                        "reason": f"Trust L{int(trust_level)}, priority {proposal.priority} requires human review",
+                    }
+                )
 
         return decisions
 
@@ -432,6 +449,7 @@ def reset_reviewer() -> None:
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
 
 def _cli():
     """CLI for proposal reviewer operations."""

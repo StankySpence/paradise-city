@@ -5,16 +5,17 @@ Every building extends this to generate its own maps.
 Uses art-museum library for rendering.
 """
 
+import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-import json
 
 
 @dataclass
 class BuildingStructure:
     """Scanned structure of a building"""
+
     name: str
     modules: list[str] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
@@ -26,6 +27,7 @@ class BuildingStructure:
 @dataclass
 class MapArtifact:
     """A generated map or diagram"""
+
     building: str
     type: str  # 'map', 'diagram', 'flow'
     name: str
@@ -105,13 +107,18 @@ class CartographerBase(ABC):
         # Best-effort: Publish Grid notification
         try:
             from controltower.grid import Grid
+
             grid = Grid()
-            grid.publish_sync("museum.artifact.created", {
-                "building": artifact.building,
-                "type": artifact.type,
-                "name": artifact.name,
-                "path": str(filepath),
-            }, source="museum")
+            grid.publish_sync(
+                "museum.artifact.created",
+                {
+                    "building": artifact.building,
+                    "type": artifact.type,
+                    "name": artifact.name,
+                    "path": str(filepath),
+                },
+                source="museum",
+            )
         except Exception:
             # Grid notification is best-effort, don't fail on error
             pass
@@ -124,9 +131,11 @@ class CartographerBase(ABC):
 
     def scan_python_files(self) -> list[str]:
         """Find all Python files in building"""
-        return [str(f.relative_to(self.building_path))
-                for f in self.building_path.rglob("*.py")
-                if not f.name.startswith("__")]
+        return [
+            str(f.relative_to(self.building_path))
+            for f in self.building_path.rglob("*.py")
+            if not f.name.startswith("__")
+        ]
 
     def scan_modules(self) -> list[str]:
         """Find all modules (directories with __init__.py)"""
@@ -162,6 +171,7 @@ class CartographerBase(ABC):
 # ─────────────────────────────────────────────────────────────────────────────
 # Simple map builders (uses art-museum when available)
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def simple_box(title: str, items: list[str], width: int = 40) -> list[str]:
     """
@@ -244,17 +254,17 @@ def simple_subway_map(
 ) -> list[str]:
     """
     Draw a subway-style transit map showing building connections.
-    
+
     Args:
         lines: List of (line_symbol, line_name, stations) tuples.
                line_symbol: Single character representing the line (e.g., "●", "▲", "■")
                line_name: Name of the line/route
                stations: List of station names in order
         width: Map width in characters
-    
+
     Returns:
         List of strings forming the subway map
-    
+
     Example:
         >>> simple_subway_map([
         ...     ("●", "Blue Line", ["Port", "Postal", "Factory"]),
@@ -262,41 +272,41 @@ def simple_subway_map(
         ... ])
     """
     result = []
-    
+
     # Header
     result.append("╔" + "═" * (width - 2) + "╗")
     result.append("║" + "PARADISE CITY TRANSIT".center(width - 2) + "║")
     result.append("╠" + "═" * (width - 2) + "╣")
-    
+
     # Line legend
     for symbol, name, _ in lines:
         legend = f" {symbol} {name}"
         result.append("║" + legend.ljust(width - 2) + "║")
-    
+
     result.append("╠" + "═" * (width - 2) + "╣")
-    
+
     # Collect all unique stations and their positions
     all_stations = []
     for _, _, stations in lines:
         for station in stations:
             if station not in all_stations:
                 all_stations.append(station)
-    
+
     # Draw each line
     for line_idx, (symbol, line_name, stations) in enumerate(lines):
         result.append("║" + " " * (width - 2) + "║")
-        
+
         # Line header
         line_header = f" {symbol} {line_name}:"
         result.append("║" + line_header.ljust(width - 2) + "║")
         result.append("║" + " " * (width - 2) + "║")
-        
+
         # Calculate station spacing
         if len(stations) <= 1:
             station_spacing = 10
         else:
             station_spacing = min(12, (width - 10) // max(1, len(stations) - 1))
-        
+
         # Draw the route line
         route_line = "║    "
         for i, station in enumerate(stations):
@@ -305,9 +315,9 @@ def simple_subway_map(
             route_line += symbol
             if len(route_line) > width - 3:
                 break
-        route_line = route_line[:width-2].ljust(width - 2)
+        route_line = route_line[: width - 2].ljust(width - 2)
         result.append(route_line + "║")
-        
+
         # Draw station labels (rotated to save space)
         label_line = "║    "
         for i, station in enumerate(stations):
@@ -318,21 +328,21 @@ def simple_subway_map(
             label_line += display_name
             if len(label_line) > width - 3:
                 break
-        label_line = label_line[:width-2].ljust(width - 2)
+        label_line = label_line[: width - 2].ljust(width - 2)
         result.append(label_line + "║")
-        
+
         # Add spacing between lines
         if line_idx < len(lines) - 1:
             result.append("║" + " " * (width - 2) + "║")
-    
+
     # Transfer stations note
     if len(lines) > 1:
         result.append("║" + " " * (width - 2) + "║")
         result.append("║  [○] Transfer Station (connects multiple lines)".ljust(width - 2) + "║")
-    
+
     # Footer
     result.append("╚" + "═" * (width - 2) + "╝")
-    
+
     return result
 
 
@@ -343,15 +353,15 @@ def subway_connection_map(
 ) -> list[str]:
     """
     Draw a hub-and-spoke subway map with a central station.
-    
+
     Args:
         central_station: The main hub building name
         routes: Dict of line_name -> list of connected stations (including central)
         width: Map width
-    
+
     Returns:
         List of strings forming the map
-    
+
     Example:
         >>> subway_connection_map("Postal", {
         ...     "North Route": ["Factory", "Postal", "ControlTower"],
@@ -360,41 +370,65 @@ def subway_connection_map(
     """
     result = []
     line_symbols = ["●", "▲", "■", "◆", "★", "◉"]
-    
+
     # Header
     result.append("╔" + "═" * (width - 2) + "╗")
     header = f" {central_station.upper()} HUB "
     padding = (width - 2 - len(header)) // 2
     result.append("║" + " " * padding + header + " " * (width - 2 - padding - len(header)) + "║")
     result.append("╠" + "═" * (width - 2) + "╣")
-    
+
     # Central station box
     box_width = min(len(central_station) + 6, width - 10)
     center_padding = (width - 2 - box_width) // 2
-    
+
     result.append("║" + " " * (width - 2) + "║")
-    result.append("║" + " " * center_padding + "┌" + "─" * (box_width - 2) + "┐" + " " * (width - 2 - center_padding - box_width) + "║")
-    result.append("║" + " " * center_padding + "│" + f" ◎ {central_station} ".center(box_width - 2) + "│" + " " * (width - 2 - center_padding - box_width) + "║")
-    result.append("║" + " " * center_padding + "└" + "─" * (box_width - 2) + "┘" + " " * (width - 2 - center_padding - box_width) + "║")
+    result.append(
+        "║"
+        + " " * center_padding
+        + "┌"
+        + "─" * (box_width - 2)
+        + "┐"
+        + " " * (width - 2 - center_padding - box_width)
+        + "║"
+    )
+    result.append(
+        "║"
+        + " " * center_padding
+        + "│"
+        + f" ◎ {central_station} ".center(box_width - 2)
+        + "│"
+        + " " * (width - 2 - center_padding - box_width)
+        + "║"
+    )
+    result.append(
+        "║"
+        + " " * center_padding
+        + "└"
+        + "─" * (box_width - 2)
+        + "┘"
+        + " " * (width - 2 - center_padding - box_width)
+        + "║"
+    )
     result.append("║" + " " * (width - 2) + "║")
-    
+
     # Draw routes radiating from center
     result.append("╠" + "═" * (width - 2) + "╣")
     result.append("║  CONNECTED ROUTES:".ljust(width - 2) + "║")
     result.append("║" + " " * (width - 2) + "║")
-    
+
     for idx, (route_name, stations) in enumerate(routes.items()):
         symbol = line_symbols[idx % len(line_symbols)]
-        
+
         # Route header
         result.append(f"║  {symbol} {route_name}".ljust(width - 2) + "║")
-        
+
         # Draw stations on this route
         station_str = "     →  ".join([s for s in stations if s != central_station])
-        result.append(f"║      {station_str}"[:width-2].ljust(width - 2) + "║")
+        result.append(f"║      {station_str}"[: width - 2].ljust(width - 2) + "║")
         result.append("║" + " " * (width - 2) + "║")
-    
+
     # Footer
     result.append("╚" + "═" * (width - 2) + "╝")
-    
+
     return result

@@ -38,6 +38,7 @@ from embassy.base import (
 try:
     from core.security import audit_log
 except ImportError:
+
     def audit_log(event: str, details: dict, level: str = "INFO"):
         pass
 
@@ -45,6 +46,7 @@ except ImportError:
 @dataclass
 class ModelConfig:
     """Configuration for a Grok model."""
+
     name: str
     context_window: int
     max_output: int
@@ -187,13 +189,16 @@ class GrokAdapter(EmbassyAdapter):
             # Estimate cost (Grok pricing not in MODEL_CATALOG yet)
             cost = self._calculate_cost(input_tokens, output_tokens, model)
 
-            audit_log("grok_execute", {
-                "model": model,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "elapsed_ms": elapsed_ms,
-                "cost": cost,
-            })
+            audit_log(
+                "grok_execute",
+                {
+                    "model": model,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "elapsed_ms": elapsed_ms,
+                    "cost": cost,
+                },
+            )
 
             return ExecutionResponse(
                 content=content,
@@ -269,14 +274,17 @@ class GrokAdapter(EmbassyAdapter):
             usage = data.get("usage", {})
 
             elapsed = time.time() - start_time
-            audit_log("grok_query", {
-                "model": model,
-                "prompt_length": len(prompt),
-                "response_length": len(content),
-                "tokens_in": usage.get("prompt_tokens", 0),
-                "tokens_out": usage.get("completion_tokens", 0),
-                "elapsed_ms": int(elapsed * 1000),
-            })
+            audit_log(
+                "grok_query",
+                {
+                    "model": model,
+                    "prompt_length": len(prompt),
+                    "response_length": len(content),
+                    "tokens_in": usage.get("prompt_tokens", 0),
+                    "tokens_out": usage.get("completion_tokens", 0),
+                    "elapsed_ms": int(elapsed * 1000),
+                },
+            )
 
             return content
 
@@ -456,13 +464,16 @@ class GrokAdapter(EmbassyAdapter):
             usage = data.get("usage", {})
 
             elapsed = time.time() - start_time
-            audit_log("grok_chat", {
-                "model": model,
-                "message_count": len(messages),
-                "tokens_in": usage.get("prompt_tokens", 0),
-                "tokens_out": usage.get("completion_tokens", 0),
-                "elapsed_ms": int(elapsed * 1000),
-            })
+            audit_log(
+                "grok_chat",
+                {
+                    "model": model,
+                    "message_count": len(messages),
+                    "tokens_in": usage.get("prompt_tokens", 0),
+                    "tokens_out": usage.get("completion_tokens", 0),
+                    "elapsed_ms": int(elapsed * 1000),
+                },
+            )
 
             return content
 
@@ -566,14 +577,21 @@ class GrokAdapter(EmbassyAdapter):
         """
         models = []
         for name, config in MODEL_CATALOG.items():
-            models.append(ModelInfo(
-                name=name,
-                display_name=name,
-                cost_per_1k_tokens=0.0,  # Pricing not yet documented
-                max_context=config.context_window,
-                capabilities=[Capability.TEXT, Capability.CODE, Capability.STREAMING, Capability.TOOLS],
-                description=config.description,
-            ))
+            models.append(
+                ModelInfo(
+                    name=name,
+                    display_name=name,
+                    cost_per_1k_tokens=0.0,  # Pricing not yet documented
+                    max_context=config.context_window,
+                    capabilities=[
+                        Capability.TEXT,
+                        Capability.CODE,
+                        Capability.STREAMING,
+                        Capability.TOOLS,
+                    ],
+                    description=config.description,
+                )
+            )
         return models
 
     def estimate_cost(self, request: ExecutionRequest) -> CostEstimate:
@@ -672,10 +690,14 @@ Examples:
             else:
                 result = adapter.query(args.prompt, model=args.model, system=args.system)
                 if args.json:
-                    print(json.dumps({
-                        "response": result,
-                        "model": args.model or adapter.DEFAULT_MODEL,
-                    }))
+                    print(
+                        json.dumps(
+                            {
+                                "response": result,
+                                "model": args.model or adapter.DEFAULT_MODEL,
+                            }
+                        )
+                    )
                 else:
                     print(result)
         except RuntimeError as e:

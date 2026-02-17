@@ -22,15 +22,14 @@ Usage:
 """
 
 import asyncio
-import fnmatch
 import json
 import re
+import uuid
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Coroutine, Optional
-from collections import defaultdict
-import uuid
 
 # Annex definitions — single source of truth for annex→buildings mapping.
 # Mirrors the "annex" field in config/buildings.json.
@@ -44,9 +43,7 @@ ANNEX_MAP: dict[str, list[str]] = {
 
 # Reverse lookup: building → annex
 BUILDING_TO_ANNEX: dict[str, str] = {
-    building: annex
-    for annex, buildings in ANNEX_MAP.items()
-    for building in buildings
+    building: annex for annex, buildings in ANNEX_MAP.items() for building in buildings
 }
 
 # Grid state directory
@@ -80,7 +77,9 @@ class GridEvent:
             event_id=d.get("event_id", str(uuid.uuid4())[:8]),
             topic=d["topic"],
             data=d["data"],
-            timestamp=datetime.fromisoformat(d["timestamp"]) if "timestamp" in d else datetime.now(),
+            timestamp=datetime.fromisoformat(d["timestamp"])
+            if "timestamp" in d
+            else datetime.now(),
             source=d.get("source"),
         )
 
@@ -149,6 +148,7 @@ class Grid:
         Returns:
             Decorator if handler not provided, else None
         """
+
         def decorator(fn: EventHandler) -> EventHandler:
             self._handlers[pattern].append(fn)
             return fn
@@ -241,7 +241,7 @@ class Grid:
                 await self._dispatch(event)
             except asyncio.TimeoutError:
                 continue
-            except Exception as e:
+            except Exception:
                 self._metrics["errors"] += 1
                 # Log error but keep running
 
@@ -261,7 +261,7 @@ class Grid:
             try:
                 await handler(event)
                 self._metrics["handlers_called"] += 1
-            except Exception as e:
+            except Exception:
                 self._metrics["errors"] += 1
 
         if matched_handlers:
@@ -451,9 +451,9 @@ TOPIC_DISPATCH_UPDATED = "infrastructure.dispatch.updated"
 TOPIC_BRIEFING_READY = "infrastructure.briefing.ready"
 
 # Annex-level events (cross-building coordination within an annex)
-TOPIC_ANNEX_BROADCAST = "annex.{annex}.broadcast"        # Broadcast to all buildings in annex
+TOPIC_ANNEX_BROADCAST = "annex.{annex}.broadcast"  # Broadcast to all buildings in annex
 TOPIC_ANNEX_COORDINATION = "annex.{annex}.coordination"  # Coordination request within annex
-TOPIC_ANNEX_HEALTH = "annex.{annex}.health"              # Annex-wide health status
+TOPIC_ANNEX_HEALTH = "annex.{annex}.health"  # Annex-wide health status
 TOPIC_CROSS_ANNEX = "annex.cross.{source_annex}.{dest_annex}"  # Cross-annex routing via Postal
 
 # Immigration events

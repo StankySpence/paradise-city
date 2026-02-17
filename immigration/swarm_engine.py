@@ -11,7 +11,6 @@ import asyncio
 import json
 import shutil
 import subprocess
-import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -21,9 +20,9 @@ from typing import Optional
 
 # Claude pricing per 1M tokens (for cost estimation)
 CLAUDE_PRICING = {
-    "haiku":  {"input": 0.25, "output": 1.25},
+    "haiku": {"input": 0.25, "output": 1.25},
     "sonnet": {"input": 3.00, "output": 15.00},
-    "opus":   {"input": 15.00, "output": 75.00},
+    "opus": {"input": 15.00, "output": 75.00},
 }
 
 # Model → tier mapping for Customs routing
@@ -43,6 +42,7 @@ CLAUDE_MODEL_MAP = {
 
 class AgentStatus(Enum):
     """Status of a swarm agent."""
+
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -53,15 +53,17 @@ class AgentStatus(Enum):
 
 class SwarmCompletionPolicy(Enum):
     """How to handle partial swarm completion (Gap 1.2)."""
-    ALL_OR_NOTHING = "all_or_nothing"      # Fail swarm if any agent fails
-    BEST_EFFORT = "best_effort"            # Synthesize whatever completes
-    QUORUM = "quorum"                      # Need N agents to succeed
-    CROSS_PROVIDER = "cross_provider"      # Need 1+ from each provider type
+
+    ALL_OR_NOTHING = "all_or_nothing"  # Fail swarm if any agent fails
+    BEST_EFFORT = "best_effort"  # Synthesize whatever completes
+    QUORUM = "quorum"  # Need N agents to succeed
+    CROSS_PROVIDER = "cross_provider"  # Need 1+ from each provider type
 
 
 @dataclass
 class SwarmAgent:
     """Configuration for a single swarm agent."""
+
     agent_id: str
     provider: str  # claude, gemini, ollama
     model: str
@@ -94,6 +96,7 @@ class PartialCompletionState:
     When some agents complete and others fail/timeout, this tracks
     what was harvested and what was lost.
     """
+
     total_agents: int
     completed_count: int
     failed_count: int
@@ -127,6 +130,7 @@ class PartialCompletionState:
 @dataclass
 class SwarmResult:
     """Result of a swarm execution."""
+
     swarm_id: str
     profile: str
     agents: list[SwarmAgent]
@@ -191,7 +195,9 @@ class SwarmResult:
             "success_rate": self.success_rate,
             "is_partial": self.is_partial,
             "has_usable_results": self.has_usable_results,
-            "partial_completion": self.partial_completion.to_dict() if self.partial_completion else None,
+            "partial_completion": self.partial_completion.to_dict()
+            if self.partial_completion
+            else None,
             "consensus": self.consensus,
             "synthesis": self.synthesis[:500] if self.synthesis else None,
         }
@@ -225,6 +231,7 @@ class SwarmEngine:
         if self._governor is None:
             try:
                 from controltower.governor.governor import Governor
+
                 self._governor = Governor()
             except ImportError:
                 pass
@@ -236,6 +243,7 @@ class SwarmEngine:
         if self._watchdog is None:
             try:
                 from immigration.watchdog import Watchdog
+
                 self._watchdog = Watchdog()
             except ImportError:
                 pass
@@ -247,6 +255,7 @@ class SwarmEngine:
         if self._timekeeper is None:
             try:
                 from controltower.timekeeper import TimeKeeper
+
                 self._timekeeper = TimeKeeper()
             except ImportError:
                 pass
@@ -276,8 +285,9 @@ class SwarmEngine:
     def _estimate_claude_cost(model: str, tokens_in: int, tokens_out: int) -> float:
         """Estimate cost from token counts and model pricing."""
         pricing = CLAUDE_PRICING.get(model, CLAUDE_PRICING["sonnet"])
-        cost = (tokens_in * pricing["input"] / 1_000_000) + \
-               (tokens_out * pricing["output"] / 1_000_000)
+        cost = (tokens_in * pricing["input"] / 1_000_000) + (
+            tokens_out * pricing["output"] / 1_000_000
+        )
         return round(cost, 6)
 
     def _build_agent_prompt(self, agent: SwarmAgent, task_context: dict) -> str:
@@ -311,7 +321,11 @@ class SwarmEngine:
         # Governor: request approval
         if self.governor:
             try:
-                building = task_context.get("building", "immigration") if isinstance(task_context, dict) else "immigration"
+                building = (
+                    task_context.get("building", "immigration")
+                    if isinstance(task_context, dict)
+                    else "immigration"
+                )
                 approved, message = self.governor.request_spawn(
                     building=building,
                     estimated_cost=estimated_cost,
@@ -325,8 +339,16 @@ class SwarmEngine:
         # Watchdog: register spawn
         if self.watchdog:
             try:
-                ticket_id = task_context.get("ticket_id", agent.agent_id) if isinstance(task_context, dict) else agent.agent_id
-                building = task_context.get("building", "immigration") if isinstance(task_context, dict) else "immigration"
+                ticket_id = (
+                    task_context.get("ticket_id", agent.agent_id)
+                    if isinstance(task_context, dict)
+                    else agent.agent_id
+                )
+                building = (
+                    task_context.get("building", "immigration")
+                    if isinstance(task_context, dict)
+                    else "immigration"
+                )
                 self.watchdog.register_spawn(
                     agent_id=agent.agent_id,
                     building=building,
@@ -347,7 +369,11 @@ class SwarmEngine:
         tokens_out: int = 0,
     ):
         """Post-spawn: Governor cost recording, Watchdog completion, TimeKeeper, Customs."""
-        building = task_context.get("building", "immigration") if isinstance(task_context, dict) else "immigration"
+        building = (
+            task_context.get("building", "immigration")
+            if isinstance(task_context, dict)
+            else "immigration"
+        )
         success = agent.status == AgentStatus.COMPLETED
 
         # Governor: record spend
@@ -364,7 +390,11 @@ class SwarmEngine:
         # Governor: record token usage
         if self.governor and tokens_in > 0:
             try:
-                ticket_id = task_context.get("ticket_id", agent.agent_id) if isinstance(task_context, dict) else agent.agent_id
+                ticket_id = (
+                    task_context.get("ticket_id", agent.agent_id)
+                    if isinstance(task_context, dict)
+                    else agent.agent_id
+                )
                 self.governor.record_token_usage(
                     ticket_id=ticket_id,
                     tokens_in=tokens_in,
@@ -402,6 +432,7 @@ class SwarmEngine:
         # Customs: store routing outcome
         try:
             from customs.integration import store_routing_outcome
+
             duration = agent.duration_seconds or 0.0
             store_routing_outcome(
                 task_type="swarm-analysis",
@@ -542,6 +573,7 @@ class SwarmEngine:
         # Execute via Port
         try:
             from port.client import get_client
+
             client = get_client()
 
             response = await asyncio.wait_for(
@@ -567,7 +599,9 @@ class SwarmEngine:
 
             # Post-spawn: cost + tokens + watchdog + timekeeper + customs
             self._post_spawn(
-                agent, task_context, actual_cost,
+                agent,
+                task_context,
+                actual_cost,
                 tokens_in=response.tokens_in,
                 tokens_out=response.tokens_out,
             )
@@ -640,7 +674,9 @@ class SwarmEngine:
 
             # Post-spawn
             self._post_spawn(
-                agent, task_context, actual_cost,
+                agent,
+                task_context,
+                actual_cost,
                 tokens_in=est_tokens_in,
                 tokens_out=est_tokens_out,
             )
@@ -741,9 +777,11 @@ Provide your analysis (be concise, 2-3 paragraphs max):"""
             building = task_context.get("building", "immigration")
             try:
                 from immigration.charter import load_charter
+
                 charter = load_charter(building)
                 if charter:
                     from factory.lifecycle import LifecycleOrchestrator
+
                     orch = LifecycleOrchestrator()
                     charter_prompt = orch._build_charter_prompt(
                         charter,
@@ -772,10 +810,7 @@ Provide your analysis (be concise, 2-3 paragraphs max):"""
         )
 
         # Spawn all agents concurrently with progressive harvesting
-        tasks = [
-            self.spawn_agent(agent, task_context, agent_timeout)
-            for agent in agents
-        ]
+        tasks = [self.spawn_agent(agent, task_context, agent_timeout) for agent in agents]
 
         # Gather with return_exceptions to handle partial failures
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -833,14 +868,16 @@ Provide your analysis (be concise, 2-3 paragraphs max):"""
         # Track lost work
         lost_work = []
         for agent in failed + timed_out + cancelled:
-            lost_work.append({
-                "agent_id": agent.agent_id,
-                "provider": agent.provider,
-                "role": agent.role,
-                "focus": agent.focus,
-                "status": agent.status.value,
-                "error": agent.error,
-            })
+            lost_work.append(
+                {
+                    "agent_id": agent.agent_id,
+                    "provider": agent.provider,
+                    "role": agent.role,
+                    "focus": agent.focus,
+                    "status": agent.status.value,
+                    "error": agent.error,
+                }
+            )
 
         # Determine if policy is satisfied
         policy_satisfied = False
@@ -946,7 +983,7 @@ Provide your analysis (be concise, 2-3 paragraphs max):"""
             parts.append("\n### Lost Work (Failed/Timeout)\n")
             for work in lost_work:
                 parts.append(f"- **{work['role']}** ({work['provider']}): {work['status']}")
-                if work.get('error'):
+                if work.get("error"):
                     parts.append(f" - {work['error']}")
                 parts.append("\n")
 
@@ -1077,11 +1114,22 @@ async def run_swarm_with_lifecycle_async(
     # Wire lifecycle for each completed/failed agent
     try:
         from factory.lifecycle import LifecycleOrchestrator
+
         lifecycle = LifecycleOrchestrator()
 
-        bldg = building or (task_context.get("building", "immigration") if isinstance(task_context, dict) else "immigration")
-        ticket_id = task_context.get("ticket_id", result.swarm_id) if isinstance(task_context, dict) else result.swarm_id
-        description = task_context.get("prompt", "") if isinstance(task_context, dict) else str(task_context)
+        bldg = building or (
+            task_context.get("building", "immigration")
+            if isinstance(task_context, dict)
+            else "immigration"
+        )
+        ticket_id = (
+            task_context.get("ticket_id", result.swarm_id)
+            if isinstance(task_context, dict)
+            else result.swarm_id
+        )
+        description = (
+            task_context.get("prompt", "") if isinstance(task_context, dict) else str(task_context)
+        )
         priority = task_context.get("priority", "P2") if isinstance(task_context, dict) else "P2"
 
         for agent in result.agents:
@@ -1104,7 +1152,9 @@ async def run_swarm_with_lifecycle_async(
                     lifecycle.record_completion(
                         ctx=ctx,
                         success=agent.status == AgentStatus.COMPLETED,
-                        summary=agent.result[:500] if agent.result else f"Agent {agent.role} {agent.status.value}",
+                        summary=agent.result[:500]
+                        if agent.result
+                        else f"Agent {agent.role} {agent.status.value}",
                         error=agent.error,
                         duration_seconds=agent.duration_seconds or 0.0,
                         cost=agent.cost,
@@ -1152,7 +1202,9 @@ if __name__ == "__main__":
     run_parser.add_argument("profile", help="Profile name")
     run_parser.add_argument("--context", "-c", help="Task context JSON")
     run_parser.add_argument("--timeout", "-t", type=int, help="Timeout in seconds")
-    run_parser.add_argument("--lifecycle", action="store_true", help="Enable full lifecycle integration")
+    run_parser.add_argument(
+        "--lifecycle", action="store_true", help="Enable full lifecycle integration"
+    )
 
     # info command
     info_parser = subparsers.add_parser("info", help="Show profile info")

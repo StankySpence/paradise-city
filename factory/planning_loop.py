@@ -11,12 +11,10 @@ The Sous Chef's planning process:
 Minimum 3 iterations, maximum 5 before execution.
 """
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any
 
 # Config
 PLANS_DIR = Path.home() / ".autonomous" / "thoughts" / "shared" / "plans"
@@ -36,6 +34,7 @@ class PlanStatus(Enum):
 @dataclass
 class PlanIteration:
     """A single iteration of the planning loop."""
+
     number: int
     timestamp: str
     changes: list[str]
@@ -46,6 +45,7 @@ class PlanIteration:
 @dataclass
 class FactoryPlan:
     """A plan in the Factory Protocol."""
+
     id: str
     ticket: str  # Original request
     cuisine: str  # Tech stack
@@ -123,17 +123,21 @@ class FactoryPlan:
         ]
 
         if self.constraints:
-            lines.extend([
-                "## Constraints",
-                *[f"- {c}" for c in self.constraints],
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Constraints",
+                    *[f"- {c}" for c in self.constraints],
+                    "",
+                ]
+            )
 
         if self.phases:
-            lines.extend([
-                "## Phases",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Phases",
+                    "",
+                ]
+            )
             for i, phase in enumerate(self.phases, 1):
                 status = phase.get("status", "pending")
                 marker = "[x]" if status == "done" else "[→]" if status == "in_progress" else "[ ]"
@@ -143,17 +147,21 @@ class FactoryPlan:
             lines.append("")
 
         if self.stations_needed:
-            lines.extend([
-                "## Stations",
-                *[f"- {s}" for s in self.stations_needed],
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Stations",
+                    *[f"- {s}" for s in self.stations_needed],
+                    "",
+                ]
+            )
 
         if self.iterations:
-            lines.extend([
-                "## Iteration History",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Iteration History",
+                    "",
+                ]
+            )
             for it in self.iterations:
                 lines.append(f"### Iteration {it.number} ({it.timestamp})")
                 lines.extend([f"- {c}" for c in it.changes])
@@ -176,9 +184,7 @@ class FactoryPlan:
     @classmethod
     def from_dict(cls, data: dict) -> "FactoryPlan":
         """Create plan from dict."""
-        iterations = [
-            PlanIteration(**it) for it in data.pop("iterations", [])
-        ]
+        iterations = [PlanIteration(**it) for it in data.pop("iterations", [])]
         status = PlanStatus(data.pop("status", "drafting"))
         return cls(iterations=iterations, status=status, **data)
 

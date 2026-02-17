@@ -13,14 +13,15 @@ Usage:
         {"ticket_id": "TKT-42", "status": "done", "duration_ms": 1200},
     )
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-
 # ---------------------------------------------------------------------------
 # Schema field descriptor
 # ---------------------------------------------------------------------------
+
 
 class _Field:
     """Lightweight schema field used by the catalog for validation."""
@@ -48,6 +49,7 @@ _TYPE_MAP: Dict[str, type] = {
 # Catalog
 # ---------------------------------------------------------------------------
 
+
 class GridEventCatalog:
     """Enumerates every Grid topic with its data schema and subscriber map."""
 
@@ -65,7 +67,6 @@ class GridEventCatalog:
             _Field("task", "str"),
             _Field("priority", "str"),
         ],
-
         # Control Tower
         "controltower.trust.updated": [
             _Field("agent_id", "str"),
@@ -77,7 +78,6 @@ class GridEventCatalog:
             _Field("type", "str"),
             _Field("target_building", "str"),
         ],
-
         # Immigration
         "immigration.agent.spawned": [
             _Field("agent_id", "str"),
@@ -90,7 +90,6 @@ class GridEventCatalog:
             _Field("status", "str"),
             _Field("duration_ms", "int"),
         ],
-
         # Postal
         "postal.escalation.created": [
             _Field("escalation_id", "str"),
@@ -102,21 +101,18 @@ class GridEventCatalog:
             _Field("decision", "str"),
             _Field("responder", "str"),
         ],
-
         # Memory
         "memory.pattern.detected": [
             _Field("pattern_type", "str"),
             _Field("content", "str"),
             _Field("confidence", "float"),
         ],
-
         # Street Sweeper
         "streetsweeper.health.checked": [
             _Field("check_name", "str"),
             _Field("status", "str"),
             _Field("details", "str"),
         ],
-
         # R&D
         "rnd.experiment.started": [
             _Field("experiment_id", "str"),
@@ -128,7 +124,6 @@ class GridEventCatalog:
             _Field("result", "str"),
             _Field("confidence", "float"),
         ],
-
         # Test Track
         "testtrack.suite.started": [
             _Field("suite_id", "str"),
@@ -141,7 +136,6 @@ class GridEventCatalog:
             _Field("failed", "int"),
             _Field("duration_ms", "int"),
         ],
-
         # Repair Shop
         "repairshop.case.opened": [
             _Field("case_id", "str"),
@@ -153,21 +147,18 @@ class GridEventCatalog:
             _Field("root_cause", "str"),
             _Field("fix_applied", "str"),
         ],
-
         # Locksmith
         "locksmith.credential.rotated": [
             _Field("credential_id", "str"),
             _Field("credential_type", "str"),
             _Field("status", "str"),
         ],
-
         # Museum
         "museum.artifact.archived": [
             _Field("artifact_id", "str"),
             _Field("artifact_type", "str"),
             _Field("source_building", "str"),
         ],
-
         # Port
         "port.shipment.received": [
             _Field("shipment_id", "str"),
@@ -179,14 +170,12 @@ class GridEventCatalog:
             _Field("destination", "str"),
             _Field("item_count", "int"),
         ],
-
         # Customs
         "customs.inspection.completed": [
             _Field("inspection_id", "str"),
             _Field("item_id", "str"),
             _Field("verdict", "str"),
         ],
-
         # Embassy
         "embassy.request.sent": [
             _Field("request_id", "str"),
@@ -198,7 +187,6 @@ class GridEventCatalog:
             _Field("external_service", "str"),
             _Field("status", "str"),
         ],
-
         # Infrastructure
         "infrastructure.deployment.started": [
             _Field("deployment_id", "str"),
@@ -210,7 +198,6 @@ class GridEventCatalog:
             _Field("status", "str"),
             _Field("duration_ms", "int"),
         ],
-
         # Annex-level events
         "annex.broadcast": [
             _Field("annex", "str"),
@@ -234,7 +221,6 @@ class GridEventCatalog:
             _Field("reason", "str"),
             _Field("payload", "str"),
         ],
-
         # Proposals
         "proposal.submitted": [
             _Field("proposal_id", "str"),
@@ -254,7 +240,6 @@ class GridEventCatalog:
             _Field("reason", "str"),
             _Field("reviewed_by", "str"),
         ],
-
         # Radar remediation
         "radar.remediation.executed": [
             _Field("type", "str"),
@@ -372,9 +357,7 @@ class GridEventCatalog:
             value = data[f.name]
             expected = _TYPE_MAP.get(f.type)
             if expected is not None and not isinstance(value, expected):
-                errors.append(
-                    f"Field '{f.name}' expected {f.type}, got {type(value).__name__}"
-                )
+                errors.append(f"Field '{f.name}' expected {f.type}, got {type(value).__name__}")
 
         return (len(errors) == 0, errors)
 

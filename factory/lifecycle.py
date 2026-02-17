@@ -1,4 +1,5 @@
 """Agent lifecycle orchestrator for Paradise City."""
+
 from __future__ import annotations
 
 import json
@@ -8,9 +9,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+
 @dataclass
 class SpawnContext:
     """Complete context for agent spawn."""
+
     agent_id: str
     building: str
     ticket_id: str
@@ -29,9 +32,11 @@ class SpawnContext:
     provider: str = ""
     tier: str = "balanced"
 
+
 @dataclass
 class CompletionResult:
     """Result of agent completion."""
+
     agent_id: str
     ticket_id: str
     building: str
@@ -45,6 +50,7 @@ class CompletionResult:
     tokens_out: int = 0
     model: str = ""
     provider: str = ""
+
 
 class LifecycleOrchestrator:
     """
@@ -78,13 +84,15 @@ class LifecycleOrchestrator:
     def charter_loader(self):
         if self._charter_loader is None:
             from immigration.charter import load_charter
+
             self._charter_loader = load_charter
         return self._charter_loader
 
     @property
     def memory_context(self):
         if self._memory_context is None:
-            from infrastructure.memory_context import load_memory_context, format_memory_context
+            from infrastructure.memory_context import format_memory_context, load_memory_context
+
             self._memory_context = (load_memory_context, format_memory_context)
         return self._memory_context
 
@@ -92,6 +100,7 @@ class LifecycleOrchestrator:
     def shift_change(self):
         if self._shift_change is None:
             from infrastructure.shift_change import ShiftChange
+
             self._shift_change = ShiftChange()
         return self._shift_change
 
@@ -99,6 +108,7 @@ class LifecycleOrchestrator:
     def agent_registry(self):
         if self._agent_registry is None:
             from immigration.agent_registry import AgentRegistry
+
             self._agent_registry = AgentRegistry()
         return self._agent_registry
 
@@ -108,6 +118,7 @@ class LifecycleOrchestrator:
         if self._feedback_manager is None:
             try:
                 from controltower.feedback import Feedback
+
                 self._feedback_manager = Feedback()
             except ImportError:
                 self._feedback_manager = None
@@ -119,6 +130,7 @@ class LifecycleOrchestrator:
         if self._memory_query_builder is None:
             try:
                 from .memory_query import MemoryQueryBuilder
+
                 self._memory_query_builder = MemoryQueryBuilder()
             except ImportError:
                 self._memory_query_builder = None
@@ -130,6 +142,7 @@ class LifecycleOrchestrator:
         if self._memory_formatter is None:
             try:
                 from .memory_briefing import WorkingMemoryFormatter
+
                 self._memory_formatter = WorkingMemoryFormatter()
             except ImportError:
                 self._memory_formatter = None
@@ -141,6 +154,7 @@ class LifecycleOrchestrator:
         if self._metrics_collector is None:
             try:
                 from .memory_metrics import get_metrics_collector
+
                 self._metrics_collector = get_metrics_collector()
             except ImportError:
                 self._metrics_collector = None
@@ -228,8 +242,7 @@ class LifecycleOrchestrator:
 
                     # Store IDs for reinforcement
                     injected_memory_ids = [
-                        {"id": b.memory_id, "priority": b.priority}
-                        for b in briefs
+                        {"id": b.memory_id, "priority": b.priority} for b in briefs
                     ]
 
                     # Record metrics
@@ -239,7 +252,7 @@ class LifecycleOrchestrator:
                         critical_count = sum(1 for b in briefs if b.priority == "critical")
                         self.metrics_collector.record_injection(len(briefs), critical_count)
 
-            except Exception as e:
+            except Exception:
                 # Record failed query
                 if self.metrics_collector:
                     latency = (time.time() - start_time) * 1000
@@ -270,10 +283,14 @@ class LifecycleOrchestrator:
         priority: str,
     ) -> str:
         """Build charter-injected system prompt."""
-        responsibilities = "\n".join(f"- {r}" for r in charter.responsibilities) or "- Execute assigned tasks"
+        responsibilities = (
+            "\n".join(f"- {r}" for r in charter.responsibilities) or "- Execute assigned tasks"
+        )
         integrations = ", ".join(charter.allowed_integrations) or "None specified"
         tools = "\n".join(f"- {t}" for t in charter.allowed_tools) or "- Standard tools"
-        anti_patterns = "\n".join(f"- DO NOT: {p}" for p in charter.anti_patterns) or "- None specified"
+        anti_patterns = (
+            "\n".join(f"- DO NOT: {p}" for p in charter.anti_patterns) or "- None specified"
+        )
 
         return f"""# {charter.building.upper()} SPECIALIST AGENT
 
@@ -384,22 +401,28 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
         # Publish completion event to Grid for Trust updates
         try:
             from controltower.grid import get_grid
+
             grid = get_grid()
             if grid:
-                grid.publish_sync("factory.ticket.completed", {
-                    "ticket_id": ctx.ticket_id,
-                    "agent_id": ctx.agent_id,
-                    "building": ctx.building,
-                    "success": success,
-                    "duration_seconds": duration_seconds,
-                    "error": error,
-                }, source="factory")
+                grid.publish_sync(
+                    "factory.ticket.completed",
+                    {
+                        "ticket_id": ctx.ticket_id,
+                        "agent_id": ctx.agent_id,
+                        "building": ctx.building,
+                        "success": success,
+                        "duration_seconds": duration_seconds,
+                        "error": error,
+                    },
+                    source="factory",
+                )
         except Exception:
             pass  # Graceful degradation
 
         # Record to memory
         try:
             from memory.v2 import Memory
+
             memory = Memory()
 
             if success:
@@ -410,7 +433,7 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                         "type": "pattern",
                         "status": "success",
                         "agent_id": ctx.agent_id,
-                    }
+                    },
                 )
             else:
                 memory.add(
@@ -420,7 +443,7 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
                         "type": "pitfall",
                         "status": "error",
                         "agent_id": ctx.agent_id,
-                    }
+                    },
                 )
 
             # Reinforce memories that were injected (GitHub #2)
@@ -586,16 +609,17 @@ Execute as a skilled {charter.building} specialist. Follow your charter strictly
 
         # Track errors
         if error:
-            self._shift_data["errors"].append({
-                "ticket_id": ctx.ticket_id,
-                "error": error,
-                "timestamp": datetime.utcnow().isoformat(),
-            })
+            self._shift_data["errors"].append(
+                {
+                    "ticket_id": ctx.ticket_id,
+                    "error": error,
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+            )
 
         # Detect patterns: repeated successes/failures in same building
         building_completions = [
-            t for t in self._shift_data["completed_tickets"]
-            if t["building"] == ctx.building
+            t for t in self._shift_data["completed_tickets"] if t["building"] == ctx.building
         ]
 
         if len(building_completions) >= 3:

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
 from jail.circuit_breaker.breaker import CircuitBreaker, CircuitState
 from jail.containers.manager import ContainerConfig, ContainerState, ContainerStatus, JailManager
-from jail.containers.policies import get_policy, POLICIES
+from jail.containers.policies import get_policy
 
 
 class TestJailManager:

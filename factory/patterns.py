@@ -15,7 +15,6 @@ Usage:
 import json
 import re
 import sqlite3
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -67,9 +66,9 @@ class PatternStore:
         """Extract meaningful keywords from text."""
         # Common programming/task terms to keep
         keep_patterns = [
-            r'\b(test|build|deploy|api|auth|database|cache|queue|error|bug|fix|feature)\b',
-            r'\b(async|sync|timeout|retry|fail|success|optimize|refactor)\b',
-            r'\b(import|export|config|setup|init|create|delete|update)\b',
+            r"\b(test|build|deploy|api|auth|database|cache|queue|error|bug|fix|feature)\b",
+            r"\b(async|sync|timeout|retry|fail|success|optimize|refactor)\b",
+            r"\b(import|export|config|setup|init|create|delete|update)\b",
         ]
 
         text_lower = text.lower()
@@ -79,7 +78,7 @@ class PatternStore:
             keywords.update(re.findall(pattern, text_lower))
 
         # Also extract any PascalCase or snake_case identifiers
-        keywords.update(re.findall(r'\b[a-z]+_[a-z]+\b', text_lower))
+        keywords.update(re.findall(r"\b[a-z]+_[a-z]+\b", text_lower))
 
         return list(keywords)[:10]  # Limit to 10 keywords
 
@@ -90,45 +89,54 @@ class PatternStore:
         solution: Optional[str] = None,
         station: Optional[str] = None,
         source_ticket: Optional[str] = None,
-        context: Optional[dict] = None
+        context: Optional[dict] = None,
     ) -> int:
         """Store a new pattern or update existing."""
         keywords = self.extract_keywords(description + " " + (solution or ""))
 
         with sqlite3.connect(self.db_path) as conn:
             # Check for similar existing pattern
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT id, keywords FROM patterns
                 WHERE pattern_type = ? AND station = ?
-            """, (pattern_type, station))
+            """,
+                (pattern_type, station),
+            )
 
             for row in cursor.fetchall():
                 existing_keywords = set(json.loads(row[1]))
                 overlap = len(set(keywords) & existing_keywords)
                 if overlap >= 3:  # At least 3 keyword overlap = similar pattern
-                    conn.execute("""
+                    conn.execute(
+                        """
                         UPDATE patterns
                         SET occurrences = occurrences + 1,
                             last_seen = datetime('now')
                         WHERE id = ?
-                    """, (row[0],))
+                    """,
+                        (row[0],),
+                    )
                     return row[0]
 
             # New pattern
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 INSERT INTO patterns (
                     pattern_type, station, keywords, description,
                     solution, context, source_ticket, last_seen
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
-            """, (
-                pattern_type,
-                station,
-                json.dumps(keywords),
-                description,
-                solution,
-                json.dumps(context) if context else None,
-                source_ticket
-            ))
+            """,
+                (
+                    pattern_type,
+                    station,
+                    json.dumps(keywords),
+                    description,
+                    solution,
+                    json.dumps(context) if context else None,
+                    source_ticket,
+                ),
+            )
             return cursor.lastrowid
 
     def query_patterns(
@@ -136,7 +144,7 @@ class PatternStore:
         query: str,
         pattern_type: Optional[str] = None,
         station: Optional[str] = None,
-        limit: int = 5
+        limit: int = 5,
     ) -> list[dict]:
         """Find relevant patterns for a query."""
         keywords = self.extract_keywords(query)
@@ -174,15 +182,17 @@ class PatternStore:
                 # Score based on keyword overlap
                 score = len(set(keywords) & row_keywords)
                 if score > 0:
-                    results.append({
-                        "id": row["id"],
-                        "type": row["pattern_type"],
-                        "station": row["station"],
-                        "description": row["description"],
-                        "solution": row["solution"],
-                        "occurrences": row["occurrences"],
-                        "score": score,
-                    })
+                    results.append(
+                        {
+                            "id": row["id"],
+                            "type": row["pattern_type"],
+                            "station": row["station"],
+                            "description": row["description"],
+                            "solution": row["solution"],
+                            "occurrences": row["occurrences"],
+                            "score": score,
+                        }
+                    )
 
             # Sort by score and return top results
             results.sort(key=lambda x: (-x["score"], -x["occurrences"]))
@@ -193,14 +203,17 @@ class PatternStore:
         pattern_id: int,
         ticket_id: str,
         helpful: Optional[bool] = None,
-        feedback: Optional[str] = None
+        feedback: Optional[str] = None,
     ):
         """Record when a pattern was applied to a ticket."""
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO pattern_applications (pattern_id, ticket_id, helpful, feedback)
                 VALUES (?, ?, ?, ?)
-            """, (pattern_id, ticket_id, helpful, feedback))
+            """,
+                (pattern_id, ticket_id, helpful, feedback),
+            )
 
     def get_stats(self) -> dict:
         """Get pattern statistics."""
@@ -233,8 +246,7 @@ class PatternStore:
                 ORDER BY occurrences DESC LIMIT 5
             """)
             stats["most_recurring"] = [
-                {"description": row[0][:50], "occurrences": row[1]}
-                for row in cursor.fetchall()
+                {"description": row[0][:50], "occurrences": row[1]} for row in cursor.fetchall()
             ]
 
             # Application stats
@@ -286,7 +298,7 @@ def extract_patterns_from_plates():
                     solution=solution,
                     station=station,
                     source_ticket=ticket_id,
-                    context=context
+                    context=context,
                 )
                 extracted[pattern_type] += 1
 
@@ -329,15 +341,13 @@ if __name__ == "__main__":
         print(f"Extracted: {result['success']} success, {result['failure']} failure patterns")
 
     elif args.command == "query":
-        results = store.query_patterns(
-            args.query,
-            pattern_type=args.type,
-            station=args.station
-        )
+        results = store.query_patterns(args.query, pattern_type=args.type, station=args.station)
         if results:
             for r in results:
                 emoji = "✅" if r["type"] == "success" else "❌"
-                print(f"\n{emoji} [{r['station'] or 'any'}] (score: {r['score']}, seen: {r['occurrences']}x)")
+                print(
+                    f"\n{emoji} [{r['station'] or 'any'}] (score: {r['score']}, seen: {r['occurrences']}x)"
+                )
                 print(f"   {r['description'][:60]}")
                 if r["solution"]:
                     print(f"   → {r['solution'][:60]}")
@@ -353,7 +363,7 @@ if __name__ == "__main__":
             pattern_type=args.type,
             description=args.description,
             solution=args.solution,
-            station=args.station
+            station=args.station,
         )
         print(f"Added pattern #{pattern_id}")
 

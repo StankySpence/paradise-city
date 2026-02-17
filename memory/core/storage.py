@@ -26,8 +26,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from memory.core.entry import MemoryEntry, MemoryState
 from memory.core.config import get_config
+from memory.core.entry import MemoryEntry, MemoryState
 
 
 class Storage:
@@ -129,7 +129,9 @@ class Storage:
             # Indexes for common queries
             conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_state ON memories(state)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_due_date ON memories(due_date)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_retrievability ON memories(retrievability)")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_memories_retrievability ON memories(retrievability)"
+            )
 
             conn.commit()
 
@@ -197,9 +199,7 @@ class Storage:
             MemoryEntry or None if not found
         """
         with self._connection() as conn:
-            row = conn.execute(
-                "SELECT * FROM memories WHERE id = ?", (memory_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
 
             if row is None:
                 return None
@@ -412,9 +412,7 @@ class Storage:
                 ).fetchone()[0]
                 state_counts[state.value] = count
 
-            embedding_count = conn.execute(
-                "SELECT COUNT(*) FROM embeddings"
-            ).fetchone()[0]
+            embedding_count = conn.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0]
 
             # Database file size
             db_size = self.db_path.stat().st_size if self.db_path.exists() else 0
@@ -512,9 +510,7 @@ class Storage:
             List of (memory_id, embedding) tuples
         """
         with self._connection() as conn:
-            rows = conn.execute(
-                "SELECT memory_id, embedding FROM embeddings"
-            ).fetchall()
+            rows = conn.execute("SELECT memory_id, embedding FROM embeddings").fetchall()
 
             return [(row["memory_id"], json.loads(row["embedding"])) for row in rows]
 

@@ -156,12 +156,12 @@ def render_result(result: SwarmResult) -> str:
     lines.append(render_progress(result.agents, show_focus=False))
 
     # Add synthesis if available
-    if hasattr(result, 'synthesis') and result.synthesis:
+    if hasattr(result, "synthesis") and result.synthesis:
         lines.append("\n## Synthesis\n")
         lines.append(result.synthesis)
 
     # Add consensus if available
-    if hasattr(result, 'consensus') and result.consensus:
+    if hasattr(result, "consensus") and result.consensus:
         lines.append("\n## Consensus\n")
         for key, value in result.consensus.items():
             lines.append(f"- **{key}:** {value}")

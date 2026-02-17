@@ -20,12 +20,12 @@ USAGE:
     result2 = check_agent_loops()
 """
 
+import json
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
-import json
 
 # Import from parent for types
 try:
@@ -40,7 +40,6 @@ from ..remediation import (
     RemediationStatus,
 )
 
-
 # Configuration
 PARADISE_DIR = Path.home() / ".autonomous" / "paradise-city"
 FACTORY_DIR = Path.home() / ".autonomous" / "factory"
@@ -54,10 +53,21 @@ MIN_PROGRESS_THRESHOLD = 0.1  # Must make 10% progress per check
 # Valid buildings (v3 Annexes architecture)
 # NOTE: academy/library/lab deprecated - use port/customs/immigration/embassy/rnd
 VALID_BUILDINGS = {
-    "controltower", "factory", "testtrack", "repairshop",
-    "rnd", "museum", "locksmith", "postal",
-    "infrastructure", "streetsweeper", "memory",
-    "port", "customs", "immigration", "embassy",
+    "controltower",
+    "factory",
+    "testtrack",
+    "repairshop",
+    "rnd",
+    "museum",
+    "locksmith",
+    "postal",
+    "infrastructure",
+    "streetsweeper",
+    "memory",
+    "port",
+    "customs",
+    "immigration",
+    "embassy",
 }
 
 
@@ -96,11 +106,13 @@ def check_agent_building_assignment() -> CheckResult:
                 # Check 1: Valid building
                 if building.lower() not in VALID_BUILDINGS:
                     issues.append(f"Agent {agent_id} assigned to invalid building: {building}")
-                    details["mismatches"].append({
-                        "agent_id": agent_id,
-                        "issue": "invalid_building",
-                        "building": building,
-                    })
+                    details["mismatches"].append(
+                        {
+                            "agent_id": agent_id,
+                            "issue": "invalid_building",
+                            "building": building,
+                        }
+                    )
                     continue
 
                 # Check 2: If agent has a ticket, verify ticket matches building
@@ -111,13 +123,15 @@ def check_agent_building_assignment() -> CheckResult:
                             f"Agent {agent_id} assigned to {building} but working on "
                             f"ticket from {ticket_building}"
                         )
-                        details["mismatches"].append({
-                            "agent_id": agent_id,
-                            "issue": "building_mismatch",
-                            "assigned_building": building,
-                            "ticket_building": ticket_building,
-                            "ticket_id": ticket_id,
-                        })
+                        details["mismatches"].append(
+                            {
+                                "agent_id": agent_id,
+                                "issue": "building_mismatch",
+                                "assigned_building": building,
+                                "ticket_building": ticket_building,
+                                "ticket_id": ticket_id,
+                            }
+                        )
 
             except Exception as e:
                 issues.append(f"Error checking agent {agent_file.name}: {e}")
@@ -187,10 +201,12 @@ def check_agent_loops() -> CheckResult:
                 loop_info = _detect_operation_loop(operations)
                 if loop_info:
                     issues.append(f"Agent {agent_id} in potential loop: {loop_info['pattern']}")
-                    details["loops_detected"].append({
-                        "agent_id": agent_id,
-                        **loop_info,
-                    })
+                    details["loops_detected"].append(
+                        {
+                            "agent_id": agent_id,
+                            **loop_info,
+                        }
+                    )
 
             # Check for lack of progress
             spawned_at = agent_data.get("spawned_at")
@@ -198,16 +214,16 @@ def check_agent_loops() -> CheckResult:
             progress = metadata.get("progress", 0)
 
             if spawned_at and last_heartbeat:
-                no_progress = _check_progress_stall(
-                    spawned_at, last_heartbeat, progress
-                )
+                no_progress = _check_progress_stall(spawned_at, last_heartbeat, progress)
                 if no_progress:
                     issues.append(f"Agent {agent_id} not making progress")
-                    details["no_progress"].append({
-                        "agent_id": agent_id,
-                        "spawned_at": spawned_at,
-                        "progress": progress,
-                    })
+                    details["no_progress"].append(
+                        {
+                            "agent_id": agent_id,
+                            "spawned_at": spawned_at,
+                            "progress": progress,
+                        }
+                    )
 
         except Exception as e:
             issues.append(f"Error checking agent {agent_file.name}: {e}")
@@ -286,7 +302,7 @@ def _detect_operation_loop(operations: list) -> Optional[dict]:
         seq = tuple(op_keys[:seq_len])
         repeats = 0
         for i in range(0, len(op_keys) - seq_len + 1, seq_len):
-            if tuple(op_keys[i:i + seq_len]) == seq:
+            if tuple(op_keys[i : i + seq_len]) == seq:
                 repeats += 1
         if repeats >= 3:
             return {
@@ -352,9 +368,7 @@ def _check_ticket_churn() -> list[str]:
                     # Check if updated recently
                     updated_at = data.get("updated_at")
                     if updated_at:
-                        update_time = datetime.fromisoformat(
-                            updated_at.replace("Z", "+00:00")
-                        )
+                        update_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
                         if now - update_time < window:
                             if ticket_id not in ticket_changes:
                                 ticket_changes[ticket_id] = []
@@ -414,22 +428,26 @@ def get_remediation_plan() -> RemediationPlan:
                         correct_building = _get_ticket_building(ticket_id)
 
                     if correct_building:
-                        plan.actions.append(RemediationAction(
-                            action_type="fix_agent_building",
-                            target=agent_id,
-                            description=f"Fix agent {agent_id} building: '{building}' -> '{correct_building}'",
-                            reversible=True,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="fix_agent_building",
+                                target=agent_id,
+                                description=f"Fix agent {agent_id} building: '{building}' -> '{correct_building}'",
+                                reversible=True,
+                                destructive=False,
+                            )
+                        )
                     else:
                         # Reset to L0 trust if we can't determine correct building
-                        plan.actions.append(RemediationAction(
-                            action_type="reset_agent_trust",
-                            target=agent_id,
-                            description=f"Reset agent {agent_id} with invalid building '{building}' to L0 trust",
-                            reversible=True,
-                            destructive=False,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="reset_agent_trust",
+                                target=agent_id,
+                                description=f"Reset agent {agent_id} with invalid building '{building}' to L0 trust",
+                                reversible=True,
+                                destructive=False,
+                            )
+                        )
 
                 # Check for stalled agents (not making progress)
                 spawned_at = agent_data.get("spawned_at")
@@ -438,13 +456,15 @@ def get_remediation_plan() -> RemediationPlan:
 
                 if spawned_at and last_heartbeat:
                     if _check_progress_stall(spawned_at, last_heartbeat, progress):
-                        plan.actions.append(RemediationAction(
-                            action_type="terminate_stalled_agent",
-                            target=agent_id,
-                            description=f"Terminate stalled agent {agent_id} (no progress in >5min)",
-                            reversible=False,
-                            destructive=True,
-                        ))
+                        plan.actions.append(
+                            RemediationAction(
+                                action_type="terminate_stalled_agent",
+                                target=agent_id,
+                                description=f"Terminate stalled agent {agent_id} (no progress in >5min)",
+                                reversible=False,
+                                destructive=True,
+                            )
+                        )
 
             except Exception:
                 continue
@@ -505,27 +525,33 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                     tmp_file.write_text(json.dumps(agent_data, indent=2))
                     tmp_file.rename(agent_file)
 
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "fixed",
-                        "new_building": new_building,
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "fixed",
+                            "new_building": new_building,
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "skipped",
-                        "reason": "agent file not found",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "skipped",
+                            "reason": "agent file not found",
+                        }
+                    )
                     succeeded += 1
 
             elif action.action_type == "reset_agent_trust":
                 # Log for manual trust reset (would require trust DB access)
-                details["actions"].append({
-                    "action": action.to_dict(),
-                    "result": "logged",
-                    "note": "Trust reset requires Control Tower intervention",
-                })
+                details["actions"].append(
+                    {
+                        "action": action.to_dict(),
+                        "result": "logged",
+                        "note": "Trust reset requires Control Tower intervention",
+                    }
+                )
                 succeeded += 1
 
             elif action.action_type == "terminate_stalled_agent":
@@ -538,25 +564,31 @@ def remediate(dry_run: bool = False) -> RemediationResult:
                 agent_file = active_dir / f"{agent_id}.json"
                 if agent_file.exists():
                     agent_file.rename(stalled_dir / f"{agent_id}.json")
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "terminated",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "terminated",
+                        }
+                    )
                     succeeded += 1
                 else:
-                    details["actions"].append({
-                        "action": action.to_dict(),
-                        "result": "skipped",
-                        "reason": "agent already terminated",
-                    })
+                    details["actions"].append(
+                        {
+                            "action": action.to_dict(),
+                            "result": "skipped",
+                            "reason": "agent already terminated",
+                        }
+                    )
                     succeeded += 1
 
         except Exception as e:
-            details["actions"].append({
-                "action": action.to_dict(),
-                "result": "failed",
-                "error": str(e),
-            })
+            details["actions"].append(
+                {
+                    "action": action.to_dict(),
+                    "result": "failed",
+                    "error": str(e),
+                }
+            )
             failed += 1
 
     if failed == 0:

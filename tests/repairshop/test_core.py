@@ -6,10 +6,9 @@ Includes tests for case intake, diagnosis, fix recommendations,
 and verification workflows.
 """
 
-import json
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -47,7 +46,7 @@ class TestDiagnosticCase:
             stack_trace="Traceback (most recent call last):...",
             status=CaseStatus.INTAKE,
         )
-        
+
         assert case.id == "CASE-001"
         assert case.ticket_id == "TKT-001"
         assert case.error_type == "AssertionError"
@@ -63,7 +62,7 @@ class TestDiagnosticCase:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         assert case.matched_patterns == []
         assert case.applied_modes == []
         assert case.retry_count == 0
@@ -85,9 +84,9 @@ class TestDiagnosticCase:
             resolved_at=created_at,
             severity="high",
         )
-        
+
         data = case.to_dict()
-        
+
         assert data["id"] == "CASE-003"
         assert data["error_type"] == "ValueError"
         assert data["status"] == "resolved"
@@ -113,9 +112,9 @@ class TestDiagnosticCase:
             "retry_count": 1,
             "max_retries": 3,
         }
-        
+
         case = DiagnosticCase.from_dict(data)
-        
+
         assert case.id == "CASE-004"
         assert case.error_type == "KeyError"
         assert case.matched_patterns == ["pattern1"]
@@ -137,25 +136,25 @@ class TestDiagnosticEngine:
 
     def test_intake_case(self, engine: DiagnosticEngine):
         """Test creating a new diagnostic case."""
-        with patch.object(engine, '_save_case'):
+        with patch.object(engine, "_save_case"):
             case_id = engine.intake(
                 ticket_id="TKT-001",
                 error="AssertionError: expected 5, got 4",
                 trace="Traceback...",
             )
-            
+
             assert case_id is not None
             assert case_id.startswith("CASE-")
 
     def test_intake_with_type_parsing(self, engine: DiagnosticEngine):
         """Test that error type is parsed from error message."""
-        with patch.object(engine, '_save_case') as mock_save:
+        with patch.object(engine, "_save_case") as mock_save:
             engine.intake(
                 ticket_id="TKT-002",
                 error="TypeError: int() argument must be a string",
                 trace=None,
             )
-            
+
             # Verify case was created with correct type
             saved_case = mock_save.call_args[0][0]
             assert saved_case.error_type == "TypeError"
@@ -170,10 +169,10 @@ class TestDiagnosticEngine:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
+
+        with patch.object(engine, "_load_case", return_value=case):
             result = engine.get_case("CASE-GET-001")
-        
+
         assert result is not None
         assert result.id == "CASE-GET-001"
 
@@ -187,24 +186,28 @@ class TestDiagnosticEngine:
             stack_trace="test_file.py line 42",
             status=CaseStatus.INTAKE,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_analyze_error', return_value={
-                    "diagnosis": "Value mismatch",
-                    "fix": "Update expected value",
-                }):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(
+                    engine,
+                    "_analyze_error",
+                    return_value={
+                        "diagnosis": "Value mismatch",
+                        "fix": "Update expected value",
+                    },
+                ):
                     result = engine.diagnose("CASE-DIAG-001")
-        
+
         assert result is not None
         assert result.status == CaseStatus.FIX_READY
         assert result.diagnosis is not None
 
     def test_diagnose_nonexistent_case(self, engine: DiagnosticEngine):
         """Test diagnosing a non-existent case."""
-        with patch.object(engine, '_load_case', return_value=None):
+        with patch.object(engine, "_load_case", return_value=None):
             result = engine.diagnose("CASE-NONEXISTENT")
-        
+
         assert result is None
 
     def test_apply_fix(self, engine: DiagnosticEngine):
@@ -218,12 +221,12 @@ class TestDiagnosticEngine:
             status=CaseStatus.FIX_READY,
             fix_recommendation="Apply this fix",
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_apply_fix_recommendation', return_value=True):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(engine, "_apply_fix_recommendation", return_value=True):
                     result = engine.apply_fix("CASE-FIX-001")
-        
+
         assert result is True
 
     def test_verify_fix_success(self, engine: DiagnosticEngine):
@@ -236,12 +239,12 @@ class TestDiagnosticEngine:
             stack_trace=None,
             status=CaseStatus.VERIFYING,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_run_verification', return_value=(True, "Tests pass")):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(engine, "_run_verification", return_value=(True, "Tests pass")):
                     result = engine.verify("CASE-VERIFY-001", success=True)
-        
+
         assert result is not None
         assert result.status == CaseStatus.RESOLVED
         assert result.resolved_at is not None
@@ -258,11 +261,11 @@ class TestDiagnosticEngine:
             retry_count=0,
             max_retries=2,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
                 result = engine.verify("CASE-VERIFY-002", success=False)
-        
+
         assert result is not None
         assert result.retry_count == 1
 
@@ -276,12 +279,12 @@ class TestDiagnosticEngine:
             stack_trace=None,
             status=CaseStatus.DIAGNOSING,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_notify_control_tower') as mock_notify:
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(engine, "_notify_control_tower") as mock_notify:
                     result = engine.escalate("CASE-ESCALATE-001", "Too complex for automated fix")
-        
+
         assert result is not None
         assert result.status == CaseStatus.ESCALATED
         assert result.escalation_reason == "Too complex for automated fix"
@@ -290,28 +293,72 @@ class TestDiagnosticEngine:
     def test_list_active_cases(self, engine: DiagnosticEngine):
         """Test listing active (non-resolved) cases."""
         cases = [
-            DiagnosticCase(id="CASE-1", ticket_id="TKT-1", error_type="Error", error_message="A", stack_trace=None, status=CaseStatus.INTAKE),
-            DiagnosticCase(id="CASE-2", ticket_id="TKT-2", error_type="Error", error_message="B", stack_trace=None, status=CaseStatus.RESOLVED),
-            DiagnosticCase(id="CASE-3", ticket_id="TKT-3", error_type="Error", error_message="C", stack_trace=None, status=CaseStatus.DIAGNOSING),
+            DiagnosticCase(
+                id="CASE-1",
+                ticket_id="TKT-1",
+                error_type="Error",
+                error_message="A",
+                stack_trace=None,
+                status=CaseStatus.INTAKE,
+            ),
+            DiagnosticCase(
+                id="CASE-2",
+                ticket_id="TKT-2",
+                error_type="Error",
+                error_message="B",
+                stack_trace=None,
+                status=CaseStatus.RESOLVED,
+            ),
+            DiagnosticCase(
+                id="CASE-3",
+                ticket_id="TKT-3",
+                error_type="Error",
+                error_message="C",
+                stack_trace=None,
+                status=CaseStatus.DIAGNOSING,
+            ),
         ]
-        
-        with patch.object(engine, '_load_all_cases', return_value=cases):
+
+        with patch.object(engine, "_load_all_cases", return_value=cases):
             active = engine.list_active()
-        
+
         assert len(active) == 2
         assert all(c.status != CaseStatus.RESOLVED for c in active)
 
     def test_get_metrics(self, engine: DiagnosticEngine):
         """Test getting diagnostic metrics."""
         cases = [
-            DiagnosticCase(id="CASE-1", ticket_id="TKT-1", error_type="Error", error_message="A", stack_trace=None, status=CaseStatus.RESOLVED, created_at=datetime.now() - timedelta(hours=1)),
-            DiagnosticCase(id="CASE-2", ticket_id="TKT-2", error_type="Error", error_message="B", stack_trace=None, status=CaseStatus.RESOLVED, created_at=datetime.now() - timedelta(hours=2)),
-            DiagnosticCase(id="CASE-3", ticket_id="TKT-3", error_type="Error", error_message="C", stack_trace=None, status=CaseStatus.INTAKE),
+            DiagnosticCase(
+                id="CASE-1",
+                ticket_id="TKT-1",
+                error_type="Error",
+                error_message="A",
+                stack_trace=None,
+                status=CaseStatus.RESOLVED,
+                created_at=datetime.now() - timedelta(hours=1),
+            ),
+            DiagnosticCase(
+                id="CASE-2",
+                ticket_id="TKT-2",
+                error_type="Error",
+                error_message="B",
+                stack_trace=None,
+                status=CaseStatus.RESOLVED,
+                created_at=datetime.now() - timedelta(hours=2),
+            ),
+            DiagnosticCase(
+                id="CASE-3",
+                ticket_id="TKT-3",
+                error_type="Error",
+                error_message="C",
+                stack_trace=None,
+                status=CaseStatus.INTAKE,
+            ),
         ]
-        
-        with patch.object(engine, '_load_all_cases', return_value=cases):
+
+        with patch.object(engine, "_load_all_cases", return_value=cases):
             metrics = engine.get_metrics()
-        
+
         assert metrics["total_cases"] == 3
         assert metrics["resolved"] == 2
         assert metrics["active"] == 1
@@ -335,9 +382,9 @@ class TestPatternMatching:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         patterns = engine._match_patterns(case)
-        
+
         # Should match assertion error pattern
         assert len(patterns) > 0
 
@@ -351,9 +398,9 @@ class TestPatternMatching:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         patterns = engine._match_patterns(case)
-        
+
         # Should match type error pattern
         assert len(patterns) > 0
 
@@ -367,9 +414,9 @@ class TestPatternMatching:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         patterns = engine._match_patterns(case)
-        
+
         # Should match key error pattern
         assert len(patterns) > 0
 
@@ -383,9 +430,9 @@ class TestPatternMatching:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
+
         patterns = engine._match_patterns(case)
-        
+
         # Should match import error pattern
         assert len(patterns) > 0
 
@@ -404,9 +451,9 @@ class TestFixRecommendations:
             "error_type": "AssertionError",
             "context": {"expected": "5", "actual": "4"},
         }
-        
+
         recommendation = engine._generate_recommendation(analysis)
-        
+
         assert recommendation is not None
         assert len(recommendation) > 0
 
@@ -416,9 +463,9 @@ class TestFixRecommendations:
             "error_type": "TypeError",
             "context": {"function": "int()", "wrong_type": "list"},
         }
-        
+
         recommendation = engine._generate_recommendation(analysis)
-        
+
         assert recommendation is not None
 
     def test_recommendation_for_key_error(self, engine: DiagnosticEngine):
@@ -427,9 +474,9 @@ class TestFixRecommendations:
             "error_type": "KeyError",
             "context": {"missing_key": "some_key"},
         }
-        
+
         recommendation = engine._generate_recommendation(analysis)
-        
+
         assert recommendation is not None
 
 
@@ -444,15 +491,15 @@ class TestDiagnosticWorkflows:
     def test_full_diagnostic_workflow(self, engine: DiagnosticEngine):
         """Test complete diagnostic workflow from intake to resolution."""
         # 1. Intake
-        with patch.object(engine, '_save_case'):
+        with patch.object(engine, "_save_case"):
             case_id = engine.intake(
                 ticket_id="TKT-WORKFLOW-001",
                 error="AssertionError: expected True, got False",
                 trace="test.py line 10",
             )
-        
+
         assert case_id.startswith("CASE-")
-        
+
         # 2. Diagnose
         case = DiagnosticCase(
             id=case_id,
@@ -462,25 +509,29 @@ class TestDiagnosticWorkflows:
             stack_trace="test.py line 10",
             status=CaseStatus.INTAKE,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_analyze_error', return_value={
-                    "diagnosis": "Test assertion failed",
-                    "fix": "Update test expectation",
-                }):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(
+                    engine,
+                    "_analyze_error",
+                    return_value={
+                        "diagnosis": "Test assertion failed",
+                        "fix": "Update test expectation",
+                    },
+                ):
                     diagnosed = engine.diagnose(case_id)
-        
+
         assert diagnosed.status == CaseStatus.FIX_READY
-        
+
         # 3. Apply fix
-        with patch.object(engine, '_load_case', return_value=diagnosed):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_apply_fix_recommendation', return_value=True):
+        with patch.object(engine, "_load_case", return_value=diagnosed):
+            with patch.object(engine, "_save_case"):
+                with patch.object(engine, "_apply_fix_recommendation", return_value=True):
                     fix_applied = engine.apply_fix(case_id)
-        
+
         assert fix_applied is True
-        
+
         # 4. Verify
         verifying_case = DiagnosticCase(
             id=case_id,
@@ -490,12 +541,14 @@ class TestDiagnosticWorkflows:
             stack_trace="test.py line 10",
             status=CaseStatus.VERIFYING,
         )
-        
-        with patch.object(engine, '_load_case', return_value=verifying_case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_run_verification', return_value=(True, "All tests pass")):
+
+        with patch.object(engine, "_load_case", return_value=verifying_case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(
+                    engine, "_run_verification", return_value=(True, "All tests pass")
+                ):
                     resolved = engine.verify(case_id, success=True)
-        
+
         assert resolved.status == CaseStatus.RESOLVED
 
     def test_retry_workflow(self, engine: DiagnosticEngine):
@@ -510,12 +563,12 @@ class TestDiagnosticWorkflows:
             retry_count=0,
             max_retries=2,
         )
-        
+
         # First retry
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
                 result = engine.verify("CASE-RETRY-001", success=False)
-        
+
         assert result.retry_count == 1
         assert result.status == CaseStatus.FIX_READY  # Back to fix ready for retry
 
@@ -529,15 +582,15 @@ class TestDiagnosticWorkflows:
             stack_trace=None,
             status=CaseStatus.DIAGNOSING,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
-                with patch.object(engine, '_notify_control_tower'):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
+                with patch.object(engine, "_notify_control_tower"):
                     escalated = engine.escalate(
                         "CASE-ESCALATE-WF-001",
                         "Requires domain expertise",
                     )
-        
+
         assert escalated.status == CaseStatus.ESCALATED
         assert escalated.escalation_reason == "Requires domain expertise"
 
@@ -553,7 +606,7 @@ class TestDiagnosticModes:
     def test_get_available_modes(self, engine: DiagnosticEngine):
         """Test getting available diagnostic modes."""
         modes = engine.get_available_modes()
-        
+
         assert isinstance(modes, list)
         assert len(modes) > 0
 
@@ -567,11 +620,11 @@ class TestDiagnosticModes:
             stack_trace=None,
             status=CaseStatus.INTAKE,
         )
-        
-        with patch.object(engine, '_load_case', return_value=case):
-            with patch.object(engine, '_save_case'):
+
+        with patch.object(engine, "_load_case", return_value=case):
+            with patch.object(engine, "_save_case"):
                 result = engine.apply_mode("CASE-MODE-001", "verbose")
-        
+
         assert result is not None
         assert "verbose" in result.applied_modes
 
@@ -586,9 +639,9 @@ class TestNotifications:
 
     def test_notify_factory_on_resolution(self, engine: DiagnosticEngine):
         """Test notification to Factory on case resolution."""
-        with patch.object(engine, '_publish_grid_event') as mock_publish:
+        with patch.object(engine, "_publish_grid_event") as mock_publish:
             engine._notify_factory("TKT-001", "CASE-001", CaseStatus.RESOLVED)
-            
+
             mock_publish.assert_called_once()
             call_args = mock_publish.call_args
             assert "resolved" in str(call_args).lower()
@@ -604,10 +657,10 @@ class TestNotifications:
             status=CaseStatus.INTAKE,
             severity="critical",
         )
-        
-        with patch.object(engine, '_notify_slack') as mock_slack:
+
+        with patch.object(engine, "_notify_slack") as mock_slack:
             engine._maybe_notify_slack(case)
-            
+
             # Critical errors should trigger Slack notification
             mock_slack.assert_called_once()
 
@@ -622,9 +675,9 @@ class TestNotifications:
             status=CaseStatus.INTAKE,
             severity="low",
         )
-        
-        with patch.object(engine, '_notify_slack') as mock_slack:
+
+        with patch.object(engine, "_notify_slack") as mock_slack:
             engine._maybe_notify_slack(case)
-            
+
             # Low severity should not trigger Slack
             mock_slack.assert_not_called()
