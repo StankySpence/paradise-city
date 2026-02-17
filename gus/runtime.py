@@ -395,58 +395,298 @@ class GusRuntime:
             return {"success": False, "error": str(e)}
     
     async def _act_factory(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Factory."""
-        print("   🏭 Factory executing...")
-        # TODO: Implement Factory integration
-        return {"success": True, "building": "factory", "result": "executed"}
+        """Execute through Factory - create and execute ticket."""
+        print("   🏭 Factory creating ticket...")
+        try:
+            # Import Factory orchestrator
+            from factory.orchestrator import Orchestrator, Ticket, Priority
+            
+            orch = Orchestrator()
+            
+            # Create ticket from event
+            ticket_data = {
+                "description": event.get("data", {}).get("text", "Unknown task"),
+                "complexity": situation.get("complexity", 5),
+                "priority": Priority.HIGH if situation.get("urgency", 5) > 7 else Priority.NORMAL,
+            }
+            
+            ticket = orch.create_ticket(**ticket_data)
+            print(f"      Ticket {ticket.id} created")
+            
+            # Execute ticket
+            result = orch.execute_ticket(ticket.id)
+            
+            return {
+                "success": result.success,
+                "building": "factory",
+                "ticket_id": ticket.id,
+                "result": result.output if result.success else result.error,
+            }
+        except Exception as e:
+            print(f"      Factory error: {e}")
+            return {"success": False, "building": "factory", "error": str(e)}
     
     async def _act_library(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Library."""
+        """Execute through Library - research query."""
         print("   📚 Library researching...")
-        # TODO: Implement Library integration
-        return {"success": True, "building": "library", "result": "researched"}
+        try:
+            from library.research import ResearchEngine, ResearchQuery
+            
+            engine = ResearchEngine()
+            
+            # Extract query from event
+            query_text = event.get("data", {}).get("text", "")
+            # Remove common prefixes
+            for prefix in ["research", "find", "lookup", "search"]:
+                if query_text.lower().startswith(prefix):
+                    query_text = query_text[len(prefix):].strip()
+                    break
+            
+            query = ResearchQuery(query=query_text, max_results=5)
+            
+            print(f"      Query: {query_text[:50]}...")
+            result = await engine.research(query)
+            
+            # Store in working memory
+            self.context.working_memory[f"research_{datetime.now().timestamp()}"] = {
+                "query": query_text,
+                "results": len(result.results),
+            }
+            
+            return {
+                "success": True,
+                "building": "library",
+                "results_count": len(result.results),
+                "citations": [c.source for c in result.citations[:3]],
+            }
+        except Exception as e:
+            print(f"      Library error: {e}")
+            return {"success": False, "building": "library", "error": str(e)}
     
     async def _act_museum(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Museum."""
+        """Execute through Museum - visualize/map."""
         print("   🗺️ Museum visualizing...")
-        # TODO: Implement Museum integration
-        return {"success": True, "building": "museum", "result": "visualized"}
+        try:
+            from museum.guide import MuseumGuide
+            from museum.cartographers import get_cartographer
+            
+            guide = MuseumGuide()
+            
+            # Determine what to visualize
+            text = event.get("data", {}).get("text", "")
+            
+            # Find relevant maps
+            maps = guide.find_maps(query=text, limit=3)
+            
+            if maps:
+                print(f"      Found {len(maps)} relevant maps")
+                return {
+                    "success": True,
+                    "building": "museum",
+                    "maps_found": len(maps),
+                    "map_names": [m.name for m in maps],
+                }
+            else:
+                return {
+                    "success": True,
+                    "building": "museum",
+                    "message": "No relevant maps found",
+                }
+        except Exception as e:
+            print(f"      Museum error: {e}")
+            return {"success": False, "building": "museum", "error": str(e)}
     
     async def _act_test_track(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Test Track."""
+        """Execute through Test Track - run tests."""
         print("   🧪 Test Track verifying...")
-        # TODO: Implement Test Track integration
-        return {"success": True, "building": "test_track", "result": "tested"}
+        try:
+            from testtrack.core import TestRunner
+            
+            runner = TestRunner()
+            
+            # Run tests based on event
+            text = event.get("data", {}).get("text", "")
+            
+            # Auto-detect test targets
+            if ".py" in text or "test" in text.lower():
+                print("      Running Python tests...")
+                result = runner.run_tests(pattern="test_*.py")
+            else:
+                result = runner.run_all()
+            
+            return {
+                "success": result.passed,
+                "building": "test_track",
+                "tests_run": result.tests_run,
+                "passed": result.passed_count,
+                "failed": result.failed_count,
+            }
+        except Exception as e:
+            print(f"      Test Track error: {e}")
+            return {"success": False, "building": "test_track", "error": str(e)}
     
     async def _act_repair_shop(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Repair Shop."""
+        """Execute through Repair Shop - debug/fix."""
         print("   🔧 Repair Shop fixing...")
-        # TODO: Implement Repair Shop integration
-        return {"success": True, "building": "repair_shop", "result": "repaired"}
+        try:
+            from repairshop.core import RepairShop, DebugSession
+            
+            shop = RepairShop()
+            
+            # Create debug session
+            text = event.get("data", {}).get("text", "")
+            session = shop.create_session(
+                description=text,
+                error_context=event.get("data", {}),
+            )
+            
+            print(f"      Debug session {session.id} created")
+            
+            # Run diagnostics
+            diagnosis = shop.diagnose(session.id)
+            
+            return {
+                "success": True,
+                "building": "repair_shop",
+                "session_id": session.id,
+                "diagnosis": diagnosis.summary,
+                "suggested_fixes": diagnosis.fixes,
+            }
+        except Exception as e:
+            print(f"      Repair Shop error: {e}")
+            return {"success": False, "building": "repair_shop", "error": str(e)}
     
     async def _act_immigration(self, building, event: dict, situation: dict) -> dict:
         """Execute through Immigration (swarm)."""
         print("   🐝 Immigration spawning swarm...")
-        # TODO: Implement Immigration swarm
-        return {"success": True, "building": "immigration", "result": "swarmed"}
+        try:
+            from immigration.swarm_engine import SwarmEngine, TaskDecomposer
+            from immigration.spawn_interface import SpawnInterface
+            
+            # Decompose task into sub-tasks
+            text = event.get("data", {}).get("text", "")
+            decomposer = TaskDecomposer()
+            subtasks = decomposer.decompose(text, max_subtasks=5)
+            
+            print(f"      Decomposed into {len(subtasks)} subtasks")
+            
+            # Spawn swarm
+            swarm = SwarmEngine()
+            swarm_id = swarm.spawn(subtasks)
+            
+            print(f"      Swarm {swarm_id} active")
+            
+            # Wait for completion (with timeout)
+            results = await swarm.wait_for_completion(swarm_id, timeout=300)
+            
+            return {
+                "success": True,
+                "building": "immigration",
+                "swarm_id": swarm_id,
+                "subtasks": len(subtasks),
+                "completed": sum(1 for r in results if r.success),
+                "failed": sum(1 for r in results if not r.success),
+            }
+        except Exception as e:
+            print(f"      Immigration error: {e}")
+            return {"success": False, "building": "immigration", "error": str(e)}
     
     async def _act_control_tower(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Control Tower."""
+        """Execute through Control Tower - planning/directives."""
         print("   🗼 Control Tower planning...")
-        # TODO: Implement Control Tower planning
-        return {"success": True, "building": "control_tower", "result": "planned"}
+        try:
+            from controltower.directives import DirectiveIssuer
+            
+            issuer = DirectiveIssuer()
+            
+            # Create strategic directive
+            text = event.get("data", {}).get("text", "")
+            
+            directive = issuer.issue(
+                text=text,
+                priority="high" if situation.get("urgency", 5) > 7 else "normal",
+                source="gus_runtime",
+                complexity=situation.get("complexity", 5),
+            )
+            
+            print(f"      Directive {directive.id} issued")
+            
+            # Get plan
+            plan = issuer.create_plan(directive.id)
+            
+            return {
+                "success": True,
+                "building": "control_tower",
+                "directive_id": directive.id,
+                "plan_steps": len(plan.steps) if plan else 0,
+                "estimated_duration": plan.estimated_duration if plan else None,
+            }
+        except Exception as e:
+            print(f"      Control Tower error: {e}")
+            return {"success": False, "building": "control_tower", "error": str(e)}
     
     async def _act_port(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Port (quick LLM)."""
+        """Execute through Port (quick LLM query)."""
         print("   ⚓ Port querying...")
-        # TODO: Implement Port query
-        return {"success": True, "building": "port", "result": "queried"}
+        try:
+            # Port was replaced by Customs in v4
+            from customs import TierRouter
+            
+            router = TierRouter()
+            
+            # Quick query for simple questions
+            text = event.get("data", {}).get("text", "")
+            
+            # Route to appropriate tier (fast/cheap for simple questions)
+            response = await router.route(
+                prompt=text,
+                tier="fast",  # Use fastest/cheapest model
+                max_tokens=500,
+            )
+            
+            return {
+                "success": True,
+                "building": "port",
+                "model_used": response.model,
+                "response_preview": response.content[:100] + "..." if len(response.content) > 100 else response.content,
+            }
+        except Exception as e:
+            print(f"      Port error: {e}")
+            return {"success": False, "building": "port", "error": str(e)}
     
     async def _act_notifications(self, building, event: dict, situation: dict) -> dict:
-        """Execute through Notifications."""
+        """Execute through Notifications - send alerts."""
         print("   🔔 Notifications sending...")
-        # TODO: Implement Notifications
-        return {"success": True, "building": "notifications", "result": "notified"}
+        try:
+            from notifications.center import NotificationCenter, AlertSeverity
+            
+            center = NotificationCenter()
+            
+            # Send notification
+            data = event.get("data", {})
+            
+            severity = AlertSeverity.INFO
+            if "error" in str(data).lower() or "failed" in str(data).lower():
+                severity = AlertSeverity.ERROR
+            elif "warning" in str(data).lower():
+                severity = AlertSeverity.WARNING
+            
+            result = center.send_alert(
+                title=data.get("title", "Gus Runtime Notification"),
+                message=data.get("text", str(data)),
+                severity=severity,
+                building="gus_runtime",
+            )
+            
+            return {
+                "success": result.delivered,
+                "building": "notifications",
+                "channels": result.channels_used,
+                "recipients": result.recipient_count,
+            }
+        except Exception as e:
+            print(f"      Notifications error: {e}")
+            return {"success": False, "building": "notifications", "error": str(e)}
     
     async def _act_default(self, building, event: dict, situation: dict) -> dict:
         """Default action."""
