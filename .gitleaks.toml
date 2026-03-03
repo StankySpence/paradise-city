@@ -1,0 +1,8 @@
+title = "gitleaks config"
+
+[allowlist]
+  description = "allow common test patterns"
+  paths = [
+    '''(.*?)(jpg|gif|doc|pdf|bin|svg|socket)$''',
+    '''\.gitleaks\.toml$''',
+  ]
