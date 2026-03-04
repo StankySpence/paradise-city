@@ -441,7 +441,6 @@ check_port() {
 }
 
 check_port 11434 "Ollama"
-check_port 8100 "Suggestions API"
 check_port 8080 "Control Tower API"
 
 echo ""

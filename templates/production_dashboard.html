@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paradise City - Production Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(90deg, #1a1a2e 0%, #16213e 100%);
+            padding: 20px 30px;
+            border-bottom: 1px solid #2a2a3e;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .header .subtitle {
+            font-size: 14px;
+            color: #888;
+            margin-top: 4px;
+        }
+        
+        .metrics-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            padding: 20px 30px;
+            background: #0f0f15;
+            border-bottom: 1px solid #1a1a2e;
+        }
+        
+        .metric {
+            background: #1a1a2e;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #2a2a3e;
+        }
+        
+        .metric-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .metric-value {
+            font-size: 28px;
+            font-weight: 600;
+            color: #fff;
+            margin-top: 4px;
+        }
+        
+        .buildings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            padding: 30px;
+        }
+        
+        .building-card {
+            background: #1a1a2e;
+            border-radius: 12px;
+            border: 1px solid #2a2a3e;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        
+        .building-card:hover {
+            border-color: #3a3a5e;
+        }
+        
+        .building-header {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid #2a2a3e;
+        }
+        
+        .building-icon {
+            font-size: 32px;
+            margin-right: 15px;
+        }
+        
+        .building-info h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .building-info p {
+            font-size: 13px;
+            color: #888;
+            margin-top: 2px;
+        }
+        
+        .building-status {
+            margin-left: auto;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+        
+        .status-online {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+        }
+        
+        .status-idle {
+            background: rgba(234, 179, 8, 0.2);
+            color: #eab308;
+        }
+        
+        .status-offline {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        
+        .building-health {
+            width: 100%;
+            height: 4px;
+            background: #2a2a3e;
+            margin-top: 15px;
+        }
+        
+        .building-health-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #22c55e, #3b82f6);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+        
+        .building-metrics {
+            padding: 20px;
+        }
+        
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #2a2a3e;
+        }
+        
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+        
+        .metric-name {
+            font-size: 13px;
+            color: #888;
+        }
+        
+        .metric-val {
+            font-size: 13px;
+            color: #fff;
+            font-weight: 500;
+        }
+        
+        .activity-log {
+            padding: 15px 20px;
+            background: #0f0f15;
+            border-top: 1px solid #2a2a3e;
+        }
+        
+        .activity-log h4 {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        
+        .activity-item {
+            display: flex;
+            font-size: 13px;
+            padding: 4px 0;
+        }
+        
+        .activity-time {
+            color: #666;
+            min-width: 50px;
+        }
+        
+        .activity-event {
+            color: #aaa;
+            margin-left: 10px;
+        }
+        
+        .data-source {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 12px;
+        }
+        
+        .refresh-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #1a1a2e;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #2a2a3e;
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏙️ Paradise City</h1>
+        <div class="subtitle">Production Dashboard • Real Data Sources</div>
+    </div>
+    
+    <div class="metrics-bar">
+        <div class="metric">
+            <div class="metric-label">Active Buildings</div>
+            <div class="metric-value" id="active-buildings">-</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Avg Health</div>
+            <div class="metric-value" id="avg-health">-</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Active Tickets</div>
+            <div class="metric-value" id="active-tickets">-</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Directives</div>
+            <div class="metric-value" id="directives">-</div>
+        </div>
+    </div>
+    
+    <div class="buildings-grid" id="buildings-grid">
+        {% for building_id, building in buildings.items() %}
+        <div class="building-card">
+            <div class="building-header">
+                <div class="building-icon">{{ building.icon }}</div>
+                <div class="building-info">
+                    <h3>{{ building.name }}</h3>
+                    <p>{{ building.description }}</p>
+                </div>
+                <div class="building-status status-{{ building.status }}">
+                    {{ building.status }}
+                </div>
+            </div>
+            <div class="building-health">
+                <div class="building-health-bar" style="width: {{ building.health }}%"></div>
+            </div>
+            <div class="building-metrics">
+                {% for key, value in building.metrics.items() %}
+                <div class="metric-row">
+                    <span class="metric-name">{{ key.replace('_', ' ').title() }}</span>
+                    <span class="metric-val">{{ value }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="activity-log">
+                <h4>Recent Activity</h4>
+                {% for activity in building.recent_activity %}
+                <div class="activity-item">
+                    <span class="activity-time">{{ activity.time }}</span>
+                    <span class="activity-event">{{ activity.event }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div class="data-source">
+        Data sourced from: paradise_city.db • Building status API • Real-time queries
+    </div>
+    
+    <div class="refresh-indicator">
+        Last updated: {{ now }}
+    </div>
+    
+    <script>
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            location.reload();
+        }, 30000);
+        
+        // Fetch aggregate metrics
+        fetch('/api/metrics')
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('active-buildings').textContent = data.active_buildings + '/' + data.total_buildings;
+                document.getElementById('avg-health').textContent = data.average_health + '%';
+                document.getElementById('active-tickets').textContent = data.active_tickets;
+                document.getElementById('directives').textContent = data.pending_directives;
+            })
+            .catch(e => console.error('Failed to load metrics:', e));
+    </script>
+</body>
+</html>

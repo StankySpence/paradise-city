@@ -165,7 +165,7 @@ class TestDirectiveIssuer:
 
     def test_issuer_database_setup(self, issuer: DirectiveIssuer):
         """Test database initialization."""
-        issuer._ensure_db()
+        issuer._init_db()
 
         assert issuer.db_path.exists()
 

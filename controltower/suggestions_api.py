@@ -1,3 +1,7 @@
+# ARCHIVED: OpenClaw integration separated 2026-02-20.
+# This API accepted HMAC-signed suggestions from the OpenClaw Mayor container.
+# Kept for reference. Not started or imported by any active code path.
+
 """
 Suggestions API - Receives suggestions from OpenClaw, validates, and executes.
 

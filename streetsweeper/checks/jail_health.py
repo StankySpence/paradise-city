@@ -1,14 +1,16 @@
 """
 Street Sweeper Check: Jail Health
 
-Verifies the Jail building is functioning correctly:
-- Docker container running
-- Network policy applied
-- Circuit breaker status
-- Suggestions API responsive
+Verifies jail containers are functioning if configured.
+Returns a passing result when no jail containers are configured.
+
+History:
+- Originally checked OpenClaw Mayor container + Suggestions API
+- OpenClaw separated as independent research agent (2026-02-20)
+- Now gracefully passes when no jail containers exist
 
 Remediation:
-- Restarts stale jail containers
+- Restarts stale jail containers (if any configured)
 - Clears orphaned processes
 """
 
@@ -16,8 +18,6 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
-
-import httpx
 
 try:
     from ..sweeper import CheckResult as SweeperCheckResult
@@ -34,13 +34,12 @@ from ..remediation import (
     RemediationStatus,
 )
 
-# Shared client configuration for batched health checks
-HTTP_TIMEOUT = httpx.Timeout(connect=3.0, read=5.0, write=3.0, pool=3.0)
-SUGGESTIONS_API_BASE = "http://localhost:8100"
-
 
 # Remediation properties
 CAN_REMEDIATE = True
+
+# Jail containers to monitor (empty after OpenClaw separation)
+JAIL_CONTAINERS: list[str] = []
 
 
 @dataclass
@@ -57,110 +56,62 @@ def check_jail_health() -> list[CheckResult]:
     """
     Run all Jail health checks.
 
-    Uses a single httpx client for all API calls to reduce connection overhead.
+    Returns passing results when no jail containers are configured.
     """
     results = []
 
-    # Check Docker container
-    try:
-        result = subprocess.run(
-            ["docker", "inspect", "openclaw-mayor", "--format", "{{.State.Status}}"],
-            capture_output=True,
-            text=True,
-        )
-        container_status = result.stdout.strip()
-
-        if container_status == "running":
-            results.append(
-                CheckResult(
-                    name="jail.container", status="pass", message="OpenClaw container running"
-                )
-            )
-        elif container_status:
-            results.append(
-                CheckResult(
-                    name="jail.container",
-                    status="warn",
-                    message=f"Container status: {container_status}",
-                )
-            )
-        else:
-            results.append(
-                CheckResult(name="jail.container", status="fail", message="Container not found")
-            )
-    except Exception as e:
+    if not JAIL_CONTAINERS:
         results.append(
-            CheckResult(name="jail.container", status="fail", message=f"Docker check failed: {e}")
+            CheckResult(
+                name="jail.container",
+                status="pass",
+                message="No jail containers configured",
+            )
         )
+        return results
 
-    # Use single httpx client for all API calls (connection pooling)
-    with httpx.Client(timeout=HTTP_TIMEOUT) as client:
-        # Check Suggestions API health
+    # Check each configured container
+    for container_name in JAIL_CONTAINERS:
         try:
-            response = client.get(f"{SUGGESTIONS_API_BASE}/health")
-            if response.status_code == 200:
+            result = subprocess.run(
+                ["docker", "inspect", container_name, "--format", "{{.State.Status}}"],
+                capture_output=True,
+                text=True,
+            )
+            container_status = result.stdout.strip()
+
+            if container_status == "running":
                 results.append(
                     CheckResult(
-                        name="jail.suggestions_api",
+                        name=f"jail.container.{container_name}",
                         status="pass",
-                        message="Suggestions API healthy",
+                        message=f"{container_name} running",
+                    )
+                )
+            elif container_status:
+                results.append(
+                    CheckResult(
+                        name=f"jail.container.{container_name}",
+                        status="warn",
+                        message=f"{container_name} status: {container_status}",
                     )
                 )
             else:
                 results.append(
                     CheckResult(
-                        name="jail.suggestions_api",
-                        status="warn",
-                        message=f"API returned {response.status_code}",
+                        name=f"jail.container.{container_name}",
+                        status="fail",
+                        message=f"{container_name} not found",
                     )
                 )
         except Exception as e:
             results.append(
                 CheckResult(
-                    name="jail.suggestions_api", status="fail", message=f"API unreachable: {e}"
+                    name=f"jail.container.{container_name}",
+                    status="fail",
+                    message=f"Docker check failed for {container_name}: {e}",
                 )
             )
-
-        # Check trust level (reuses same connection)
-        try:
-            response = client.get(f"{SUGGESTIONS_API_BASE}/trust")
-            if response.status_code == 200:
-                trust = response.json()
-                level = trust.get("trust_level", 0)  # noqa: F841
-                label = trust.get("trust_label", "unknown")
-                acceptance = trust.get("acceptance_rate", 0)
-
-                if acceptance >= 0.95:
-                    status = "pass"
-                elif acceptance >= 0.80:
-                    status = "warn"
-                else:
-                    status = "fail"
-
-                results.append(
-                    CheckResult(
-                        name="jail.trust",
-                        status=status,
-                        message=f"Trust: {label} ({acceptance:.1%} acceptance)",
-                        details=trust,
-                    )
-                )
-        except Exception:
-            pass  # Trust check is optional
-
-    # Check quarantine status (file-based, no HTTP needed)
-    quarantine_file = Path.home() / ".autonomous" / "jail" / "quarantine" / "openclaw-mayor"
-    if quarantine_file.exists():
-        reason = quarantine_file.read_text().strip().split("\n")[0]
-        results.append(
-            CheckResult(
-                name="jail.quarantine", status="warn", message=f"Mayor QUARANTINED: {reason}"
-            )
-        )
-    else:
-        results.append(
-            CheckResult(name="jail.quarantine", status="pass", message="No quarantine active")
-        )
 
     return results
 
@@ -178,76 +129,40 @@ def get_remediation_plan() -> RemediationPlan:
         estimated_impact="medium",
     )
 
-    # Check container status
-    try:
-        result = subprocess.run(
-            ["docker", "inspect", "openclaw-mayor", "--format", "{{.State.Status}}"],
-            capture_output=True,
-            text=True,
-        )
-        container_status = result.stdout.strip()
+    if not JAIL_CONTAINERS:
+        return plan
 
-        if container_status and container_status != "running":
-            plan.actions.append(
-                RemediationAction(
-                    action_type="restart_jail_container",
-                    target="openclaw-mayor",
-                    description=f"Restart jail container (current status: {container_status})",
-                    reversible=True,
-                    destructive=False,
-                )
+    for container_name in JAIL_CONTAINERS:
+        try:
+            result = subprocess.run(
+                ["docker", "inspect", container_name, "--format", "{{.State.Status}}"],
+                capture_output=True,
+                text=True,
             )
-        elif not container_status:
-            plan.actions.append(
-                RemediationAction(
-                    action_type="start_jail_container",
-                    target="openclaw-mayor",
-                    description="Start missing jail container",
-                    reversible=True,
-                    destructive=False,
-                )
-            )
-    except Exception:
-        pass
+            container_status = result.stdout.strip()
 
-    # Check for stale quarantine
-    quarantine_file = Path.home() / ".autonomous" / "jail" / "quarantine" / "openclaw-mayor"
-    if quarantine_file.exists():
-        plan.actions.append(
-            RemediationAction(
-                action_type="clear_quarantine",
-                target=str(quarantine_file),
-                description="Clear stale quarantine status (container appears healthy)",
-                reversible=True,
-                destructive=False,
-            )
-        )
-
-    # Check API responsiveness
-    try:
-        with httpx.Client(timeout=HTTP_TIMEOUT) as client:
-            response = client.get(f"{SUGGESTIONS_API_BASE}/health")
-            if response.status_code != 200:
+            if container_status and container_status != "running":
                 plan.actions.append(
                     RemediationAction(
-                        action_type="restart_jail_api",
-                        target="suggestions_api",
-                        description=f"Restart jail API (unhealthy: status {response.status_code})",
+                        action_type="restart_jail_container",
+                        target=container_name,
+                        description=f"Restart jail container (current status: {container_status})",
                         reversible=True,
                         destructive=False,
                     )
                 )
-    except Exception:
-        # API unreachable - likely needs container restart
-        plan.actions.append(
-            RemediationAction(
-                action_type="restart_jail_container",
-                target="openclaw-mayor",
-                description="Restart jail container (API unreachable)",
-                reversible=True,
-                destructive=False,
-            )
-        )
+            elif not container_status:
+                plan.actions.append(
+                    RemediationAction(
+                        action_type="start_jail_container",
+                        target=container_name,
+                        description=f"Start missing jail container: {container_name}",
+                        reversible=True,
+                        destructive=False,
+                    )
+                )
+        except Exception:
+            pass
 
     return plan
 
@@ -288,106 +203,49 @@ def remediate(dry_run: bool = False) -> RemediationResult:
     for action in plan.actions:
         try:
             if action.action_type == "restart_jail_container":
-                # Restart the docker container
                 result = subprocess.run(
-                    ["docker", "restart", "openclaw-mayor"],
+                    ["docker", "restart", action.target],
                     capture_output=True,
                     text=True,
                     timeout=30,
                 )
                 if result.returncode == 0:
                     details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "restarted",
-                        }
+                        {"action": action.to_dict(), "result": "restarted"}
                     )
                     succeeded += 1
                 else:
                     details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "failed",
-                            "error": result.stderr,
-                        }
+                        {"action": action.to_dict(), "result": "failed", "error": result.stderr}
                     )
                     failed += 1
 
             elif action.action_type == "start_jail_container":
-                # Start the docker container
                 result = subprocess.run(
-                    ["docker", "start", "openclaw-mayor"],
+                    ["docker", "start", action.target],
                     capture_output=True,
                     text=True,
                     timeout=30,
                 )
                 if result.returncode == 0:
                     details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "started",
-                        }
+                        {"action": action.to_dict(), "result": "started"}
                     )
                     succeeded += 1
                 else:
                     details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "failed",
-                            "error": result.stderr,
-                        }
+                        {"action": action.to_dict(), "result": "failed", "error": result.stderr}
                     )
                     failed += 1
 
-            elif action.action_type == "clear_quarantine":
-                # Remove quarantine file
-                quarantine_path = Path(action.target)
-                if quarantine_path.exists():
-                    quarantine_path.unlink()
-                    details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "cleared",
-                        }
-                    )
-                    succeeded += 1
-                else:
-                    details["actions"].append(
-                        {
-                            "action": action.to_dict(),
-                            "result": "skipped",
-                            "reason": "already cleared",
-                        }
-                    )
-                    succeeded += 1
-
-            elif action.action_type == "restart_jail_api":
-                # API restart is handled by container restart
-                details["actions"].append(
-                    {
-                        "action": action.to_dict(),
-                        "result": "deferred",
-                        "note": "API restart handled by container restart",
-                    }
-                )
-                succeeded += 1
-
         except subprocess.TimeoutExpired:
             details["actions"].append(
-                {
-                    "action": action.to_dict(),
-                    "result": "failed",
-                    "error": "operation timed out",
-                }
+                {"action": action.to_dict(), "result": "failed", "error": "operation timed out"}
             )
             failed += 1
         except Exception as e:
             details["actions"].append(
-                {
-                    "action": action.to_dict(),
-                    "result": "failed",
-                    "error": str(e),
-                }
+                {"action": action.to_dict(), "result": "failed", "error": str(e)}
             )
             failed += 1
 
@@ -414,5 +272,5 @@ def remediate(dry_run: bool = False) -> RemediationResult:
 
 if __name__ == "__main__":
     for result in check_jail_health():
-        icon = {"pass": "✓", "warn": "⚠", "fail": "✗"}[result.status]
+        icon = {"pass": "\u2713", "warn": "\u26a0", "fail": "\u2717"}[result.status]
         print(f"{icon} {result.name}: {result.message}")
