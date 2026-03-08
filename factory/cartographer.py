@@ -14,7 +14,6 @@ try:
     from cartographer_base import (
         BuildingStructure,
         CartographerBase,
-        simple_box,
         simple_flow,
         simple_tree,
     )
