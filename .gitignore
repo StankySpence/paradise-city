@@ -69,3 +69,11 @@ Cargo.lock
 
 # Claude artifacts
 .claude/
+
+# Internal files — not for public repo
+CLAUDE.md
+DEBUG_LEDGER.md
+COMPREHENSIVE_PROJECT_ASSESSMENT.md
+SOUL.md
+dashboard.pid
+*.pid

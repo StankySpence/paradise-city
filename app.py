@@ -3,6 +3,7 @@ Paradise City Mayor Dashboard - Backend
 Real-time city management dashboard with Flask + SocketIO
 """
 
+import os
 import random
 import time
 from datetime import datetime
@@ -13,7 +14,7 @@ from flask_cors import CORS
 from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "paradise-city-mayor-secret"
+app.config["SECRET_KEY"] = os.environ.get("PARADISE_SECRET_KEY", "change-me-in-production")
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 

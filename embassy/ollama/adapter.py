@@ -36,8 +36,8 @@ try:
     from security import audit_log
 except ImportError:
 
-    def audit_log(event: str, details: dict, level: str = "INFO"):
-        pass
+    def audit_log(*args: object, **kwargs: object) -> None:  # pyright: ignore[reportUnusedVariable]
+        pass  # noqa: ARG001
 
 
 class TaskType(Enum):
@@ -163,7 +163,7 @@ class OllamaAdapter:
             Capability.EMBEDDINGS,
         }
 
-    def query(self, prompt: str, model: str = None, stream: bool = False) -> str:
+    def query(self, prompt: str, model: str | None = None, stream: bool = False, json_mode: bool = False) -> str:
         """
         Query Ollama with auto-model selection if not specified.
 
@@ -171,6 +171,7 @@ class OllamaAdapter:
             prompt: The prompt to send
             model: Specific model to use (auto-selects if None)
             stream: Whether to stream the response
+            json_mode: Whether to request JSON-formatted output via Ollama format field
 
         Returns:
             Model response text
@@ -193,13 +194,19 @@ class OllamaAdapter:
         start_time = time.time()
 
         try:
+            payload: dict = {
+                "model": model,
+                "prompt": prompt,
+                "stream": stream,
+            }
+            if json_mode:
+                payload["format"] = "json"
+            if "qwen3" in model:
+                payload["think"] = False
+
             response = self.client.post(
                 f"{self.host}/api/generate",
-                json={
-                    "model": model,
-                    "prompt": prompt,
-                    "stream": stream,
-                },
+                json=payload,
             )
             response.raise_for_status()
 
@@ -256,8 +263,8 @@ class OllamaAdapter:
         if schema:
             json_prompt += f"\n\nFollow this JSON schema: {json.dumps(schema)}"
 
-        # Call existing query method
-        response = self.query(json_prompt)
+        # Call query with json_mode=True so Ollama enforces JSON output natively
+        response = self.query(json_prompt, json_mode=True)
 
         # Strip markdown code blocks if present
         response = response.strip()
@@ -378,7 +385,7 @@ class OllamaAdapter:
         except httpx.HTTPError as e:
             raise RuntimeError(f"Failed to get model info for {model_name}: {e}")
 
-    def execute_stream(self, prompt: str, model: str = None) -> Iterator[StreamChunk]:
+    def execute_stream(self, prompt: str, model: str | None = None) -> Iterator[StreamChunk]:
         """
         Stream response chunks from Ollama.
 
@@ -513,7 +520,7 @@ class OllamaAdapter:
         except (httpx.HTTPError, httpx.ConnectError):
             return []
 
-    def select_model(self, task: str, complexity: str = None) -> str:
+    def select_model(self, task: str, complexity: str | None = None) -> str:
         """
         Select optimal model based on task and complexity.
 
@@ -599,7 +606,7 @@ class OllamaAdapter:
     def __enter__(self):
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *_args):
         self.client.close()
 
 
